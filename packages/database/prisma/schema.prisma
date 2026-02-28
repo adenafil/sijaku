@@ -1,0 +1,406 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ============================================
+// BETTER AUTH CORE TABLES
+// ============================================
+
+model User {
+  id            String    @id @default(cuid()) @db.VarChar(36)
+  name          String    @db.VarChar(255)
+  email         String    @unique @db.VarChar(255)
+  emailVerified Boolean   @default(false)
+  image         String?   @db.Text
+  createdAt     DateTime  @default(now()) @db.DateTime(0)
+  updatedAt     DateTime  @updatedAt @db.DateTime(0)
+
+  // Better Auth Relations
+  sessions     Session[]
+  accounts     Account[]
+  
+  // UCTP Relations - Audit Trail
+  programStudisCreated    ProgramStudi[] @relation("ProdiCreatedBy")
+  programStudisUpdated    ProgramStudi[] @relation("ProdiUpdatedBy")
+  coursesCreated          Course[]       @relation("CourseCreatedBy")
+  coursesUpdated          Course[]       @relation("CourseUpdatedBy")
+  lecturersCreated        Lecturer[]     @relation("LecturerCreatedBy")
+  lecturersUpdated        Lecturer[]     @relation("LecturerUpdatedBy")
+  roomsCreated            Room[]         @relation("RoomCreatedBy")
+  roomsUpdated            Room[]         @relation("RoomUpdatedBy")
+  scheduleEntriesCreated  ScheduleEntry[] @relation("ScheduleCreatedBy")
+  scheduleEntriesUpdated  ScheduleEntry[] @relation("ScheduleUpdatedBy")
+  optimizationResults     OptimizationResult[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid()) @db.VarChar(36)
+  userId    String   @db.VarChar(36)
+  token     String   @unique @db.VarChar(255)
+  expiresAt DateTime @db.DateTime(0)
+  ipAddress String?  @db.VarChar(255)
+  userAgent String?  @db.Text
+  createdAt DateTime @default(now()) @db.DateTime(0)
+  updatedAt DateTime @updatedAt @db.DateTime(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id @default(cuid()) @db.VarChar(36)
+  userId                String    @db.VarChar(36)
+  accountId             String    @db.VarChar(255)
+  providerId            String    @db.VarChar(255)
+  accessToken           String?   @db.Text
+  refreshToken          String?   @db.Text
+  accessTokenExpiresAt  DateTime? @db.DateTime(0)
+  refreshTokenExpiresAt DateTime? @db.DateTime(0)
+  scope                 String?   @db.Text
+  idToken               String?   @db.Text
+  password              String?   @db.VarChar(255)
+  createdAt             DateTime  @default(now()) @db.DateTime(0)
+  updatedAt             DateTime  @updatedAt @db.DateTime(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id @default(cuid()) @db.VarChar(36)
+  identifier String   @db.VarChar(255)
+  value      String   @db.VarChar(255)
+  expiresAt  DateTime @db.DateTime(0)
+  createdAt  DateTime @default(now()) @db.DateTime(0)
+  updatedAt  DateTime @updatedAt @db.DateTime(0)
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+// ============================================
+// MASTER DATA TABLES
+// ============================================
+
+model ProgramStudi {
+  id        String   @id @default(cuid()) @db.VarChar(36)
+  code      String   @unique @db.VarChar(10)
+  name      String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @db.DateTime(0)
+  updatedAt DateTime @updatedAt @db.DateTime(0)
+  createdBy String?  @db.VarChar(36)
+  updatedBy String?  @db.VarChar(36)
+
+  creator   User?      @relation("ProdiCreatedBy", fields: [createdBy], references: [id])
+  updater   User?      @relation("ProdiUpdatedBy", fields: [updatedBy], references: [id])
+  courses   Course[]
+  lecturers Lecturer[]
+
+  @@index([code])
+  @@map("program_studi")
+}
+
+model Course {
+  id             String      @id @default(cuid()) @db.VarChar(36)
+  prodiId        String      @db.VarChar(36)
+  kelas          String      @db.VarChar(20)
+  code           String      @db.VarChar(20)
+  name           String      @db.VarChar(255)
+  sks            Int
+  jenis          CourseJenis @default(WAJIB)
+  peserta        Int
+  classType      ClassType   @default(PAGI)
+  shouldOnTheLab Boolean     @default(false)
+  createdAt      DateTime    @default(now()) @db.DateTime(0)
+  updatedAt      DateTime    @updatedAt @db.DateTime(0)
+  createdBy      String?     @db.VarChar(36)
+  updatedBy      String?     @db.VarChar(36)
+
+  prodi           ProgramStudi    @relation(fields: [prodiId], references: [id], onDelete: Cascade)
+  creator         User?           @relation("CourseCreatedBy", fields: [createdBy], references: [id])
+  updater         User?           @relation("CourseUpdatedBy", fields: [updatedBy], references: [id])
+  lecturers       CourseLecturer[]
+  rooms           CourseRoom[]
+  scheduleEntries ScheduleEntry[]
+
+  @@unique([code, kelas, prodiId])
+  @@index([code])
+  @@index([prodiId])
+  @@index([classType])
+  @@index([shouldOnTheLab])
+  @@map("courses")
+}
+
+model Lecturer {
+  id              String   @id @default(cuid()) @db.VarChar(36)
+  code            String   @unique @db.VarChar(20)
+  name            String   @db.VarChar(255)
+  prodiId         String   @db.VarChar(36)
+  transitTime     Int      @default(0)
+  maxDailyPeriods Int      @default(8)
+  preferredRoom   String?  @db.VarChar(255)
+  createdAt       DateTime @default(now()) @db.DateTime(0)
+  updatedAt       DateTime @updatedAt @db.DateTime(0)
+  createdBy       String?  @db.VarChar(36)
+  updatedBy       String?  @db.VarChar(36)
+
+  prodi           ProgramStudi           @relation(fields: [prodiId], references: [id], onDelete: Cascade)
+  creator         User?                  @relation("LecturerCreatedBy", fields: [createdBy], references: [id])
+  updater         User?                  @relation("LecturerUpdatedBy", fields: [updatedBy], references: [id])
+  researchDays    LecturerResearchDay[]   // [HC-01]
+  preferredTimes  LecturerPreferredTime[] // [SC-01]
+  courses         CourseLecturer[]
+  scheduleEntries ScheduleEntry[]
+
+  @@index([code])
+  @@index([prodiId])
+  @@map("lecturers")
+}
+
+model Room {
+  id        String   @id @default(cuid()) @db.VarChar(36)
+  code      String   @unique @db.VarChar(20)
+  name      String   @db.VarChar(255)
+  type      RoomType @default(THEORY)
+  capacity  Int
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.DateTime(0)
+  updatedAt DateTime @updatedAt @db.DateTime(0)
+  createdBy String?  @db.VarChar(36)
+  updatedBy String?  @db.VarChar(36)
+
+  creator         User?           @relation("RoomCreatedBy", fields: [createdBy], references: [id])
+  updater         User?           @relation("RoomUpdatedBy", fields: [updatedBy], references: [id])
+  courses         CourseRoom[]    // [SC-02]
+  scheduleEntries ScheduleEntry[]
+
+  @@index([code])
+  @@index([type])
+  @@index([capacity])
+  @@map("rooms")
+}
+
+// ============================================
+// CONSTRAINTS & PREFERENCES
+// ============================================
+
+model LecturerResearchDay {
+  id         String   @id @default(cuid()) @db.VarChar(36)
+  lecturerId String   @db.VarChar(36)
+  day        DayOfWeek
+  createdAt  DateTime @default(now()) @db.DateTime(0)
+
+  lecturer Lecturer @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
+
+  @@unique([lecturerId, day])
+  @@index([lecturerId])
+  @@index([day])
+  @@map("lecturer_research_days")
+}
+
+model LecturerPreferredTime {
+  id              String           @id @default(cuid()) @db.VarChar(36)
+  lecturerId      String           @db.VarChar(36)
+  day             DayOfWeek
+  startSlot       Int              // 1-11 (slot per hari)
+  endSlot         Int              // 1-11
+  preferenceLevel PreferenceLevel  @default(HIGH)
+  createdAt       DateTime         @default(now()) @db.DateTime(0)
+
+  lecturer Lecturer @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
+
+  @@index([lecturerId])
+  @@index([day])
+  @@map("lecturer_preferred_times")
+}
+
+// ============================================
+// JUNCTION TABLES (M:N)
+// ============================================
+
+model CourseLecturer {
+  id           String       @id @default(cuid()) @db.VarChar(36)
+  courseId     String       @db.VarChar(36)
+  lecturerId   String       @db.VarChar(36)
+  lecturerType LecturerType
+  createdAt    DateTime     @default(now()) @db.DateTime(0)
+
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lecturer Lecturer @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, lecturerId, lecturerType])
+  @@index([courseId])
+  @@index([lecturerId])
+  @@map("course_lecturers")
+}
+
+model CourseRoom {
+  id        String   @id @default(cuid()) @db.VarChar(36)
+  courseId  String   @db.VarChar(36)
+  roomId    String   @db.VarChar(36)
+  priority  Int      @default(1)  // 1-5, lower = higher priority
+  createdAt DateTime @default(now()) @db.DateTime(0)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  room   Room   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, roomId])
+  @@index([courseId])
+  @@index([roomId])
+  @@map("course_rooms")
+}
+
+// ============================================
+// SCHEDULE & OPTIMIZATION
+// ============================================
+
+model ScheduleEntry {
+  id             String   @id @default(cuid()) @db.VarChar(36)
+  courseId       String   @db.VarChar(36)
+  lecturerId     String   @db.VarChar(36)
+  roomId         String   @db.VarChar(36)
+  day            DayOfWeek
+  startSlot      Int      // 1-11 (slot 50 menit)
+  duration       Int      // 1-4 slot (50-200 menit)
+  isOptimized    Boolean  @default(true)   // [KF-08]
+  isManualEdit   Boolean  @default(false)  // [KF-08]
+  optimizationId String?  @db.VarChar(36)
+  conflictInfo   Json?    // [KF-09] Store conflict details
+  createdAt      DateTime @default(now()) @db.DateTime(0)
+  updatedAt      DateTime @updatedAt @db.DateTime(0)
+  createdBy      String?  @db.VarChar(36)
+  updatedBy      String?  @db.VarChar(36)
+
+  course       Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lecturer     Lecturer           @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
+  room         Room               @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  optimization OptimizationResult? @relation(fields: [optimizationId], references: [id])
+  creator      User?              @relation("ScheduleCreatedBy", fields: [createdBy], references: [id])
+  updater      User?              @relation("ScheduleUpdatedBy", fields: [updatedBy], references: [id])
+
+  @@index([courseId])
+  @@index([lecturerId])
+  @@index([roomId])
+  @@index([day])
+  @@index([startSlot])
+  @@index([optimizationId])
+  @@index([isOptimized])
+  @@map("schedule_entries")
+}
+
+model OptimizationResult {
+  id                String              @id @default(cuid()) @db.VarChar(36)
+  userId            String              @db.VarChar(36)
+  name              String              @db.VarChar(255)
+  algorithmType     AlgorithmType       @default(HYBRID)  // [KF-10]
+  parameters        Json                // Store SA+TS params
+  initialCost       Decimal?            @db.Decimal(10, 4)
+  finalCost         Decimal?            @db.Decimal(10, 4)
+  improvement       Decimal?            @db.Decimal(5, 2)
+  hardViolations    Int                 @default(0)
+  softViolations    Int                 @default(0)
+  executionTime     Int?                // milliseconds
+  iterations        Int?
+  status            OptimizationStatus  @default(RUNNING)
+  errorMessage      String?             @db.Text
+  appliedToSchedule Boolean             @default(false)
+  appliedAt         DateTime?           @db.DateTime(0)
+  createdAt         DateTime            @default(now()) @db.DateTime(0)
+  updatedAt         DateTime            @updatedAt @db.DateTime(0)
+
+  user            User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  iterationsData  OptimizationIteration[] // [KF-12] Real-time tracking
+  scheduleEntries ScheduleEntry[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([algorithmType])
+  @@index([appliedToSchedule])
+  @@map("optimization_results")
+}
+
+model OptimizationIteration {
+  id             String   @id @default(cuid()) @db.VarChar(36)
+  optimizationId String   @db.VarChar(36)
+  iteration      Int
+  cost           Decimal  @db.Decimal(10, 4)
+  temperature    Decimal? @db.Decimal(10, 4)  // For SA
+  hardViolations Int      @default(0)
+  softViolations Int      @default(0)
+  tabuHits       Int      @default(0)         // For TS
+  acceptedMove   Boolean?
+  moveType       String?  @db.VarChar(50)     // swap, move, insert
+  createdAt      DateTime @default(now()) @db.DateTime(0)
+
+  optimization OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
+
+  @@unique([optimizationId, iteration])
+  @@index([optimizationId])
+  @@index([iteration])
+  @@map("optimization_iterations")
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum CourseJenis {
+  WAJIB
+  PILIHAN
+}
+
+enum ClassType {
+  PAGI
+  SORE
+}
+
+enum RoomType {
+  THEORY
+  LAB_MULTIMEDIA
+}
+
+enum DayOfWeek {
+  SENIN
+  SELASA
+  RABU
+  KAMIS
+  JUMAT
+  SABTU
+  MINGGU
+}
+
+enum PreferenceLevel {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum LecturerType {
+  PRIMARY_1
+  PRIMARY_2
+  EXTERNAL_1
+  EXTERNAL_2
+}
+
+enum AlgorithmType {
+  SA
+  TS
+  HYBRID
+}
+
+enum OptimizationStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
