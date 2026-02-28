@@ -32,3 +32,22 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 # Finder (MacOS) folder config
 .DS_Store
+# Binary files
+*.exe
+*.dll
+*.so
+*.bin
+timetable-solver
+
+# Large data files
+*.xlsx
+*.xls
+*.db
+*.sqlite
+*.sqlite3
+
+# Temporary JSON results
+initial-solution.json
+initial-state.json
+timetable-result.json
+
