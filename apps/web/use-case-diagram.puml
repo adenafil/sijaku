@@ -1,0 +1,71 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+
+left to right direction
+
+title UCTP - Use Case Diagram (Admin Only)
+
+' --- Definisi Aktor ---
+actor "Administrator" as Admin
+
+' --- Batasan Sistem ---
+rectangle "UCTP SYSTEM" {
+    
+    usecase "Login" as UC_Login
+    
+    package "Data Management" {
+        usecase "Manajemen Data Dosen" as UC_Dosen
+        usecase "Manajemen Data Mata Kuliah" as UC_Matkul
+        usecase "Manajemen Data Ruangan" as UC_Ruangan
+        usecase "Import Data Excel" as UC_Import
+        usecase "Export Data" as UC_Export
+    }
+    
+    package "Scheduling" {
+        usecase "Susun Jadwal Manual" as UC_Manual
+        usecase "Optimasi Jadwal Otomatis" as UC_Optimasi
+        usecase "Lihat Jadwal" as UC_Lihat
+    }
+    
+    package "System" {
+        usecase "Monitoring Sistem" as UC_Monitor
+        usecase "Konfigurasi Sistem" as UC_Konfigurasi
+    }
+}
+
+' --- Relasi Admin ---
+Admin -- UC_Login
+Admin -- UC_Dosen
+Admin -- UC_Matkul
+Admin -- UC_Ruangan
+Admin -- UC_Import
+Admin -- UC_Export
+Admin -- UC_Manual
+Admin -- UC_Optimasi
+Admin -- UC_Lihat
+Admin -- UC_Monitor
+Admin -- UC_Konfigurasi
+
+' --- Catatan ---
+note right of UC_Login
+  Pintu masuk utama
+  untuk semua aksi admin.
+end note
+
+note right of UC_Optimasi
+  Menggunakan algoritma:
+  - Simulated Annealing
+  - Tabu Search
+end note
+
+note right of UC_Manual
+  Fitur drag-and-drop
+  dengan deteksi konflik
+  real-time.
+end note
+
+@enduml

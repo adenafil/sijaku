@@ -1,0 +1,17 @@
+@startuml
+skinparam monochrome true
+skinparam backgroundcolor transparent
+
+start
+:Mulai;
+:Identifikasi Masalah;
+:Analisis Kebutuhan;
+repeat
+  :Pembuatan Prototype;
+  note right: Perbaiki jika\ndiperlukan
+repeat while (Apakah Prototype\nsesuai dengan\nkebutuhan?) is (Tidak\nPerlu Perbaikan) not (Ya\nSesuai)
+:Pembuatan Sistem;
+:Pengujian Sistem;
+:Selesai;
+stop
+@enduml

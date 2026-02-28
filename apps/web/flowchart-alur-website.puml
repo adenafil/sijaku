@@ -1,0 +1,66 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam activity {
+    BackgroundColor White
+    BorderColor Black
+    ArrowColor Black
+}
+
+title Flowchart Alur Penggunaan Website UCTP (Simplified)
+
+start
+:Login (/);
+
+if (Autentikasi Berhasil?) then (Ya)
+    :Dashboard;
+    
+    repeat
+        if (Menu?) then (Data Master)
+            if (Pilih Data?) then (Dosen)
+                :Manajemen Dosen ;
+            elseif (Mata Kuliah)
+                :Manajemen Mata Kuliah;
+            elseif (Ruangan)
+                :Manajemen Ruangan;
+            endif
+            :CRUD Data;
+            
+        elseif (Import)
+            :Import Data Excel;
+            
+        elseif (Penyusunan Jadwal)
+            :Optimasi Otomatis;
+            :Konfigurasi Parameter;
+            :Jalankan Algoritma;
+            :Hasil Jadwal;
+            
+            if (Edit Manual?) then (Ya)
+                :Susun Manual;
+                :Drag-and-drop;
+                :Simpan Perubahan;
+            else (Tidak)
+            endif
+            
+        elseif (Lihat Jadwal)
+            :Tampilan Jadwal;
+            
+        elseif (Monitoring)
+            :Monitoring Sistem;
+            
+        elseif (Pengaturan)
+            :Settings ;
+        endif
+        
+    repeat while (Lanjutkan?) is (Ya) not (Logout)
+    
+    :Logout;
+    
+else (Tidak)
+    :Tampilkan error;
+endif
+
+stop
+@enduml
