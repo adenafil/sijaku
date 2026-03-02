@@ -101,6 +101,17 @@ async function onProgress(
  * Transform courses data from database to Excel format for optimization
  */
 function transformCoursesData(courses: any[]) {
+  console.log(`   📝 Transforming ${courses.length} courses...`);
+  if (courses.length > 0) {
+    console.log(`   📋 Sample course from DB:`, {
+      id: courses[0].id,
+      code: courses[0].code,
+      name: courses[0].name,
+      prodi: courses[0].prodi?.name,
+      lecturersCount: courses[0].lecturers?.length,
+    });
+  }
+  
   return courses.map((course) => {
     // Map lecturers to Excel format fields
     const lecturers = course.lecturers || [];
@@ -368,14 +379,33 @@ async function processOptimizationJob(job: Job) {
         return dayMap[day] || day.toUpperCase();
       };
       
+      // Debug: Check schedule content
+      console.log(`   📊 Schedule has ${solution.state.schedule.length} entries`);
+      if (solution.state.schedule.length > 0) {
+        const sample = solution.state.schedule[0];
+        console.log(`   📋 Sample entry:`, {
+          classId: sample.classId,
+          lecturers: sample.lecturers?.length,
+          room: sample.room,
+          day: sample.timeSlot?.day,
+          startTime: sample.timeSlot?.startTime,
+          sks: sample.sks,
+        });
+      }
+      
       const entries = solution.state.schedule.map((entry) => ({
         courseId: entry.classId,  // classId is the course code
-        lecturerId: entry.lecturers[0] || '',  // Take first lecturer
+        lecturerId: entry.lecturers?.[0] || '',  // Take first lecturer
         roomId: entry.room,
-        day: mapDayToEnum(entry.timeSlot.day),
-        startSlot: timeToSlot(entry.timeSlot.startTime),
-        duration: entry.sks,
+        day: mapDayToEnum(entry.timeSlot?.day || 'Monday'),
+        startSlot: timeToSlot(entry.timeSlot?.startTime || '07:30'),
+        duration: entry.sks || 3,
       }));
+      
+      console.log(`   📝 Prepared ${entries.length} entries for saving`);
+      if (entries.length > 0) {
+        console.log(`   📋 Sample prepared entry:`, entries[0]);
+      }
 
       await saveScheduleEntries(optimizationId, entries);
       console.log(`✅ Saved ${entries.length} schedule entries`);
