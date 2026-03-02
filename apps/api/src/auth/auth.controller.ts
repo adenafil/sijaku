@@ -43,7 +43,7 @@ export class AuthController implements OnModuleInit {
       if (value && typeof value === 'string') {
         headers.set(key.toLowerCase(), value);
       } else if (Array.isArray(value)) {
-        value.forEach(v => headers.append(key.toLowerCase(), v));
+        value.forEach((v) => headers.append(key.toLowerCase(), v));
       }
     });
 
@@ -67,7 +67,7 @@ export class AuthController implements OnModuleInit {
 
       // Set status
       res.status(response.status);
-      
+
       // Copy headers
       response.headers.forEach((value, key) => {
         res.setHeader(key, value);

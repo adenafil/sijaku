@@ -11,6 +11,7 @@ import { CoursesModule } from './courses/courses.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { ScheduleModule } from './schedule/schedule.module';
 import { OptimizationModule } from './optimization/optimization.module';
+import { ImportModule } from './import/import.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { OptimizationModule } from './optimization/optimization.module';
     RoomsModule,
     ScheduleModule,
     OptimizationModule,
+    ImportModule,
   ],
   controllers: [AppController],
   providers: [AppService],
@@ -37,7 +39,7 @@ export class AppModule {
     consumer
       .apply(BodyParserMiddleware)
       .forRoutes({ path: '*', method: RequestMethod.ALL });
-    
+
     // Then apply auth middleware
     consumer
       .apply(AuthMiddleware)
