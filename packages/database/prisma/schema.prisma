@@ -113,7 +113,7 @@ model ProgramStudi {
 model Course {
   id             String      @id @default(cuid()) @db.VarChar(36)
   prodiId        String      @db.VarChar(36)
-  kelas          String      @db.VarChar(20)
+  kelas          String      @db.VarChar(100)  // Increased from 20 to support multiple classes like "IF-3A, IF-3B,IF-5A, IF-5B"
   code           String      @db.VarChar(20)
   name           String      @db.VarChar(255)
   sks            Int
@@ -132,6 +132,7 @@ model Course {
   lecturers       CourseLecturer[]
   rooms           CourseRoom[]
   scheduleEntries ScheduleEntry[]
+  courseClasses   CourseClass[]   // [B-02] Normalized many-to-many relation for individual classes
 
   @@unique([code, kelas, prodiId])
   @@index([code])
@@ -258,6 +259,22 @@ model CourseRoom {
   @@index([courseId])
   @@index([roomId])
   @@map("course_rooms")
+}
+
+// [B-02] Normalized model for individual class instances within a course
+// A course can have multiple classes (e.g., "IF-7A", "IF-7B" in "IF-3A, IF-3B,IF-5A, IF-5B")
+model CourseClass {
+  id          String   @id @default(cuid()) @db.VarChar(36)
+  courseId    String   @db.VarChar(36)
+  className   String   @db.VarChar(20)  // Individual class like "IF-7A", "IF-7B"
+  createdAt   DateTime @default(now()) @db.DateTime(0)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, className])
+  @@index([courseId])
+  @@index([className])
+  @@map("course_classes")
 }
 
 // ============================================

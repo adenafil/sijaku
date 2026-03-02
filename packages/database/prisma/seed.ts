@@ -110,6 +110,11 @@ function normalizeProdiName(name: string): string {
     'teknik elektro': 'Teknik Elektro',
     'teknik mesin': 'Teknik Mesin',
     'teknik sipil': 'Teknik Sipil',
+    
+    // [B-02] Additional prodi variations found in courses
+    'manajemen rekayasa industri': 'Manajemen Rekayasa',
+    'manajemen rekayasa (mr)': 'Manajemen Rekayasa',
+    'mr': 'Manajemen Rekayasa',
   };
 
   // Check for exact match first
@@ -183,16 +188,21 @@ function parseClassType(type: string): string {
 }
 
 /**
- * Hash password for Better Auth
- * Using simple bcrypt-like approach for seeding
+ * Parse kelas string to extract individual class names
+ * e.g., "IF-7A,IF-7B" -> ["IF-7A", "IF-7B"]
+ * e.g., "IF-3A, IF-3B,IF-5A, IF-5B" -> ["IF-3A", "IF-3B", "IF-5A", "IF-5B"]
  */
-async function hashPassword(password: string): Promise<string> {
-  // Better Auth expects bcrypt format: $2a$10$...
-  // For seeding, we'll create a proper bcrypt hash
-  // In production, Better Auth handles this automatically
-  const { hash } = await import('bcryptjs');
-  return hash(password, 10);
+function parseKelasToClasses(kelasStr: string): string[] {
+  if (!kelasStr) return [];
+  
+  // Split by comma and clean up each class name
+  return kelasStr
+    .split(',')
+    .map(c => c.trim())
+    .filter(c => c.length > 0);
 }
+
+
 
 /**
  * Seed admin user with Better Auth
@@ -210,42 +220,10 @@ async function seedAdminUser() {
     return;
   }
   
-  // Create admin user
-  const hashedPassword = await hashPassword(ADMIN_PASSWORD);
-  
-  await prisma.user.create({
-    data: {
-      id: randomBytes(16).toString('hex'),
-      name: ADMIN_NAME,
-      email: ADMIN_EMAIL,
-      emailVerified: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
-  });
-  
-  // Create account for Better Auth (password auth)
-  const user = await prisma.user.findUnique({
-    where: { email: ADMIN_EMAIL },
-  });
-  
-  if (user) {
-    await prisma.account.create({
-      data: {
-        id: randomBytes(16).toString('hex'),
-        userId: user.id,
-        accountId: ADMIN_EMAIL,
-        providerId: 'credential',
-        password: hashedPassword,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      },
-    });
-  }
-  
-  console.log(`   ✓ Email: ${ADMIN_EMAIL}`);
-  console.log(`   ✓ Password: ${ADMIN_PASSWORD}`);
-  console.log(`   ✓ Name: ${ADMIN_NAME}`);
+  // Note: Admin user should be created via Better Auth API after server starts
+  // Run: bun scripts/create-admin.ts
+  console.log(`   ⚠️  Skipping admin user creation in seed.`);
+  console.log(`       Run 'bun scripts/create-admin.ts' after API server is running.`);
 }
 
 /**
@@ -393,6 +371,80 @@ async function seedProdiAndLecturers(lecturers: any[], courses: any[]) {
   }
   
   console.log(`   ✓ Seeded ${lecturerMap.size} lecturers`);
+  
+  return { prodiRecords, lecturerMap };
+}
+
+/**
+ * Create placeholder lecturers for course references that don't exist in lecturer sheet
+ * [B-02] This ensures all courses can be seeded even if their lecturers are missing from the dosen sheet
+ */
+async function createPlaceholderLecturers(
+  courses: any[],
+  prodiRecords: Record<string, any>,
+  lecturerMap: Map<string, any>
+) {
+  console.log('🔧 Checking for placeholder lecturers needed...');
+  
+  // Collect all unique lecturer codes from courses
+  const courseLecturerCodes = new Set<string>();
+  for (const course of courses) {
+    const codes = [
+      course.Kode_Dosen1,
+      course.Kode_Dosen2,
+      course.Kode_Dosen_Prodi_Lain1,
+      course.Kode_Dosen_Prodi_Lain2,
+    ].filter(Boolean);
+    codes.forEach(code => courseLecturerCodes.add(code));
+  }
+  
+  // Find lecturer codes that exist in courses but not in lecturer sheet
+  const missingLecturerCodes: string[] = [];
+  for (const code of courseLecturerCodes) {
+    if (!lecturerMap.has(code)) {
+      missingLecturerCodes.push(code);
+    }
+  }
+  
+  if (missingLecturerCodes.length === 0) {
+    console.log('   ✓ No placeholder lecturers needed');
+    return;
+  }
+  
+  console.log(`   Creating ${missingLecturerCodes.length} placeholder lecturer(s): ${missingLecturerCodes.join(', ')}`);
+  
+  // Get or create a default prodi for placeholder lecturers
+  let defaultProdi = Object.values(prodiRecords)[0];
+  if (!defaultProdi) {
+    // Create a generic prodi if none exists
+    defaultProdi = await prisma.programStudi.upsert({
+      where: { code: 'GEN' },
+      update: {},
+      create: {
+        code: 'GEN',
+        name: 'Generic Program',
+      },
+    });
+    prodiRecords['GEN'] = defaultProdi;
+  }
+  
+  // Create placeholder lecturers
+  for (const code of missingLecturerCodes) {
+    await prisma.lecturer.upsert({
+      where: { code },
+      update: {},
+      create: {
+        code,
+        name: `Lecturer ${code}`,
+        prodiId: defaultProdi.id,
+        transitTime: 0,
+        maxDailyPeriods: 8,
+      },
+    });
+    lecturerMap.set(code, { code, Name: `Lecturer ${code}`, prodiCode: defaultProdi.code });
+  }
+  
+  console.log(`   ✓ Created ${missingLecturerCodes.length} placeholder lecturer(s)`);
 }
 
 /**
@@ -469,8 +521,8 @@ async function seedCourses(courses: any[]) {
       continue;
     }
     
-    // Truncate kelas to 20 chars to match schema
-    const kelasValue = String(course.Kelas || '').substring(0, 20);
+    // Use full kelas string without truncation (supports long class lists like "IF-3A, IF-3B,IF-5A, IF-5B")
+    const kelasValue = String(course.Kelas || '').trim();
     
     // Create course
     const courseRecord = await prisma.course.upsert({
@@ -501,6 +553,24 @@ async function seedCourses(courses: any[]) {
         shouldOnTheLab: course.should_on_the_lab?.toLowerCase() === 'yes',
       },
     });
+    
+    // [B-02] Create CourseClass entries for each individual class
+    const individualClasses = parseKelasToClasses(kelasValue);
+    for (const className of individualClasses) {
+      await prisma.courseClass.upsert({
+        where: {
+          courseId_className: {
+            courseId: courseRecord.id,
+            className: className,
+          },
+        },
+        update: {},
+        create: {
+          courseId: courseRecord.id,
+          className: className,
+        },
+      });
+    }
     
     // Add lecturers to course
     let lecturerIndex = 0;
@@ -584,9 +654,13 @@ async function main() {
     
     console.log('🏗️  Seeding database...\n');
     
-    // Seed in order: Rooms → Prodi & Lecturers → Courses
+    // Seed in order: Rooms → Prodi & Lecturers → Placeholder Lecturers → Courses
     await seedRooms(rooms);
-    await seedProdiAndLecturers(lecturers, courses);
+    const { prodiRecords, lecturerMap } = await seedProdiAndLecturers(lecturers, courses);
+    
+    // [B-02] Create placeholder lecturers for course references not in lecturer sheet
+    await createPlaceholderLecturers(courses, prodiRecords, lecturerMap);
+    
     const { successCount, skipCount } = await seedCourses(courses);
     
     // Create admin user
@@ -602,7 +676,10 @@ async function main() {
     console.log(`   Rooms: ${rooms.length}`);
     console.log(`   Lecturers: ${lecturers.length}`);
     console.log(`   Courses: ${successCount}/${courses.length} (Filtered: ${skipCount})`);
-    console.log(`   Admin User: ${ADMIN_EMAIL}`);
+    console.log('');
+    console.log('⚠️  NEXT STEPS:');
+    console.log(`   Create admin user: bun scripts/create-admin.ts`);
+    console.log(`   Email: ${ADMIN_EMAIL} | Password: ${ADMIN_PASSWORD}`);
     console.log('');
     
   } catch (error) {

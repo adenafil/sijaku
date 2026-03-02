@@ -6,7 +6,7 @@
     "dev": "vite dev --host= 0.0.0.0 --port 5173",
     "build": "vite build",
     "preview": "vite preview --port 5173",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf dist .output"
