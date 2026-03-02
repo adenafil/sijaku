@@ -344,13 +344,37 @@ async function processOptimizationJob(job: Job) {
     // Save schedule entries if clearExisting is true
     if (clearExisting !== false) {
       console.log('\n💾 Saving schedule entries to database...');
+      
+      // Helper function to convert time to slot number
+      const timeToSlot = (timeStr: string): number => {
+        const [hours, minutes] = timeStr.split(':').map(Number);
+        const totalMinutes = hours * 60 + minutes;
+        const firstSlotMinutes = 7 * 60 + 30; // 07:30
+        const slotDuration = 50;
+        return Math.floor((totalMinutes - firstSlotMinutes) / slotDuration) + 1;
+      };
+      
+      // Helper function to map day name to enum
+      const mapDayToEnum = (day: string): string => {
+        const dayMap: Record<string, string> = {
+          'Monday': 'SENIN',
+          'Tuesday': 'SELASA',
+          'Wednesday': 'RABU',
+          'Thursday': 'KAMIS',
+          'Friday': 'JUMAT',
+          'Saturday': 'SABTU',
+          'Sunday': 'MINGGU',
+        };
+        return dayMap[day] || day.toUpperCase();
+      };
+      
       const entries = solution.state.schedule.map((entry) => ({
-        courseId: entry.courseId,
-        lecturerId: entry.lecturerId,
-        roomId: entry.roomId,
-        day: entry.day,
-        startSlot: entry.startSlot,
-        duration: entry.duration,
+        courseId: entry.classId,  // classId is the course code
+        lecturerId: entry.lecturers[0] || '',  // Take first lecturer
+        roomId: entry.room,
+        day: mapDayToEnum(entry.timeSlot.day),
+        startSlot: timeToSlot(entry.timeSlot.startTime),
+        duration: entry.sks,
       }));
 
       await saveScheduleEntries(optimizationId, entries);

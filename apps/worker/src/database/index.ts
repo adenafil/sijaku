@@ -71,13 +71,14 @@ export async function updateOptimizationResult(
 
 /**
  * Save schedule entries from optimization result
+ * Note: courseId, lecturerId, roomId are codes (strings), not database UUIDs
  */
 export async function saveScheduleEntries(
   optimizationId: string,
   entries: Array<{
-    courseId: string;
-    lecturerId: string;
-    roomId: string;
+    courseId: string;  // This is actually the course code
+    lecturerId: string; // This is actually the lecturer code
+    roomId: string;     // This is actually the room code
     day: string;
     startSlot: number;
     duration: number;
@@ -93,12 +94,52 @@ export async function saveScheduleEntries(
     },
   });
 
-  // Create new schedule entries
+  // Lookup IDs from codes
+  const courseCodes = [...new Set(entries.map(e => e.courseId))];
+  const lecturerCodes = [...new Set(entries.map(e => e.lecturerId))];
+  const roomCodes = [...new Set(entries.map(e => e.roomId))];
+
+  const [courses, lecturers, rooms] = await Promise.all([
+    prisma.course.findMany({
+      where: { code: { in: courseCodes } },
+      select: { id: true, code: true }
+    }),
+    prisma.lecturer.findMany({
+      where: { code: { in: lecturerCodes } },
+      select: { id: true, code: true }
+    }),
+    prisma.room.findMany({
+      where: { code: { in: roomCodes } },
+      select: { id: true, code: true }
+    }),
+  ]);
+
+  // Create lookup maps
+  const courseMap = new Map(courses.map(c => [c.code, c.id]));
+  const lecturerMap = new Map(lecturers.map(l => [l.code, l.id]));
+  const roomMap = new Map(rooms.map(r => [r.code, r.id]));
+
+  // Filter out entries that don't have valid IDs
+  const validEntries = entries.filter(entry => {
+    const hasCourse = courseMap.has(entry.courseId);
+    const hasLecturer = lecturerMap.has(entry.lecturerId);
+    const hasRoom = roomMap.has(entry.roomId);
+    
+    if (!hasCourse) console.warn(`⚠️  Course not found: ${entry.courseId}`);
+    if (!hasLecturer) console.warn(`⚠️  Lecturer not found: ${entry.lecturerId}`);
+    if (!hasRoom) console.warn(`⚠️  Room not found: ${entry.roomId}`);
+    
+    return hasCourse && hasLecturer && hasRoom;
+  });
+
+  console.log(`📊 Valid entries to save: ${validEntries.length}/${entries.length}`);
+
+  // Create new schedule entries with proper UUIDs
   return prisma.scheduleEntry.createMany({
-    data: entries.map((entry) => ({
-      courseId: entry.courseId,
-      lecturerId: entry.lecturerId,
-      roomId: entry.roomId,
+    data: validEntries.map((entry) => ({
+      courseId: courseMap.get(entry.courseId)!,
+      lecturerId: lecturerMap.get(entry.lecturerId)!,
+      roomId: roomMap.get(entry.roomId)!,
       day: entry.day as any,
       startSlot: entry.startSlot,
       duration: entry.duration,
