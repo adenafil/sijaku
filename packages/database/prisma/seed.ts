@@ -1,21 +1,54 @@
+/**
+ * Database Seeder for SIJAKU
+ * Seeds data from Excel file (apps/worker/src/data_uisi.xlsx)
+ * with filtering like the optimization worker
+ */
+
 import { config } from 'dotenv';
 config();
 
-import { parse } from 'csv-parse/sync';
+import * as XLSX from 'xlsx';
 import { getPrisma } from '../src/client';
-import { readFileSync } from 'fs';
 import { join } from 'path';
+import { randomBytes } from 'crypto';
 
 let prisma: Awaited<ReturnType<typeof getPrisma>>;
 
-// Helper function to read and parse CSV
-function readCSV(filename: string) {
-  const content = readFileSync(join(process.cwd(), '../../', filename), 'utf-8');
-  return parse(content, {
-    columns: true,
-    skip_empty_lines: true,
-    delimiter: ';',
-  });
+// Excel file path
+const EXCEL_PATH = join(process.cwd(), '../../apps/worker/src/data_uisi.xlsx');
+
+// Admin user config
+const ADMIN_EMAIL = 'admin@uisi.ac.id';
+const ADMIN_PASSWORD = 'admin123';
+const ADMIN_NAME = 'Administrator UISI';
+
+/**
+ * Load data from Excel file
+ */
+function loadDataFromExcel() {
+  console.log(`📂 Loading data from Excel: ${EXCEL_PATH}`);
+  
+  const workbook = XLSX.readFile(EXCEL_PATH);
+  
+  const roomsSheet = workbook.Sheets['ruangan'];
+  const lecturersSheet = workbook.Sheets['dosen'];
+  const coursesSheet = workbook.Sheets['kebutuhan_kelas'];
+  
+  if (!roomsSheet) throw new Error('Excel file must contain a "ruangan" sheet');
+  if (!lecturersSheet) throw new Error('Excel file must contain a "dosen" sheet');
+  if (!coursesSheet) throw new Error('Excel file must contain a "kebutuhan_kelas" sheet');
+  
+  const rooms = XLSX.utils.sheet_to_json(roomsSheet);
+  const lecturers = XLSX.utils.sheet_to_json(lecturersSheet);
+  const courses = XLSX.utils.sheet_to_json(coursesSheet);
+  
+  console.log('✅ Data loaded successfully!');
+  console.log(`   Rooms: ${rooms.length}`);
+  console.log(`   Lecturers: ${lecturers.length}`);
+  console.log(`   Classes: ${courses.length}`);
+  console.log('');
+  
+  return { rooms, lecturers, courses };
 }
 
 // Parse day names to enum
@@ -37,6 +70,64 @@ function parseDay(day: string): string {
     'Minggu': 'MINGGU',
   };
   return dayMap[day] || day.toUpperCase();
+}
+
+/**
+ * Normalize prodi names to match between lecturers and courses
+ * Maps various naming conventions to canonical names
+ */
+function normalizeProdiName(name: string): string {
+  if (!name) return '';
+
+  const normalized = name.toLowerCase().trim();
+
+  // Prodi name mappings - exact matches
+  const mappings: Record<string, string> = {
+    // Management variations
+    'management': 'Management',
+    'manajemen': 'Management',
+    'magister management': 'Magister Management',
+    'magister manajemen': 'Magister Management',
+
+    // Accounting variations
+    'akuntansi': 'Akuntansi',
+    'akuntanasi': 'Akuntansi',
+
+    // Engineering Management variations
+    'manajemen rekayasa': 'Manajemen Rekayasa',
+
+    // Logistics
+    'teknik logistik': 'Teknik Logistik',
+
+    // Chemical Engineering
+    'teknik kimia': 'Teknik Kimia',
+
+    // Other programs
+    'desain komunikasi visual': 'Desain Komunikasi Visual',
+    'teknik industri': 'Teknik Industri',
+    'informatika': 'Informatika',
+    'sistem informasi': 'Sistem Informasi',
+    'teknik elektro': 'Teknik Elektro',
+    'teknik mesin': 'Teknik Mesin',
+    'teknik sipil': 'Teknik Sipil',
+  };
+
+  // Check for exact match first
+  if (mappings[normalized]) {
+    return mappings[normalized];
+  }
+
+  // Check for partial matches
+  for (const [key, value] of Object.entries(mappings)) {
+    if (normalized.includes(key)) {
+      return value;
+    }
+  }
+
+  // Return title case as fallback
+  return name.replace(/\w\S*/g, (txt) =>
+    txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+  );
 }
 
 // Parse preferred time
@@ -91,9 +182,77 @@ function parseClassType(type: string): string {
   return type?.toLowerCase() === 'sore' ? 'SORE' : 'PAGI';
 }
 
-async function seedRooms() {
+/**
+ * Hash password for Better Auth
+ * Using simple bcrypt-like approach for seeding
+ */
+async function hashPassword(password: string): Promise<string> {
+  // Better Auth expects bcrypt format: $2a$10$...
+  // For seeding, we'll create a proper bcrypt hash
+  // In production, Better Auth handles this automatically
+  const { hash } = await import('bcryptjs');
+  return hash(password, 10);
+}
+
+/**
+ * Seed admin user with Better Auth
+ */
+async function seedAdminUser() {
+  console.log('👤 Creating admin user...');
+  
+  // Check if admin already exists
+  const existingUser = await prisma.user.findUnique({
+    where: { email: ADMIN_EMAIL },
+  });
+  
+  if (existingUser) {
+    console.log(`   Admin user already exists: ${ADMIN_EMAIL}`);
+    return;
+  }
+  
+  // Create admin user
+  const hashedPassword = await hashPassword(ADMIN_PASSWORD);
+  
+  await prisma.user.create({
+    data: {
+      id: randomBytes(16).toString('hex'),
+      name: ADMIN_NAME,
+      email: ADMIN_EMAIL,
+      emailVerified: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  });
+  
+  // Create account for Better Auth (password auth)
+  const user = await prisma.user.findUnique({
+    where: { email: ADMIN_EMAIL },
+  });
+  
+  if (user) {
+    await prisma.account.create({
+      data: {
+        id: randomBytes(16).toString('hex'),
+        userId: user.id,
+        accountId: ADMIN_EMAIL,
+        providerId: 'credential',
+        password: hashedPassword,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+  }
+  
+  console.log(`   ✓ Email: ${ADMIN_EMAIL}`);
+  console.log(`   ✓ Password: ${ADMIN_PASSWORD}`);
+  console.log(`   ✓ Name: ${ADMIN_NAME}`);
+}
+
+/**
+ * Seed rooms
+ */
+async function seedRooms(rooms: any[]) {
   console.log('🚪 Seeding rooms...');
-  const rooms = readCSV('ruangan.csv');
   
   for (const room of rooms) {
     await prisma.room.upsert({
@@ -113,34 +272,54 @@ async function seedRooms() {
     });
   }
   
-  console.log(`✅ Seeded ${rooms.length} rooms`);
+  console.log(`   ✓ Seeded ${rooms.length} rooms`);
 }
 
-async function seedProdiAndLecturers() {
+/**
+ * Seed Program Studi and Lecturers
+ */
+async function seedProdiAndLecturers(lecturers: any[], courses: any[]) {
   console.log('👨‍🏫 Seeding program studi and lecturers...');
-  const lecturers = readCSV('dosen.csv');
-  
+
   // Group lecturers by prodi
-  const prodiMap = new Map<string, { code: string; name: string }>();
+  const prodiMap = new Map<string, { code: string; name: string; originalName: string }>();
   const lecturerMap = new Map<string, any>();
-  
+
   for (const lecturer of lecturers) {
-    const prodiName = lecturer.Prodi?.trim();
+    const prodiNameRaw = lecturer.Prodi?.trim();
+    const prodiName = normalizeProdiName(prodiNameRaw);
     const prodiCode = prodiName?.substring(0, 3).toUpperCase();
-    
+
     if (prodiName && !prodiMap.has(prodiCode)) {
       prodiMap.set(prodiCode, {
         code: prodiCode,
         name: prodiName,
+        originalName: prodiNameRaw,
       });
     }
-    
+
     lecturerMap.set(lecturer.Code, {
       ...lecturer,
       prodiCode,
+      prodiName,
     });
   }
-  
+
+  // Also scan courses to find prodi that exist only in courses
+  for (const course of courses) {
+    const prodiNameRaw = course.Prodi?.trim();
+    const prodiName = normalizeProdiName(prodiNameRaw);
+    const prodiCode = prodiName?.substring(0, 3).toUpperCase();
+
+    if (prodiName && !prodiMap.has(prodiCode)) {
+      prodiMap.set(prodiCode, {
+        code: prodiCode,
+        name: prodiName,
+        originalName: prodiNameRaw,
+      });
+    }
+  }
+
   // Create prodi
   const prodiRecords: Record<string, any> = {};
   for (const [code, data] of prodiMap) {
@@ -154,8 +333,8 @@ async function seedProdiAndLecturers() {
     });
     prodiRecords[code] = prodi;
   }
-  
-  console.log(`✅ Seeded ${prodiMap.size} program studi`);
+
+  console.log(`   ✓ Seeded ${prodiMap.size} program studi`);
   
   // Create lecturers
   for (const [code, data] of lecturerMap) {
@@ -213,12 +392,15 @@ async function seedProdiAndLecturers() {
     }
   }
   
-  console.log(`✅ Seeded ${lecturerMap.size} lecturers`);
+  console.log(`   ✓ Seeded ${lecturerMap.size} lecturers`);
 }
 
-async function seedCourses() {
+/**
+ * Seed courses with filtering like the optimization worker
+ */
+async function seedCourses(courses: any[]) {
   console.log('📚 Seeding courses...');
-  const courses = readCSV('kebutuhan_kelas.csv');
+  console.log('   🏗️  Filtering classes with no lecturers...\n');
   
   // Get all prodi records
   const allProdi = await prisma.programStudi.findMany();
@@ -232,23 +414,70 @@ async function seedCourses() {
   const allRooms = await prisma.room.findMany();
   const roomByCode = new Map(allRooms.map(r => [r.code, r]));
   
-  let courseCount = 0;
+  let successCount = 0;
+  let skipCount = 0;
+  const skippedClasses: Array<{ code: string; name: string; reason: string }> = [];
   
   for (const course of courses) {
-    const prodiName = course.Prodi?.trim();
-    const prodi = prodiByName.get(prodiName?.toLowerCase());
+    // Check if course has any lecturers FIRST (same as worker logic)
+    const lecturerCodes = [
+      course.Kode_Dosen1,
+      course.Kode_Dosen2,
+      course.Kode_Dosen_Prodi_Lain1,
+      course.Kode_Dosen_Prodi_Lain2,
+    ].filter(Boolean);
     
-    if (!prodi) {
-      console.warn(`⚠️  Prodi not found: ${prodiName}`);
+    const validLecturers = lecturerCodes
+      .map(code => lecturerByCode.get(code))
+      .filter(Boolean);
+    
+    if (validLecturers.length === 0) {
+      console.log(`   ⚠️  Skipping ${course.Kode_Matakuliah}: No lecturers on class ${course.Mata_Kuliah}`);
+      skipCount++;
+      skippedClasses.push({
+        code: course.Kode_Matakuliah,
+        name: course.Mata_Kuliah,
+        reason: 'No lecturers',
+      });
       continue;
     }
+    
+    // Get prodi from course data (or from first lecturer if not found)
+    const prodiNameRaw = course.Prodi?.trim();
+    const prodiName = normalizeProdiName(prodiNameRaw);
+    let prodi = prodiByName.get(prodiName.toLowerCase());
+    
+    // If prodi not found from course, use prodi from first valid lecturer
+    if (!prodi && validLecturers.length > 0) {
+      const firstLecturer = validLecturers[0];
+      const lecturerProdi = await prisma.programStudi.findUnique({
+        where: { id: firstLecturer.prodiId }
+      });
+      if (lecturerProdi) {
+        prodi = lecturerProdi;
+      }
+    }
+    
+    if (!prodi) {
+      console.log(`   ⚠️  Skipping ${course.Kode_Matakuliah}: Prodi not found (${prodiNameRaw})`);
+      skipCount++;
+      skippedClasses.push({
+        code: course.Kode_Matakuliah,
+        name: course.Mata_Kuliah,
+        reason: 'Prodi not found',
+      });
+      continue;
+    }
+    
+    // Truncate kelas to 20 chars to match schema
+    const kelasValue = String(course.Kelas || '').substring(0, 20);
     
     // Create course
     const courseRecord = await prisma.course.upsert({
       where: {
         code_kelas_prodiId: {
           code: course.Kode_Matakuliah,
-          kelas: course.Kelas,
+          kelas: kelasValue,
           prodiId: prodi.id,
         },
       },
@@ -262,7 +491,7 @@ async function seedCourses() {
       },
       create: {
         prodiId: prodi.id,
-        kelas: course.Kelas,
+        kelas: kelasValue,
         code: course.Kode_Matakuliah,
         name: course.Mata_Kuliah,
         sks: parseInt(course.SKS) || 3,
@@ -274,31 +503,28 @@ async function seedCourses() {
     });
     
     // Add lecturers to course
-    const lecturerCodes = [
-      course.Kode_Dosen1,
-      course.Kode_Dosen2,
-      course.Kode_Dosen_Prodi_Lain1,
-      course.Kode_Dosen_Prodi_Lain2,
-    ].filter(Boolean);
+    let lecturerIndex = 0;
+    const lecturerTypes = ['PRIMARY_1', 'PRIMARY_2', 'EXTERNAL_1', 'EXTERNAL_2'] as const;
     
     for (const code of lecturerCodes) {
       const lecturer = lecturerByCode.get(code);
-      if (lecturer) {
+      if (lecturer && lecturerIndex < 4) {
         await prisma.courseLecturer.upsert({
           where: {
             courseId_lecturerId_lecturerType: {
               courseId: courseRecord.id,
               lecturerId: lecturer.id,
-              lecturerType: 'PRIMARY_1',
+              lecturerType: lecturerTypes[lecturerIndex],
             },
           },
           update: {},
           create: {
             courseId: courseRecord.id,
             lecturerId: lecturer.id,
-            lecturerType: 'PRIMARY_1',
+            lecturerType: lecturerTypes[lecturerIndex],
           },
         });
+        lecturerIndex++;
       }
     }
     
@@ -329,24 +555,56 @@ async function seedCourses() {
       }
     }
     
-    courseCount++;
+    successCount++;
   }
   
-  console.log(`✅ Seeded ${courseCount} courses`);
+  console.log('');
+  console.log('✅ Initial solution generated:');
+  console.log(`   Successfully placed: ${successCount}/${courses.length}`);
+  console.log(`   Failed to place: ${skipCount}/${courses.length}`);
+  
+  return { successCount, skipCount, skippedClasses };
 }
 
+/**
+ * Main seed function
+ */
 async function main() {
   console.log('🌱 Starting database seed...\n');
+  console.log('='.repeat(70));
+  console.log('  SIJAKU DATABASE SEEDER');
+  console.log('='.repeat(70) + '\n');
   
   // Initialize Prisma client
   prisma = await getPrisma();
   
   try {
-    await seedRooms();
-    await seedProdiAndLecturers();
-    await seedCourses();
+    // Load data from Excel
+    const { rooms, lecturers, courses } = loadDataFromExcel();
     
-    console.log('\n✨ Database seeded successfully!');
+    console.log('🏗️  Seeding database...\n');
+    
+    // Seed in order: Rooms → Prodi & Lecturers → Courses
+    await seedRooms(rooms);
+    await seedProdiAndLecturers(lecturers, courses);
+    const { successCount, skipCount } = await seedCourses(courses);
+    
+    // Create admin user
+    console.log('');
+    await seedAdminUser();
+    
+    console.log('');
+    console.log('='.repeat(70));
+    console.log('✨ Database seeded successfully!');
+    console.log('='.repeat(70) + '\n');
+    
+    console.log('📊 SUMMARY:');
+    console.log(`   Rooms: ${rooms.length}`);
+    console.log(`   Lecturers: ${lecturers.length}`);
+    console.log(`   Courses: ${successCount}/${courses.length} (Filtered: ${skipCount})`);
+    console.log(`   Admin User: ${ADMIN_EMAIL}`);
+    console.log('');
+    
   } catch (error) {
     console.error('❌ Error seeding database:', error);
     throw error;

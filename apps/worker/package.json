@@ -4,8 +4,8 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "bun --hot src/index.ts",
-    "dev:worker": "bun --hot src/worker.ts",
+    "dev": "bun --hot src/worker.ts",
+    "dev:example": "bun --hot src/index.ts",
     "build": "bun build src/index.ts --outdir=dist",
     "start": "bun dist/index.js",
     "start:worker": "bun src/worker.ts",
@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@prisma/client": "^7.4.2",
+    "@sijaku/database": "workspace:*",
     "bullmq": "^5.70.1",
     "ioredis": "^5.10.0",
     "timetable-sa": "^2.2.0",

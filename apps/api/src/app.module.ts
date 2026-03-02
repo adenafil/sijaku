@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { AuthMiddleware } from './auth/middleware/auth.middleware';
+import { BodyParserMiddleware } from './common/middleware/body-parser.middleware';
 import { ProgramStudiModule } from './program-studi/program-studi.module';
 import { LecturersModule } from './lecturers/lecturers.module';
 import { CoursesModule } from './courses/courses.module';
@@ -32,6 +33,12 @@ import { OptimizationModule } from './optimization/optimization.module';
 })
 export class AppModule {
   configure(consumer: MiddlewareConsumer) {
+    // Apply body parser middleware first (skips /api/auth routes)
+    consumer
+      .apply(BodyParserMiddleware)
+      .forRoutes({ path: '*', method: RequestMethod.ALL });
+    
+    // Then apply auth middleware
     consumer
       .apply(AuthMiddleware)
       .forRoutes({ path: '*', method: RequestMethod.ALL });

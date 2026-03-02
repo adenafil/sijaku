@@ -4,7 +4,7 @@
  */
 
 import { createOptimizationWorker } from './queue/optimization.worker.js';
-import { prisma } from './database/index.js';
+import { prisma, getPrisma } from './database/index.js';
 
 console.log('='.repeat(70));
 console.log('  SIJAKU OPTIMIZATION WORKER');
@@ -15,6 +15,8 @@ console.log('='.repeat(70));
 async function testDatabaseConnection() {
   try {
     console.log('\n🔌 Testing database connection...');
+    // Initialize prisma first
+    await getPrisma();
     await prisma.$connect();
     console.log('✅ Database connected successfully');
   } catch (error) {

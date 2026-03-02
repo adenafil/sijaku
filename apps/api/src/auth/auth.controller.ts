@@ -2,6 +2,7 @@ import { All, Controller, Req, Res, OnModuleInit } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Public } from './decorators/public.decorator';
 import { initAuth, auth } from './auth';
+import getRawBody from 'raw-body';
 
 @Controller('api/auth')
 @Public()
@@ -9,14 +10,13 @@ export class AuthController implements OnModuleInit {
   private isInitialized = false;
 
   async onModuleInit() {
-    // Initialize Better Auth dengan Prisma 7
     await initAuth();
     this.isInitialized = true;
     console.log('Better Auth initialized successfully');
   }
 
   @All('*')
-  async handleAuth(@Req() req: any, @Res() res: Response) {
+  async handleAuth(@Req() req: Request, @Res() res: Response) {
     if (!this.isInitialized) {
       return res.status(503).json({
         error: 'Service Unavailable',
@@ -24,13 +24,63 @@ export class AuthController implements OnModuleInit {
       });
     }
 
+    // Construct full URL
+    const protocol = req.protocol || 'http';
+    const host = req.get('host') || 'localhost:3000';
+    const fullUrl = `${protocol}://${host}${req.originalUrl}`;
+
+    // Read raw body from request
+    let rawBody: Buffer | undefined;
     try {
-      return auth.handler(req);
-    } catch (error) {
+      rawBody = await getRawBody(req);
+    } catch (e) {
+      rawBody = undefined;
+    }
+
+    // Build headers
+    const headers = new Headers();
+    Object.entries(req.headers).forEach(([key, value]) => {
+      if (value && typeof value === 'string') {
+        headers.set(key.toLowerCase(), value);
+      } else if (Array.isArray(value)) {
+        value.forEach(v => headers.append(key.toLowerCase(), v));
+      }
+    });
+
+    if (!headers.has('content-type')) {
+      headers.set('content-type', 'application/json');
+    }
+    if (!headers.has('origin')) {
+      headers.set('origin', `${protocol}://${host}`);
+    }
+
+    try {
+      // Create Fetch API Request
+      const fetchReq = new Request(fullUrl, {
+        method: req.method,
+        headers: headers,
+        body: rawBody?.toString(),
+      });
+
+      // Call Better Auth handler
+      const response = await auth.handler(fetchReq);
+
+      // Set status
+      res.status(response.status);
+      
+      // Copy headers
+      response.headers.forEach((value, key) => {
+        res.setHeader(key, value);
+      });
+
+      // Send body
+      const responseBody = await response.text();
+      res.send(responseBody);
+    } catch (error: any) {
       console.error('Auth error:', error);
-      return res.status(500).json({
+      res.status(500).json({
         error: 'Internal Server Error',
-        message: 'Authentication failed',
+        message: error.message || 'Authentication failed',
       });
     }
   }
