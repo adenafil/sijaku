@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
 import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
+import { generateExcelBuffer } from '../import/helpers/excel.helper';
 
 @Injectable()
 export class RoomsService {
@@ -188,5 +189,20 @@ export class RoomsService {
       },
       orderBy: [{ day: 'asc' }, { startSlot: 'asc' }],
     });
+  }
+
+  async exportToExcel(): Promise<Buffer> {
+    const rooms = await this.findAll();
+    
+    const data = rooms.map((room) => ({
+      code: room.code,
+      name: room.name,
+      type: room.type,
+      capacity: room.capacity,
+      isActive: room.isActive ? 'yes' : 'no',
+      courses: room.courses?.map((c) => c.course.code).join(', ') || '',
+    }));
+
+    return generateExcelBuffer(data, 'Rooms Backup');
   }
 }

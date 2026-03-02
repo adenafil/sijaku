@@ -15,6 +15,10 @@ jest.mock('@sijaku/database', () => ({
   },
 }));
 
+jest.mock('../import/helpers/excel.helper', () => ({
+  generateExcelBuffer: jest.fn(() => Buffer.from('mock excel data')),
+}));
+
 import { prisma } from '@sijaku/database';
 import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
 
@@ -192,6 +196,45 @@ describe('RoomsService', () => {
       const result = await service.toggleActive('1');
 
       expect(result.isActive).toBe(false);
+    });
+  });
+
+  describe('exportToExcel', () => {
+    it('should export rooms to Excel buffer', async () => {
+      const mockRooms = [
+        {
+          id: '1',
+          code: 'R101',
+          name: 'Room 101',
+          type: 'THEORY',
+          capacity: 40,
+          isActive: true,
+          courses: [
+            {
+              course: {
+                code: 'CS101',
+                name: 'Computer Science',
+              },
+            },
+          ],
+        },
+        {
+          id: '2',
+          code: 'R102',
+          name: 'Room 102',
+          type: 'LAB_MULTIMEDIA',
+          capacity: 30,
+          isActive: false,
+          courses: [],
+        },
+      ];
+
+      (prisma.room.findMany as jest.Mock).mockResolvedValue(mockRooms);
+
+      const buffer = await service.exportToExcel();
+
+      expect(buffer).toBeInstanceOf(Buffer);
+      expect(prisma.room.findMany).toHaveBeenCalled();
     });
   });
 });

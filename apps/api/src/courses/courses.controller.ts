@@ -9,6 +9,7 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -17,6 +18,7 @@ import {
   ApiParam,
   ApiQuery,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { CoursesService } from './courses.service';
 import {
   CreateCourseDto,
@@ -35,6 +37,26 @@ export class CoursesController {
   @ApiResponse({ status: 200, description: 'List of all courses' })
   findAll() {
     return this.coursesService.findAll();
+  }
+
+  @Get('export')
+  @ApiOperation({ summary: 'Export all courses to Excel' })
+  @ApiResponse({
+    status: 200,
+    description: 'Excel file generated successfully',
+  })
+  async exportCourses(@Res() res: Response) {
+    const buffer = await this.coursesService.exportToExcel();
+
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="courses_backup_${new Date().toISOString().split('T')[0]}.xlsx"`,
+    );
+    res.send(buffer);
   }
 
   @Get(':id')

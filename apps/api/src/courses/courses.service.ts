@@ -10,6 +10,7 @@ import {
   AssignLecturerDto,
   AssignRoomDto,
 } from './dto/course.dto';
+import { generateExcelBuffer } from '../import/helpers/excel.helper';
 
 @Injectable()
 export class CoursesService {
@@ -284,5 +285,25 @@ export class CoursesService {
       },
       orderBy: [{ day: 'asc' }, { startSlot: 'asc' }],
     });
+  }
+
+  async exportToExcel(): Promise<Buffer> {
+    const courses = await this.findAll();
+
+    const data = courses.map((course) => ({
+      prodi: course.prodi?.name || '',
+      kelas: course.kelas,
+      kodeMatakuliah: course.code,
+      mataKuliah: course.name,
+      sks: course.sks,
+      jenis: course.jenis,
+      peserta: course.peserta,
+      classType: course.classType,
+      shouldOnTheLab: course.shouldOnTheLab ? 'yes' : 'no',
+      lecturers: course.lecturers?.map((l) => l.lecturer.code).join(', ') || '',
+      rooms: course.rooms?.map((r) => r.room.code).join(', ') || '',
+    }));
+
+    return generateExcelBuffer(data, 'Courses Backup');
   }
 }

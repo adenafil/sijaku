@@ -9,6 +9,7 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -17,6 +18,7 @@ import {
   ApiParam,
   ApiQuery,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { RoomsService } from './rooms.service';
 import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
 
@@ -30,6 +32,26 @@ export class RoomsController {
   @ApiResponse({ status: 200, description: 'List of all rooms' })
   findAll() {
     return this.roomsService.findAll();
+  }
+
+  @Get('export')
+  @ApiOperation({ summary: 'Export all rooms to Excel' })
+  @ApiResponse({
+    status: 200,
+    description: 'Excel file generated successfully',
+  })
+  async exportRooms(@Res() res: Response) {
+    const buffer = await this.roomsService.exportToExcel();
+
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="rooms_backup_${new Date().toISOString().split('T')[0]}.xlsx"`,
+    );
+    res.send(buffer);
   }
 
   @Get('available')

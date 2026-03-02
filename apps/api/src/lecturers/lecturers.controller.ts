@@ -8,8 +8,10 @@ import {
   Param,
   HttpCode,
   HttpStatus,
+  Res,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { DayOfWeek } from '@prisma/client';
 import { LecturersService } from './lecturers.service';
 import { CreateLecturerDto, UpdateLecturerDto } from './dto/lecturer.dto';
@@ -28,6 +30,26 @@ export class LecturersController {
   @ApiResponse({ status: 200, description: 'List of all lecturers' })
   findAll() {
     return this.lecturersService.findAll();
+  }
+
+  @Get('export')
+  @ApiOperation({ summary: 'Export all lecturers to Excel' })
+  @ApiResponse({
+    status: 200,
+    description: 'Excel file generated successfully',
+  })
+  async exportLecturers(@Res() res: Response) {
+    const buffer = await this.lecturersService.exportToExcel();
+
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="lecturers_backup_${new Date().toISOString().split('T')[0]}.xlsx"`,
+    );
+    res.send(buffer);
   }
 
   @Get(':id')

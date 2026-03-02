@@ -10,6 +10,7 @@ import {
   AddResearchDayDto,
   AddPreferredTimeDto,
 } from './dto/lecturer-preferences.dto';
+import { generateExcelBuffer } from '../import/helpers/excel.helper';
 
 @Injectable()
 export class LecturersService {
@@ -255,5 +256,30 @@ export class LecturersService {
     return prisma.lecturerPreferredTime.delete({
       where: { id: preferredTimeId },
     });
+  }
+
+  async exportToExcel(): Promise<Buffer> {
+    const lecturers = await this.findAll();
+
+    const data = lecturers.map((lecturer) => ({
+      code: lecturer.code,
+      name: lecturer.name,
+      prodi: lecturer.prodi?.name || '',
+      transitTime: lecturer.transitTime,
+      maxDailyPeriods: lecturer.maxDailyPeriods,
+      preferredRoom: lecturer.preferredRoom || '',
+      researchDays: lecturer.researchDays?.map((d) => d.day).join(', ') || '',
+      preferredTimes:
+        lecturer.preferredTimes
+          ?.map(
+            (t) =>
+              `${String(Math.floor((t.startSlot - 1) * 50 / 60 + 7.5).toFixed(0)).padStart(2, '0')}.${String(((t.startSlot - 1) * 50) % 60).padStart(2, '0')} - ${String(Math.floor((t.endSlot) * 50 / 60 + 7.5).toFixed(0)).padStart(2, '0')}.${String(((t.endSlot) * 50) % 60).padStart(2, '0')} ${t.day}`,
+          )
+          .join(', ') || '',
+      courses:
+        lecturer.courses?.map((c) => c.course.code).join(', ') || '',
+    }));
+
+    return generateExcelBuffer(data, 'Lecturers Backup');
   }
 }
