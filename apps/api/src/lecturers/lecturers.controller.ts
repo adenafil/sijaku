@@ -1,0 +1,178 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Body,
+  Param,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
+import { DayOfWeek } from '@prisma/client';
+import { LecturersService } from './lecturers.service';
+import { CreateLecturerDto, UpdateLecturerDto } from './dto/lecturer.dto';
+import {
+  AddResearchDayDto,
+  AddPreferredTimeDto,
+} from './dto/lecturer-preferences.dto';
+
+@ApiTags('Lecturers')
+@Controller('lecturers')
+export class LecturersController {
+  constructor(private readonly lecturersService: LecturersService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Get all lecturers' })
+  @ApiResponse({ status: 200, description: 'List of all lecturers' })
+  findAll() {
+    return this.lecturersService.findAll();
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get lecturer by ID' })
+  @ApiParam({ name: 'id', description: 'Lecturer ID' })
+  @ApiResponse({ status: 200, description: 'Lecturer found' })
+  @ApiResponse({ status: 404, description: 'Lecturer not found' })
+  findOne(@Param('id') id: string) {
+    return this.lecturersService.findOne(id);
+  }
+
+  @Get('code/:code')
+  @ApiOperation({ summary: 'Get lecturer by code' })
+  @ApiParam({ name: 'code', description: 'Lecturer code/NIP' })
+  @ApiResponse({ status: 200, description: 'Lecturer found' })
+  @ApiResponse({ status: 404, description: 'Lecturer not found' })
+  findByCode(@Param('code') code: string) {
+    return this.lecturersService.findByCode(code);
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Create new lecturer' })
+  @ApiResponse({ status: 201, description: 'Lecturer created successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid input' })
+  create(@Body() createLecturerDto: CreateLecturerDto) {
+    return this.lecturersService.create(createLecturerDto);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: 'Update lecturer' })
+  @ApiParam({ name: 'id', description: 'Lecturer ID' })
+  @ApiResponse({ status: 200, description: 'Lecturer updated successfully' })
+  @ApiResponse({ status: 404, description: 'Lecturer not found' })
+  update(
+    @Param('id') id: string,
+    @Body() updateLecturerDto: UpdateLecturerDto,
+  ) {
+    return this.lecturersService.update(id, updateLecturerDto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete lecturer' })
+  @ApiParam({ name: 'id', description: 'Lecturer ID' })
+  @ApiResponse({ status: 204, description: 'Lecturer deleted successfully' })
+  @ApiResponse({ status: 404, description: 'Lecturer not found' })
+  async remove(@Param('id') id: string) {
+    await this.lecturersService.remove(id);
+  }
+
+  @Get(':id/courses')
+  @ApiOperation({ summary: 'Get courses taught by lecturer' })
+  @ApiParam({ name: 'id', description: 'Lecturer ID' })
+  @ApiResponse({ status: 200, description: 'List of courses' })
+  @ApiResponse({ status: 404, description: 'Lecturer not found' })
+  getCourses(@Param('id') id: string) {
+    return this.lecturersService.getCourses(id);
+  }
+
+  // ====================
+  // Research Days Endpoints
+  // ====================
+
+  @Get(':id/research-days')
+  @ApiOperation({ summary: 'Get research days for lecturer' })
+  @ApiParam({ name: 'id', description: 'Lecturer ID' })
+  @ApiResponse({ status: 200, description: 'List of research days' })
+  @ApiResponse({ status: 404, description: 'Lecturer not found' })
+  getResearchDays(@Param('id') id: string) {
+    return this.lecturersService.getResearchDays(id);
+  }
+
+  @Post(':id/research-days')
+  @ApiOperation({ summary: 'Add research day for lecturer' })
+  @ApiParam({ name: 'id', description: 'Lecturer ID' })
+  @ApiResponse({ status: 201, description: 'Research day added successfully' })
+  @ApiResponse({ status: 404, description: 'Lecturer not found' })
+  @ApiResponse({ status: 409, description: 'Research day already exists' })
+  addResearchDay(@Param('id') id: string, @Body() data: AddResearchDayDto) {
+    return this.lecturersService.addResearchDay(id, data);
+  }
+
+  @Delete(':id/research-days/:day')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Remove research day from lecturer' })
+  @ApiParam({ name: 'id', description: 'Lecturer ID' })
+  @ApiParam({ name: 'day', description: 'Day of week (SENIN, SELASA, etc.)' })
+  @ApiResponse({
+    status: 204,
+    description: 'Research day removed successfully',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Lecturer or research day not found',
+  })
+  async removeResearchDay(
+    @Param('id') id: string,
+    @Param('day') day: DayOfWeek,
+  ) {
+    await this.lecturersService.removeResearchDay(id, day);
+  }
+
+  // ====================
+  // Preferred Times Endpoints
+  // ====================
+
+  @Get(':id/preferred-times')
+  @ApiOperation({ summary: 'Get preferred teaching times for lecturer' })
+  @ApiParam({ name: 'id', description: 'Lecturer ID' })
+  @ApiResponse({ status: 200, description: 'List of preferred times' })
+  @ApiResponse({ status: 404, description: 'Lecturer not found' })
+  getPreferredTimes(@Param('id') id: string) {
+    return this.lecturersService.getPreferredTimes(id);
+  }
+
+  @Post(':id/preferred-times')
+  @ApiOperation({ summary: 'Add preferred teaching time for lecturer' })
+  @ApiParam({ name: 'id', description: 'Lecturer ID' })
+  @ApiResponse({
+    status: 201,
+    description: 'Preferred time added successfully',
+  })
+  @ApiResponse({ status: 404, description: 'Lecturer not found' })
+  @ApiResponse({ status: 400, description: 'Invalid time range' })
+  addPreferredTime(@Param('id') id: string, @Body() data: AddPreferredTimeDto) {
+    return this.lecturersService.addPreferredTime(id, data);
+  }
+
+  @Delete(':id/preferred-times/:preferredTimeId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Remove preferred time from lecturer' })
+  @ApiParam({ name: 'id', description: 'Lecturer ID' })
+  @ApiParam({ name: 'preferredTimeId', description: 'Preferred Time ID' })
+  @ApiResponse({
+    status: 204,
+    description: 'Preferred time removed successfully',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Lecturer or preferred time not found',
+  })
+  async removePreferredTime(
+    @Param('id') id: string,
+    @Param('preferredTimeId') preferredTimeId: string,
+  ) {
+    await this.lecturersService.removePreferredTime(id, preferredTimeId);
+  }
+}

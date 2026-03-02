@@ -1,11 +1,39 @@
-import { Module } from '@nestjs/common';
+import { Module, MiddlewareConsumer, RequestMethod } from '@nestjs/common';
+import { BullModule } from '@nestjs/bullmq';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
+import { AuthMiddleware } from './auth/middleware/auth.middleware';
+import { ProgramStudiModule } from './program-studi/program-studi.module';
+import { LecturersModule } from './lecturers/lecturers.module';
+import { CoursesModule } from './courses/courses.module';
+import { RoomsModule } from './rooms/rooms.module';
+import { ScheduleModule } from './schedule/schedule.module';
+import { OptimizationModule } from './optimization/optimization.module';
 
 @Module({
-  imports: [AuthModule],
+  imports: [
+    BullModule.forRoot({
+      connection: {
+        host: process.env.REDIS_HOST || 'localhost',
+        port: parseInt(process.env.REDIS_PORT || '6379', 10),
+      },
+    }),
+    AuthModule,
+    ProgramStudiModule,
+    LecturersModule,
+    CoursesModule,
+    RoomsModule,
+    ScheduleModule,
+    OptimizationModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(AuthMiddleware)
+      .forRoutes({ path: '*', method: RequestMethod.ALL });
+  }
+}

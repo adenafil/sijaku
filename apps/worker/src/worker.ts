@@ -1,0 +1,62 @@
+/**
+ * Worker Entry Point
+ * Starts the BullMQ worker for processing optimization jobs
+ */
+
+import { createOptimizationWorker } from './queue/optimization.worker.js';
+import { prisma } from './database/index.js';
+
+console.log('='.repeat(70));
+console.log('  SIJAKU OPTIMIZATION WORKER');
+console.log('  BullMQ Queue Consumer');
+console.log('='.repeat(70));
+
+// Test database connection
+async function testDatabaseConnection() {
+  try {
+    console.log('\n🔌 Testing database connection...');
+    await prisma.$connect();
+    console.log('✅ Database connected successfully');
+  } catch (error) {
+    console.error('❌ Database connection failed:', error);
+    process.exit(1);
+  }
+}
+
+// Start worker
+async function start() {
+  try {
+    // Test database connection
+    await testDatabaseConnection();
+
+    // Create and start optimization worker
+    const worker = createOptimizationWorker();
+
+    // Handle graceful shutdown
+    process.on('SIGINT', async () => {
+      console.log('\n\n🛑 Received SIGINT, shutting down gracefully...');
+      await worker.close();
+      await prisma.$disconnect();
+      console.log('✅ Worker stopped');
+      process.exit(0);
+    });
+
+    process.on('SIGTERM', async () => {
+      console.log('\n\n🛑 Received SIGTERM, shutting down gracefully...');
+      await worker.close();
+      await prisma.$disconnect();
+      console.log('✅ Worker stopped');
+      process.exit(0);
+    });
+
+    console.log('\n✨ Worker is ready and waiting for jobs!');
+    console.log('='.repeat(70));
+
+  } catch (error) {
+    console.error('Failed to start worker:', error);
+    process.exit(1);
+  }
+}
+
+// Start the worker
+start();

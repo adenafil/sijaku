@@ -1,6 +1,6 @@
-import { betterAuth } from "better-auth";
-import { prismaAdapter } from "better-auth/adapters/prisma";
-import { getPrisma } from "@sijaku/database";
+import { betterAuth } from 'better-auth';
+import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { getPrisma } from '@sijaku/database';
 
 // Lazy initialization of Better Auth with async Prisma client
 let authInstance: ReturnType<typeof betterAuth> | null = null;
@@ -11,7 +11,7 @@ async function createAuthInstance() {
 
   return betterAuth({
     database: prismaAdapter(prisma, {
-      provider: "mysql",
+      provider: 'mysql',
     }),
     secret: process.env.BETTER_AUTH_SECRET,
     baseURL: process.env.BETTER_AUTH_URL,
@@ -50,15 +50,20 @@ export async function initAuth(): Promise<ReturnType<typeof betterAuth>> {
 }
 
 // Proxy untuk backward compatibility
-export const auth: ReturnType<typeof betterAuth> = new Proxy({} as ReturnType<typeof betterAuth>, {
-  get(target, prop) {
-    if (!authInstance) {
-      throw new Error(
-        'Auth not initialized. Call initAuth() first during application bootstrap.'
-      );
-    }
-    return (authInstance as any)[prop];
+
+export const auth: ReturnType<typeof betterAuth> = new Proxy(
+  {} as ReturnType<typeof betterAuth>,
+  {
+    get(target, prop) {
+      if (!authInstance) {
+        throw new Error(
+          'Auth not initialized. Call initAuth() first during application bootstrap.',
+        );
+      }
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access
+      return (authInstance as any)[prop];
+    },
   },
-});
+);
 
 export type Auth = Awaited<ReturnType<typeof initAuth>>;

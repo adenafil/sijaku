@@ -1,0 +1,298 @@
+import { DayOfWeek } from '@prisma/client';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsString,
+  IsOptional,
+  IsInt,
+  IsEnum,
+  IsBoolean,
+  Min,
+  Max,
+} from 'class-validator';
+
+export class CreateScheduleDto {
+  @ApiProperty({
+    description: 'Course ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsString()
+  courseId: string;
+
+  @ApiProperty({
+    description: 'Lecturer ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsString()
+  lecturerId: string;
+
+  @ApiProperty({
+    description: 'Room ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsString()
+  roomId: string;
+
+  @ApiProperty({
+    description: 'Day of week',
+    enum: DayOfWeek,
+    example: 'SENIN',
+  })
+  @IsEnum(DayOfWeek)
+  day: DayOfWeek;
+
+  @ApiProperty({
+    description: 'Start time slot (1-11)',
+    example: 1,
+    minimum: 1,
+    maximum: 11,
+  })
+  @IsInt()
+  @Min(1)
+  @Max(11)
+  startSlot: number;
+
+  @ApiProperty({
+    description: 'Duration in slots (1-4, represents 50-200 minutes)',
+    example: 2,
+    minimum: 1,
+    maximum: 4,
+  })
+  @IsInt()
+  @Min(1)
+  @Max(4)
+  duration: number;
+
+  @ApiPropertyOptional({
+    description: 'Whether this entry is from optimization',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isOptimized?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Whether this entry was manually edited',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isManualEdit?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Optimization result ID (if from optimization)',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsOptional()
+  @IsString()
+  optimizationId?: string;
+}
+
+export class UpdateScheduleDto {
+  @ApiPropertyOptional({
+    description: 'Course ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsOptional()
+  @IsString()
+  courseId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Lecturer ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsOptional()
+  @IsString()
+  lecturerId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Room ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsOptional()
+  @IsString()
+  roomId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Day of week',
+    enum: DayOfWeek,
+    example: 'SENIN',
+  })
+  @IsOptional()
+  @IsEnum(DayOfWeek)
+  day?: DayOfWeek;
+
+  @ApiPropertyOptional({
+    description: 'Start time slot (1-11)',
+    example: 1,
+    minimum: 1,
+    maximum: 11,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(11)
+  startSlot?: number;
+
+  @ApiPropertyOptional({
+    description: 'Duration in slots (1-4)',
+    example: 2,
+    minimum: 1,
+    maximum: 4,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(4)
+  duration?: number;
+
+  @ApiPropertyOptional({
+    description: 'Whether this entry is from optimization',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isOptimized?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Whether this entry was manually edited',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isManualEdit?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Conflict information (JSON)',
+  })
+  @IsOptional()
+  conflictInfo?: any;
+}
+
+export class CheckConflictDto {
+  @ApiProperty({
+    description: 'Course ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsString()
+  courseId: string;
+
+  @ApiProperty({
+    description: 'Lecturer ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsString()
+  lecturerId: string;
+
+  @ApiProperty({
+    description: 'Room ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsString()
+  roomId: string;
+
+  @ApiProperty({
+    description: 'Day of week',
+    enum: DayOfWeek,
+    example: 'SENIN',
+  })
+  @IsEnum(DayOfWeek)
+  day: DayOfWeek;
+
+  @ApiProperty({
+    description: 'Start time slot (1-11)',
+    example: 1,
+    minimum: 1,
+    maximum: 11,
+  })
+  @IsInt()
+  @Min(1)
+  @Max(11)
+  startSlot: number;
+
+  @ApiProperty({
+    description: 'Duration in slots (1-4)',
+    example: 2,
+    minimum: 1,
+    maximum: 4,
+  })
+  @IsInt()
+  @Min(1)
+  @Max(4)
+  duration: number;
+
+  @ApiPropertyOptional({
+    description: 'Exclude this schedule ID from conflict check (for updates)',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsOptional()
+  @IsString()
+  excludeId?: string;
+}
+
+export class ConflictResultDto {
+  @ApiProperty({ description: 'Whether there are conflicts' })
+  hasConflict: boolean;
+
+  @ApiProperty({ description: 'List of conflicts found', type: [Object] })
+  conflicts: ConflictDetail[];
+}
+
+export class ConflictDetail {
+  @ApiProperty({ description: 'Type of conflict' })
+  type: 'LECTURER' | 'ROOM' | 'PRODI';
+
+  @ApiProperty({ description: 'Description of the conflict' })
+  description: string;
+
+  @ApiProperty({ description: 'Conflicting schedule entry' })
+  conflictingEntry: any;
+}
+
+export class ScheduleFiltersDto {
+  @ApiPropertyOptional({
+    description: 'Filter by course ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsOptional()
+  @IsString()
+  courseId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by lecturer ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsOptional()
+  @IsString()
+  lecturerId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by room ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsOptional()
+  @IsString()
+  roomId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by day',
+    enum: DayOfWeek,
+    example: 'SENIN',
+  })
+  @IsOptional()
+  @IsEnum(DayOfWeek)
+  day?: DayOfWeek;
+
+  @ApiPropertyOptional({
+    description: 'Filter by optimization result ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsOptional()
+  @IsString()
+  optimizationId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by whether entry is from optimization',
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isOptimized?: boolean;
+}

@@ -5,8 +5,10 @@
   "private": true,
   "scripts": {
     "dev": "bun --hot src/index.ts",
+    "dev:worker": "bun --hot src/worker.ts",
     "build": "bun build src/index.ts --outdir=dist",
     "start": "bun dist/index.js",
+    "start:worker": "bun src/worker.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf dist"
@@ -16,6 +18,10 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "timetable-sa": "^2.2.0"
+    "@prisma/client": "^7.4.2",
+    "bullmq": "^5.70.1",
+    "ioredis": "^5.10.0",
+    "timetable-sa": "^2.2.0",
+    "xlsx": "^0.18.5"
   }
 }

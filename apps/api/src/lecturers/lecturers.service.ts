@@ -1,0 +1,259 @@
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
+import { prisma } from '@sijaku/database';
+import { DayOfWeek, PreferenceLevel } from '@prisma/client';
+import { CreateLecturerDto, UpdateLecturerDto } from './dto/lecturer.dto';
+import {
+  AddResearchDayDto,
+  AddPreferredTimeDto,
+} from './dto/lecturer-preferences.dto';
+
+@Injectable()
+export class LecturersService {
+  async findAll() {
+    return prisma.lecturer.findMany({
+      include: {
+        prodi: true,
+        courses: {
+          include: {
+            course: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                kelas: true,
+              },
+            },
+          },
+        },
+        researchDays: true,
+        preferredTimes: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  async findOne(id: string) {
+    const lecturer = await prisma.lecturer.findUnique({
+      where: { id },
+      include: {
+        prodi: true,
+        courses: {
+          include: {
+            course: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                kelas: true,
+                sks: true,
+              },
+            },
+          },
+        },
+        researchDays: true,
+        preferredTimes: true,
+      },
+    });
+
+    if (!lecturer) {
+      throw new NotFoundException(`Lecturer with ID ${id} not found`);
+    }
+
+    return lecturer;
+  }
+
+  async findByCode(code: string) {
+    const lecturer = await prisma.lecturer.findUnique({
+      where: { code },
+      include: {
+        prodi: true,
+        courses: {
+          include: {
+            course: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                kelas: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!lecturer) {
+      throw new NotFoundException(`Lecturer with code ${code} not found`);
+    }
+
+    return lecturer;
+  }
+
+  async create(data: CreateLecturerDto) {
+    return prisma.lecturer.create({
+      data: {
+        ...data,
+        transitTime: data.transitTime ?? 0,
+        maxDailyPeriods: data.maxDailyPeriods ?? 8,
+      },
+      include: {
+        prodi: true,
+      },
+    });
+  }
+
+  async update(id: string, data: UpdateLecturerDto) {
+    await this.findOne(id);
+
+    return prisma.lecturer.update({
+      where: { id },
+      data,
+      include: {
+        prodi: true,
+      },
+    });
+  }
+
+  async remove(id: string) {
+    await this.findOne(id);
+    return prisma.lecturer.delete({ where: { id } });
+  }
+
+  async getCourses(id: string) {
+    await this.findOne(id);
+
+    const courseLecturers = await prisma.courseLecturer.findMany({
+      where: { lecturerId: id },
+      include: {
+        course: {
+          include: {
+            prodi: true,
+          },
+        },
+      },
+    });
+
+    return courseLecturers.map((cl) => ({
+      ...cl.course,
+      lecturerType: cl.lecturerType,
+    }));
+  }
+
+  // ====================
+  // Research Days Management
+  // ====================
+
+  async getResearchDays(id: string) {
+    await this.findOne(id);
+
+    return prisma.lecturerResearchDay.findMany({
+      where: { lecturerId: id },
+      orderBy: { day: 'asc' },
+    });
+  }
+
+  async addResearchDay(id: string, data: AddResearchDayDto) {
+    await this.findOne(id);
+
+    // Check if research day already exists
+    const existing = await prisma.lecturerResearchDay.findUnique({
+      where: {
+        lecturerId_day: {
+          lecturerId: id,
+          day: data.day,
+        },
+      },
+    });
+
+    if (existing) {
+      throw new ConflictException(
+        `Research day ${data.day} already exists for this lecturer`,
+      );
+    }
+
+    return prisma.lecturerResearchDay.create({
+      data: {
+        lecturerId: id,
+        day: data.day,
+      },
+    });
+  }
+
+  async removeResearchDay(id: string, day: DayOfWeek) {
+    await this.findOne(id);
+
+    const researchDay = await prisma.lecturerResearchDay.findUnique({
+      where: {
+        lecturerId_day: {
+          lecturerId: id,
+          day,
+        },
+      },
+    });
+
+    if (!researchDay) {
+      throw new NotFoundException(
+        `Research day ${day} not found for this lecturer`,
+      );
+    }
+
+    return prisma.lecturerResearchDay.delete({
+      where: { id: researchDay.id },
+    });
+  }
+
+  // ====================
+  // Preferred Times Management
+  // ====================
+
+  async getPreferredTimes(id: string) {
+    await this.findOne(id);
+
+    return prisma.lecturerPreferredTime.findMany({
+      where: { lecturerId: id },
+      orderBy: [{ day: 'asc' }, { startSlot: 'asc' }],
+    });
+  }
+
+  async addPreferredTime(id: string, data: AddPreferredTimeDto) {
+    await this.findOne(id);
+
+    // Validate startSlot < endSlot
+    if (data.startSlot >= data.endSlot) {
+      throw new ConflictException('Start slot must be less than end slot');
+    }
+
+    return prisma.lecturerPreferredTime.create({
+      data: {
+        lecturerId: id,
+        day: data.day,
+        startSlot: data.startSlot,
+        endSlot: data.endSlot,
+        preferenceLevel: data.preferenceLevel ?? PreferenceLevel.HIGH,
+      },
+    });
+  }
+
+  async removePreferredTime(id: string, preferredTimeId: string) {
+    await this.findOne(id);
+
+    const preferredTime = await prisma.lecturerPreferredTime.findFirst({
+      where: {
+        id: preferredTimeId,
+        lecturerId: id,
+      },
+    });
+
+    if (!preferredTime) {
+      throw new NotFoundException('Preferred time not found');
+    }
+
+    return prisma.lecturerPreferredTime.delete({
+      where: { id: preferredTimeId },
+    });
+  }
+}

@@ -1,0 +1,197 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { RoomsService } from './rooms.service';
+import { NotFoundException, ConflictException } from '@nestjs/common';
+
+jest.mock('@sijaku/database', () => ({
+  prisma: {
+    room: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+  },
+}));
+
+import { prisma } from '@sijaku/database';
+import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
+
+describe('RoomsService', () => {
+  let service: RoomsService;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [RoomsService],
+    }).compile();
+
+    service = module.get<RoomsService>(RoomsService);
+    jest.clearAllMocks();
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  describe('findAll', () => {
+    it('should return an array of rooms with relations', async () => {
+      const mockRooms = [
+        {
+          id: '1',
+          code: 'R101',
+          name: 'Room 101',
+          type: 'THEORY',
+          capacity: 40,
+          courses: [],
+        },
+      ];
+      (prisma.room.findMany as jest.Mock).mockResolvedValue(mockRooms);
+
+      const result = await service.findAll();
+
+      expect(result).toEqual(mockRooms);
+    });
+  });
+
+  describe('findOne', () => {
+    it('should return a room by id', async () => {
+      const mockRoom = {
+        id: '1',
+        code: 'R101',
+        name: 'Room 101',
+        type: 'THEORY',
+        capacity: 40,
+        courses: [],
+      };
+      (prisma.room.findUnique as jest.Mock).mockResolvedValue(mockRoom);
+
+      const result = await service.findOne('1');
+
+      expect(result).toEqual(mockRoom);
+    });
+
+    it('should throw NotFoundException when room not found', async () => {
+      (prisma.room.findUnique as jest.Mock).mockResolvedValue(null);
+
+      await expect(service.findOne('999')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('findByCode', () => {
+    it('should return a room by code', async () => {
+      const mockRoom = {
+        id: '1',
+        code: 'R101',
+        name: 'Room 101',
+        type: 'THEORY',
+        capacity: 40,
+      };
+      (prisma.room.findUnique as jest.Mock).mockResolvedValue(mockRoom);
+
+      const result = await service.findByCode('R101');
+
+      expect(result).toEqual(mockRoom);
+    });
+  });
+
+  describe('findAvailable', () => {
+    it('should return active rooms', async () => {
+      const mockRooms = [
+        { id: '1', code: 'R101', capacity: 40, isActive: true },
+        { id: '2', code: 'R102', capacity: 30, isActive: true },
+      ];
+      (prisma.room.findMany as jest.Mock).mockResolvedValue(mockRooms);
+
+      const result = await service.findAvailable();
+
+      expect(result).toEqual(mockRooms);
+      expect(prisma.room.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { isActive: true },
+        }),
+      );
+    });
+
+    it('should return active rooms with minimum capacity', async () => {
+      const mockRooms = [
+        { id: '1', code: 'R101', capacity: 50, isActive: true },
+      ];
+      (prisma.room.findMany as jest.Mock).mockResolvedValue(mockRooms);
+
+      const result = await service.findAvailable(40);
+
+      expect(result).toEqual(mockRooms);
+      expect(prisma.room.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { isActive: true, capacity: { gte: 40 } },
+        }),
+      );
+    });
+  });
+
+  describe('create', () => {
+    it('should create a new room with default values', async () => {
+      const createDto: CreateRoomDto = {
+        code: 'R101',
+        name: 'Room 101',
+        capacity: 40,
+      };
+      const mockRoom = {
+        id: '1',
+        ...createDto,
+        type: 'THEORY',
+        isActive: true,
+      };
+      (prisma.room.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.room.create as jest.Mock).mockResolvedValue(mockRoom);
+
+      const result = await service.create(createDto);
+
+      expect(result).toEqual(mockRoom);
+    });
+
+    it('should throw ConflictException when room code already exists', async () => {
+      const createDto: CreateRoomDto = {
+        code: 'R101',
+        name: 'Room 101',
+        capacity: 40,
+      };
+      (prisma.room.findUnique as jest.Mock).mockResolvedValue({ id: '1' });
+
+      await expect(service.create(createDto)).rejects.toThrow(
+        ConflictException,
+      );
+    });
+  });
+
+  describe('update', () => {
+    it('should update a room', async () => {
+      const updateDto: UpdateRoomDto = { name: 'Room 101 Updated' };
+      const existingRoom = { id: '1', code: 'R101', name: 'Room 101' };
+      const updatedRoom = { ...existingRoom, ...updateDto };
+
+      (prisma.room.findUnique as jest.Mock).mockResolvedValue(existingRoom);
+      (prisma.room.findFirst as jest.Mock).mockResolvedValue(null);
+      (prisma.room.update as jest.Mock).mockResolvedValue(updatedRoom);
+
+      const result = await service.update('1', updateDto);
+
+      expect(result).toEqual(updatedRoom);
+    });
+  });
+
+  describe('toggleActive', () => {
+    it('should toggle room active status', async () => {
+      const mockRoom = { id: '1', code: 'R101', isActive: true };
+      const toggledRoom = { ...mockRoom, isActive: false };
+
+      (prisma.room.findUnique as jest.Mock).mockResolvedValue(mockRoom);
+      (prisma.room.update as jest.Mock).mockResolvedValue(toggledRoom);
+
+      const result = await service.toggleActive('1');
+
+      expect(result.isActive).toBe(false);
+    });
+  });
+});
