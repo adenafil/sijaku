@@ -98,69 +98,89 @@ async function onProgress(
 }
 
 /**
- * Transform courses data for optimization
+ * Transform courses data from database to Excel format for optimization
  */
 function transformCoursesData(courses: any[]) {
-  return courses.map((course) => ({
-    id: course.id,
-    code: course.code,
-    name: course.name,
-    sks: course.sks,
-    kelas: course.kelas,
-    prodiId: course.prodiId,
-    prodiCode: course.prodi.code,
-    jenis: course.jenis,
-    peserta: course.peserta,
-    classType: course.classType,
-    shouldOnTheLab: course.shouldOnTheLab,
-    lecturers: course.lecturers.map((cl: any) => ({
-      id: cl.lecturer.id,
-      code: cl.lecturer.code,
-      name: cl.lecturer.name,
-      lecturerType: cl.lecturerType,
-    })),
-    preferredRooms: course.rooms.map((cr: any) => ({
-      id: cr.room.id,
-      code: cr.room.code,
-      priority: cr.priority,
-    })),
-  }));
+  return courses.map((course) => {
+    // Map lecturers to Excel format fields
+    const lecturers = course.lecturers || [];
+    const primaryLecturers = lecturers.filter((l: any) => 
+      l.lecturerType === 'PRIMARY_1' || l.lecturerType === 'PRIMARY_2'
+    );
+    const externalLecturers = lecturers.filter((l: any) => 
+      l.lecturerType === 'EXTERNAL_1' || l.lecturerType === 'EXTERNAL_2'
+    );
+
+    return {
+      Prodi: course.prodi?.name || 'Unknown',
+      Kelas: course.kelas || 'A',
+      Kode_Matakuliah: course.code,
+      Mata_Kuliah: course.name,
+      SKS: course.sks,
+      Jenis: course.jenis,
+      Peserta: course.peserta,
+      Kode_Dosen1: primaryLecturers[0]?.lecturer?.code || '',
+      Kode_Dosen2: primaryLecturers[1]?.lecturer?.code || '',
+      Kode_Dosen_Prodi_Lain1: externalLecturers[0]?.lecturer?.code || '',
+      Kode_Dosen_Prodi_Lain2: externalLecturers[1]?.lecturer?.code || '',
+      Class_Type: course.classType?.toLowerCase() || 'pagi',
+      should_on_the_lab: course.shouldOnTheLab ? 'yes' : 'no',
+      rooms: course.rooms?.map((r: any) => r.room?.code).filter(Boolean).join(', ') || '',
+      // Keep original data for reference
+      _id: course.id,
+      _prodiId: course.prodiId,
+    };
+  });
 }
 
 /**
- * Transform rooms data for optimization
+ * Transform rooms data from database to Excel format for optimization
  */
 function transformRoomsData(rooms: any[]) {
   return rooms.map((room) => ({
-    id: room.id,
-    code: room.code,
-    name: room.name,
-    type: room.type,
-    capacity: room.capacity,
-    isActive: room.isActive,
+    Code: room.code,
+    Name: room.name,
+    Type: room.type === 'LAB_MULTIMEDIA' ? 'Lab Multimedia' : 'theory',
+    Capacity: room.capacity,
+    _id: room.id,
+    _isActive: room.isActive,
   }));
 }
 
 /**
- * Transform lecturers data for optimization
+ * Transform lecturers data from database to Excel format for optimization
  */
 function transformLecturersData(lecturers: any[]) {
-  return lecturers.map((lecturer) => ({
-    id: lecturer.id,
-    code: lecturer.code,
-    name: lecturer.name,
-    prodiId: lecturer.prodiId,
-    transitTime: lecturer.transitTime,
-    maxDailyPeriods: lecturer.maxDailyPeriods,
-    preferredRoom: lecturer.preferredRoom,
-    researchDays: lecturer.researchDays.map((rd: any) => rd.day),
-    preferredTimes: lecturer.preferredTimes.map((pt: any) => ({
-      day: pt.day,
-      startSlot: pt.startSlot,
-      endSlot: pt.endSlot,
-      preferenceLevel: pt.preferenceLevel,
-    })),
-  }));
+  return lecturers.map((lecturer) => {
+    // Format preferred times
+    const preferredTimes = lecturer.preferredTimes || [];
+    const preferredTimeStr = preferredTimes
+      .map((pt: any) => {
+        const startHour = Math.floor((pt.startSlot - 1) * 50 + 450) / 60; // Convert slot to hour
+        const startMin = ((pt.startSlot - 1) * 50 + 450) % 60;
+        const endHour = Math.floor((pt.endSlot) * 50 + 450) / 60;
+        const endMin = ((pt.endSlot) * 50 + 450) % 60;
+        return `${String(Math.floor(startHour)).padStart(2, '0')}.${String(startMin).padStart(2, '0')} - ${String(Math.floor(endHour)).padStart(2, '0')}.${String(endMin).padStart(2, '0')} ${pt.day}`;
+      })
+      .join(', ');
+
+    // Get research days
+    const researchDays = lecturer.researchDays || [];
+    const researchDayStr = researchDays.map((rd: any) => rd.day).join(', ');
+
+    return {
+      'Prodi Code': lecturer.prodi?.code || 'UNK',
+      Code: lecturer.code,
+      Name: lecturer.name,
+      Prefered_Time: preferredTimeStr,
+      Research_Day: researchDayStr,
+      Transit_Time: lecturer.transitTime || 0,
+      Max_Daily_Periods: lecturer.maxDailyPeriods || 8,
+      Prefered_Room: lecturer.preferredRoom || '',
+      _id: lecturer.id,
+      _prodiId: lecturer.prodiId,
+    };
+  });
 }
 
 /**
