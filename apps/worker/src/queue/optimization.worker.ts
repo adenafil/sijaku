@@ -449,6 +449,8 @@ export function createOptimizationWorker() {
       max: 1,
       duration: 1000,
     },
+    lockDuration: 300000, // 5 minutes - prevent job stalling for long optimizations
+    maxStalledCount: 3, // Allow 3 stall attempts before failing
   });
 
   // Handle worker events

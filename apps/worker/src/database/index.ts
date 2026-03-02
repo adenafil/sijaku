@@ -18,6 +18,7 @@ async function getPrismaClient(): Promise<PrismaClient> {
 
 /**
  * Save optimization iteration data
+ * Uses upsert to handle duplicate iteration numbers
  */
 export async function saveOptimizationIteration(
   optimizationId: string,
@@ -30,8 +31,22 @@ export async function saveOptimizationIteration(
   moveType?: string
 ) {
   const prisma = await getPrismaClient();
-  return prisma.optimizationIteration.create({
-    data: {
+  return prisma.optimizationIteration.upsert({
+    where: {
+      optimizationId_iteration: {
+        optimizationId,
+        iteration,
+      },
+    },
+    update: {
+      cost,
+      temperature,
+      hardViolations,
+      softViolations,
+      tabuHits,
+      moveType: moveType || null,
+    },
+    create: {
       optimizationId,
       iteration,
       cost,
