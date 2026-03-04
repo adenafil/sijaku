@@ -56,11 +56,18 @@ export class AuthController implements OnModuleInit {
 
     try {
       // Create Fetch API Request
-      const fetchReq = new Request(fullUrl, {
+      // Note: GET/HEAD requests cannot have a body in Fetch API
+      const requestInit: RequestInit = {
         method: req.method,
         headers: headers,
-        body: rawBody?.toString(),
-      });
+      };
+
+      // Only add body for methods that support it
+      if (!['GET', 'HEAD'].includes(req.method)) {
+        requestInit.body = rawBody?.toString();
+      }
+
+      const fetchReq = new Request(fullUrl, requestInit);
 
       // Call Better Auth handler
       const response = await auth.handler(fetchReq);
