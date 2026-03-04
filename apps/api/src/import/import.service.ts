@@ -63,10 +63,20 @@ export class ImportService {
         // Validate required fields
         const prodiValue = getFieldValue(row, 'prodi', 'Prodi');
         const kelasValue = getFieldValue(row, 'kelas', 'Kelas');
-        const kodeMatakuliahValue = getFieldValue(row, 'kodeMatakuliah', 'Kode_Matakuliah', 'kode_matakuliah');
-        const mataKuliahValue = getFieldValue(row, 'mataKuliah', 'Mata_Kuliah', 'mata_kuliah');
+        const kodeMatakuliahValue = getFieldValue(
+          row,
+          'kodeMatakuliah',
+          'Kode_Matakuliah',
+          'kode_matakuliah',
+        );
+        const mataKuliahValue = getFieldValue(
+          row,
+          'mataKuliah',
+          'Mata_Kuliah',
+          'mata_kuliah',
+        );
         const sksValue = getFieldValue(row, 'sks', 'SKS');
-        
+
         if (!prodiValue) {
           throw new Error('prodi is required');
         }
@@ -91,13 +101,15 @@ export class ImportService {
         const jenis: CourseJenis = parseCourseType(
           getFieldValue(row, 'jenis', 'Jenis'),
         ) as CourseJenis;
-        const peserta = parseInt(getFieldValue(row, 'peserta', 'Peserta')) || 30;
+        const peserta =
+          parseInt(getFieldValue(row, 'peserta', 'Peserta')) || 30;
         const classType: ClassType = parseClassType(
           getFieldValue(row, 'classType', 'Class_Type', 'class_type'),
         ) as ClassType;
         const shouldOnTheLab =
-          String(getFieldValue(row, 'shouldOnTheLab', 'should_on_the_lab') || '')
-            .toLowerCase() === 'yes';
+          String(
+            getFieldValue(row, 'shouldOnTheLab', 'should_on_the_lab') || '',
+          ).toLowerCase() === 'yes';
 
         // Find prodi
         let prodi = prodiCache.get(prodiName.toLowerCase());
@@ -146,8 +158,18 @@ export class ImportService {
         const lecturerCodes = [
           getFieldValue(row, 'kodeDosen1', 'Kode_Dosen1', 'kode_dosen1'),
           getFieldValue(row, 'kodeDosen2', 'Kode_Dosen2', 'kode_dosen2'),
-          getFieldValue(row, 'kodeDosenProdiLain1', 'Kode_Dosen_Prodi_Lain1', 'kode_dosen_prodi_lain1'),
-          getFieldValue(row, 'kodeDosenProdiLain2', 'Kode_Dosen_Prodi_Lain2', 'kode_dosen_prodi_lain2'),
+          getFieldValue(
+            row,
+            'kodeDosenProdiLain1',
+            'Kode_Dosen_Prodi_Lain1',
+            'kode_dosen_prodi_lain1',
+          ),
+          getFieldValue(
+            row,
+            'kodeDosenProdiLain2',
+            'Kode_Dosen_Prodi_Lain2',
+            'kode_dosen_prodi_lain2',
+          ),
         ].filter(Boolean);
 
         // Validate lecturers exist
@@ -195,11 +217,13 @@ export class ImportService {
         // Create CourseClass entries - BATCH INSERT
         const individualClasses = parseKelasToClasses(kelasStr);
         if (individualClasses.length > 0) {
-          const courseClassData = individualClasses.map((className: string) => ({
-            courseId: course.id,
-            className: className,
-          }));
-          
+          const courseClassData = individualClasses.map(
+            (className: string) => ({
+              courseId: course.id,
+              className: className,
+            }),
+          );
+
           await prisma.$transaction([
             prisma.courseClass.deleteMany({ where: { courseId: course.id } }),
             prisma.courseClass.createMany({
@@ -223,14 +247,16 @@ export class ImportService {
           'EXTERNAL_1',
           'EXTERNAL_2',
         ] as const;
-        
+
         if (validLecturers.length > 0) {
-          const lecturerData = validLecturers.map((lecturer: any, idx: number) => ({
-            courseId: course.id,
-            lecturerId: lecturer.id,
-            lecturerType: lecturerTypes[idx],
-          }));
-          
+          const lecturerData = validLecturers.map(
+            (lecturer: any, idx: number) => ({
+              courseId: course.id,
+              lecturerId: lecturer.id,
+              lecturerType: lecturerTypes[idx],
+            }),
+          );
+
           await prisma.courseLecturer.createMany({
             data: lecturerData,
             skipDuplicates: true,
@@ -251,10 +277,10 @@ export class ImportService {
             .toString()
             .split(',')
             .map((r: string) => r.trim());
-          
+
           const roomData: any[] = [];
           let priority = 1;
-          
+
           for (const roomCode of roomCodes) {
             const room = roomCache.get(roomCode.toLowerCase());
             if (room) {
@@ -266,7 +292,7 @@ export class ImportService {
               priority++;
             }
           }
-          
+
           if (roomData.length > 0) {
             await prisma.courseRoom.createMany({
               data: roomData,
@@ -320,7 +346,7 @@ export class ImportService {
         const codeValue = getFieldValue(row, 'code', 'Code');
         const nameValue = getFieldValue(row, 'name', 'Name');
         const prodiValue = getFieldValue(row, 'prodi', 'Prodi');
-        
+
         if (!codeValue) {
           throw new Error('code is required');
         }
@@ -335,18 +361,35 @@ export class ImportService {
         const name = String(nameValue || '').trim();
         const prodiName = normalizeProdiName(prodiValue);
         const transitTime =
-          parseInt(getFieldValue(row, 'transitTime', 'Transit_Time', 'transit_time')) ||
-          0;
+          parseInt(
+            getFieldValue(row, 'transitTime', 'Transit_Time', 'transit_time'),
+          ) || 0;
         const maxDailyPeriods =
           parseInt(
-            getFieldValue(row, 'maxDailyPeriods', 'Max_Daily_Periods', 'max_daily_periods'),
+            getFieldValue(
+              row,
+              'maxDailyPeriods',
+              'Max_Daily_Periods',
+              'max_daily_periods',
+            ),
           ) || 8;
         const preferredRoom =
-          getFieldValue(row, 'preferredRoom', 'Prefered_Room', 'preferred_room') || null;
+          getFieldValue(
+            row,
+            'preferredRoom',
+            'Prefered_Room',
+            'preferred_room',
+          ) || null;
         const researchDay =
-          getFieldValue(row, 'researchDay', 'Research_Day', 'research_day') || '';
+          getFieldValue(row, 'researchDay', 'Research_Day', 'research_day') ||
+          '';
         const preferredTime =
-          getFieldValue(row, 'preferredTime', 'Prefered_Time', 'preferred_time') || '';
+          getFieldValue(
+            row,
+            'preferredTime',
+            'Prefered_Time',
+            'preferred_time',
+          ) || '';
 
         // Find prodi
         let prodi = prodiCache.get(prodiName.toLowerCase());
@@ -499,7 +542,7 @@ export class ImportService {
         // Validate required fields
         const codeValue = getFieldValue(row, 'code', 'Code');
         const nameValue = getFieldValue(row, 'name', 'Name');
-        
+
         if (!codeValue) {
           throw new Error('code is required');
         }
@@ -512,7 +555,8 @@ export class ImportService {
         const type: RoomType = parseRoomType(
           getFieldValue(row, 'type', 'Type') || '',
         ) as RoomType;
-        const capacity = parseInt(getFieldValue(row, 'capacity', 'Capacity')) || 30;
+        const capacity =
+          parseInt(getFieldValue(row, 'capacity', 'Capacity')) || 30;
 
         // Check if room exists
         const existingRoom = await prisma.room.findUnique({

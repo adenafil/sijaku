@@ -12,6 +12,8 @@ import { RoomsModule } from './rooms/rooms.module';
 import { ScheduleModule } from './schedule/schedule.module';
 import { OptimizationModule } from './optimization/optimization.module';
 import { ImportModule } from './import/import.module';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { MonitorModule } from './monitor/monitor.module';
 
 @Module({
   imports: [
@@ -29,6 +31,8 @@ import { ImportModule } from './import/import.module';
     ScheduleModule,
     OptimizationModule,
     ImportModule,
+    DashboardModule,
+    MonitorModule,
   ],
   controllers: [AppController],
   providers: [AppService],

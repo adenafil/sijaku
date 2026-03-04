@@ -1,0 +1,265 @@
+import { Injectable } from '@nestjs/common';
+import { prisma } from '@sijaku/database';
+import { ActivityType, OptimizationStatus } from '@prisma/client';
+import {
+  DashboardStatsDto,
+  RoomUtilizationDto,
+  WeeklyDistributionDto,
+  RecentActivityDto,
+} from './dto/dashboard.dto';
+
+@Injectable()
+export class DashboardService {
+  /**
+   * Get aggregated dashboard statistics
+   */
+  async getStats(): Promise<DashboardStatsDto> {
+    // Get counts from database
+    const [
+      totalCourses,
+      totalLecturers,
+      totalRooms,
+      scheduledSessions,
+      conflictsCount,
+      latestOptimization,
+    ] = await Promise.all([
+      prisma.course.count(),
+      prisma.lecturer.count(),
+      prisma.room.count(),
+      prisma.scheduleEntry.count(),
+      this.countConflicts(),
+      prisma.optimizationResult.findFirst({
+        where: { status: OptimizationStatus.COMPLETED },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          improvement: true,
+          finalCost: true,
+          hardViolations: true,
+          softViolations: true,
+        },
+      }),
+    ]);
+
+    // Calculate fitness score (inverse of cost, normalized to percentage)
+    let latestFitnessScore: number | undefined;
+    if (latestOptimization?.finalCost) {
+      const cost = Number(latestOptimization.finalCost);
+      // Fitness = 100 - (normalized cost), assuming max cost around 50000
+      latestFitnessScore = Math.max(0, Math.min(100, 100 - cost / 500));
+    }
+
+    return {
+      totalCourses,
+      totalLecturers,
+      totalRooms,
+      scheduledSessions,
+      conflictsCount,
+      latestFitnessScore,
+      semester: 'Semester Genap 2025/2026', // This could come from a config table
+    };
+  }
+
+  /**
+   * Count schedule conflicts
+   */
+  private async countConflicts(): Promise<number> {
+    // Get all schedule entries with their details
+    const schedules = await prisma.scheduleEntry.findMany({
+      include: {
+        course: true,
+        lecturer: true,
+        room: true,
+      },
+    });
+
+    let conflicts = 0;
+
+    // Check for conflicts
+    for (let i = 0; i < schedules.length; i++) {
+      for (let j = i + 1; j < schedules.length; j++) {
+        const a = schedules[i];
+        const b = schedules[j];
+
+        // Check if they overlap in time
+        const aEndSlot = a.startSlot + a.duration;
+        const bEndSlot = b.startSlot + b.duration;
+
+        const timeOverlap =
+          a.day === b.day && a.startSlot < bEndSlot && b.startSlot < aEndSlot;
+
+        if (timeOverlap) {
+          // Check lecturer conflict
+          if (a.lecturerId === b.lecturerId) conflicts++;
+
+          // Check room conflict
+          if (a.roomId === b.roomId) conflicts++;
+
+          // Check class/course conflict (same class scheduled twice)
+          if (a.course.kelas === b.course.kelas) conflicts++;
+        }
+      }
+    }
+
+    return conflicts;
+  }
+
+  /**
+   * Get room utilization data
+   */
+  async getRoomUtilization(): Promise<RoomUtilizationDto> {
+    const rooms = await prisma.room.findMany({
+      include: {
+        scheduleEntries: true,
+      },
+    });
+
+    // Calculate total available hours (12 hours/day * 6 days = 72 hours/week)
+    const totalAvailableHours = 72;
+
+    const roomUtilizations = rooms.map((room) => {
+      // Calculate scheduled hours
+      const scheduledHours = room.scheduleEntries.reduce((total, entry) => {
+        return total + entry.duration;
+      }, 0);
+
+      const utilizationPercentage = Math.round(
+        (scheduledHours / totalAvailableHours) * 100,
+      );
+
+      return {
+        id: room.id,
+        code: room.code,
+        name: room.name,
+        utilizationPercentage,
+        scheduledHours,
+        totalHours: totalAvailableHours,
+      };
+    });
+
+    // Calculate average
+    const averageUtilization =
+      roomUtilizations.length > 0
+        ? Math.round(
+            roomUtilizations.reduce(
+              (sum, r) => sum + r.utilizationPercentage,
+              0,
+            ) / roomUtilizations.length,
+          )
+        : 0;
+
+    return {
+      averageUtilization,
+      rooms: roomUtilizations,
+    };
+  }
+
+  /**
+   * Get weekly distribution of sessions
+   */
+  async getWeeklyDistribution(): Promise<WeeklyDistributionDto> {
+    const schedules = await prisma.scheduleEntry.findMany({
+      include: {
+        course: true,
+      },
+    });
+
+    // Group by day
+    const dayStats: Record<
+      string,
+      { sessionsCount: number; totalHours: number }
+    > = {
+      MONDAY: { sessionsCount: 0, totalHours: 0 },
+      TUESDAY: { sessionsCount: 0, totalHours: 0 },
+      WEDNESDAY: { sessionsCount: 0, totalHours: 0 },
+      THURSDAY: { sessionsCount: 0, totalHours: 0 },
+      FRIDAY: { sessionsCount: 0, totalHours: 0 },
+      SATURDAY: { sessionsCount: 0, totalHours: 0 },
+    };
+
+    schedules.forEach((schedule) => {
+      const day = schedule.day;
+      if (dayStats[day]) {
+        dayStats[day].sessionsCount++;
+        dayStats[day].totalHours += schedule.duration;
+      }
+    });
+
+    const dayNames: Record<string, string> = {
+      MONDAY: 'Senin',
+      TUESDAY: 'Selasa',
+      WEDNESDAY: 'Rabu',
+      THURSDAY: 'Kamis',
+      FRIDAY: 'Jumat',
+      SATURDAY: 'Sabtu',
+    };
+
+    return {
+      days: Object.entries(dayStats).map(([day, stats]) => ({
+        day: dayNames[day] || day,
+        sessionsCount: stats.sessionsCount,
+        totalHours: stats.totalHours,
+      })),
+    };
+  }
+
+  /**
+   * Get recent activity log
+   */
+  async getRecentActivity(
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<RecentActivityDto> {
+    const skip = (page - 1) * limit;
+
+    const [activities, total] = await Promise.all([
+      prisma.activityLog.findMany({
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
+      }),
+      prisma.activityLog.count(),
+    ]);
+
+    return {
+      activities: activities.map((activity) => ({
+        id: activity.id,
+        type: activity.type,
+        description: activity.description,
+        timestamp: activity.createdAt,
+        metadata: activity.metadata as Record<string, any>,
+      })),
+      pagination: {
+        page,
+        limit,
+        total,
+      },
+    };
+  }
+
+  /**
+   * Log a new activity
+   */
+  async logActivity(
+    userId: string | null,
+    type: ActivityType,
+    description: string,
+    metadata?: Record<string, any>,
+  ) {
+    return prisma.activityLog.create({
+      data: {
+        userId,
+        type,
+        description,
+        metadata: metadata || {},
+      },
+    });
+  }
+}

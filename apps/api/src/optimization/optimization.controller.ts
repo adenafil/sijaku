@@ -2,7 +2,6 @@ import {
   Controller,
   Get,
   Post,
-  Put,
   Delete,
   Body,
   Param,
@@ -10,6 +9,7 @@ import {
   HttpStatus,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -17,14 +17,16 @@ import {
   ApiResponse,
   ApiParam,
   ApiBearerAuth,
+  ApiQuery,
 } from '@nestjs/swagger';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { OptimizationService } from './optimization.service';
 import {
   RunOptimizationDto,
   OptimizationFiltersDto,
   ApplyOptimizationDto,
   OptimizationProgressDto,
+  OptimizationResultDetailDto,
 } from './dto/optimization.dto';
 
 @ApiTags('Optimization')
@@ -55,12 +57,72 @@ export class OptimizationController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get optimization result by ID' })
+  @ApiOperation({ summary: 'Get optimization result by ID with history' })
   @ApiParam({ name: 'id', description: 'Optimization result ID' })
-  @ApiResponse({ status: 200, description: 'Optimization result found' })
+  @ApiResponse({
+    status: 200,
+    description: 'Optimization result with history data',
+    type: OptimizationResultDetailDto,
+  })
   @ApiResponse({ status: 404, description: 'Optimization result not found' })
   findOne(@Param('id') id: string) {
-    return this.optimizationService.findOne(id);
+    return this.optimizationService.getResultWithHistory(id);
+  }
+
+  @Get(':id/export')
+  @ApiOperation({ summary: 'Export optimization result' })
+  @ApiParam({ name: 'id', description: 'Optimization result ID' })
+  @ApiQuery({
+    name: 'format',
+    enum: ['csv', 'json'],
+    description: 'Export format',
+    required: false,
+  })
+  @ApiResponse({ status: 200, description: 'Export file' })
+  @ApiResponse({ status: 404, description: 'Optimization result not found' })
+  async exportResult(
+    @Param('id') id: string,
+    @Query('format') format: 'csv' | 'json' = 'json',
+    @Res() res: Response,
+  ) {
+    const exportData = await this.optimizationService.exportResults(
+      [id],
+      format,
+    );
+
+    res.setHeader('Content-Type', exportData.contentType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${exportData.filename}"`,
+    );
+    res.send(exportData.data);
+  }
+
+  @Post('export')
+  @ApiOperation({ summary: 'Export multiple optimization results' })
+  @ApiQuery({
+    name: 'format',
+    enum: ['csv', 'json'],
+    description: 'Export format',
+    required: false,
+  })
+  @ApiResponse({ status: 200, description: 'Export file' })
+  async exportMultiple(
+    @Body() ids: string[],
+    @Query('format') format: 'csv' | 'json' = 'csv',
+    @Res() res: Response,
+  ) {
+    const exportData = await this.optimizationService.exportResults(
+      ids,
+      format,
+    );
+
+    res.setHeader('Content-Type', exportData.contentType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${exportData.filename}"`,
+    );
+    res.send(exportData.data);
   }
 
   @Get(':id/progress')

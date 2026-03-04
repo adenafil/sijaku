@@ -273,11 +273,10 @@ export class LecturersService {
         lecturer.preferredTimes
           ?.map(
             (t) =>
-              `${String(Math.floor((t.startSlot - 1) * 50 / 60 + 7.5).toFixed(0)).padStart(2, '0')}.${String(((t.startSlot - 1) * 50) % 60).padStart(2, '0')} - ${String(Math.floor((t.endSlot) * 50 / 60 + 7.5).toFixed(0)).padStart(2, '0')}.${String(((t.endSlot) * 50) % 60).padStart(2, '0')} ${t.day}`,
+              `${String(Math.floor(((t.startSlot - 1) * 50) / 60 + 7.5).toFixed(0)).padStart(2, '0')}.${String(((t.startSlot - 1) * 50) % 60).padStart(2, '0')} - ${String(Math.floor((t.endSlot * 50) / 60 + 7.5).toFixed(0)).padStart(2, '0')}.${String((t.endSlot * 50) % 60).padStart(2, '0')} ${t.day}`,
           )
           .join(', ') || '',
-      courses:
-        lecturer.courses?.map((c) => c.course.code).join(', ') || '',
+      courses: lecturer.courses?.map((c) => c.course.code).join(', ') || '',
     }));
 
     return generateExcelBuffer(data, 'Lecturers Backup');

@@ -35,6 +35,7 @@ model User {
   scheduleEntriesCreated  ScheduleEntry[] @relation("ScheduleCreatedBy")
   scheduleEntriesUpdated  ScheduleEntry[] @relation("ScheduleUpdatedBy")
   optimizationResults     OptimizationResult[]
+  activityLogs            ActivityLog[]
 
   @@map("users")
 }
@@ -351,10 +352,12 @@ model OptimizationIteration {
   optimizationId String   @db.VarChar(36)
   iteration      Int
   cost           Decimal  @db.Decimal(10, 4)
+  bestCost       Decimal? @db.Decimal(10, 4)  // Track best cost for convergence chart
   temperature    Decimal? @db.Decimal(10, 4)  // For SA
   hardViolations Int      @default(0)
   softViolations Int      @default(0)
   tabuHits       Int      @default(0)         // For TS
+  tabuListSize   Int      @default(0)         // Track tabu list size for chart
   acceptedMove   Boolean?
   moveType       String?  @db.VarChar(50)     // swap, move, insert
   createdAt      DateTime @default(now()) @db.DateTime(0)
@@ -365,6 +368,22 @@ model OptimizationIteration {
   @@index([optimizationId])
   @@index([iteration])
   @@map("optimization_iterations")
+}
+
+model ActivityLog {
+  id          String       @id @default(cuid()) @db.VarChar(36)
+  userId      String?      @db.VarChar(36)
+  type        ActivityType
+  description String       @db.Text
+  metadata    Json?        // Store additional data as JSON
+  createdAt   DateTime     @default(now()) @db.DateTime(0)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("activity_logs")
 }
 
 // ============================================
@@ -413,6 +432,28 @@ enum AlgorithmType {
   SA
   TS
   HYBRID
+}
+
+enum ActivityType {
+  OPTIMIZATION_COMPLETED
+  OPTIMIZATION_FAILED
+  OPTIMIZATION_CANCELLED
+  CONFLICT_DETECTED
+  COURSE_CREATED
+  COURSE_UPDATED
+  COURSE_DELETED
+  LECTURER_CREATED
+  LECTURER_UPDATED
+  LECTURER_DELETED
+  ROOM_CREATED
+  ROOM_UPDATED
+  ROOM_DELETED
+  SCHEDULE_CREATED
+  SCHEDULE_UPDATED
+  SCHEDULE_DELETED
+  IMPORT_COMPLETED
+  EXPORT_COMPLETED
+  SYSTEM_ERROR
 }
 
 enum OptimizationStatus {

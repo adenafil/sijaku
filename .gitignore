@@ -90,3 +90,4 @@ prisma/migrations/*/migrate.lock
 # Misc development
 .vercel
 .netlify
+.agent

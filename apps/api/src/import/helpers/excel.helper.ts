@@ -164,37 +164,52 @@ export function parseKelasToClasses(kelasStr: string): string[] {
  * Get field value from Excel row with case-insensitive matching
  * Handles variations like: sks, SKS, Sks, kodeMatakuliah, Kode_Matakuliah, etc.
  */
-export function getFieldValue(
-  row: ExcelRow,
-  ...fieldNames: string[]
-): any {
+export function getFieldValue(row: ExcelRow, ...fieldNames: string[]): any {
   for (const name of fieldNames) {
     // Try exact match first
     if (row[name] !== undefined && row[name] !== null && row[name] !== '') {
       return row[name];
     }
-    
+
     // Try case-insensitive match
     const lowerName = name.toLowerCase();
     for (const key of Object.keys(row)) {
-      if (key.toLowerCase() === lowerName && row[key] !== undefined && row[key] !== null && row[key] !== '') {
+      if (
+        key.toLowerCase() === lowerName &&
+        row[key] !== undefined &&
+        row[key] !== null &&
+        row[key] !== ''
+      ) {
         return row[key];
       }
     }
-    
+
     // Try snake_case to camelCase conversion
-    const snakeToCamel = name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
-    if (row[snakeToCamel] !== undefined && row[snakeToCamel] !== null && row[snakeToCamel] !== '') {
+    const snakeToCamel = name.replace(
+      /[A-Z]/g,
+      (letter) => `_${letter.toLowerCase()}`,
+    );
+    if (
+      row[snakeToCamel] !== undefined &&
+      row[snakeToCamel] !== null &&
+      row[snakeToCamel] !== ''
+    ) {
       return row[snakeToCamel];
     }
-    
+
     // Try camelCase to snake_case conversion
-    const camelToSnake = name.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
-    if (row[camelToSnake] !== undefined && row[camelToSnake] !== null && row[camelToSnake] !== '') {
+    const camelToSnake = name.replace(/_([a-z])/g, (_, letter) =>
+      letter.toUpperCase(),
+    );
+    if (
+      row[camelToSnake] !== undefined &&
+      row[camelToSnake] !== null &&
+      row[camelToSnake] !== ''
+    ) {
       return row[camelToSnake];
     }
   }
-  
+
   return undefined;
 }
 

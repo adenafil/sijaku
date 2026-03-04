@@ -1,0 +1,266 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { DashboardService } from './dashboard.service';
+import { ActivityType } from '@prisma/client';
+
+jest.mock('@sijaku/database', () => ({
+  prisma: {
+    course: {
+      count: jest.fn(),
+    },
+    lecturer: {
+      count: jest.fn(),
+    },
+    room: {
+      count: jest.fn(),
+      findMany: jest.fn(),
+    },
+    scheduleEntry: {
+      count: jest.fn(),
+      findMany: jest.fn(),
+    },
+    optimizationResult: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+    },
+    activityLog: {
+      findMany: jest.fn(),
+      count: jest.fn(),
+      create: jest.fn(),
+    },
+    $queryRaw: jest.fn(),
+  },
+}));
+
+// Import after mock
+import { prisma } from '@sijaku/database';
+
+describe('DashboardService', () => {
+  let service: DashboardService;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [DashboardService],
+    }).compile();
+
+    service = module.get<DashboardService>(DashboardService);
+    jest.clearAllMocks();
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  describe('getStats', () => {
+    it('should return aggregated dashboard statistics', async () => {
+      const mockCounts = {
+        courses: 50,
+        lecturers: 25,
+        rooms: 15,
+        sessions: 120,
+      };
+
+      const mockOptimization = {
+        finalCost: 2500,
+        hardViolations: 0,
+        softViolations: 5,
+      };
+
+      (prisma.course.count as jest.Mock).mockResolvedValue(mockCounts.courses);
+      (prisma.lecturer.count as jest.Mock).mockResolvedValue(mockCounts.lecturers);
+      (prisma.room.count as jest.Mock).mockResolvedValue(mockCounts.rooms);
+      (prisma.scheduleEntry.count as jest.Mock).mockResolvedValue(mockCounts.sessions);
+      (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue([]);
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue(mockOptimization);
+
+      const result = await service.getStats();
+
+      expect(result).toEqual({
+        totalCourses: mockCounts.courses,
+        totalLecturers: mockCounts.lecturers,
+        totalRooms: mockCounts.rooms,
+        scheduledSessions: mockCounts.sessions,
+        conflictsCount: 0,
+        latestFitnessScore: expect.any(Number),
+        semester: 'Semester Genap 2025/2026',
+      });
+
+      expect(result.latestFitnessScore).toBeGreaterThanOrEqual(0);
+      expect(result.latestFitnessScore).toBeLessThanOrEqual(100);
+    });
+
+    it('should handle case when no optimization exists', async () => {
+      (prisma.course.count as jest.Mock).mockResolvedValue(10);
+      (prisma.lecturer.count as jest.Mock).mockResolvedValue(5);
+      (prisma.room.count as jest.Mock).mockResolvedValue(3);
+      (prisma.scheduleEntry.count as jest.Mock).mockResolvedValue(20);
+      (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue([]);
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue(null);
+
+      const result = await service.getStats();
+
+      expect(result.latestFitnessScore).toBeUndefined();
+    });
+  });
+
+  describe('getRoomUtilization', () => {
+    it('should return room utilization data', async () => {
+      const mockRooms = [
+        {
+          id: '1',
+          code: 'R101',
+          name: 'Room 101',
+          scheduleEntries: [
+            { duration: 2 },
+            { duration: 3 },
+          ],
+        },
+        {
+          id: '2',
+          code: 'R102',
+          name: 'Room 102',
+          scheduleEntries: [{ duration: 4 }],
+        },
+      ];
+
+      (prisma.room.findMany as jest.Mock).mockResolvedValue(mockRooms);
+
+      const result = await service.getRoomUtilization();
+
+      expect(result).toHaveProperty('averageUtilization');
+      expect(result).toHaveProperty('rooms');
+      expect(result.rooms).toHaveLength(2);
+      expect(result.rooms[0]).toHaveProperty('utilizationPercentage');
+      expect(result.rooms[0]).toHaveProperty('scheduledHours');
+    });
+
+    it('should return zero utilization when no rooms exist', async () => {
+      (prisma.room.findMany as jest.Mock).mockResolvedValue([]);
+
+      const result = await service.getRoomUtilization();
+
+      expect(result.averageUtilization).toBe(0);
+      expect(result.rooms).toEqual([]);
+    });
+  });
+
+  describe('getWeeklyDistribution', () => {
+    it('should return weekly distribution of sessions', async () => {
+      const mockSchedules = [
+        { day: 'MONDAY', duration: 2 },
+        { day: 'MONDAY', duration: 3 },
+        { day: 'TUESDAY', duration: 2 },
+        { day: 'WEDNESDAY', duration: 4 },
+      ];
+
+      (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue(mockSchedules);
+
+      const result = await service.getWeeklyDistribution();
+
+      expect(result).toHaveProperty('days');
+      expect(result.days).toHaveLength(6); // Mon-Sat
+      
+      const mondayData = result.days.find(d => d.day === 'Senin');
+      expect(mondayData).toBeDefined();
+      expect(mondayData?.sessionsCount).toBe(2);
+      expect(mondayData?.totalHours).toBe(5);
+    });
+  });
+
+  describe('getRecentActivity', () => {
+    it('should return paginated recent activities', async () => {
+      const mockActivities = [
+        {
+          id: '1',
+          type: ActivityType.OPTIMIZATION_COMPLETED,
+          description: 'Optimization completed',
+          createdAt: new Date(),
+          metadata: { score: 95 },
+          user: { id: '1', name: 'Admin' },
+        },
+        {
+          id: '2',
+          type: ActivityType.COURSE_CREATED,
+          description: 'New course added',
+          createdAt: new Date(),
+          metadata: null,
+          user: null,
+        },
+      ];
+
+      (prisma.activityLog.findMany as jest.Mock).mockResolvedValue(mockActivities);
+      (prisma.activityLog.count as jest.Mock).mockResolvedValue(2);
+
+      const result = await service.getRecentActivity(1, 10);
+
+      expect(result).toHaveProperty('activities');
+      expect(result).toHaveProperty('pagination');
+      expect(result.activities).toHaveLength(2);
+      expect(result.pagination).toEqual({
+        page: 1,
+        limit: 10,
+        total: 2,
+      });
+    });
+
+    it('should handle empty activity log', async () => {
+      (prisma.activityLog.findMany as jest.Mock).mockResolvedValue([]);
+      (prisma.activityLog.count as jest.Mock).mockResolvedValue(0);
+
+      const result = await service.getRecentActivity();
+
+      expect(result.activities).toEqual([]);
+      expect(result.pagination.total).toBe(0);
+    });
+  });
+
+  describe('logActivity', () => {
+    it('should create a new activity log entry', async () => {
+      const mockActivity = {
+        id: '1',
+        userId: 'user1',
+        type: ActivityType.COURSE_CREATED,
+        description: 'Created new course',
+        metadata: { courseId: '123' },
+      };
+
+      (prisma.activityLog.create as jest.Mock).mockResolvedValue(mockActivity);
+
+      const result = await service.logActivity(
+        'user1',
+        ActivityType.COURSE_CREATED,
+        'Created new course',
+        { courseId: '123' }
+      );
+
+      expect(result).toEqual(mockActivity);
+      expect(prisma.activityLog.create).toHaveBeenCalledWith({
+        data: {
+          userId: 'user1',
+          type: ActivityType.COURSE_CREATED,
+          description: 'Created new course',
+          metadata: { courseId: '123' },
+        },
+      });
+    });
+
+    it('should handle null userId', async () => {
+      const mockActivity = {
+        id: '1',
+        userId: null,
+        type: ActivityType.SYSTEM_ERROR,
+        description: 'System error occurred',
+        metadata: {},
+      };
+
+      (prisma.activityLog.create as jest.Mock).mockResolvedValue(mockActivity);
+
+      const result = await service.logActivity(
+        null,
+        ActivityType.SYSTEM_ERROR,
+        'System error occurred'
+      );
+
+      expect(result.userId).toBeNull();
+    });
+  });
+});

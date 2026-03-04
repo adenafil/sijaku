@@ -193,7 +193,7 @@ export class RoomsService {
 
   async exportToExcel(): Promise<Buffer> {
     const rooms = await this.findAll();
-    
+
     const data = rooms.map((room) => ({
       code: room.code,
       name: room.name,

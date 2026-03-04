@@ -5,12 +5,16 @@ import { ImportService } from './import.service';
 jest.mock('./helpers/excel.helper', () => ({
   parseExcelFile: jest.fn(),
   parseDay: jest.fn((day) => day?.toUpperCase()),
-  parsePreferredTime: jest.fn(() => [{ day: 'SENIN', startSlot: 1, endSlot: 11 }]),
+  parsePreferredTime: jest.fn(() => [
+    { day: 'SENIN', startSlot: 1, endSlot: 11 },
+  ]),
   parseRoomType: jest.fn((type) => type?.toUpperCase() || 'THEORY'),
   parseCourseType: jest.fn((type) => type?.toUpperCase() || 'WAJIB'),
   parseClassType: jest.fn((type) => type?.toUpperCase() || 'PAGI'),
   normalizeProdiName: jest.fn((name) => name),
-  parseKelasToClasses: jest.fn((kelas) => kelas?.split(',').map((c: string) => c.trim()) || []),
+  parseKelasToClasses: jest.fn(
+    (kelas) => kelas?.split(',').map((c: string) => c.trim()) || [],
+  ),
   generateExcelBuffer: jest.fn((data) => Buffer.from(JSON.stringify(data))),
   getFieldValue: jest.fn((row, ...fieldNames) => {
     // Mock implementation that checks the row for the first matching field
@@ -21,7 +25,12 @@ jest.mock('./helpers/excel.helper', () => ({
       // Check case-insensitive
       const lowerName = name.toLowerCase();
       for (const key of Object.keys(row)) {
-        if (key.toLowerCase() === lowerName && row[key] !== undefined && row[key] !== null && row[key] !== '') {
+        if (
+          key.toLowerCase() === lowerName &&
+          row[key] !== undefined &&
+          row[key] !== null &&
+          row[key] !== ''
+        ) {
           return row[key];
         }
       }
@@ -424,9 +433,7 @@ describe('ImportService', () => {
           maxDailyPeriods: 4,
           preferredRoom: 'CM-101',
           researchDays: [{ day: 'JUMAT' }],
-          preferredTimes: [
-            { day: 'SENIN', startSlot: 1, endSlot: 11 },
-          ],
+          preferredTimes: [{ day: 'SENIN', startSlot: 1, endSlot: 11 }],
         },
       ]);
 
@@ -451,9 +458,7 @@ describe('ImportService', () => {
           classType: 'PAGI',
           shouldOnTheLab: false,
           prodi: { name: 'Informatika' },
-          lecturers: [
-            { lecturerType: 'PRIMARY_1', lecturer: { code: 'NGT' } },
-          ],
+          lecturers: [{ lecturerType: 'PRIMARY_1', lecturer: { code: 'NGT' } }],
           rooms: [{ room: { code: 'CM-101' } }],
         },
       ]);

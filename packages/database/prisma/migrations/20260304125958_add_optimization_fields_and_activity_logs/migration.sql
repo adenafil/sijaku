@@ -1,0 +1,21 @@
+-- AlterTable
+ALTER TABLE `optimization_iterations` ADD COLUMN `bestCost` DECIMAL(10, 4) NULL,
+    ADD COLUMN `tabuListSize` INTEGER NOT NULL DEFAULT 0;
+
+-- CreateTable
+CREATE TABLE `activity_logs` (
+    `id` VARCHAR(36) NOT NULL,
+    `userId` VARCHAR(36) NULL,
+    `type` ENUM('OPTIMIZATION_COMPLETED', 'OPTIMIZATION_FAILED', 'OPTIMIZATION_CANCELLED', 'CONFLICT_DETECTED', 'COURSE_CREATED', 'COURSE_UPDATED', 'COURSE_DELETED', 'LECTURER_CREATED', 'LECTURER_UPDATED', 'LECTURER_DELETED', 'ROOM_CREATED', 'ROOM_UPDATED', 'ROOM_DELETED', 'SCHEDULE_CREATED', 'SCHEDULE_UPDATED', 'SCHEDULE_DELETED', 'IMPORT_COMPLETED', 'EXPORT_COMPLETED', 'SYSTEM_ERROR') NOT NULL,
+    `description` TEXT NOT NULL,
+    `metadata` JSON NULL,
+    `createdAt` DATETIME(0) NOT NULL DEFAULT CURRENT_TIMESTAMP(0),
+
+    INDEX `activity_logs_userId_idx`(`userId`),
+    INDEX `activity_logs_type_idx`(`type`),
+    INDEX `activity_logs_createdAt_idx`(`createdAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- AddForeignKey
+ALTER TABLE `activity_logs` ADD CONSTRAINT `activity_logs_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;

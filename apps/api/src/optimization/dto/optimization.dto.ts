@@ -232,6 +232,9 @@ export class OptimizationProgressDto {
   @ApiProperty({ description: 'Current cost/fitness value' })
   cost: number;
 
+  @ApiProperty({ description: 'Best cost achieved so far' })
+  bestCost?: number;
+
   @ApiProperty({ description: 'Current temperature (for SA)' })
   temperature?: number;
 
@@ -244,6 +247,9 @@ export class OptimizationProgressDto {
   @ApiProperty({ description: 'Number of tabu hits (for TS)' })
   tabuHits?: number;
 
+  @ApiProperty({ description: 'Current tabu list size' })
+  tabuListSize?: number;
+
   @ApiProperty({ description: 'Percentage complete' })
   progress: number;
 
@@ -255,6 +261,73 @@ export class OptimizationProgressDto {
 
   @ApiProperty({ description: 'Estimated time remaining in milliseconds' })
   estimatedTimeRemaining: number;
+}
+
+export class OptimizationIterationDto {
+  @ApiProperty({ description: 'Iteration number' })
+  iteration: number;
+
+  @ApiProperty({ description: 'Current cost at this iteration' })
+  currentCost: number;
+
+  @ApiProperty({ description: 'Best cost achieved up to this iteration' })
+  bestCost: number;
+
+  @ApiProperty({
+    description: 'Temperature at this iteration (for SA)',
+    required: false,
+  })
+  temperature?: number;
+
+  @ApiProperty({ description: 'Number of hard constraint violations' })
+  hardViolations: number;
+
+  @ApiProperty({ description: 'Number of soft constraint violations' })
+  softViolations: number;
+
+  @ApiProperty({ description: 'Tabu list size at this iteration' })
+  tabuListSize: number;
+
+  @ApiProperty({ description: 'Whether the move was accepted' })
+  accepted: boolean;
+}
+
+export class OptimizationMetricsDto {
+  @ApiProperty({ description: 'Final cost' })
+  finalCost: number;
+
+  @ApiProperty({ description: 'Initial cost' })
+  initialCost: number;
+
+  @ApiProperty({ description: 'Improvement percentage' })
+  improvement: number;
+
+  @ApiProperty({ description: 'Hard constraint violations' })
+  hardViolations: number;
+
+  @ApiProperty({ description: 'Soft constraint violations' })
+  softViolations: number;
+
+  @ApiProperty({ description: 'Total iterations' })
+  totalIterations: number;
+
+  @ApiProperty({ description: 'Total reheats' })
+  totalReheats: number;
+
+  @ApiProperty({ description: 'Total tabu hits' })
+  tabuHits: number;
+
+  @ApiProperty({ description: 'Number of accepted moves' })
+  acceptedMoves: number;
+
+  @ApiProperty({ description: 'Number of rejected moves' })
+  rejectedMoves: number;
+
+  @ApiProperty({ description: 'Duration in HH:MM:SS format' })
+  duration: string;
+
+  @ApiProperty({ description: 'Iteration where convergence occurred' })
+  convergenceIteration: number;
 }
 
 export class OptimizationResultSummaryDto {
@@ -290,4 +363,21 @@ export class OptimizationResultSummaryDto {
 
   @ApiProperty({ description: 'Creation date' })
   createdAt: Date;
+}
+
+export class OptimizationResultDetailDto extends OptimizationResultSummaryDto {
+  @ApiProperty({ description: 'Optimization configuration', required: false })
+  config?: OptimizationParamsDto;
+
+  @ApiProperty({
+    description: 'Detailed metrics',
+    type: OptimizationMetricsDto,
+  })
+  metrics: OptimizationMetricsDto;
+
+  @ApiProperty({
+    description: 'Iteration history data',
+    type: [OptimizationIterationDto],
+  })
+  history: OptimizationIterationDto[];
 }

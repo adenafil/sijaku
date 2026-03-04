@@ -197,12 +197,16 @@ export class OptimizationService {
       cost: latestIteration
         ? Number(latestIteration.cost)
         : Number(result.initialCost) || 0,
+      bestCost: latestIteration?.bestCost
+        ? Number(latestIteration.bestCost)
+        : undefined,
       temperature: latestIteration?.temperature
         ? Number(latestIteration.temperature)
         : undefined,
       hardViolations: latestIteration?.hardViolations || result.hardViolations,
       softViolations: latestIteration?.softViolations || result.softViolations,
       tabuHits: latestIteration?.tabuHits || undefined,
+      tabuListSize: latestIteration?.tabuListSize || undefined,
       progress,
       status:
         jobState === 'completed'
@@ -400,5 +404,139 @@ export class OptimizationService {
       message: 'Job retry initiated',
       jobId: id,
     };
+  }
+
+  /**
+   * Get optimization result with detailed history for charts
+   */
+  async getResultWithHistory(id: string) {
+    const result = await this.findOne(id);
+
+    // Map iterations data to chart format
+    const history =
+      result.iterationsData?.map((iteration) => ({
+        iteration: iteration.iteration,
+        currentCost: Number(iteration.cost),
+        bestCost: iteration.bestCost
+          ? Number(iteration.bestCost)
+          : Number(iteration.cost),
+        temperature: iteration.temperature
+          ? Number(iteration.temperature)
+          : undefined,
+        hardViolations: iteration.hardViolations,
+        softViolations: iteration.softViolations,
+        tabuListSize: iteration.tabuListSize,
+        accepted: iteration.acceptedMove ?? true,
+      })) || [];
+
+    // Calculate metrics
+    const totalIterations = result.iterations || history.length || 0;
+    const acceptedMoves = history.filter((h) => h.accepted).length;
+    const rejectedMoves = totalIterations - acceptedMoves;
+    const totalReheats = Math.floor(acceptedMoves / 1000); // Estimate based on accepted moves
+
+    return {
+      id: result.id,
+      name: result.name,
+      status: result.status,
+      algorithmType: result.algorithmType,
+      config: result.parameters as any,
+      metrics: {
+        finalCost: result.finalCost ? Number(result.finalCost) : 0,
+        initialCost: result.initialCost ? Number(result.initialCost) : 0,
+        improvement: result.improvement ? Number(result.improvement) : 0,
+        hardViolations: result.hardViolations,
+        softViolations: result.softViolations,
+        totalIterations,
+        totalReheats,
+        tabuHits: history.reduce(
+          (sum, h) => sum + (h.tabuListSize > 0 ? 1 : 0),
+          0,
+        ),
+        acceptedMoves,
+        rejectedMoves,
+        duration: this.formatDuration(result.executionTime || 0),
+        convergenceIteration: 0, // Would need to calculate based on when bestCost stopped improving
+      },
+      history,
+      createdAt: result.createdAt,
+    };
+  }
+
+  /**
+   * Export optimization results to CSV or JSON format
+   */
+  async exportResults(ids: string[], format: 'csv' | 'json') {
+    const results = await Promise.all(
+      ids.map((id) => this.getResultWithHistory(id)),
+    );
+
+    if (format === 'json') {
+      return {
+        data: JSON.stringify(results, null, 2),
+        contentType: 'application/json',
+        filename: `optimization-results-${new Date().toISOString().split('T')[0]}.json`,
+      };
+    }
+
+    // CSV format
+    const headers = [
+      'ID',
+      'Name',
+      'Created At',
+      'Status',
+      'Algorithm',
+      'Final Cost',
+      'Initial Cost',
+      'Improvement %',
+      'Hard Violations',
+      'Soft Violations',
+      'Total Iterations',
+      'Total Reheats',
+      'Accepted Moves',
+      'Rejected Moves',
+      'Duration',
+    ];
+
+    const rows = results.map((r) => [
+      r.id,
+      r.name,
+      r.createdAt,
+      r.status,
+      r.algorithmType,
+      r.metrics.finalCost,
+      r.metrics.initialCost,
+      r.metrics.improvement,
+      r.metrics.hardViolations,
+      r.metrics.softViolations,
+      r.metrics.totalIterations,
+      r.metrics.totalReheats,
+      r.metrics.acceptedMoves,
+      r.metrics.rejectedMoves,
+      r.metrics.duration,
+    ]);
+
+    const csv = [headers, ...rows].map((row) => row.join(',')).join('\n');
+
+    return {
+      data: csv,
+      contentType: 'text/csv',
+      filename: `optimization-results-${new Date().toISOString().split('T')[0]}.csv`,
+    };
+  }
+
+  /**
+   * Format duration in milliseconds to HH:MM:SS
+   */
+  private formatDuration(ms: number): string {
+    const seconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+
+    const hh = hours.toString().padStart(2, '0');
+    const mm = (minutes % 60).toString().padStart(2, '0');
+    const ss = (seconds % 60).toString().padStart(2, '0');
+
+    return `${hh}:${mm}:${ss}`;
   }
 }
