@@ -1,5 +1,3 @@
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
-import { AppSidebar } from '@/components/app-sidebar'
 import { DashboardHeader } from '@/components/dashboard-header'
 import { StatCards } from '@/components/stat-cards'
 import { FitnessChart } from '@/components/fitness-chart'
@@ -16,14 +14,12 @@ import {
 
 export default function DashboardPage() {
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset className="bg-background">
-        <DashboardHeader
-          title="Dashboard"
-          description="University Course Timetabling System Overview"
-        />
-        <main className="flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4 md:p-6 lg:p-8">
+    <>
+      <DashboardHeader
+        title="Dashboard"
+        description="University Course Timetabling System Overview"
+      />
+      <main className="flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-7xl space-y-4 sm:space-y-6 min-w-0">
             {/* Welcome Banner */}
             <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-primary/10 via-primary/5 to-background border border-primary/20 p-6 lg:p-8">
@@ -69,7 +65,6 @@ export default function DashboardPage() {
             </section>
           </div>
         </main>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   )
 }

@@ -1,14 +1,18 @@
+import { createFileRoute, ClientOnly } from '@tanstack/react-router'
+import { AuthenticatedLayout } from '@/components/authenticated-layout'
 import SchedulePage from '@/components/schedule'
-import { ClientOnly, createFileRoute } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/schedule')({
-  component: RouteComponent,
+  component: ScheduleRoute,
   ssr: false,
-  
 })
 
-function RouteComponent() {
-  return <ClientOnly fallback={<div>Loading...</div>}>
-    <SchedulePage />
-  </ClientOnly>
+function ScheduleRoute() {
+  return (
+    <AuthenticatedLayout>
+      <ClientOnly fallback={<div>Loading...</div>}>
+        <SchedulePage />
+      </ClientOnly>
+    </AuthenticatedLayout>
+  )
 }

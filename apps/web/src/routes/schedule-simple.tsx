@@ -1,10 +1,15 @@
-import { ScheduleSimple } from '@/components/schedule-simple'
 import { createFileRoute } from '@tanstack/react-router'
+import { AuthenticatedLayout } from '@/components/authenticated-layout'
+import { ScheduleSimple } from '@/components/schedule-simple'
 
 export const Route = createFileRoute('/schedule-simple')({
-  component: RouteComponent,
+  component: ScheduleSimpleRoute,
 })
 
-function RouteComponent() {
-  return <ScheduleSimple />
+function ScheduleSimpleRoute() {
+  return (
+    <AuthenticatedLayout>
+      <ScheduleSimple />
+    </AuthenticatedLayout>
+  )
 }

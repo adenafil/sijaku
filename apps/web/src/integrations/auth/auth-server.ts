@@ -1,0 +1,191 @@
+import { createServerFn } from '@tanstack/react-start';
+import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
+import type { AuthSession, SignUpDto, SignInDto } from './auth.types';
+
+const API_URL = process.env.API_URL || 'http://localhost:3000';
+
+interface User {
+  id: string;
+  email: string;
+  name: string | null;
+  image: string | null;
+  emailVerified: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Helper to forward cookies from backend to client
+function forwardCookies(response: Response) {
+  const setCookieHeader = response.headers.get('set-cookie');
+  if (setCookieHeader) {
+    const resHeaders = getResponseHeaders();
+    // Handle multiple cookies
+    const cookies = setCookieHeader.split(',');
+    cookies.forEach(cookie => {
+      resHeaders.append('set-cookie', cookie.trim());
+    });
+  }
+}
+
+export const serverSignUp = createServerFn({ method: 'POST' })
+  .handler(async ({ data }: { data: SignUpDto }): Promise<AuthSession> => {
+    const headers = getRequestHeaders();
+    const response = await fetch(`${API_URL}/api/auth/sign-up/email`, {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Cookie': headers.get('cookie') || '',
+      },
+      body: JSON.stringify(data),
+    });
+
+    // Forward cookies from backend to client
+    forwardCookies(response);
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Sign up failed' }));
+      throw new Error(error.message || 'Sign up failed');
+    }
+
+    return response.json();
+  });
+
+export const serverSignIn = createServerFn({ method: 'POST' })
+  .handler(async ({ data }: { data: SignInDto }): Promise<AuthSession> => {
+    const headers = getRequestHeaders();
+    const response = await fetch(`${API_URL}/api/auth/sign-in/email`, {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Cookie': headers.get('cookie') || '',
+      },
+      body: JSON.stringify(data),
+    });
+
+    // Forward cookies from backend to client
+    forwardCookies(response);
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Invalid credentials' }));
+      throw new Error(error.message || 'Invalid credentials');
+    }
+
+    return response.json();
+  });
+
+export const serverSignOut = createServerFn({ method: 'POST' })
+  .handler(async (): Promise<{ success: boolean }> => {
+    const headers = getRequestHeaders();
+    const response = await fetch(`${API_URL}/api/auth/sign-out`, {
+      method: 'POST',
+      headers: {
+        'Cookie': headers.get('cookie') || '',
+      },
+    });
+
+    // Forward cookies from backend to client (usually clears the session cookie)
+    forwardCookies(response);
+
+    if (!response.ok) {
+      throw new Error('Sign out failed');
+    }
+
+    return { success: true };
+  });
+
+export const serverGetSession = createServerFn({ method: 'GET' })
+  .handler(async (): Promise<AuthSession | null> => {
+    try {
+      const headers = getRequestHeaders();
+      const response = await fetch(`${API_URL}/api/auth/get-session`, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Cookie': headers.get('cookie') || '',
+        },
+      });
+
+      if (!response.ok) {
+        return null;
+      }
+
+      return response.json();
+    } catch {
+      return null;
+    }
+  });
+
+export const serverUpdateUser = createServerFn({ method: 'POST' })
+  .handler(async ({ data }: { data: { name?: string; image?: string } }): Promise<User> => {
+    const headers = getRequestHeaders();
+    const response = await fetch(`${API_URL}/api/auth/update-user`, {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Cookie': headers.get('cookie') || '',
+      },
+      body: JSON.stringify(data),
+    });
+
+    if (!response.ok) {
+      throw new Error('Update user failed');
+    }
+
+    return response.json();
+  });
+
+export const serverChangePassword = createServerFn({ method: 'POST' })
+  .handler(async ({ data }: { data: { currentPassword: string; newPassword: string; revokeOtherSessions?: boolean } }): Promise<{ success: boolean }> => {
+    const headers = getRequestHeaders();
+    const response = await fetch(`${API_URL}/api/auth/change-password`, {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Cookie': headers.get('cookie') || '',
+      },
+      body: JSON.stringify(data),
+    });
+
+    if (!response.ok) {
+      throw new Error('Change password failed');
+    }
+
+    return { success: true };
+  });
+
+export const serverRequestPasswordReset = createServerFn({ method: 'POST' })
+  .handler(async ({ data }: { data: { email: string } }): Promise<{ success: boolean }> => {
+    const headers = getRequestHeaders();
+    const response = await fetch(`${API_URL}/api/auth/request-password-reset`, {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Cookie': headers.get('cookie') || '',
+      },
+      body: JSON.stringify(data),
+    });
+
+    if (!response.ok) {
+      throw new Error('Request password reset failed');
+    }
+
+    return { success: true };
+  });
+
+export const serverResetPassword = createServerFn({ method: 'POST' })
+  .handler(async ({ data }: { data: { token: string; newPassword: string } }): Promise<{ success: boolean }> => {
+    const headers = getRequestHeaders();
+    const response = await fetch(`${API_URL}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Cookie': headers.get('cookie') || '',
+      },
+      body: JSON.stringify(data),
+    });
+
+    if (!response.ok) {
+      throw new Error('Reset password failed');
+    }
+
+    return { success: true };
+  });

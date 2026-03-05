@@ -1,6 +1,5 @@
 import { Activity, Clock, Cpu, HardDrive, Zap, TrendingUp, Calendar } from 'lucide-react'
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
-import { AppSidebar } from '@/components/app-sidebar'
+
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
@@ -43,9 +42,7 @@ export default function MonitorPage() {
   ]
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset className="bg-background">
+    <>
         <DashboardHeader
           title="Monitor"
           description="System performance and optimization monitoring"
@@ -222,7 +219,6 @@ export default function MonitorPage() {
             </div>
           </div>
         </main>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   )
 }

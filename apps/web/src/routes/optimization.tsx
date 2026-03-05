@@ -1,10 +1,15 @@
-import OptimizationPage from '@/components/optimization'
 import { createFileRoute } from '@tanstack/react-router'
+import { AuthenticatedLayout } from '@/components/authenticated-layout'
+import OptimizationPage from '@/components/optimization'
 
 export const Route = createFileRoute('/optimization')({
-  component: RouteComponent,
+  component: OptimizationRoute,
 })
 
-function RouteComponent() {
-  return <OptimizationPage />
+function OptimizationRoute() {
+  return (
+    <AuthenticatedLayout>
+      <OptimizationPage />
+    </AuthenticatedLayout>
+  )
 }

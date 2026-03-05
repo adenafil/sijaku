@@ -1,9 +1,18 @@
-import { createFileRoute } from '@tanstack/react-router'
-import LoginPage from '@/components/login'
-export const Route = createFileRoute('/')({
-  component: RouteComponent,
-})
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { serverGetSession } from '@/integrations/auth/auth-server';
 
-function RouteComponent() {
-  return <LoginPage />
-}
+export const Route = createFileRoute('/')({
+  beforeLoad: async () => {
+    const session = await serverGetSession();
+    
+    if (session) {
+      throw redirect({
+        to: '/dashboard',
+      });
+    } else {
+      throw redirect({
+        to: '/login',
+      });
+    }
+  },
+});

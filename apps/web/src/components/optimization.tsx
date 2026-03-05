@@ -14,8 +14,7 @@ import {
   Sparkles,
   BarChart3,
 } from 'lucide-react'
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
-import { AppSidebar } from '@/components/app-sidebar'
+
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -122,9 +121,7 @@ export default function OptimizationPage() {
   }
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset className="bg-background">
+    <>
         <DashboardHeader
           title="Optimization"
           description="Simulated Annealing + Tabu Search configuration and execution"
@@ -646,7 +643,6 @@ export default function OptimizationPage() {
             />
           </div>
         </main>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   )
 }

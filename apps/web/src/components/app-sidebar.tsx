@@ -39,6 +39,9 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { useAuth } from '@/hooks/use-auth';
+import { toast } from 'sonner';
+import type { User } from '@/integrations/auth/auth.types';
 
 const mainNavItems = [
   {
@@ -93,14 +96,39 @@ const systemItems = [
   },
 ]
 
-export function AppSidebar() {
+interface AppSidebarProps {
+  user?: User | null;
+}
+
+export function AppSidebar({ user }: AppSidebarProps) {
   const location = useLocation()
   const pathname = location.pathname
   const navigate = useNavigate()
+  const { signOut } = useAuth()
 
-  const handleLogout = () => {
-    navigate({ to: '/' })
+  const handleLogout = async () => {
+    try {
+      await signOut();
+      toast.success('Berhasil logout');
+      navigate({ to: '/login' });
+    } catch (error) {
+      toast.error('Gagal logout');
+    }
   }
+
+  // Get user initials
+  const getInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
+  const userInitials = user?.name ? getInitials(user.name) : 'U';
+  const userName = user?.name || 'User';
+  const userEmail = user?.email || 'user@example.com';
 
   return (
     <Sidebar collapsible="icon">
@@ -113,9 +141,9 @@ export function AppSidebar() {
                   <GraduationCap className="size-5" />
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-semibold">UCTP</span>
+                  <span className="font-semibold">SIJAKU</span>
                   <span className="text-xs text-muted-foreground">
-                    Timetabling System
+                    Sistem Penjadwalan
                   </span>
                 </div>
               </Link>
@@ -227,12 +255,12 @@ export function AppSidebar() {
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton size="lg">
                   <div className="flex size-8 items-center justify-center rounded-full bg-muted text-muted-foreground text-xs font-medium">
-                    AD
+                    {userInitials}
                   </div>
                   <div className="flex flex-col gap-0.5 leading-none">
-                    <span className="text-sm font-medium">Admin User</span>
+                    <span className="text-sm font-medium">{userName}</span>
                     <span className="text-xs text-muted-foreground">
-                      admin@university.edu
+                      {userEmail}
                     </span>
                   </div>
                 </SidebarMenuButton>

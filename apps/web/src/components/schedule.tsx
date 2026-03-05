@@ -1,6 +1,4 @@
 import { useState, useEffect, useRef } from 'react'
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
-import { AppSidebar } from '@/components/app-sidebar'
 import { DashboardHeader } from '@/components/dashboard-header'
 import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -50,14 +48,12 @@ export default function SchedulePage() {
   }
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset className="bg-background min-w-0">
-        <DashboardHeader
-          title="Schedule"
-          description="Drag and drop to reschedule courses"
-        />
-        <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8 min-w-0">
+    <>
+      <DashboardHeader
+        title="Schedule"
+        description="Drag and drop to reschedule courses"
+      />
+      <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8 min-w-0">
           <div className="mx-auto w-full max-w-full space-y-6">
             {/* Page Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -167,7 +163,6 @@ export default function SchedulePage() {
             </div>
           </div>
         </main>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   )
 }

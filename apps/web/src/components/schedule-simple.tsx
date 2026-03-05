@@ -12,8 +12,7 @@ import {
   closestCenter,
 } from '@dnd-kit/core'
 import { Calendar, Grid3X3, Info, List, MapPin, Maximize, Minimize, Users } from 'lucide-react'
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
-import { AppSidebar } from '@/components/app-sidebar'
+
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -291,9 +290,7 @@ export function ScheduleSimple() {
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <SidebarProvider>
-        <AppSidebar />
-        <SidebarInset className="bg-background">
+      <>
           <DashboardHeader
             title="Schedule Simple"
             description="Class-based schedule view with drag and drop"
@@ -654,8 +651,7 @@ export function ScheduleSimple() {
               </div>
             </div>
           </main>
-        </SidebarInset>
-      </SidebarProvider>
+      </>
 
       {/* Drag overlay */}
       <DragOverlay>

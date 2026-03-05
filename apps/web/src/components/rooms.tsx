@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Plus, Search, Building2, Users, Pencil, Trash2, X, Upload, Download } from 'lucide-react'
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
-import { AppSidebar } from '@/components/app-sidebar'
+
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -199,9 +198,7 @@ export default function RoomsPage() {
   const isFormValid = formData.code && formData.name && formData.capacity > 0
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset className="bg-background">
+    <>
         <DashboardHeader
           title="Rooms"
           description="Manage classrooms and facilities"
@@ -413,7 +410,6 @@ export default function RoomsPage() {
           onImport={handleImport}
           onDownloadTemplate={handleDownloadTemplate}
         />
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   )
 }

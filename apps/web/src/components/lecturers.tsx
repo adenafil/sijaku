@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Plus, Search, Users, Pencil, Trash2, X, Clock, Calendar, Upload, Download } from 'lucide-react'
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
-import { AppSidebar } from '@/components/app-sidebar'
+
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -230,9 +229,7 @@ export default function LecturersPage() {
   }
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset className="bg-background">
+    <>
         <DashboardHeader
           title="Lecturers"
           description="Manage faculty members"
@@ -499,7 +496,6 @@ export default function LecturersPage() {
           onImport={handleImport}
           onDownloadTemplate={handleDownloadTemplate}
         />
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   )
 }

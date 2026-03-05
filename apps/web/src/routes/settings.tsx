@@ -1,10 +1,15 @@
-import SettingsPage from '@/components/settings'
 import { createFileRoute } from '@tanstack/react-router'
+import { AuthenticatedLayout } from '@/components/authenticated-layout'
+import SettingsPage from '@/components/settings'
 
 export const Route = createFileRoute('/settings')({
-  component: RouteComponent,
+  component: SettingsRoute,
 })
 
-function RouteComponent() {
-  return <SettingsPage />
+function SettingsRoute() {
+  return (
+    <AuthenticatedLayout>
+      <SettingsPage />
+    </AuthenticatedLayout>
+  )
 }

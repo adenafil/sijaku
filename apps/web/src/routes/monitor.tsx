@@ -1,10 +1,15 @@
-import MonitorPage from '@/components/monitor'
 import { createFileRoute } from '@tanstack/react-router'
+import { AuthenticatedLayout } from '@/components/authenticated-layout'
+import MonitorPage from '@/components/monitor'
 
 export const Route = createFileRoute('/monitor')({
-  component: RouteComponent,
+  component: MonitorRoute,
 })
 
-function RouteComponent() {
-  return <MonitorPage />
+function MonitorRoute() {
+  return (
+    <AuthenticatedLayout>
+      <MonitorPage />
+    </AuthenticatedLayout>
+  )
 }

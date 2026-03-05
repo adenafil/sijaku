@@ -1,0 +1,100 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  getSchedules,
+  getScheduleById,
+  createSchedule,
+  updateSchedule,
+  deleteSchedule,
+  bulkCreateSchedules,
+  checkConflicts,
+  clearOptimizedSchedules,
+  exportSchedules,
+} from './schedules.api';
+import type { CreateScheduleDto, UpdateScheduleDto, ScheduleFilters } from './schedules.types';
+
+const SCHEDULES_KEY = 'schedules';
+
+export function useSchedules(filters?: ScheduleFilters) {
+  return useQuery({
+    queryKey: [SCHEDULES_KEY, filters],
+    queryFn: () => getSchedules({ data: { filters } }),
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
+export function useSchedule(id: string) {
+  return useQuery({
+    queryKey: [SCHEDULES_KEY, id],
+    queryFn: () => getScheduleById({ data: { id } }),
+    enabled: !!id,
+  });
+}
+
+export function useCreateSchedule() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: CreateScheduleDto) => createSchedule({ data: { data } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
+    },
+  });
+}
+
+export function useUpdateSchedule() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdateScheduleDto }) =>
+      updateSchedule({ data: { id, data } }),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
+      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY, variables.id] });
+    },
+  });
+}
+
+export function useDeleteSchedule() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => deleteSchedule({ data: { id } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
+    },
+  });
+}
+
+export function useBulkCreateSchedules() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: CreateScheduleDto[]) => bulkCreateSchedules({ data: { data } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
+    },
+  });
+}
+
+export function useCheckConflicts() {
+  return useMutation({
+    mutationFn: (data: CreateScheduleDto) => checkConflicts({ data: { data } }),
+  });
+}
+
+export function useClearOptimizedSchedules() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => clearOptimizedSchedules(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
+    },
+  });
+}
+
+export function useExportSchedules() {
+  return useMutation({
+    mutationFn: () => exportSchedules(),
+  });
+}

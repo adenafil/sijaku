@@ -1,18 +1,45 @@
 import { useState } from 'react'
-import { Eye, EyeOff, GraduationCap, BookOpen, Users, Building2, ArrowRight } from 'lucide-react'
+import { Eye, EyeOff, GraduationCap, BookOpen, Users, Building2, ArrowRight, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
+import { useAuth } from '@/hooks/use-auth'
+import { toast } from 'sonner'
+import { useSearch } from '@tanstack/react-router'
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [rememberMe, setRememberMe] = useState(false)
+  const [error, setError] = useState('')
+  
+  const { signIn, isSigningIn } = useAuth()
+  const search = useSearch({ from: '/login' })
 
   const features = [
     { icon: BookOpen, label: 'Course Management', value: '150+' },
     { icon: Users, label: 'Faculty Members', value: '45' },
     { icon: Building2, label: 'Classrooms', value: '28' },
   ]
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    
+    try {
+      await signIn({ email, password, rememberMe })
+      toast.success('Login berhasil!')
+      
+      // Use window.location for hard redirect to ensure session is picked up by beforeLoad
+      const redirectTo = search.redirect || '/dashboard'
+      window.location.href = redirectTo
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid email or password')
+      toast.error('Login gagal')
+    }
+  }
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -25,9 +52,9 @@ export default function LoginPage() {
               <GraduationCap className="h-6 w-6 text-primary-foreground" />
             </div>
             <div>
-              <span className="text-lg font-bold text-foreground tracking-tight">UCTP</span>
+              <span className="text-lg font-bold text-foreground tracking-tight">SIJAKU</span>
               <span className="block text-[10px] text-muted-foreground uppercase tracking-widest">
-                Academic System
+                Sistem Penjadwalan
               </span>
             </div>
           </div>
@@ -39,14 +66,14 @@ export default function LoginPage() {
             {/* Title Section */}
             <div className="mb-10">
               <h1 className="text-4xl font-bold text-foreground mb-4 leading-tight">
-                University Course
+                Sistem Informasi
                 <br />
-                <span className="text-primary">Timetabling System</span>
+                <span className="text-primary">Penjadwalan Otomatis</span>
               </h1>
               <p className="text-muted-foreground leading-relaxed">
-                Comprehensive scheduling platform for Universitas Internasional 
-                Semen Indonesia. Optimizing academic resources through intelligent 
-                algorithmic scheduling.
+                Platform penjadwalan akademik untuk Universitas Internasional 
+                Semen Indonesia. Mengoptimalkan sumber daya akademik melalui 
+                algoritma penjadwalan yang cerdas.
               </p>
             </div>
 
@@ -69,9 +96,9 @@ export default function LoginPage() {
             {/* Description Cards */}
             <div className="space-y-3">
               {[
-                'Automated conflict detection and resolution',
-                'Simulated Annealing optimization algorithms',
-                'Drag-and-drop manual schedule adjustments',
+                'Deteksi dan penyelesaian konflik otomatis',
+                'Algoritma optimasi Simulated Annealing',
+                'Penyesuaian jadwal manual dengan drag-and-drop',
               ].map((item, idx) => (
                 <div 
                   key={idx}
@@ -102,9 +129,9 @@ export default function LoginPage() {
               <GraduationCap className="h-5 w-5 text-primary-foreground" />
             </div>
             <div>
-              <span className="text-base font-bold text-foreground">UCTP</span>
+              <span className="text-base font-bold text-foreground">SIJAKU</span>
               <span className="block text-[9px] text-muted-foreground uppercase tracking-wider">
-                Academic System
+                Sistem Penjadwalan
               </span>
             </div>
           </div>
@@ -119,18 +146,20 @@ export default function LoginPage() {
                 Sign In
               </h2>
               <p className="text-sm text-muted-foreground">
-                Access your dashboard to manage academic scheduling
+                Masuk ke dashboard untuk mengelola penjadwalan akademik
               </p>
             </div>
 
             {/* Error Message */}
-            <div className="mb-6 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm flex items-center gap-2">
-              <div className="w-1.5 h-1.5 rounded-full bg-destructive" />
-              Invalid email or password
-            </div>
+            {error && (
+              <div className="mb-6 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm flex items-center gap-2">
+                <div className="w-1.5 h-1.5 rounded-full bg-destructive" />
+                {error}
+              </div>
+            )}
 
             {/* Form */}
-            <form className="space-y-5">
+            <form className="space-y-5" onSubmit={handleSubmit}>
               <div className="space-y-2">
                 <Label htmlFor="email" className="text-sm font-medium">
                   Email Address
@@ -140,6 +169,8 @@ export default function LoginPage() {
                   type="email"
                   placeholder="admin@uisi.ac.id"
                   required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   className="h-11 bg-background border-input focus-visible:ring-primary"
                 />
               </div>
@@ -156,6 +187,8 @@ export default function LoginPage() {
                     type={showPassword ? 'text' : 'password'}
                     placeholder="Enter your password"
                     required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
                     className="h-11 bg-background border-input pr-10 focus-visible:ring-primary"
                   />
                   <button
@@ -175,6 +208,8 @@ export default function LoginPage() {
               <div className="flex items-center space-x-2">
                 <Checkbox 
                   id="remember" 
+                  checked={rememberMe}
+                  onCheckedChange={(checked) => setRememberMe(checked === true)}
                   className="border-input data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                 />
                 <Label 
@@ -187,10 +222,20 @@ export default function LoginPage() {
 
               <Button 
                 type="submit" 
+                disabled={isSigningIn}
                 className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground"
               >
-                Sign In
-                <ArrowRight className="ml-2 h-4 w-4" />
+                {isSigningIn ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Memproses...
+                  </>
+                ) : (
+                  <>
+                    Sign In
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </>
+                )}
               </Button>
             </form>
 

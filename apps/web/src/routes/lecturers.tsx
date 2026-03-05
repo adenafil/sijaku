@@ -1,10 +1,15 @@
-import LecturersPage from '@/components/lecturers'
 import { createFileRoute } from '@tanstack/react-router'
+import { AuthenticatedLayout } from '@/components/authenticated-layout'
+import LecturersPage from '@/components/lecturers'
 
 export const Route = createFileRoute('/lecturers')({
-  component: RouteComponent,
+  component: LecturersRoute,
 })
 
-function RouteComponent() {
-  return <LecturersPage />
+function LecturersRoute() {
+  return (
+    <AuthenticatedLayout>
+      <LecturersPage />
+    </AuthenticatedLayout>
+  )
 }

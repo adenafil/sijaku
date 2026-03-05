@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Plus, Search, BookOpen, Pencil, Trash2, X, Users, GraduationCap, Upload, Download } from 'lucide-react'
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
-import { AppSidebar } from '@/components/app-sidebar'
+
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -283,9 +282,7 @@ export default function CoursesPage() {
   }
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset className="bg-background">
+    <>
         <DashboardHeader
           title="Courses"
           description="Manage course catalog"
@@ -677,7 +674,6 @@ export default function CoursesPage() {
           onImport={handleImport}
           onDownloadTemplate={handleDownloadTemplate}
         />
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   )
 }
