@@ -1,62 +1,195 @@
 import { createServerFn } from '@tanstack/react-start';
-import { apiClient } from '@/lib/api-client';
+import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
 import type { Lecturer } from './lecturers.types';
 
+const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/lecturers';
+
+// Helper to forward cookies from backend to client
+function forwardCookies(response: Response) {
+  const setCookieHeader = response.headers.get('set-cookie');
+  if (setCookieHeader) {
+    const resHeaders = getResponseHeaders();
+    const cookies = setCookieHeader.split(',');
+    cookies.forEach(cookie => {
+      resHeaders.append('set-cookie', cookie.trim());
+    });
+  }
+}
+
+// Helper to get auth headers with cookies
+function getAuthHeaders() {
+  const headers = getRequestHeaders();
+  return {
+    'Content-Type': 'application/json',
+    'Cookie': headers.get('cookie') || '',
+    'Origin': 'http://localhost:3000',
+  };
+}
 
 export const getLecturers = createServerFn({ method: 'GET' })
   .handler(async (): Promise<Lecturer[]> => {
-    const response = await apiClient.get<Lecturer[]>(BASE_URL);
-    return response.data;
+    const response = await fetch(`${API_URL}${BASE_URL}`, {
+      headers: getAuthHeaders(),
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to fetch lecturers' }));
+      throw new Error(error.message || 'Failed to fetch lecturers');
+    }
+
+    return response.json();
   });
 
 export const getLecturerById = createServerFn({ method: 'GET' })
-  .handler(async ({ data }: { data: { id: string } }): Promise<Lecturer> => {
-    const response = await apiClient.get<Lecturer>(`${BASE_URL}/${data.id}`);
-    return response.data;
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }): Promise<Lecturer> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
+      headers: getAuthHeaders(),
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to fetch lecturer' }));
+      throw new Error(error.message || 'Failed to fetch lecturer');
+    }
+
+    return response.json();
   });
 
 export const createLecturer = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { data: any } }): Promise<Lecturer> => {
-    const response = await apiClient.post<Lecturer>(BASE_URL, data.data);
-    return response.data;
+  .inputValidator((data: { data: any }) => data)
+  .handler(async ({ data }): Promise<Lecturer> => {
+    const response = await fetch(`${API_URL}${BASE_URL}`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data.data),
+    });
+
+    forwardCookies(response);
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to create lecturer' }));
+      throw new Error(error.message || 'Failed to create lecturer');
+    }
+
+    return response.json();
   });
 
 export const updateLecturer = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { id: string; data: any } }): Promise<Lecturer> => {
-    const response = await apiClient.put<Lecturer>(`${BASE_URL}/${data.id}`, data.data);
-    return response.data;
+  .inputValidator((data: { id: string; data: any }) => data)
+  .handler(async ({ data }): Promise<Lecturer> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data.data),
+    });
+
+    forwardCookies(response);
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to update lecturer' }));
+      throw new Error(error.message || 'Failed to update lecturer');
+    }
+
+    return response.json();
   });
 
 export const deleteLecturer = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { id: string } }): Promise<void> => {
-    await apiClient.delete(`${BASE_URL}/${data.id}`);
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }): Promise<void> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    });
+
+    forwardCookies(response);
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to delete lecturer' }));
+      throw new Error(error.message || 'Failed to delete lecturer');
+    }
   });
 
 export const addResearchDay = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { lecturerId: string; data: any } }): Promise<void> => {
-    await apiClient.post(`${BASE_URL}/${data.lecturerId}/research-days`, data.data);
+  .inputValidator((data: { lecturerId: string; data: any }) => data)
+  .handler(async ({ data }): Promise<void> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/${data.lecturerId}/research-days`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data.data),
+    });
+
+    forwardCookies(response);
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to add research day' }));
+      throw new Error(error.message || 'Failed to add research day');
+    }
   });
 
 export const removeResearchDay = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { lecturerId: string; dayId: string } }): Promise<void> => {
-    await apiClient.delete(`${BASE_URL}/${data.lecturerId}/research-days/${data.dayId}`);
+  .inputValidator((data: { lecturerId: string; dayId: string }) => data)
+  .handler(async ({ data }): Promise<void> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/${data.lecturerId}/research-days/${data.dayId}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    });
+
+    forwardCookies(response);
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to remove research day' }));
+      throw new Error(error.message || 'Failed to remove research day');
+    }
   });
 
 export const addPreferredTime = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { lecturerId: string; data: any } }): Promise<void> => {
-    await apiClient.post(`${BASE_URL}/${data.lecturerId}/preferred-times`, data.data);
+  .inputValidator((data: { lecturerId: string; data: any }) => data)
+  .handler(async ({ data }): Promise<void> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/${data.lecturerId}/preferred-times`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data.data),
+    });
+
+    forwardCookies(response);
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to add preferred time' }));
+      throw new Error(error.message || 'Failed to add preferred time');
+    }
   });
 
 export const removePreferredTime = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { lecturerId: string; timeId: string } }): Promise<void> => {
-    await apiClient.delete(`${BASE_URL}/${data.lecturerId}/preferred-times/${data.timeId}`);
+  .inputValidator((data: { lecturerId: string; timeId: string }) => data)
+  .handler(async ({ data }): Promise<void> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/${data.lecturerId}/preferred-times/${data.timeId}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    });
+
+    forwardCookies(response);
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to remove preferred time' }));
+      throw new Error(error.message || 'Failed to remove preferred time');
+    }
   });
 
 export const exportLecturers = createServerFn({ method: 'GET' })
-  .handler(async (): Promise<Blob> => {
-    const response = await apiClient.get(`${BASE_URL}/export`, {
-      responseType: 'blob',
+  .handler(async (): Promise<{ data: string; contentType: string }> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/export`, {
+      headers: getAuthHeaders(),
     });
-    return response.data;
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to export lecturers' }));
+      throw new Error(error.message || 'Failed to export lecturers');
+    }
+
+    const arrayBuffer = await response.arrayBuffer();
+    const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+    const contentType = response.headers.get('content-type') || 'application/octet-stream';
+
+    return { data: base64, contentType };
   });

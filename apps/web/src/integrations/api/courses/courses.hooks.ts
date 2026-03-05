@@ -19,7 +19,7 @@ const COURSES_KEY = 'courses';
 export function useCourses(filters?: CourseFilters) {
   return useQuery({
     queryKey: [COURSES_KEY, filters],
-    queryFn: () => getCourses({ data: { filters } }),
+    queryFn: () => getCourses(),
     staleTime: 1000 * 60 * 10,
   });
 }

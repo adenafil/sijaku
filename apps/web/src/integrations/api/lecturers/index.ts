@@ -1,3 +1,3 @@
-export * from './lecturers/lecturers.types';
-export * from './lecturers/lecturers.api';
-export * from './lecturers/lecturers.hooks';
+export * from './lecturers.types';
+export * from './lecturers.api';
+export * from './lecturers.hooks';

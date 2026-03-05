@@ -18,5 +18,8 @@
   "devDependencies": {
     "turbo": "^2.8.13"
   },
-  "packageManager": "bun@1.2.4"
+  "packageManager": "bun@1.2.4",
+  "dependencies": {
+    "@tanstack/zod-form-adapter": "^0.42.1"
+  }
 }
