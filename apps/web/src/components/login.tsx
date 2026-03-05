@@ -3,20 +3,19 @@ import { Eye, EyeOff, GraduationCap, BookOpen, Users, Building2, ArrowRight, Loa
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Checkbox } from '@/components/ui/checkbox'
 import { useAuth } from '@/hooks/use-auth'
 import { toast } from 'sonner'
-import { useSearch } from '@tanstack/react-router'
+import { useSearch, useNavigate } from '@tanstack/react-router'
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [rememberMe, setRememberMe] = useState(false)
   const [error, setError] = useState('')
-  
+   
   const { signIn, isSigningIn } = useAuth()
   const search = useSearch({ from: '/login' })
+  const navigate = useNavigate()
 
   const features = [
     { icon: BookOpen, label: 'Course Management', value: '150+' },
@@ -29,12 +28,12 @@ export default function LoginPage() {
     setError('')
     
     try {
-      await signIn({ email, password, rememberMe })
+      await signIn({ email, password, rememberMe: true })
       toast.success('Login berhasil!')
       
-      // Use window.location for hard redirect to ensure session is picked up by beforeLoad
+      // Navigate to redirect URL or dashboard
       const redirectTo = search.redirect || '/dashboard'
-      window.location.href = redirectTo
+      await navigate({ to: redirectTo })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid email or password')
       toast.error('Login gagal')
@@ -203,21 +202,6 @@ export default function LoginPage() {
                     )}
                   </button>
                 </div>
-              </div>
-
-              <div className="flex items-center space-x-2">
-                <Checkbox 
-                  id="remember" 
-                  checked={rememberMe}
-                  onCheckedChange={(checked) => setRememberMe(checked === true)}
-                  className="border-input data-[state=checked]:bg-primary data-[state=checked]:border-primary"
-                />
-                <Label 
-                  htmlFor="remember" 
-                  className="text-sm text-muted-foreground cursor-pointer"
-                >
-                  Keep me signed in
-                </Label>
               </div>
 
               <Button 

@@ -35,6 +35,7 @@ export const serverSignUp = createServerFn({ method: 'POST' })
       headers: { 
         'Content-Type': 'application/json',
         'Cookie': headers.get('cookie') || '',
+        'Origin': 'http://localhost:3000',
       },
       body: JSON.stringify(data),
     });
@@ -58,6 +59,7 @@ export const serverSignIn = createServerFn({ method: 'POST' })
       headers: { 
         'Content-Type': 'application/json',
         'Cookie': headers.get('cookie') || '',
+        'Origin': 'http://localhost:3000',
       },
       body: JSON.stringify(data),
     });
@@ -80,6 +82,7 @@ export const serverSignOut = createServerFn({ method: 'POST' })
       method: 'POST',
       headers: {
         'Cookie': headers.get('cookie') || '',
+        'Origin': 'http://localhost:3000',
       },
     });
 
@@ -101,6 +104,7 @@ export const serverGetSession = createServerFn({ method: 'GET' })
         headers: {
           'Content-Type': 'application/json',
           'Cookie': headers.get('cookie') || '',
+          'Origin': 'http://localhost:3000',
         },
       });
 
@@ -108,7 +112,19 @@ export const serverGetSession = createServerFn({ method: 'GET' })
         return null;
       }
 
-      return response.json();
+      // Check if response body is empty before parsing
+      const contentLength = response.headers.get('content-length');
+      if (contentLength === '0' || response.body === null) {
+        return null;
+      }
+
+      // Safely parse JSON response
+      const text = await response.text();
+      if (!text || text.trim() === '') {
+        return null;
+      }
+
+      return JSON.parse(text) as AuthSession;
     } catch {
       return null;
     }
@@ -122,6 +138,7 @@ export const serverUpdateUser = createServerFn({ method: 'POST' })
       headers: { 
         'Content-Type': 'application/json',
         'Cookie': headers.get('cookie') || '',
+        'Origin': 'http://localhost:3000',
       },
       body: JSON.stringify(data),
     });
@@ -141,6 +158,7 @@ export const serverChangePassword = createServerFn({ method: 'POST' })
       headers: { 
         'Content-Type': 'application/json',
         'Cookie': headers.get('cookie') || '',
+        'Origin': 'http://localhost:3000',
       },
       body: JSON.stringify(data),
     });
@@ -160,6 +178,7 @@ export const serverRequestPasswordReset = createServerFn({ method: 'POST' })
       headers: { 
         'Content-Type': 'application/json',
         'Cookie': headers.get('cookie') || '',
+        'Origin': 'http://localhost:3000',
       },
       body: JSON.stringify(data),
     });
@@ -179,6 +198,7 @@ export const serverResetPassword = createServerFn({ method: 'POST' })
       headers: { 
         'Content-Type': 'application/json',
         'Cookie': headers.get('cookie') || '',
+        'Origin': 'http://localhost:3000',
       },
       body: JSON.stringify(data),
     });

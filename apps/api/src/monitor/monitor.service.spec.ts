@@ -45,7 +45,7 @@ describe('MonitorService', () => {
       expect(result.memory).toHaveProperty('usedMB');
       expect(result.memory).toHaveProperty('totalMB');
       expect(result.memory).toHaveProperty('percentage');
-      
+
       expect(result.memory.percentage).toBeGreaterThanOrEqual(0);
       expect(result.memory.percentage).toBeLessThanOrEqual(100);
 
@@ -55,7 +55,7 @@ describe('MonitorService', () => {
     it('should return degraded status for high memory usage', async () => {
       // This test verifies the status logic
       const result = await service.getSystemMetrics();
-      
+
       // Status should be determined based on metrics
       expect(['healthy', 'degraded', 'down']).toContain(result.status);
     });
@@ -73,12 +73,9 @@ describe('MonitorService', () => {
       expect(result).toHaveProperty('averageResponseTime');
       expect(result).toHaveProperty('databaseQueriesPerSecond');
       expect(result).toHaveProperty('activeConnections');
-      expect(result).toHaveProperty('cacheHitRate');
       expect(result).toHaveProperty('timestamp');
 
       expect(result.averageResponseTime).toBeGreaterThanOrEqual(0);
-      expect(result.cacheHitRate).toBeGreaterThanOrEqual(0);
-      expect(result.cacheHitRate).toBeLessThanOrEqual(100);
     });
 
     it('should handle database query errors gracefully', async () => {
@@ -116,7 +113,9 @@ describe('MonitorService', () => {
         },
       ];
 
-      (prisma.optimizationResult.findMany as jest.Mock).mockResolvedValue(mockResults);
+      (prisma.optimizationResult.findMany as jest.Mock).mockResolvedValue(
+        mockResults,
+      );
 
       const result = await service.getOptimizationHistory();
 
@@ -126,10 +125,9 @@ describe('MonitorService', () => {
       expect(result.runs[0]).toHaveProperty('name');
       expect(result.runs[0]).toHaveProperty('fitnessScore');
       expect(result.runs[0]).toHaveProperty('duration');
-      
-      // Verify fitness score calculation
-      expect(result.runs[0].fitnessScore).toBeGreaterThanOrEqual(0);
-      expect(result.runs[0].fitnessScore).toBeLessThanOrEqual(100);
+
+      // Verify fitness score is the finalCost value directly from database
+      expect(result.runs[0].fitnessScore).toBe(mockResults[0].finalCost);
     });
 
     it('should return empty array when no optimizations exist', async () => {
@@ -140,8 +138,8 @@ describe('MonitorService', () => {
       expect(result.runs).toEqual([]);
     });
 
-    it('should limit results to 10 entries', async () => {
-      const manyResults = Array(15).fill({
+    it('should query with take: 5 to limit results', async () => {
+      const fiveResults = Array(5).fill({
         id: '1',
         name: 'Test',
         createdAt: new Date(),
@@ -151,15 +149,18 @@ describe('MonitorService', () => {
         finalCost: 3000,
       });
 
-      (prisma.optimizationResult.findMany as jest.Mock).mockResolvedValue(manyResults);
+      (prisma.optimizationResult.findMany as jest.Mock).mockResolvedValue(
+        fiveResults,
+      );
 
       const result = await service.getOptimizationHistory();
 
       expect(prisma.optimizationResult.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          take: 10,
-        })
+          take: 5,
+        }),
       );
+      expect(result.runs).toHaveLength(5);
     });
   });
 

@@ -179,8 +179,7 @@ export class AuthDocsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Request password reset',
-    description:
-      'Send a password reset email to the user with a reset token.',
+    description: 'Send a password reset email to the user with a reset token.',
   })
   @ApiResponse({
     status: 200,

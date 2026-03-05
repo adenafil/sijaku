@@ -1,10 +1,10 @@
-import { betterAuth } from 'better-auth';
-import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { betterAuth, type Auth } from 'better-auth';
+import { prismaAdapter } from '@better-auth/prisma-adapter';
 import { getPrisma } from '@sijaku/database';
 
-// Lazy initialization of Better Auth with async Prisma client
-let authInstance: ReturnType<typeof betterAuth> | null = null;
-let initPromise: Promise<ReturnType<typeof betterAuth>> | null = null;
+let authInstance: any = null;
+
+let initPromise: Promise<any> | null = null;
 
 async function createAuthInstance() {
   const prisma = await getPrisma();
@@ -22,13 +22,18 @@ async function createAuthInstance() {
       requireEmailVerification: false,
     },
     session: {
-      expiresIn: 60 * 60 * 24 * 7, // 7 days
-      updateAge: 60 * 60 * 24, // 1 day
+      expiresIn: 60 * 60 * 24 * 7,
+      updateAge: 60 * 60 * 24,
     },
     socialProviders: {},
     advanced: {
       crossSubDomainCookies: {
-        enabled: false,
+        enabled: true,
+        domain: 'localhost',
+      },
+      defaultCookieAttributes: {
+        sameSite: 'lax',
+        secure: false,
       },
     },
     trustedOrigins: [
@@ -40,7 +45,7 @@ async function createAuthInstance() {
   });
 }
 
-export async function initAuth(): Promise<ReturnType<typeof betterAuth>> {
+export async function initAuth(): Promise<any> {
   if (authInstance) {
     return authInstance;
   }
@@ -55,21 +60,17 @@ export async function initAuth(): Promise<ReturnType<typeof betterAuth>> {
   return initPromise;
 }
 
-// Proxy untuk backward compatibility
+// Proxy for backward compatibility
 
-export const auth: ReturnType<typeof betterAuth> = new Proxy(
-  {} as ReturnType<typeof betterAuth>,
-  {
-    get(target, prop) {
-      if (!authInstance) {
-        throw new Error(
-          'Auth not initialized. Call initAuth() first during application bootstrap.',
-        );
-      }
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access
-      return (authInstance as any)[prop];
-    },
+export const auth: any = new Proxy({} as any, {
+  get(_target, prop) {
+    if (!authInstance) {
+      throw new Error(
+        'Auth not initialized. Call initAuth() first during application bootstrap.',
+      );
+    }
+    return authInstance[prop];
   },
-);
+});
 
-export type Auth = Awaited<ReturnType<typeof initAuth>>;
+export type AuthType = any;

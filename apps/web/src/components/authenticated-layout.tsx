@@ -11,17 +11,6 @@ interface AuthenticatedLayoutProps {
 
 export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
   const { user, isAuthenticated, isLoading } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      navigate({ 
-        to: '/login',
-        search: { redirect: location.href }
-      });
-    }
-  }, [isAuthenticated, isLoading, navigate, location.href]);
 
   if (isLoading) {
     return (

@@ -66,11 +66,17 @@ describe('DashboardService', () => {
       };
 
       (prisma.course.count as jest.Mock).mockResolvedValue(mockCounts.courses);
-      (prisma.lecturer.count as jest.Mock).mockResolvedValue(mockCounts.lecturers);
+      (prisma.lecturer.count as jest.Mock).mockResolvedValue(
+        mockCounts.lecturers,
+      );
       (prisma.room.count as jest.Mock).mockResolvedValue(mockCounts.rooms);
-      (prisma.scheduleEntry.count as jest.Mock).mockResolvedValue(mockCounts.sessions);
+      (prisma.scheduleEntry.count as jest.Mock).mockResolvedValue(
+        mockCounts.sessions,
+      );
       (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue([]);
-      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue(mockOptimization);
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue(
+        mockOptimization,
+      );
 
       const result = await service.getStats();
 
@@ -94,7 +100,9 @@ describe('DashboardService', () => {
       (prisma.room.count as jest.Mock).mockResolvedValue(3);
       (prisma.scheduleEntry.count as jest.Mock).mockResolvedValue(20);
       (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue([]);
-      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue(null);
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue(
+        null,
+      );
 
       const result = await service.getStats();
 
@@ -109,10 +117,7 @@ describe('DashboardService', () => {
           id: '1',
           code: 'R101',
           name: 'Room 101',
-          scheduleEntries: [
-            { duration: 2 },
-            { duration: 3 },
-          ],
+          scheduleEntries: [{ duration: 2 }, { duration: 3 }],
         },
         {
           id: '2',
@@ -152,14 +157,16 @@ describe('DashboardService', () => {
         { day: 'WEDNESDAY', duration: 4 },
       ];
 
-      (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue(mockSchedules);
+      (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue(
+        mockSchedules,
+      );
 
       const result = await service.getWeeklyDistribution();
 
       expect(result).toHaveProperty('days');
       expect(result.days).toHaveLength(6); // Mon-Sat
-      
-      const mondayData = result.days.find(d => d.day === 'Senin');
+
+      const mondayData = result.days.find((d) => d.day === 'Senin');
       expect(mondayData).toBeDefined();
       expect(mondayData?.sessionsCount).toBe(2);
       expect(mondayData?.totalHours).toBe(5);
@@ -187,7 +194,9 @@ describe('DashboardService', () => {
         },
       ];
 
-      (prisma.activityLog.findMany as jest.Mock).mockResolvedValue(mockActivities);
+      (prisma.activityLog.findMany as jest.Mock).mockResolvedValue(
+        mockActivities,
+      );
       (prisma.activityLog.count as jest.Mock).mockResolvedValue(2);
 
       const result = await service.getRecentActivity(1, 10);
@@ -229,7 +238,7 @@ describe('DashboardService', () => {
         'user1',
         ActivityType.COURSE_CREATED,
         'Created new course',
-        { courseId: '123' }
+        { courseId: '123' },
       );
 
       expect(result).toEqual(mockActivity);
@@ -257,7 +266,7 @@ describe('DashboardService', () => {
       const result = await service.logActivity(
         null,
         ActivityType.SYSTEM_ERROR,
-        'System error occurred'
+        'System error occurred',
       );
 
       expect(result.userId).toBeNull();

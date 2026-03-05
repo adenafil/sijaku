@@ -14,7 +14,8 @@ export class SignInDto {
   password: string;
 
   @ApiProperty({
-    description: 'Remember me flag - if false, session expires when browser closes',
+    description:
+      'Remember me flag - if false, session expires when browser closes',
     example: true,
     default: true,
     required: false,

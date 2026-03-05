@@ -95,7 +95,9 @@ describe('DashboardController', () => {
         ],
       };
 
-      mockDashboardService.getRoomUtilization.mockResolvedValue(mockUtilization);
+      mockDashboardService.getRoomUtilization.mockResolvedValue(
+        mockUtilization,
+      );
 
       const result = await controller.getRoomUtilization();
 
@@ -118,7 +120,9 @@ describe('DashboardController', () => {
         ],
       };
 
-      mockDashboardService.getWeeklyDistribution.mockResolvedValue(mockDistribution);
+      mockDashboardService.getWeeklyDistribution.mockResolvedValue(
+        mockDistribution,
+      );
 
       const result = await controller.getWeeklyDistribution();
 

@@ -87,7 +87,6 @@ describe('MonitorController', () => {
         averageResponseTime: 45,
         databaseQueriesPerSecond: 120,
         activeConnections: 8,
-        cacheHitRate: 94,
         timestamp: new Date(),
       };
 
@@ -97,7 +96,6 @@ describe('MonitorController', () => {
 
       expect(result).toEqual(mockMetrics);
       expect(result.averageResponseTime).toBe(45);
-      expect(result.cacheHitRate).toBe(94);
     });
 
     it('should return metrics with zero values', async () => {
@@ -105,7 +103,6 @@ describe('MonitorController', () => {
         averageResponseTime: 0,
         databaseQueriesPerSecond: 0,
         activeConnections: 0,
-        cacheHitRate: 0,
         timestamp: new Date(),
       };
 

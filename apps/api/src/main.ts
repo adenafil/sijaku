@@ -7,8 +7,12 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { initAuth } from './auth/auth';
 
 async function bootstrap() {
+  // Initialize Better Auth before starting the server
+  await initAuth();
+
   const app = await NestFactory.create(AppModule, {
     bodyParser: false, // Required for Better Auth to handle raw request body
   });

@@ -23,7 +23,6 @@ export interface PerformanceMetrics {
   averageResponseTime: number;
   databaseQueriesPerSecond: number;
   activeConnections: number;
-  cacheHitRate: number;
   timestamp: Date;
 }
 

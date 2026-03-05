@@ -20,15 +20,33 @@ export class AuthMiddleware implements NestMiddleware {
         }
       });
 
-      const session = await auth.api.getSession({
+      const result = await auth.api.getSession({
         headers,
       });
 
+      // Handle case where result might be a wrapped Response object
+      let session = result;
+      if (result && typeof result === 'object' && 'response' in result) {
+        // If it's a wrapped response, try to parse it
+        const fetchResponse = (result as any).response as globalThis.Response;
+        if (fetchResponse && fetchResponse.body) {
+          const text = await fetchResponse.text();
+          if (text && text.trim() !== '') {
+            session = JSON.parse(text);
+          } else {
+            session = null;
+          }
+        } else {
+          session = null;
+        }
+      }
+
       if (session) {
-        req.session = session as any;
+        req.session = session;
       }
     } catch (error) {
       // Session not found or invalid, continue without session
+      // console.debug('Auth middleware error:', error);
     }
 
     next();

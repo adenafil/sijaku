@@ -8,7 +8,7 @@ import { serverGetSession } from '@/integrations/auth/auth-server';
  */
 export const authMiddleware = createMiddleware({ type: 'function' })
   .server(async ({ next }) => {
-    const session = await serverGetSession();
+    
     
     return next({
       context: {
@@ -27,7 +27,8 @@ export const authMiddleware = createMiddleware({ type: 'function' })
 export const protectedMiddleware = createMiddleware({ type: 'function' })
   .server(async ({ next }) => {
     const session = await serverGetSession();
-    
+        console.log(session);
+
     if (!session) {
       throw new Error('Unauthorized');
     }

@@ -13,6 +13,7 @@ export class MonitorService {
   private requestCount = 0;
   private totalResponseTime = 0;
   private lastResetTime = Date.now();
+  private lastCpuTimes: { idle: number; total: number } | null = null;
 
   /**
    * Get system metrics (CPU, Memory, Uptime)
@@ -26,8 +27,8 @@ export class MonitorService {
     const freeMemory = os.freemem();
     const usedMemory = totalMemory - freeMemory;
 
-    // Get uptime
-    const uptime = os.uptime() * 1000; // Convert to milliseconds
+    // Get uptime (in seconds)
+    const uptime = os.uptime();
 
     // Determine system status
     const memoryPercentage = (usedMemory / totalMemory) * 100;
@@ -54,8 +55,8 @@ export class MonitorService {
   }
 
   /**
-   * Get CPU usage percentage
-   * Note: This is a simplified calculation. In production, consider using node-os-utils
+   * Get CPU usage percentage using delta calculation
+   * This provides real-time CPU usage by comparing samples over time
    */
   private getCPUUsage(): number {
     const cpus = os.cpus();
@@ -69,8 +70,22 @@ export class MonitorService {
       totalIdle += cpu.times.idle;
     });
 
-    // Simplified calculation - returns percentage
-    return Math.round(100 - (totalIdle / totalTick) * 100);
+    // If we have a previous sample, calculate the delta
+    if (this.lastCpuTimes) {
+      const idleDelta = totalIdle - this.lastCpuTimes.idle;
+      const totalDelta = totalTick - this.lastCpuTimes.total;
+      
+      if (totalDelta > 0) {
+        const usagePercent = 100 - Math.round((idleDelta / totalDelta) * 100);
+        // Update last times for next calculation
+        this.lastCpuTimes = { idle: totalIdle, total: totalTick };
+        return Math.max(0, Math.min(100, usagePercent));
+      }
+    }
+
+    // First call - store the values and return 0
+    this.lastCpuTimes = { idle: totalIdle, total: totalTick };
+    return 0;
   }
 
   /**
@@ -92,14 +107,10 @@ export class MonitorService {
     // Get active database connections (MySQL specific)
     const dbStats = await this.getDatabaseStats();
 
-    // Simulated cache hit rate (in production, use actual cache implementation)
-    const cacheHitRate = 94;
-
     return {
       averageResponseTime: Math.round(avgResponseTime),
       databaseQueriesPerSecond: dbStats.queriesPerSecond,
       activeConnections: dbStats.activeConnections,
-      cacheHitRate,
       timestamp: new Date(),
     };
   }
@@ -143,7 +154,7 @@ export class MonitorService {
     const results = await prisma.optimizationResult.findMany({
       where: { status: OptimizationStatus.COMPLETED },
       orderBy: { createdAt: 'desc' },
-      take: 10,
+      take: 5,
       select: {
         id: true,
         name: true,
@@ -156,9 +167,8 @@ export class MonitorService {
     });
 
     const runs = results.map((result) => {
-      // Calculate fitness score from cost
-      const cost = result.finalCost ? Number(result.finalCost) : 0;
-      const fitnessScore = Math.max(0, Math.min(100, 100 - cost / 500));
+      // Use finalCost directly as fitness score (already calculated by worker)
+      const fitnessScore = result.finalCost ? Number(result.finalCost) : 0;
 
       // Format duration
       const durationMs = result.executionTime || 0;

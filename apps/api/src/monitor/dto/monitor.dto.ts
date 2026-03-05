@@ -58,9 +58,6 @@ export class PerformanceMetricsDto {
   @ApiProperty({ description: 'Number of active connections' })
   activeConnections: number;
 
-  @ApiProperty({ description: 'Cache hit rate percentage' })
-  cacheHitRate: number;
-
   @ApiProperty({ description: 'Timestamp' })
   timestamp: Date;
 }
