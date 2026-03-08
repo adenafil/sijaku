@@ -38,7 +38,8 @@ export const getLecturers = createServerFn({ method: 'GET' })
       throw new Error(error.message || 'Failed to fetch lecturers');
     }
 
-    return response.json();
+    const result = await response.json();
+    return result.data || [];
   });
 
 export const getLecturerById = createServerFn({ method: 'GET' })

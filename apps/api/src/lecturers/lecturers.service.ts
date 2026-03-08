@@ -11,30 +11,53 @@ import {
   AddPreferredTimeDto,
 } from './dto/lecturer-preferences.dto';
 import { generateExcelBuffer } from '../import/helpers/excel.helper';
+import { createPaginatedResponse, calculateSkip } from '../common/helpers/pagination.helper';
+import { PaginationQueryDto, PaginatedResponse } from '../common/dto/pagination.dto';
 
 @Injectable()
 export class LecturersService {
-  async findAll() {
-    return prisma.lecturer.findMany({
-      include: {
-        prodi: true,
-        courses: {
-          include: {
-            course: {
-              select: {
-                id: true,
-                code: true,
-                name: true,
-                kelas: true,
+  async findAll(query?: PaginationQueryDto): Promise<PaginatedResponse<any>> {
+    const page = query?.page || 1;
+    const limit = query?.limit || 25;
+    const skip = calculateSkip(page, limit);
+
+    const where: any = {};
+
+    if (query?.search) {
+      where.OR = [
+        { name: { contains: query.search, mode: 'insensitive' } },
+        { code: { contains: query.search, mode: 'insensitive' } },
+      ];
+    }
+
+    const [data, total] = await Promise.all([
+      prisma.lecturer.findMany({
+        where,
+        skip,
+        take: limit,
+        include: {
+          prodi: true,
+          courses: {
+            include: {
+              course: {
+                select: {
+                  id: true,
+                  code: true,
+                  name: true,
+                  kelas: true,
+                },
               },
             },
           },
+          researchDays: true,
+          preferredTimes: true,
         },
-        researchDays: true,
-        preferredTimes: true,
-      },
-      orderBy: { name: 'asc' },
-    });
+        orderBy: { name: 'asc' },
+      }),
+      prisma.lecturer.count({ where }),
+    ]);
+
+    return createPaginatedResponse(data, total, page, limit);
   }
 
   async findOne(id: string) {
@@ -259,7 +282,8 @@ export class LecturersService {
   }
 
   async exportToExcel(): Promise<Buffer> {
-    const lecturers = await this.findAll();
+    const response = await this.findAll({ page: 1, limit: 10000 });
+    const lecturers = response.data;
 
     const data = lecturers.map((lecturer) => ({
       code: lecturer.code,

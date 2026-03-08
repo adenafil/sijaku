@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react'
-import { Plus, Search, BookOpen, Pencil, Trash2, Upload, Download, Loader2 } from 'lucide-react'
+import { useState, useMemo, useEffect } from 'react'
+import { Plus, Search, BookOpen, Pencil, Trash2, Upload, Download, Loader2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,6 +10,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
 import { ExcelImportDialog } from '@/components/excel-import-dialog'
 import { CourseFormDialog, CourseDeleteDialog } from '@/components/courses/index'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   useCourses,
   useDeleteCourse,
@@ -63,14 +70,17 @@ interface CourseDisplay {
     lecturer: {
       id: string
       name: string
-      nidn: string
+      code: string
     }
-    lecturerType: string
+    lecturerType: 'PRIMARY_1' | 'PRIMARY_2' | 'EXTERNAL_1' | 'EXTERNAL_2'
   }>
 }
 
 function mapApiCourseToDisplay(apiCourse: ApiCourse): CourseDisplay {
-  const prodiName = STATIC_PROGRAM_STUDI.find(p => p.id === apiCourse.prodiId)?.name || 'Unknown'
+  // Priority: API prodi > Static mapping > Unknown
+  const prodiName = apiCourse.prodi?.name
+    || STATIC_PROGRAM_STUDI.find(p => p.id === apiCourse.prodiId)?.name
+    || 'Unknown'
   return {
     id: apiCourse.id,
     kodeMatakuliah: apiCourse.code,
@@ -88,31 +98,36 @@ function mapApiCourseToDisplay(apiCourse: ApiCourse): CourseDisplay {
 
 export default function CoursesPage() {
   const [searchQuery, setSearchQuery] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false)
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null)
   const [deletingCourse, setDeletingCourse] = useState<CourseDisplay | null>(null)
 
-  const { data: coursesData, isPending, isError, error } = useCourses()
+  const { data: response, isPending, isError, error } = useCourses({
+    page: currentPage,
+    limit: pageSize,
+    search: searchQuery || undefined,
+  })
   const deleteCourse = useDeleteCourse()
   const exportCourses = useExportCourses()
   const importCourses = useImportCourses()
   const downloadTemplate = useDownloadTemplate()
 
   const courses = useMemo(() => {
-    return coursesData?.map(mapApiCourseToDisplay) || []
-  }, [coursesData])
+    return response?.data?.map(mapApiCourseToDisplay) || []
+  }, [response])
 
-  const filteredCourses = useMemo(() => {
-    if (!searchQuery) return courses
-    const query = searchQuery.toLowerCase()
-    return courses.filter(
-      (course) =>
-        course.mataKuliah.toLowerCase().includes(query) ||
-        course.kodeMatakuliah.toLowerCase().includes(query) ||
-        course.kelas.toLowerCase().includes(query)
-    )
-  }, [courses, searchQuery])
+  const paginationMeta = response?.meta
+
+  // Reset to page 1 when search changes (with debounce)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setCurrentPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
 
   // Error handling
   if (isError) {
@@ -206,9 +221,9 @@ export default function CoursesPage() {
                   key={idx}
                   variant="outline"
                   className="text-xs font-medium border-chart-2/30 text-chart-2 bg-chart-2/5"
-                  title={`${cl.lecturer.nidn} - ${cl.lecturer.name}`}
+                  title={`${cl.lecturer.code} - ${cl.lecturer.name} (${cl.lecturerType})`}
                 >
-                  {cl.lecturer.nidn}
+                  {cl.lecturer.code}
                 </Badge>
               ))
             ) : (
@@ -337,7 +352,7 @@ export default function CoursesPage() {
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Course Catalog</h2>
                 <p className="text-sm text-muted-foreground">
-                  {isPending ? 'Loading...' : `${courses.length} courses available`}
+                  {isPending ? 'Loading...' : `${paginationMeta?.total || 0} courses available`}
                 </p>
               </div>
             </div>
@@ -402,35 +417,109 @@ export default function CoursesPage() {
                   <Skeleton className="h-[400px] w-full" />
                 </div>
               ) : (
-                <DataTable
-                  data={filteredCourses}
-                  columns={courseColumns}
-                  onDeleteItems={handleBulkDelete}
-                  defaultRowsPerPage={25}
-                  rowActions={(course) => (
-                    <>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleEdit(course)}
-                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                        disabled={deleteCourse.isPending}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
+                <>
+                  <DataTable
+                    data={courses}
+                    columns={courseColumns}
+                    onDeleteItems={handleBulkDelete}
+                    defaultRowsPerPage={pageSize}
+                    showPagination={false}
+                    rowActions={(course) => (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleEdit(course)}
+                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                          disabled={deleteCourse.isPending}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(course)}
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          disabled={deleteCourse.isPending}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </>
+                    )}
+                  />
+                  
+                  {/* Server-side Pagination Controls */}
+                  {paginationMeta && (
+                    <div className="flex items-center justify-between mt-4 px-2">
+                      <div className="text-sm text-muted-foreground">
+                        Showing {Math.min((currentPage - 1) * pageSize + 1, paginationMeta.total)}-{Math.min(currentPage * pageSize, paginationMeta.total)} of {paginationMeta.total} courses
+                      </div>
                       
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(course)}
-                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                        disabled={deleteCourse.isPending}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </>
+                      <div className="flex items-center gap-2">
+                        {/* Page Size Selector */}
+                        <Select
+                          value={String(pageSize)}
+                          onValueChange={(value) => {
+                            setPageSize(Number(value))
+                            setCurrentPage(1)
+                          }}
+                        >
+                          <SelectTrigger className="w-[120px] ">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="10">10/page</SelectItem>
+                            <SelectItem value="25">25/page</SelectItem>
+                            <SelectItem value="50">50/page</SelectItem>
+                            <SelectItem value="100">100/page</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        
+                        {/* Pagination Buttons */}
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setCurrentPage(1)}
+                            disabled={!paginationMeta.hasPrevPage || isPending}
+                          >
+                            <ChevronsLeft className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setCurrentPage(currentPage - 1)}
+                            disabled={!paginationMeta.hasPrevPage || isPending}
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </Button>
+                          
+                          <span className="px-3 py-2 text-sm">
+                            Page {currentPage} of {paginationMeta.totalPages}
+                          </span>
+                          
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setCurrentPage(currentPage + 1)}
+                            disabled={!paginationMeta.hasNextPage || isPending}
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setCurrentPage(paginationMeta.totalPages)}
+                            disabled={!paginationMeta.hasNextPage || isPending}
+                          >
+                            <ChevronsRight className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
                   )}
-                />
+                </>
               )}
             </CardContent>
           </Card>

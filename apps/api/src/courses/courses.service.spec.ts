@@ -10,6 +10,7 @@ jest.mock('@sijaku/database', () => ({
       findFirst: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      count: jest.fn(),
       delete: jest.fn(),
     },
     courseLecturer: {
@@ -62,10 +63,11 @@ describe('CoursesService', () => {
         },
       ];
       (prisma.course.findMany as jest.Mock).mockResolvedValue(mockCourses);
+      (prisma.course.count as jest.Mock).mockResolvedValue(mockCourses.length);
 
       const result = await service.findAll();
 
-      expect(result).toEqual(mockCourses);
+      expect(result.data).toEqual(mockCourses);
     });
   });
 

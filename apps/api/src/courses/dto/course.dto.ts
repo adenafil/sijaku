@@ -8,6 +8,7 @@ import {
   Max,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 
 export enum CourseJenis {
   WAJIB = 'WAJIB',
@@ -163,4 +164,30 @@ export class AssignRoomDto {
   @Min(1)
   @Max(5)
   priority?: number;
+}
+
+export class GetCoursesQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({
+    description: 'Filter by Program Studi ID',
+    example: 'cm8z3b1d80001abc123def456',
+  })
+  @IsOptional()
+  @IsString()
+  prodiId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by course type',
+    enum: CourseJenis,
+  })
+  @IsOptional()
+  @IsEnum(CourseJenis)
+  jenis?: CourseJenis;
+
+  @ApiPropertyOptional({
+    description: 'Filter by class schedule type',
+    enum: ClassType,
+  })
+  @IsOptional()
+  @IsEnum(ClassType)
+  classType?: ClassType;
 }

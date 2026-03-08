@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
-import type { Course } from './courses.types';
+import type { Course, PaginatedCourses, CourseFilters } from './courses.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/courses';
@@ -28,8 +28,21 @@ function getAuthHeaders() {
 }
 
 export const getCourses = createServerFn({ method: 'GET' })
-  .handler(async (): Promise<Course[]> => {
-    const response = await fetch(`${API_URL}${BASE_URL}`, {
+  .inputValidator((filters?: CourseFilters) => filters)
+  .handler(async ({ data: filters }): Promise<PaginatedCourses> => {
+    const params = new URLSearchParams();
+
+    if (filters?.page) params.append('page', String(filters.page));
+    if (filters?.limit) params.append('limit', String(filters.limit));
+    if (filters?.search) params.append('search', filters.search);
+    if (filters?.prodiId) params.append('prodiId', filters.prodiId);
+    if (filters?.jenis) params.append('jenis', filters.jenis);
+    if (filters?.classType) params.append('classType', filters.classType);
+
+    const queryString = params.toString();
+    const url = `${API_URL}${BASE_URL}${queryString ? `?${queryString}` : ''}`;
+
+    const response = await fetch(url, {
       headers: getAuthHeaders(),
     });
 

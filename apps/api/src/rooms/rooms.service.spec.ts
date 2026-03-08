@@ -8,6 +8,7 @@ jest.mock('@sijaku/database', () => ({
       findMany: jest.fn(),
       findUnique: jest.fn(),
       findFirst: jest.fn(),
+      count: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -51,10 +52,11 @@ describe('RoomsService', () => {
         },
       ];
       (prisma.room.findMany as jest.Mock).mockResolvedValue(mockRooms);
+      (prisma.room.count as jest.Mock).mockResolvedValue(mockRooms.length);
 
       const result = await service.findAll();
 
-      expect(result).toEqual(mockRooms);
+      expect(result.data).toEqual(mockRooms);
     });
   });
 
@@ -230,6 +232,7 @@ describe('RoomsService', () => {
       ];
 
       (prisma.room.findMany as jest.Mock).mockResolvedValue(mockRooms);
+      (prisma.room.count as jest.Mock).mockResolvedValue(mockRooms.length);
 
       const buffer = await service.exportToExcel();
 

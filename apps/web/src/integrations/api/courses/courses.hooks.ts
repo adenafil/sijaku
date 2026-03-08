@@ -12,15 +12,15 @@ import {
   removeRoom,
   exportCourses,
 } from './courses.api';
-import type { CreateCourseDto, UpdateCourseDto, AssignLecturerDto, AssignRoomDto, CourseFilters } from './courses.types';
+import type { CreateCourseDto, UpdateCourseDto, AssignLecturerDto, AssignRoomDto, CourseFilters, PaginatedCourses } from './courses.types';
 
 const COURSES_KEY = 'courses';
 
 export function useCourses(filters?: CourseFilters) {
-  return useQuery({
+  return useQuery<PaginatedCourses>({
     queryKey: [COURSES_KEY, filters],
-    queryFn: () => getCourses(),
-    staleTime: 1000 * 60 * 10,
+    queryFn: () => getCourses({ data: filters }),
+    staleTime: 1000 * 60 * 5,
   });
 }
 

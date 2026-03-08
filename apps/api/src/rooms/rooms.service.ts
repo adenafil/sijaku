@@ -6,27 +6,50 @@ import {
 import { prisma } from '@sijaku/database';
 import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
 import { generateExcelBuffer } from '../import/helpers/excel.helper';
+import { createPaginatedResponse, calculateSkip } from '../common/helpers/pagination.helper';
+import { PaginationQueryDto, PaginatedResponse } from '../common/dto/pagination.dto';
 
 @Injectable()
 export class RoomsService {
-  async findAll() {
-    return prisma.room.findMany({
-      include: {
-        courses: {
-          include: {
-            course: {
-              select: {
-                id: true,
-                code: true,
-                name: true,
-                kelas: true,
+  async findAll(query?: PaginationQueryDto): Promise<PaginatedResponse<any>> {
+    const page = query?.page || 1;
+    const limit = query?.limit || 25;
+    const skip = calculateSkip(page, limit);
+
+    const where: any = {};
+
+    if (query?.search) {
+      where.OR = [
+        { name: { contains: query.search, mode: 'insensitive' } },
+        { code: { contains: query.search, mode: 'insensitive' } },
+      ];
+    }
+
+    const [data, total] = await Promise.all([
+      prisma.room.findMany({
+        where,
+        skip,
+        take: limit,
+        include: {
+          courses: {
+            include: {
+              course: {
+                select: {
+                  id: true,
+                  code: true,
+                  name: true,
+                  kelas: true,
+                },
               },
             },
           },
         },
-      },
-      orderBy: { code: 'asc' },
-    });
+        orderBy: { code: 'asc' },
+      }),
+      prisma.room.count({ where }),
+    ]);
+
+    return createPaginatedResponse(data, total, page, limit);
   }
 
   async findOne(id: string) {
@@ -192,7 +215,8 @@ export class RoomsService {
   }
 
   async exportToExcel(): Promise<Buffer> {
-    const rooms = await this.findAll();
+    const response = await this.findAll({ page: 1, limit: 10000 });
+    const rooms = response.data;
 
     const data = rooms.map((room) => ({
       code: room.code,

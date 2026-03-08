@@ -42,7 +42,7 @@ describe('LecturersController', () => {
       const mockLecturers = [{ id: '1', code: 'D001', name: 'Dr. John Doe' }];
       mockLecturersService.findAll.mockResolvedValue(mockLecturers);
 
-      const result = await controller.findAll();
+      const result = await controller.findAll({});
 
       expect(result).toEqual(mockLecturers);
     });

@@ -21,6 +21,7 @@ import {
 import type { Response } from 'express';
 import { RoomsService } from './rooms.service';
 import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
+import { PaginationQueryDto } from '../common/dto/pagination.dto';
 
 @ApiTags('Rooms')
 @Controller('rooms')
@@ -28,10 +29,10 @@ export class RoomsController {
   constructor(private readonly roomsService: RoomsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get all rooms' })
-  @ApiResponse({ status: 200, description: 'List of all rooms' })
-  findAll() {
-    return this.roomsService.findAll();
+  @ApiOperation({ summary: 'Get all rooms with pagination' })
+  @ApiResponse({ status: 200, description: 'Paginated list of rooms' })
+  findAll(@Query() query: PaginationQueryDto) {
+    return this.roomsService.findAll(query);
   }
 
   @Get('export')

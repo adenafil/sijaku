@@ -44,7 +44,7 @@ describe('RoomsController', () => {
       const mockRooms = [{ id: '1', code: 'R101', name: 'Room 101' }];
       mockRoomsService.findAll.mockResolvedValue(mockRooms);
 
-      const result = await controller.findAll();
+      const result = await controller.findAll({});
 
       expect(result).toEqual(mockRooms);
     });

@@ -25,6 +25,7 @@ import {
   UpdateCourseDto,
   AssignLecturerDto,
   AssignRoomDto,
+  GetCoursesQueryDto,
 } from './dto/course.dto';
 
 @ApiTags('Courses')
@@ -33,10 +34,10 @@ export class CoursesController {
   constructor(private readonly coursesService: CoursesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get all courses' })
-  @ApiResponse({ status: 200, description: 'List of all courses' })
-  findAll() {
-    return this.coursesService.findAll();
+  @ApiOperation({ summary: 'Get all courses with pagination' })
+  @ApiResponse({ status: 200, description: 'Paginated list of courses' })
+  findAll(@Query() query: GetCoursesQueryDto) {
+    return this.coursesService.findAll(query);
   }
 
   @Get('export')

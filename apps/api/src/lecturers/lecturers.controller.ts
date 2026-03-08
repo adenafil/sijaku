@@ -8,6 +8,7 @@ import {
   Param,
   HttpCode,
   HttpStatus,
+  Query,
   Res,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
@@ -19,6 +20,7 @@ import {
   AddResearchDayDto,
   AddPreferredTimeDto,
 } from './dto/lecturer-preferences.dto';
+import { PaginationQueryDto } from '../common/dto/pagination.dto';
 
 @ApiTags('Lecturers')
 @Controller('lecturers')
@@ -26,10 +28,10 @@ export class LecturersController {
   constructor(private readonly lecturersService: LecturersService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get all lecturers' })
-  @ApiResponse({ status: 200, description: 'List of all lecturers' })
-  findAll() {
-    return this.lecturersService.findAll();
+  @ApiOperation({ summary: 'Get all lecturers with pagination' })
+  @ApiResponse({ status: 200, description: 'Paginated list of lecturers' })
+  findAll(@Query() query: PaginationQueryDto) {
+    return this.lecturersService.findAll(query);
   }
 
   @Get('export')

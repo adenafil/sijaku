@@ -9,41 +9,70 @@ import {
   UpdateCourseDto,
   AssignLecturerDto,
   AssignRoomDto,
+  GetCoursesQueryDto,
 } from './dto/course.dto';
 import { generateExcelBuffer } from '../import/helpers/excel.helper';
+import { createPaginatedResponse, calculateSkip } from '../common/helpers/pagination.helper';
+import { PaginatedResponse } from '../common/dto/pagination.dto';
 
 @Injectable()
 export class CoursesService {
-  async findAll() {
-    return prisma.course.findMany({
-      include: {
-        prodi: true,
-        lecturers: {
-          include: {
-            lecturer: {
-              select: {
-                id: true,
-                code: true,
-                name: true,
+  async findAll(query?: GetCoursesQueryDto): Promise<PaginatedResponse<any>> {
+    const page = query?.page || 1;
+    const limit = query?.limit || 25;
+    const skip = calculateSkip(page, limit);
+
+    const where: any = {};
+
+    if (query?.search) {
+      where.OR = [
+        { name: { contains: query.search, mode: 'insensitive' } },
+        { code: { contains: query.search, mode: 'insensitive' } },
+        { kelas: { contains: query.search, mode: 'insensitive' } },
+      ];
+    }
+
+    if (query?.prodiId) where.prodiId = query.prodiId;
+    if (query?.jenis) where.jenis = query.jenis;
+    if (query?.classType) where.classType = query.classType;
+
+    const [data, total] = await Promise.all([
+      prisma.course.findMany({
+        where,
+        skip,
+        take: limit,
+        include: {
+          prodi: true,
+          lecturers: {
+            include: {
+              lecturer: {
+                select: {
+                  id: true,
+                  code: true,
+                  name: true,
+                },
+              },
+            },
+          },
+          rooms: {
+            include: {
+              room: {
+                select: {
+                  id: true,
+                  code: true,
+                  name: true,
+                  capacity: true,
+                },
               },
             },
           },
         },
-        rooms: {
-          include: {
-            room: {
-              select: {
-                id: true,
-                code: true,
-                name: true,
-                capacity: true,
-              },
-            },
-          },
-        },
-      },
-      orderBy: [{ prodi: { name: 'asc' } }, { code: 'asc' }, { kelas: 'asc' }],
-    });
+        orderBy: [{ prodi: { name: 'asc' } }, { code: 'asc' }, { kelas: 'asc' }],
+      }),
+      prisma.course.count({ where }),
+    ]);
+
+    return createPaginatedResponse(data, total, page, limit);
   }
 
   async findOne(id: string) {
@@ -288,7 +317,8 @@ export class CoursesService {
   }
 
   async exportToExcel(): Promise<Buffer> {
-    const courses = await this.findAll();
+    const response = await this.findAll({ page: 1, limit: 10000 });
+    const courses = response.data;
 
     const data = courses.map((course) => ({
       prodi: course.prodi?.name || '',

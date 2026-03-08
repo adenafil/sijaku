@@ -7,6 +7,7 @@ jest.mock('@sijaku/database', () => ({
     lecturer: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
+      count: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -49,10 +50,11 @@ describe('LecturersService', () => {
         },
       ];
       (prisma.lecturer.findMany as jest.Mock).mockResolvedValue(mockLecturers);
+      (prisma.lecturer.count as jest.Mock).mockResolvedValue(mockLecturers.length);
 
       const result = await service.findAll();
 
-      expect(result).toEqual(mockLecturers);
+      expect(result.data).toEqual(mockLecturers);
       expect(prisma.lecturer.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           include: expect.objectContaining({

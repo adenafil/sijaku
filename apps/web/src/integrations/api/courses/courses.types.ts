@@ -8,6 +8,21 @@ export enum ClassType {
   SORE = 'SORE',
 }
 
+// Pagination Types
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: PaginationMeta;
+}
+
 export interface Course {
   id: string;
   prodiId: string;
@@ -21,19 +36,19 @@ export interface Course {
   shouldOnTheLab: boolean;
   createdAt: Date;
   updatedAt: Date;
-  programStudi?: {
+  prodi?: {
     id: string;
     name: string;
     code: string;
   };
   lecturers?: Array<{
-    id: string;
+    id: string
     lecturer: {
-      id: string;
-      name: string;
-      nidn: string;
-    };
-    lecturerType: string;
+      id: string
+      name: string
+      code: string
+    }
+    lecturerType: 'PRIMARY_1' | 'PRIMARY_2' | 'EXTERNAL_1' | 'EXTERNAL_2'
   }>;
   preferredRooms?: Array<{
     id: string;
@@ -45,6 +60,9 @@ export interface Course {
     priority: number;
   }>;
 }
+
+// Paginated Course Response
+export type PaginatedCourses = PaginatedResponse<Course>;
 
 export interface CreateCourseDto {
   prodiId: string;
@@ -81,6 +99,9 @@ export interface AssignRoomDto {
 }
 
 export interface CourseFilters {
+  page?: number;
+  limit?: number;
+  search?: string;
   prodiId?: string;
   code?: string;
   jenis?: CourseJenis;
