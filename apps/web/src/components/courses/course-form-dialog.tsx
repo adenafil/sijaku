@@ -5,22 +5,8 @@ import {
   useUpdateCourse,
 } from '@/integrations/api/courses'
 import { useLecturers } from '@/integrations/api/lecturers'
+import { useProgramStudi } from '@/integrations/api/program-studi'
 import { CourseJenis, ClassType } from '@/integrations/api/courses'
-
-// Static Program Studi list
-const STATIC_PROGRAM_STUDI = [
-  { id: 'magister-manajemen', name: 'Magister Manajemen' },
-  { id: 'akuntansi', name: 'Akuntansi' },
-  { id: 'ekonomi-syariah', name: 'Ekonomi Syariah' },
-  { id: 'manajemen', name: 'Manajemen' },
-  { id: 'manajemen-rekayasa', name: 'Manajemen Rekayasa' },
-  { id: 'teknik-kimia', name: 'Teknik Kimia' },
-  { id: 'teknik-logistik', name: 'Teknik Logistik' },
-  { id: 'teknologi-industri-pertanian', name: 'Teknologi Industri Pertanian' },
-  { id: 'desain-komunikasi-visual', name: 'Desain Komunikasi Visual' },
-  { id: 'informatika', name: 'Informatika' },
-  { id: 'sistem-informasi', name: 'Sistem Informasi' },
-]
 
 import {
   Dialog,
@@ -64,8 +50,12 @@ interface FormData {
 
 export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialogProps) {
   const isEditing = !!courseId
-  const { data: course, isPending: isLoadingCourse } = useCourse(courseId || '')
+  const { data: course, isPending: isLoadingCourse, fetchStatus } = useCourse(courseId || '')
   const { data: lecturersList } = useLecturers()
+  const { data: programStudiList, isPending: isLoadingProgramStudi } = useProgramStudi()
+  
+  // Only show loading state when query is actually fetching, not when disabled
+  const isActuallyLoadingCourse = isEditing && isLoadingCourse && fetchStatus === 'fetching'
   
   const createCourse = useCreateCourse()
   const updateCourse = useUpdateCourse()
@@ -100,7 +90,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
     })
   }
 
-  const isSubmitting = createCourse.isPending || updateCourse.isPending || isLoadingCourse
+  const isSubmitting = createCourse.isPending || updateCourse.isPending || isActuallyLoadingCourse || isLoadingProgramStudi
 
   useEffect(() => {
     if (course) {
@@ -167,11 +157,17 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
                 <SelectValue placeholder="Select Program Studi" />
               </SelectTrigger>
               <SelectContent>
-                {STATIC_PROGRAM_STUDI.map((prodi) => (
-                  <SelectItem key={prodi.id} value={prodi.id}>
-                    {prodi.name}
-                  </SelectItem>
-                ))}
+                {isLoadingProgramStudi ? (
+                  <SelectItem value="__loading__" disabled>Loading...</SelectItem>
+                ) : programStudiList?.length === 0 ? (
+                  <SelectItem value="__empty__" disabled>No Program Studi available</SelectItem>
+                ) : (
+                  programStudiList?.map((prodi) => (
+                    <SelectItem key={prodi.id} value={prodi.id}>
+                      {prodi.name}
+                    </SelectItem>
+                  ))
+                )}
               </SelectContent>
             </Select>
           </div>
