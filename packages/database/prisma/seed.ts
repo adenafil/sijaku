@@ -116,6 +116,9 @@ function normalizeProdiName(name: string): string {
     'manajemen rekayasa industri': 'Manajemen Rekayasa',
     'manajemen rekayasa (mr)': 'Manajemen Rekayasa',
     'mr': 'Manajemen Rekayasa',
+    
+    // LB (Luar Biasa) - External/Guest Lecturers
+    'lb': 'Luar Biasa',
   };
 
   // Check for exact match first
@@ -153,6 +156,7 @@ function getProdiCode(normalizedName: string): string {
     'Desain Komunikasi Visual': 'DKV',
     'Informatika': 'IF',
     'Sistem Informasi': 'SI',
+    'Luar Biasa': 'LB',
   };
   
   return codeMap[normalizedName] || normalizedName.substring(0, 2).toUpperCase();
@@ -289,8 +293,8 @@ async function seedProdiAndLecturers(lecturers: any[], courses: any[]) {
   for (const lecturer of lecturers) {
     const prodiNameRaw = lecturer.Prodi?.trim();
     const prodiName = normalizeProdiName(prodiNameRaw);
-    // Skip invalid/unknown prodi like "LB"
-    if (!prodiName || prodiName.length < 3) continue;
+    // Skip invalid/unknown prodi (empty or too short)
+    if (!prodiName || prodiName.length < 2) continue;
     const prodiCode = getProdiCode(prodiName);
 
     if (!prodiMap.has(prodiCode)) {
@@ -312,8 +316,8 @@ async function seedProdiAndLecturers(lecturers: any[], courses: any[]) {
   for (const course of courses) {
     const prodiNameRaw = course.Prodi?.trim();
     const prodiName = normalizeProdiName(prodiNameRaw);
-    // Skip invalid/unknown prodi
-    if (!prodiName || prodiName.length < 3) continue;
+    // Skip invalid/unknown prodi (empty or too short)
+    if (!prodiName || prodiName.length < 2) continue;
     const prodiCode = getProdiCode(prodiName);
 
     if (!prodiMap.has(prodiCode)) {

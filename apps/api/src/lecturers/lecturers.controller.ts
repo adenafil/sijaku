@@ -34,6 +34,13 @@ export class LecturersController {
     return this.lecturersService.findAll(query);
   }
 
+  @Get('all')
+  @ApiOperation({ summary: 'Get all lecturers without pagination (for dropdowns)' })
+  @ApiResponse({ status: 200, description: 'List of all lecturers' })
+  findAllNoPagination() {
+    return this.lecturersService.findAllNoPagination();
+  }
+
   @Get('export')
   @ApiOperation({ summary: 'Export all lecturers to Excel' })
   @ApiResponse({

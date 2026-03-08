@@ -60,6 +60,16 @@ export class LecturersService {
     return createPaginatedResponse(data, total, page, limit);
   }
 
+  // Get all lecturers without pagination (for dropdowns)
+  async findAllNoPagination() {
+    return prisma.lecturer.findMany({
+      include: {
+        prodi: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+  }
+
   async findOne(id: string) {
     const lecturer = await prisma.lecturer.findUnique({
       where: { id },

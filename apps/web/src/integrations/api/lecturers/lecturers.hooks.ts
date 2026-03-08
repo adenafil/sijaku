@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getLecturers,
+  getAllLecturers,
   getLecturerById,
   createLecturer,
   updateLecturer,
@@ -11,7 +12,7 @@ import {
   removePreferredTime,
   exportLecturers,
 } from './lecturers.api';
-import type { CreateLecturerDto, UpdateLecturerDto, AddResearchDayDto, AddPreferredTimeDto, LecturerFilters, PaginatedLecturers } from './lecturers.types';
+import type { Lecturer, CreateLecturerDto, UpdateLecturerDto, AddResearchDayDto, AddPreferredTimeDto, LecturerFilters, PaginatedLecturers } from './lecturers.types';
 
 const LECTURERS_KEY = 'lecturers';
 
@@ -19,6 +20,15 @@ export function useLecturers(filters?: LecturerFilters) {
   return useQuery<PaginatedLecturers>({
     queryKey: [LECTURERS_KEY, filters],
     queryFn: () => getLecturers({ data: filters }),
+    staleTime: 1000 * 60 * 5,
+  });
+}
+
+// Hook for fetching all lecturers without pagination (for dropdowns)
+export function useAllLecturers() {
+  return useQuery<Lecturer[]>({
+    queryKey: [LECTURERS_KEY, 'all'],
+    queryFn: () => getAllLecturers(),
     staleTime: 1000 * 60 * 5,
   });
 }

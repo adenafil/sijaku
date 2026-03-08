@@ -40,6 +40,7 @@ const STATIC_PROGRAM_STUDI = [
   { id: 'desain-komunikasi-visual', name: 'Desain Komunikasi Visual' },
   { id: 'informatika', name: 'Informatika' },
   { id: 'sistem-informasi', name: 'Sistem Informasi' },
+  { id: 'luar-biasa', name: 'Luar Biasa' },
 ]
 
 const lecturerRequiredFields = [

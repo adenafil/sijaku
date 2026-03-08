@@ -91,8 +91,8 @@ export function useRemoveLecturer() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ courseId, lecturerId }: { courseId: string; lecturerId: string }) =>
-      removeLecturer({ data: { courseId, lecturerId } }),
+    mutationFn: ({ courseId, lecturerId, lecturerType }: { courseId: string; lecturerId: string; lecturerType: string }) =>
+      removeLecturer({ data: { courseId, lecturerId, lecturerType } }),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: [COURSES_KEY, variables.courseId] });
     },

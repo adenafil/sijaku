@@ -67,6 +67,21 @@ export const getLecturerById = createServerFn({ method: 'GET' })
     return response.json();
   });
 
+// Get all lecturers without pagination (for dropdowns)
+export const getAllLecturers = createServerFn({ method: 'GET' })
+  .handler(async (): Promise<Lecturer[]> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/all`, {
+      headers: getAuthHeaders(),
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to fetch lecturers' }));
+      throw new Error(error.message || 'Failed to fetch lecturers');
+    }
+
+    return response.json();
+  });
+
 export const createLecturer = createServerFn({ method: 'POST' })
   .inputValidator((data: { data: any }) => data)
   .handler(async ({ data }): Promise<Lecturer> => {

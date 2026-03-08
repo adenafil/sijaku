@@ -161,9 +161,12 @@ export const assignLecturer = createServerFn({ method: 'POST' })
   });
 
 export const removeLecturer = createServerFn({ method: 'POST' })
-  .inputValidator((data: { courseId: string; lecturerId: string }) => data)
+  .inputValidator((data: { courseId: string; lecturerId: string; lecturerType: string }) => data)
   .handler(async ({ data }): Promise<void> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.courseId}/lecturers/${data.lecturerId}`, {
+    const url = new URL(`${API_URL}${BASE_URL}/${data.courseId}/lecturers/${data.lecturerId}`);
+    url.searchParams.append('type', data.lecturerType);
+    
+    const response = await fetch(url.toString(), {
       method: 'DELETE',
       headers: getAuthHeaders(),
     });
