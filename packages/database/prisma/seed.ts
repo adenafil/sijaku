@@ -83,11 +83,11 @@ function normalizeProdiName(name: string): string {
 
   // Prodi name mappings - exact matches
   const mappings: Record<string, string> = {
-    // Management variations
-    'management': 'Management',
-    'manajemen': 'Management',
-    'magister management': 'Magister Management',
-    'magister manajemen': 'Magister Management',
+    // Management variations (use Indonesian names)
+    'management': 'Manajemen',
+    'manajemen': 'Manajemen',
+    'magister management': 'Magister Manajemen',
+    'magister manajemen': 'Magister Manajemen',
 
     // Accounting variations
     'akuntansi': 'Akuntansi',
@@ -104,6 +104,7 @@ function normalizeProdiName(name: string): string {
 
     // Other programs
     'desain komunikasi visual': 'Desain Komunikasi Visual',
+    'dkv': 'Desain Komunikasi Visual',
     'teknik industri': 'Teknik Industri',
     'informatika': 'Informatika',
     'sistem informasi': 'Sistem Informasi',
@@ -133,6 +134,28 @@ function normalizeProdiName(name: string): string {
   return name.replace(/\w\S*/g, (txt) =>
     txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
   );
+}
+
+/**
+ * Get prodi code from normalized prodi name
+ * Uses specific 2-letter codes as defined by UISI
+ */
+function getProdiCode(normalizedName: string): string {
+  const codeMap: Record<string, string> = {
+    'Magister Manajemen': 'MM',
+    'Akuntansi': 'AK',
+    'Ekonomi Syariah': 'ES',
+    'Manajemen': 'MG',
+    'Manajemen Rekayasa': 'MR',
+    'Teknik Kimia': 'TK',
+    'Teknik Logistik': 'TL',
+    'Teknologi Industri Pertanian': 'TIP',
+    'Desain Komunikasi Visual': 'DKV',
+    'Informatika': 'IF',
+    'Sistem Informasi': 'SI',
+  };
+  
+  return codeMap[normalizedName] || normalizedName.substring(0, 2).toUpperCase();
 }
 
 // Parse preferred time
@@ -266,9 +289,11 @@ async function seedProdiAndLecturers(lecturers: any[], courses: any[]) {
   for (const lecturer of lecturers) {
     const prodiNameRaw = lecturer.Prodi?.trim();
     const prodiName = normalizeProdiName(prodiNameRaw);
-    const prodiCode = prodiName?.substring(0, 3).toUpperCase();
+    // Skip invalid/unknown prodi like "LB"
+    if (!prodiName || prodiName.length < 3) continue;
+    const prodiCode = getProdiCode(prodiName);
 
-    if (prodiName && !prodiMap.has(prodiCode)) {
+    if (!prodiMap.has(prodiCode)) {
       prodiMap.set(prodiCode, {
         code: prodiCode,
         name: prodiName,
@@ -278,7 +303,7 @@ async function seedProdiAndLecturers(lecturers: any[], courses: any[]) {
 
     lecturerMap.set(lecturer.Code, {
       ...lecturer,
-      prodiCode,
+      prodiCode: getProdiCode(prodiName),
       prodiName,
     });
   }
@@ -287,9 +312,11 @@ async function seedProdiAndLecturers(lecturers: any[], courses: any[]) {
   for (const course of courses) {
     const prodiNameRaw = course.Prodi?.trim();
     const prodiName = normalizeProdiName(prodiNameRaw);
-    const prodiCode = prodiName?.substring(0, 3).toUpperCase();
+    // Skip invalid/unknown prodi
+    if (!prodiName || prodiName.length < 3) continue;
+    const prodiCode = getProdiCode(prodiName);
 
-    if (prodiName && !prodiMap.has(prodiCode)) {
+    if (!prodiMap.has(prodiCode)) {
       prodiMap.set(prodiCode, {
         code: prodiCode,
         name: prodiName,

@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
-import type { Lecturer } from './lecturers.types';
+import type { Lecturer, PaginatedLecturers, LecturerFilters } from './lecturers.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/lecturers';
@@ -28,8 +28,19 @@ function getAuthHeaders() {
 }
 
 export const getLecturers = createServerFn({ method: 'GET' })
-  .handler(async (): Promise<Lecturer[]> => {
-    const response = await fetch(`${API_URL}${BASE_URL}`, {
+  .inputValidator((filters?: LecturerFilters) => filters)
+  .handler(async ({ data: filters }): Promise<PaginatedLecturers> => {
+    const params = new URLSearchParams();
+
+    if (filters?.page) params.append('page', String(filters.page));
+    if (filters?.limit) params.append('limit', String(filters.limit));
+    if (filters?.search) params.append('search', filters.search);
+    if (filters?.prodiId) params.append('prodiId', filters.prodiId);
+
+    const queryString = params.toString();
+    const url = `${API_URL}${BASE_URL}${queryString ? `?${queryString}` : ''}`;
+
+    const response = await fetch(url, {
       headers: getAuthHeaders(),
     });
 
@@ -38,8 +49,7 @@ export const getLecturers = createServerFn({ method: 'GET' })
       throw new Error(error.message || 'Failed to fetch lecturers');
     }
 
-    const result = await response.json();
-    return result.data || [];
+    return response.json();
   });
 
 export const getLecturerById = createServerFn({ method: 'GET' })

@@ -20,8 +20,8 @@ export class RoomsService {
 
     if (query?.search) {
       where.OR = [
-        { name: { contains: query.search, mode: 'insensitive' } },
-        { code: { contains: query.search, mode: 'insensitive' } },
+        { name: { contains: query.search } },
+        { code: { contains: query.search } },
       ];
     }
 

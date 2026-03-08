@@ -9,7 +9,7 @@ export interface Lecturer {
   preferredRoom: string | null;
   createdAt: Date;
   updatedAt: Date;
-  programStudi?: {
+  prodi?: {
     id: string;
     name: string;
     code: string;
@@ -63,4 +63,28 @@ export interface AddPreferredTimeDto {
   startTime: string;
   endTime: string;
   priority?: number;
+}
+
+// Pagination Types
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: PaginationMeta;
+}
+
+export type PaginatedLecturers = PaginatedResponse<Lecturer>;
+
+export interface LecturerFilters {
+  page?: number;
+  limit?: number;
+  search?: string;
+  prodiId?: string;
 }

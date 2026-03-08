@@ -51,7 +51,8 @@ interface FormData {
 export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialogProps) {
   const isEditing = !!courseId
   const { data: course, isPending: isLoadingCourse, fetchStatus } = useCourse(courseId || '')
-  const { data: lecturersList } = useLecturers()
+  const { data: lecturersResponse } = useLecturers()
+  const lecturersList = lecturersResponse?.data || []
   const { data: programStudiList, isPending: isLoadingProgramStudi } = useProgramStudi()
   
   // Only show loading state when query is actually fetching, not when disabled

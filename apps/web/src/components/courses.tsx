@@ -425,7 +425,6 @@ export default function CoursesPage() {
                     columns={courseColumns}
                     onDeleteItems={handleBulkDelete}
                     defaultRowsPerPage={pageSize}
-                    showPagination={false}
                     rowActions={(course) => (
                       <>
                         <Button

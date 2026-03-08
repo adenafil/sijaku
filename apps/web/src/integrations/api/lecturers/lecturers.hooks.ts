@@ -11,15 +11,15 @@ import {
   removePreferredTime,
   exportLecturers,
 } from './lecturers.api';
-import type { CreateLecturerDto, UpdateLecturerDto, AddResearchDayDto, AddPreferredTimeDto } from './lecturers.types';
+import type { CreateLecturerDto, UpdateLecturerDto, AddResearchDayDto, AddPreferredTimeDto, LecturerFilters, PaginatedLecturers } from './lecturers.types';
 
 const LECTURERS_KEY = 'lecturers';
 
-export function useLecturers() {
-  return useQuery({
-    queryKey: [LECTURERS_KEY],
-    queryFn: () => getLecturers(),
-    staleTime: 1000 * 60 * 10,
+export function useLecturers(filters?: LecturerFilters) {
+  return useQuery<PaginatedLecturers>({
+    queryKey: [LECTURERS_KEY, filters],
+    queryFn: () => getLecturers({ data: filters }),
+    staleTime: 1000 * 60 * 5,
   });
 }
 

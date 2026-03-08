@@ -26,9 +26,9 @@ export class CoursesService {
 
     if (query?.search) {
       where.OR = [
-        { name: { contains: query.search, mode: 'insensitive' } },
-        { code: { contains: query.search, mode: 'insensitive' } },
-        { kelas: { contains: query.search, mode: 'insensitive' } },
+        { name: { contains: query.search } },
+        { code: { contains: query.search } },
+        { kelas: { contains: query.search } },
       ];
     }
 

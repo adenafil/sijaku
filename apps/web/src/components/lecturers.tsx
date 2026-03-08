@@ -1,76 +1,148 @@
-import { useState } from 'react'
-import { Plus, Search, Users, Pencil, Trash2, X, Clock, Calendar, Upload, Download } from 'lucide-react'
+import { useState, useMemo, useEffect } from 'react'
+import { Plus, Search, Users, Pencil, Trash2, Upload, Download, Loader2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Calendar, Clock } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetFooter,
-  SheetClose,
-} from '@/components/ui/sheet'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
+import { Skeleton } from '@/components/ui/skeleton'
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
 import { ExcelImportDialog } from '@/components/excel-import-dialog'
-import { mockLecturers, mockCourses } from '@/lib/mock-data'
-import type { Lecturer, LecturerFormData } from '@/lib/types'
+import { LecturerFormDialog } from '@/components/lecturers/lecturer-form-dialog'
+import { LecturerDeleteDialog } from '@/components/lecturers/lecturer-delete-dialog'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  useLecturers,
+  useDeleteLecturer,
+  useExportLecturers,
+} from '@/integrations/api/lecturers'
+import { useImportLecturers, useDownloadTemplate } from '@/integrations/api/import'
+import type { Lecturer as ApiLecturer } from '@/integrations/api/lecturers'
+import { toast } from 'sonner'
 
-const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-
-const lecturerRequiredFields = [
-  { name: 'prodi', description: 'Program studi', example: 'INFORMATIKA' },
-  { name: 'code', description: 'Lecturer code', example: 'NGT' },
-  { name: 'name', description: 'Full name', example: 'Dr. Nama Lengkap' },
-  { name: 'preferredTime', description: 'Preferred time slots', example: '07.30 - 17.00 Monday, 07.30 - 17.00 Tuesday' },
-  { name: 'researchDay', description: 'Research day', example: 'Friday' },
-  { name: 'transitTime', description: 'Transit time in minutes', example: '15' },
-  { name: 'maxDailyPeriods', description: 'Max periods per day', example: '4' },
-  { name: 'preferredRoom', description: 'Preferred rooms (comma separated)', example: 'CM-206, CM-207, CM-Lab3' },
+// Static Program Studi list for display
+const STATIC_PROGRAM_STUDI = [
+  { id: 'magister-manajemen', name: 'Magister Manajemen' },
+  { id: 'akuntansi', name: 'Akuntansi' },
+  { id: 'ekonomi-syariah', name: 'Ekonomi Syariah' },
+  { id: 'manajemen', name: 'Manajemen' },
+  { id: 'manajemen-rekayasa', name: 'Manajemen Rekayasa' },
+  { id: 'teknik-kimia', name: 'Teknik Kimia' },
+  { id: 'teknik-logistik', name: 'Teknik Logistik' },
+  { id: 'teknologi-industri-pertanian', name: 'Teknologi Industri Pertanian' },
+  { id: 'desain-komunikasi-visual', name: 'Desain Komunikasi Visual' },
+  { id: 'informatika', name: 'Informatika' },
+  { id: 'sistem-informasi', name: 'Sistem Informasi' },
 ]
 
+const lecturerRequiredFields = [
+  { name: 'prodiId', description: 'Program Studi ID', example: 'uuid-string' },
+  { name: 'code', description: 'Lecturer code', example: 'NGT' },
+  { name: 'name', description: 'Full name', example: 'Dr. Nama Lengkap' },
+  { name: 'transitTime', description: 'Transit time in minutes', example: '15' },
+  { name: 'maxDailyPeriods', description: 'Max periods per day', example: '4' },
+  { name: 'preferredRoom', description: 'Preferred rooms (comma separated)', example: 'CM-206, CM-207' },
+]
+
+interface LecturerDisplay {
+  id: string
+  code: string
+  name: string
+  prodi: string
+  nidn?: string | null
+  transitTime: number
+  maxDailyPeriods: number
+  preferredRoom: string | null
+  researchDays: Array<{
+    id: string
+    day: string
+  }>
+  preferredTimes: Array<{
+    id: string
+    day: string
+    startTime: string
+    endTime: string
+  }>
+  courses: Array<{
+    id: string
+    course: {
+      id: string
+      code: string
+      name: string
+    }
+    lecturerType: string
+  }>
+}
+
+function mapApiLecturerToDisplay(apiLecturer: ApiLecturer): LecturerDisplay {
+  // Priority: API prodi > Static mapping > Unknown
+  const prodiName = apiLecturer.prodi?.name
+    || STATIC_PROGRAM_STUDI.find(p => p.id === apiLecturer.prodiId)?.name
+    || 'Unknown'
+  
+  return {
+    id: apiLecturer.id,
+    code: apiLecturer.code,
+    name: apiLecturer.name,
+    prodi: prodiName,
+    nidn: apiLecturer.nidn,
+    transitTime: apiLecturer.transitTime,
+    maxDailyPeriods: apiLecturer.maxDailyPeriods,
+    preferredRoom: apiLecturer.preferredRoom,
+    researchDays: apiLecturer.researchDays || [],
+    preferredTimes: apiLecturer.preferredTimes || [],
+    courses: apiLecturer.courses || [],
+  }
+}
+
 export default function LecturersPage() {
-  const [lecturers, setLecturers] = useState<Lecturer[]>(mockLecturers)
   const [searchQuery, setSearchQuery] = useState('')
-  const [isSheetOpen, setIsSheetOpen] = useState(false)
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
+  const [isFormOpen, setIsFormOpen] = useState(false)
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false)
-  const [editingLecturer, setEditingLecturer] = useState<Lecturer | null>(null)
-  const [formData, setFormData] = useState<LecturerFormData>({
-    prodi: '',
-    code: '',
-    name: '',
-    preferredTime: '',
-    researchDay: '',
-    transitTime: 15,
-    maxDailyPeriods: 4,
-    preferredRoom: '',
+  const [editingLecturerId, setEditingLecturerId] = useState<string | null>(null)
+  const [deletingLecturer, setDeletingLecturer] = useState<LecturerDisplay | null>(null)
+
+  const { data: response, isPending, isError, error } = useLecturers({
+    page: currentPage,
+    limit: pageSize,
+    search: debouncedSearchQuery || undefined,
   })
+  const deleteLecturer = useDeleteLecturer()
+  const exportLecturers = useExportLecturers()
+  const importLecturers = useImportLecturers()
+  const downloadTemplate = useDownloadTemplate()
 
-  const filteredLecturers = lecturers.filter(
-    (lecturer) =>
-      lecturer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      lecturer.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      lecturer.prodi.toLowerCase().includes(searchQuery.toLowerCase())
-  )
+  const lecturers = useMemo(() => {
+    return response?.data?.map(mapApiLecturerToDisplay) || []
+  }, [response])
 
-  const lecturerColumns: DataTableColumn<Lecturer>[] = [
+  const paginationMeta = response?.meta
+
+  // Debounce search query to avoid API calls on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery)
+      setCurrentPage(1)
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  // Error handling
+  if (isError) {
+    toast.error(error?.message || 'Failed to load lecturers')
+  }
+
+  const lecturerColumns: DataTableColumn<LecturerDisplay>[] = [
     {
       key: 'code',
       header: 'Code',
@@ -87,7 +159,7 @@ export default function LecturersPage() {
       key: 'name',
       header: 'Name',
       cell: (lecturer) => {
-        const assignedCourses = getAssignedCourses(lecturer.code)
+        const courseCount = lecturer.courses?.length || 0
         return (
           <div className="flex items-center gap-3">
             <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-chart-2/20 to-chart-2/10 text-chart-2 font-semibold text-sm border border-chart-2/20">
@@ -98,11 +170,11 @@ export default function LecturersPage() {
                 .join('')}
             </div>
             <div>
-              <span className="font-medium text-foreground block">{lecturer.name}</span>
-              {assignedCourses.length > 0 && (
-                <span className="text-xs text-muted-foreground">
-                  {assignedCourses.length} courses assigned
-                </span>
+              <div className="font-medium text-foreground">{lecturer.name}</div>
+              {courseCount > 0 && (
+                <div className="text-xs text-muted-foreground">
+                  {courseCount} courses assigned
+                </div>
               )}
             </div>
           </div>
@@ -111,7 +183,7 @@ export default function LecturersPage() {
     },
     {
       key: 'prodi',
-      header: 'Prodi',
+      header: 'Program Studi',
       cell: (lecturer) => (
         <Badge variant="secondary" className="font-normal bg-secondary/60">
           {lecturer.prodi}
@@ -119,14 +191,33 @@ export default function LecturersPage() {
       ),
     },
     {
-      key: 'researchDay',
-      header: 'Research Day',
-      cell: (lecturer) => (
-        <div className="flex items-center gap-2">
-          <Calendar className="size-3.5 text-muted-foreground" />
-          <span className="text-sm">{lecturer.researchDay || '-'}</span>
-        </div>
-      ),
+      key: 'researchDays',
+      header: 'Research Days',
+      cell: (lecturer) => {
+        const days = lecturer.researchDays || []
+        return (
+          <div className="flex flex-wrap gap-1">
+            {days.length > 0 ? (
+              days.slice(0, 2).map((rd, idx) => (
+                <Badge
+                  key={idx}
+                  variant="outline"
+                  className="text-xs font-medium border-chart-3/30 text-chart-3 bg-chart-3/5"
+                >
+                  {rd.day}
+                </Badge>
+              ))
+            ) : (
+              <span className="text-sm text-muted-foreground italic">-</span>
+            )}
+            {days.length > 2 && (
+              <Badge variant="outline" className="text-xs">
+                +{days.length - 2}
+              </Badge>
+            )}
+          </div>
+        )
+      },
     },
     {
       key: 'maxDailyPeriods',
@@ -140,362 +231,339 @@ export default function LecturersPage() {
         </div>
       ),
     },
+    {
+      key: 'transitTime',
+      header: 'Transit',
+      cell: (lecturer) => (
+        <div className="flex items-center gap-2">
+          <Calendar className="size-3.5 text-muted-foreground" />
+          <span className="text-sm">{lecturer.transitTime} min</span>
+        </div>
+      ),
+    },
   ]
 
   const handleAdd = () => {
-    setEditingLecturer(null)
-    setFormData({
-      prodi: '',
-      code: '',
-      name: '',
-      preferredTime: '',
-      researchDay: '',
-      transitTime: 15,
-      maxDailyPeriods: 4,
-      preferredRoom: '',
-    })
-    setIsSheetOpen(true)
+    setEditingLecturerId(null)
+    setIsFormOpen(true)
   }
 
-  const handleEdit = (lecturer: Lecturer) => {
-    setEditingLecturer(lecturer)
-    setFormData({
-      prodi: lecturer.prodi,
-      code: lecturer.code,
-      name: lecturer.name,
-      preferredTime: lecturer.preferredTime,
-      researchDay: lecturer.researchDay,
-      transitTime: lecturer.transitTime,
-      maxDailyPeriods: lecturer.maxDailyPeriods,
-      preferredRoom: lecturer.preferredRoom,
-    })
-    setIsSheetOpen(true)
+  const handleEdit = (lecturer: LecturerDisplay) => {
+    setEditingLecturerId(lecturer.id)
+    setIsFormOpen(true)
   }
 
-  const handleDelete = (lecturerId: string) => {
-    setLecturers(lecturers.filter((l) => l.id !== lecturerId))
+  const handleDelete = (lecturer: LecturerDisplay) => {
+    setDeletingLecturer(lecturer)
   }
 
-  const handleBulkDelete = (ids: string[]) => {
-    setLecturers(lecturers.filter((l) => !ids.includes(l.id)))
-  }
-
-  const handleSubmit = () => {
-    if (editingLecturer) {
-      setLecturers(
-        lecturers.map((l) =>
-          l.id === editingLecturer.id
-            ? { ...l, ...formData }
-            : l
-        )
-      )
-    } else {
-      const newLecturer: Lecturer = {
-        id: `lec-${Date.now()}`,
-        ...formData,
-      }
-      setLecturers([...lecturers, newLecturer])
+  const handleConfirmDelete = async () => {
+    if (!deletingLecturer) return
+    
+    try {
+      await deleteLecturer.mutateAsync(deletingLecturer.id)
+      toast.success('Lecturer deleted successfully')
+      setDeletingLecturer(null)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to delete lecturer')
     }
-    setIsSheetOpen(false)
   }
 
-  // Get courses assigned to this lecturer
-  const getAssignedCourses = (lecturerCode: string) => {
-    return mockCourses.filter(
-      (c) =>
-        c.kodeDosen1 === lecturerCode ||
-        c.kodeDosen2 === lecturerCode ||
-        c.kodeDosenProdiLain1 === lecturerCode ||
-        c.kodeDosenProdiLain2 === lecturerCode
-    )
+  const handleBulkDelete = async (ids: string[]) => {
+    try {
+      for (const id of ids) {
+        await deleteLecturer.mutateAsync(id)
+      }
+      toast.success(`${ids.length} lecturers deleted successfully`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to delete lecturers')
+    }
   }
 
-  const isFormValid = formData.code && formData.name && formData.prodi
-
-  const handleImport = (file: File, overwrite: boolean) => {
-    // TODO: Implement API call to import lecturers from Excel
-    console.log('Importing lecturers from:', file.name, 'Overwrite:', overwrite)
-    setIsImportDialogOpen(false)
+  const handleExport = async () => {
+    try {
+      const result = await exportLecturers.mutateAsync()
+      const byteCharacters = atob(result.data)
+      const byteNumbers = new Array(byteCharacters.length)
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i)
+      }
+      const byteArray = new Uint8Array(byteNumbers)
+      const blob = new Blob([byteArray], { type: result.contentType })
+      
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `lecturers-export-${new Date().toISOString().split('T')[0]}.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      window.URL.revokeObjectURL(url)
+      document.body.removeChild(a)
+      toast.success('Lecturers exported successfully')
+    } catch (error) {
+      toast.error('Failed to export lecturers')
+    }
   }
 
-  const handleDownloadTemplate = () => {
-    // TODO: Implement API call to download template
-    console.log('Downloading lecturers template')
+  const handleImport = async (file: File, overwrite: boolean) => {
+    try {
+      await importLecturers.mutateAsync({ 
+        file, 
+        options: { overwrite: overwrite } 
+      })
+      toast.success('Lecturers imported successfully')
+      setIsImportDialogOpen(false)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to import lecturers')
+    }
   }
 
-  const handleExport = () => {
-    // TODO: Implement API call to export lecturers to Excel
-    console.log('Exporting lecturers to Excel')
+  const handleDownloadTemplate = async () => {
+    try {
+      const result = await downloadTemplate.mutateAsync('lecturers')
+      const byteCharacters = atob(result.data)
+      const byteNumbers = new Array(byteCharacters.length)
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i)
+      }
+      const byteArray = new Uint8Array(byteNumbers)
+      const blob = new Blob([byteArray], { type: result.contentType })
+      
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = result.filename
+      document.body.appendChild(a)
+      a.click()
+      window.URL.revokeObjectURL(url)
+      document.body.removeChild(a)
+      toast.success('Template downloaded successfully')
+    } catch (error) {
+      toast.error('Failed to download template')
+    }
   }
 
   return (
     <>
-        <DashboardHeader
-          title="Lecturers"
-          description="Manage faculty members"
-        />
-        <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl space-y-6">
-            {/* Page Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-chart-2/10 border border-chart-2/20">
-                  <Users className="h-5 w-5 text-chart-2" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-semibold text-foreground">Faculty Members</h2>
-                  <p className="text-sm text-muted-foreground">{lecturers.length} lecturers registered</p>
-                </div>
+      <DashboardHeader
+        title="Lecturers"
+        description="Manage faculty members"
+      />
+      <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
+        <div className="mx-auto max-w-7xl space-y-6">
+          {/* Page Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-chart-2/10 border border-chart-2/20">
+                <Users className="h-5 w-5 text-chart-2" />
               </div>
-              
-              <div className="flex gap-2">
-                <Button 
-                  variant="outline"
-                  onClick={() => setIsImportDialogOpen(true)}
-                  className="border-chart-2/30 text-chart-2 "
-                >
-                  <Upload className="mr-2 h-4 w-4" />
-                  Import
-                </Button>
-                <Button 
-                  variant="outline"
-                  onClick={handleExport}
-                  className="border-chart-4/30 text-chart-4 "
-                >
-                  <Download className="mr-2 h-4 w-4" />
-                  Export
-                </Button>
-                <Button 
-                  onClick={handleAdd}
-                  className="bg-gradient-to-r from-chart-2 to-chart-2/90 hover:opacity-90 shadow-lg shadow-chart-2/20"
-                >
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Lecturer
-                </Button>
-              </div>
-            </div>
-
-            {/* Main Card */}
-            <Card className="border-border/60 shadow-sm">
-              <CardHeader className="pb-4">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <CardTitle className="text-lg">All Lecturers</CardTitle>
-                  <div className="relative max-w-sm">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      type="search"
-                      placeholder="Search lecturers..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-10 bg-secondary/50 border-border/60 focus:bg-background"
-                    />
-                  </div>
-                </div>
-              </CardHeader>
-              
-              <CardContent className="pt-0">
-                <DataTable
-                  data={filteredLecturers}
-                  columns={lecturerColumns}
-                  onDeleteItems={handleBulkDelete}
-                  defaultRowsPerPage={25}
-                  rowActions={(lecturer) => (
-                    <>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleEdit(lecturer)}
-                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Delete Lecturer</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              Are you sure you want to delete <strong>{lecturer.name}</strong>? 
-                              This action cannot be undone.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction
-                              onClick={() => handleDelete(lecturer.id)}
-                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                            >
-                              Delete
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </>
-                  )}
-                />
-              </CardContent>
-            </Card>
-          </div>
-        </main>
-
-        {/* Add/Edit Sheet */}
-        <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-          <SheetContent className="sm:max-w-lg">
-            <SheetHeader>
-              <SheetTitle>{editingLecturer ? 'Edit Lecturer' : 'Add New Lecturer'}</SheetTitle>
-              <SheetDescription>
-                {editingLecturer 
-                  ? 'Update the lecturer details below.' 
-                  : 'Fill in the details to add a new lecturer.'}
-              </SheetDescription>
-            </SheetHeader>
-            
-            <div className="grid flex-1 auto-rows-min gap-6 px-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="code">Lecturer Code</Label>
-                  <Input
-                    id="code"
-                    placeholder="e.g., NGT"
-                    value={formData.code}
-                    onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                  />
-                </div>
-                
-                <div className="grid gap-2">
-                  <Label htmlFor="prodi">Program Studi</Label>
-                  <Input
-                    id="prodi"
-                    placeholder="e.g., INFORMATIKA"
-                    value={formData.prodi}
-                    onChange={(e) => setFormData({ ...formData, prodi: e.target.value })}
-                  />
-                </div>
-              </div>
-              
-              <div className="grid gap-2">
-                <Label htmlFor="name">Full Name</Label>
-                <Input
-                  id="name"
-                  placeholder="e.g., Dr. Nama Lengkap"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                />
-              </div>
-              
-              <div className="grid gap-2">
-                <Label htmlFor="researchDay">Research Day</Label>
-                <Select
-                  value={formData.researchDay || "__none__"}
-                  onValueChange={(value) => 
-                    setFormData({ ...formData, researchDay: value === "__none__" ? "" : value })
-                  }
-                >
-                  <SelectTrigger className='w-full'>
-                    <SelectValue placeholder="Select day" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">None</SelectItem>
-                    {days.map((day) => (
-                      <SelectItem key={day} value={day}>{day}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              
-              <div className="grid gap-2">
-                <Label htmlFor="preferredTime">Preferred Time</Label>
-                <Input
-                  id="preferredTime"
-                  placeholder="e.g., 08:00-16:00"
-                  value={formData.preferredTime}
-                  onChange={(e) => setFormData({ ...formData, preferredTime: e.target.value })}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Format: 18.30 - 21.00 Thursday, 18.30 - 21.00 Friday, 07.30 - 16.20 Saturday
-                </p>
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="transitTime">Transit Time (minutes)</Label>
-                  <Input
-                    id="transitTime"
-                    type="number"
-                    min={0}
-                    placeholder="e.g., 15"
-                    value={formData.transitTime}
-                    onChange={(e) => setFormData({ ...formData, transitTime: parseInt(e.target.value) || 0 })}
-                  />
-                </div>
-                
-                <div className="grid gap-2">
-                  <Label htmlFor="maxDailyPeriods">Max Daily Periods</Label>
-                  <Input
-                    id="maxDailyPeriods"
-                    type="number"
-                    min={1}
-                    max={10}
-                    placeholder="e.g., 4"
-                    value={formData.maxDailyPeriods}
-                    onChange={(e) => setFormData({ ...formData, maxDailyPeriods: parseInt(e.target.value) || 0 })}
-                  />
-                </div>
-              </div>
-              
-              <div className="grid gap-2">
-                <Label htmlFor="preferredRoom">Preferred Rooms</Label>
-                <Input
-                  id="preferredRoom"
-                  placeholder="e.g., CM-101,CM-102"
-                  value={formData.preferredRoom}
-                  onChange={(e) => setFormData({ ...formData, preferredRoom: e.target.value })}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Separate multiple rooms with commas
+              <div>
+                <h2 className="text-xl font-semibold text-foreground">Faculty Members</h2>
+                <p className="text-sm text-muted-foreground">
+                  {isPending ? 'Loading...' : `${paginationMeta?.total || 0} lecturers registered`}
                 </p>
               </div>
             </div>
             
-            <SheetFooter className="flex-col sm:flex-row gap-2">
-              <SheetClose asChild>
-                <Button variant="outline" className="w-full sm:w-auto">
-                  <X className="mr-2 h-4 w-4" />
-                  Cancel
-                </Button>
-              </SheetClose>
+            <div className="flex gap-2">
               <Button 
-                onClick={handleSubmit}
-                disabled={!isFormValid}
-                className="w-full sm:w-auto"
+                variant="outline"
+                onClick={() => setIsImportDialogOpen(true)}
+                className="border-chart-2/30 text-chart-2"
+                disabled={isPending}
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                Import
+              </Button>
+              <Button 
+                variant="outline"
+                onClick={handleExport}
+                className="border-chart-4/30 text-chart-4"
+                disabled={isPending || exportLecturers.isPending}
+              >
+                {exportLecturers.isPending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="mr-2 h-4 w-4" />
+                )}
+                Export
+              </Button>
+              <Button 
+                onClick={handleAdd}
+                className="bg-gradient-to-r from-chart-2 to-chart-2/90 hover:opacity-90 shadow-lg shadow-chart-2/20"
+                disabled={isPending}
               >
                 <Plus className="mr-2 h-4 w-4" />
-                {editingLecturer ? 'Update Lecturer' : 'Add Lecturer'}
+                Add Lecturer
               </Button>
-            </SheetFooter>
-          </SheetContent>
-        </Sheet>
+            </div>
+          </div>
 
-        {/* Import Excel Dialog */}
-        <ExcelImportDialog
-          isOpen={isImportDialogOpen}
-          onOpenChange={setIsImportDialogOpen}
-          title="Import Lecturers from Excel"
-          description="Import faculty member data from an Excel file. Make sure your file includes all required fields."
-          requiredFields={lecturerRequiredFields}
-          sheetName="Lecturers"
-          onImport={handleImport}
-          onDownloadTemplate={handleDownloadTemplate}
-        />
+          {/* Main Card */}
+          <Card className="border-border/60 shadow-sm">
+            <CardHeader className="pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <CardTitle className="text-lg">All Lecturers</CardTitle>
+                <div className="relative max-w-sm">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    placeholder="Search lecturers..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10 bg-secondary/50 border-border/60 focus:bg-background"
+                    disabled={isPending}
+                  />
+                </div>
+              </div>
+            </CardHeader>
+            
+            <CardContent className="pt-0">
+              {isPending ? (
+                <div className="space-y-4">
+                  <Skeleton className="h-8 w-full" />
+                  <Skeleton className="h-[400px] w-full" />
+                </div>
+              ) : (
+                <>
+                  <DataTable
+                    data={lecturers}
+                    columns={lecturerColumns}
+                    onDeleteItems={handleBulkDelete}
+                    defaultRowsPerPage={pageSize}
+                    rowActions={(lecturer) => (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleEdit(lecturer)}
+                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                          disabled={deleteLecturer.isPending}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(lecturer)}
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          disabled={deleteLecturer.isPending}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </>
+                    )}
+                  />
+                  
+                  {/* Server-side Pagination Controls */}
+                  {paginationMeta && (
+                    <div className="flex items-center justify-between mt-4 px-2">
+                      <div className="text-sm text-muted-foreground">
+                        Showing {Math.min((currentPage - 1) * pageSize + 1, paginationMeta.total)}-{Math.min(currentPage * pageSize, paginationMeta.total)} of {paginationMeta.total} lecturers
+                      </div>
+                      
+                      <div className="flex items-center gap-2">
+                        {/* Page Size Selector */}
+                        <Select
+                          value={String(pageSize)}
+                          onValueChange={(value) => {
+                            setPageSize(Number(value))
+                            setCurrentPage(1)
+                          }}
+                        >
+                          <SelectTrigger className="w-[120px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="10">10/page</SelectItem>
+                            <SelectItem value="25">25/page</SelectItem>
+                            <SelectItem value="50">50/page</SelectItem>
+                            <SelectItem value="100">100/page</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        
+                        {/* Pagination Buttons */}
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setCurrentPage(1)}
+                            disabled={!paginationMeta.hasPrevPage || isPending}
+                          >
+                            <ChevronsLeft className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setCurrentPage(currentPage - 1)}
+                            disabled={!paginationMeta.hasPrevPage || isPending}
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </Button>
+                          
+                          <span className="px-3 py-2 text-sm">
+                            Page {currentPage} of {paginationMeta.totalPages}
+                          </span>
+                          
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setCurrentPage(currentPage + 1)}
+                            disabled={!paginationMeta.hasNextPage || isPending}
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setCurrentPage(paginationMeta.totalPages)}
+                            disabled={!paginationMeta.hasNextPage || isPending}
+                          >
+                            <ChevronsRight className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </main>
+
+      {/* Lecturer Form Dialog */}
+      <LecturerFormDialog
+        lecturerId={editingLecturerId}
+        isOpen={isFormOpen}
+        onClose={() => {
+          setIsFormOpen(false)
+          setEditingLecturerId(null)
+        }}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <LecturerDeleteDialog
+        isOpen={!!deletingLecturer}
+        onClose={() => setDeletingLecturer(null)}
+        onConfirm={handleConfirmDelete}
+        lecturerName={deletingLecturer?.name || ''}
+        isDeleting={deleteLecturer.isPending}
+      />
+
+      {/* Import Excel Dialog */}
+      <ExcelImportDialog
+        isOpen={isImportDialogOpen}
+        onOpenChange={setIsImportDialogOpen}
+        title="Import Lecturers from Excel"
+        description="Import faculty member data from an Excel file. Make sure your file includes all required fields."
+        requiredFields={lecturerRequiredFields}
+        sheetName="Lecturers"
+        onImport={handleImport}
+        onDownloadTemplate={handleDownloadTemplate}
+        isLoading={importLecturers.isPending}
+      />
     </>
   )
 }
