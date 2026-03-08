@@ -3,6 +3,21 @@ export enum RoomType {
   LAB_MULTIMEDIA = 'LAB_MULTIMEDIA',
 }
 
+// Pagination Types
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: PaginationMeta;
+}
+
 export interface Room {
   id: string;
   code: string;
@@ -48,6 +63,17 @@ export interface UpdateRoomDto {
   capacity?: number;
   isActive?: boolean;
 }
+
+export interface RoomFilters {
+  page?: number;
+  limit?: number;
+  search?: string;
+  type?: RoomType;
+  isActive?: boolean;
+}
+
+// Paginated Room Response
+export type PaginatedRooms = PaginatedResponse<Room>;
 
 export interface RoomAvailabilityQuery {
   day?: string;

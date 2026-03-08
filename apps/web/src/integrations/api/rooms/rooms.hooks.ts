@@ -9,15 +9,15 @@ import {
   toggleRoomActive,
   exportRooms,
 } from './rooms.api';
-import type { CreateRoomDto, UpdateRoomDto, RoomAvailabilityQuery } from './rooms.types';
+import type { CreateRoomDto, UpdateRoomDto, RoomFilters, RoomAvailabilityQuery, PaginatedRooms } from './rooms.types';
 
 const ROOMS_KEY = 'rooms';
 
-export function useRooms() {
-  return useQuery({
-    queryKey: [ROOMS_KEY],
-    queryFn: () => getRooms(),
-    staleTime: 1000 * 60 * 10,
+export function useRooms(filters?: RoomFilters) {
+  return useQuery<PaginatedRooms>({
+    queryKey: [ROOMS_KEY, filters],
+    queryFn: () => getRooms({ data: filters }),
+    staleTime: 1000 * 60 * 5,
   });
 }
 

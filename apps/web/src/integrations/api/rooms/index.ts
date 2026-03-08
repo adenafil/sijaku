@@ -1,3 +1,3 @@
-export * from './rooms/rooms.types';
-export * from './rooms/rooms.api';
-export * from './rooms/rooms.hooks';
+export * from './rooms.types';
+export * from './rooms.api';
+export * from './rooms.hooks';

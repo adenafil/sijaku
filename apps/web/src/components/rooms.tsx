@@ -1,37 +1,57 @@
-import { useState } from 'react'
-import { Plus, Search, Building2, Users, Pencil, Trash2, X, Upload, Download } from 'lucide-react'
+import { useState, useMemo, useEffect } from 'react'
+import { Plus, Search, Building2, Users, Pencil, Trash2, Upload, Download, Loader2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetFooter,
-  SheetClose,
-} from '@/components/ui/sheet'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
+import { Skeleton } from '@/components/ui/skeleton'
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
 import { ExcelImportDialog } from '@/components/excel-import-dialog'
-import { mockRooms } from '@/lib/mock-data'
-import type { Room, RoomFormData } from '@/lib/types'
+import { RoomFormDialog, RoomDeleteDialog } from '@/components/rooms/index'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  useRooms,
+  useDeleteRoom,
+  useExportRooms,
+} from '@/integrations/api/rooms'
+import { useImportRooms, useDownloadTemplate } from '@/integrations/api/import'
+import type { Room as ApiRoom } from '@/integrations/api/rooms'
+import { toast } from 'sonner'
+
+const roomRequiredFields = [
+  { name: 'code', description: 'Room code/identifier', example: 'CM-101' },
+  { name: 'name', description: 'Room name', example: 'Cendekia Merdeka 101' },
+  { name: 'type', description: 'Room type (THEORY/LAB_MULTIMEDIA)', example: 'THEORY' },
+  { name: 'capacity', description: 'Room capacity', example: '40' },
+]
+
+interface RoomDisplay {
+  id: string
+  code: string
+  name: string
+  type: 'theory' | 'lab_multimedia'
+  capacity: number
+  isActive: boolean
+}
+
+function mapApiRoomToDisplay(apiRoom: ApiRoom): RoomDisplay {
+  return {
+    id: apiRoom.id,
+    code: apiRoom.code,
+    name: apiRoom.name,
+    type: apiRoom.type.toLowerCase() as 'theory' | 'lab_multimedia',
+    capacity: apiRoom.capacity,
+    isActive: apiRoom.isActive,
+  }
+}
 
 const getRoomTypeColor = (type: string) => {
   switch (type) {
@@ -55,64 +75,47 @@ const getRoomTypeLabel = (type: string) => {
   }
 }
 
-const roomRequiredFields = [
-  { name: 'code', description: 'Room code/identifier', example: 'CM-101' },
-  { name: 'name', description: 'Room name', example: 'Cendekia Merdeka 101' },
-  { name: 'type', description: 'Room type', example: 'theory or lab_multimedia' },
-  { name: 'capacity', description: 'Room capacity', example: '40' },
-]
-
 export default function RoomsPage() {
-  const [rooms, setRooms] = useState<Room[]>(mockRooms)
   const [searchQuery, setSearchQuery] = useState('')
-  const [isSheetOpen, setIsSheetOpen] = useState(false)
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
+  const [isFormOpen, setIsFormOpen] = useState(false)
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false)
-  const [editingRoom, setEditingRoom] = useState<Room | null>(null)
-  const [formData, setFormData] = useState<RoomFormData>({
-    code: '',
-    name: '',
-    type: 'theory',
-    capacity: 40,
+  const [editingRoomId, setEditingRoomId] = useState<string | null>(null)
+  const [deletingRoom, setDeletingRoom] = useState<RoomDisplay | null>(null)
+
+  const { data: response, isPending, isError, error } = useRooms({
+    page: currentPage,
+    limit: pageSize,
+    search: debouncedSearchQuery || undefined,
   })
+  const deleteRoom = useDeleteRoom()
+  const exportRooms = useExportRooms()
+  const importRooms = useImportRooms()
+  const downloadTemplate = useDownloadTemplate()
 
-  const filteredRooms = rooms.filter(
-    (room) =>
-      room.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      room.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      room.type.toLowerCase().includes(searchQuery.toLowerCase())
-  )
+  const rooms = useMemo(() => {
+    return response?.data?.map(mapApiRoomToDisplay) || []
+  }, [response])
 
-  const handleAdd = () => {
-    setEditingRoom(null)
-    setFormData({
-      code: '',
-      name: '',
-      type: 'theory',
-      capacity: 40,
-    })
-    setIsSheetOpen(true)
+  const paginationMeta = response?.meta
+
+  // Debounce search query to avoid API calls on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery)
+      setCurrentPage(1)
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  // Error handling
+  if (isError) {
+    toast.error(error?.message || 'Failed to load rooms')
   }
 
-  const handleEdit = (room: Room) => {
-    setEditingRoom(room)
-    setFormData({
-      code: room.code,
-      name: room.name,
-      type: room.type,
-      capacity: room.capacity,
-    })
-    setIsSheetOpen(true)
-  }
-
-  const handleDelete = (roomId: string) => {
-    setRooms(rooms.filter((r) => r.id !== roomId))
-  }
-
-  const handleBulkDelete = (ids: string[]) => {
-    setRooms(rooms.filter((r) => !ids.includes(r.id)))
-  }
-
-  const roomColumns: DataTableColumn<Room>[] = [
+  const roomColumns: DataTableColumn<RoomDisplay>[] = [
     {
       key: 'code',
       header: 'Code',
@@ -128,7 +131,16 @@ export default function RoomsPage() {
     {
       key: 'name',
       header: 'Name',
-      cell: (room) => <span className="font-medium text-foreground">{room.name}</span>,
+      cell: (room) => (
+        <div>
+          <div className="font-medium text-foreground">{room.name}</div>
+          {!room.isActive && (
+            <Badge variant="outline" className="text-xs mt-1 bg-muted text-muted-foreground">
+              Inactive
+            </Badge>
+          )}
+        </div>
+      ),
     },
     {
       key: 'type',
@@ -157,259 +169,327 @@ export default function RoomsPage() {
     },
   ]
 
-  const handleSubmit = () => {
-    if (editingRoom) {
-      // Update existing room
-      setRooms(
-        rooms.map((r) =>
-          r.id === editingRoom.id
-            ? { ...r, ...formData }
-            : r
-        )
-      )
-    } else {
-      // Add new room
-      const newRoom: Room = {
-        id: `room-${Date.now()}`,
-        ...formData,
-      }
-      setRooms([...rooms, newRoom])
+  const handleAdd = () => {
+    setEditingRoomId(null)
+    setIsFormOpen(true)
+  }
+
+  const handleEdit = (room: RoomDisplay) => {
+    setEditingRoomId(room.id)
+    setIsFormOpen(true)
+  }
+
+  const handleDelete = (room: RoomDisplay) => {
+    setDeletingRoom(room)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deletingRoom) return
+    
+    try {
+      await deleteRoom.mutateAsync(deletingRoom.id)
+      toast.success('Room deleted successfully')
+      setDeletingRoom(null)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to delete room')
     }
-    setIsSheetOpen(false)
   }
 
-  const handleImport = (file: File, overwrite: boolean) => {
-    // TODO: Implement API call to import rooms from Excel
-    console.log('Importing rooms from:', file.name, 'Overwrite:', overwrite)
-    // Simulasi berhasil
-    setIsImportDialogOpen(false)
+  const handleBulkDelete = async (ids: string[]) => {
+    try {
+      for (const id of ids) {
+        await deleteRoom.mutateAsync(id)
+      }
+      toast.success(`${ids.length} rooms deleted successfully`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to delete rooms')
+    }
   }
 
-  const handleDownloadTemplate = () => {
-    // TODO: Implement API call to download template
-    console.log('Downloading rooms template')
+  const handleExport = async () => {
+    try {
+      const result = await exportRooms.mutateAsync()
+      const byteCharacters = atob(result.data)
+      const byteNumbers = new Array(byteCharacters.length)
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i)
+      }
+      const byteArray = new Uint8Array(byteNumbers)
+      const blob = new Blob([byteArray], { type: result.contentType })
+      
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `rooms-export-${new Date().toISOString().split('T')[0]}.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      window.URL.revokeObjectURL(url)
+      document.body.removeChild(a)
+      toast.success('Rooms exported successfully')
+    } catch (error) {
+      toast.error('Failed to export rooms')
+    }
   }
 
-  const handleExport = () => {
-    // TODO: Implement API call to export rooms to Excel
-    console.log('Exporting rooms to Excel')
+  const handleImport = async (file: File, overwrite: boolean) => {
+    try {
+      await importRooms.mutateAsync({ 
+        file, 
+        options: { overwrite: overwrite } 
+      })
+      toast.success('Rooms imported successfully')
+      setIsImportDialogOpen(false)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to import rooms')
+    }
   }
 
-  const isFormValid = formData.code && formData.name && formData.capacity > 0
+  const handleDownloadTemplate = async () => {
+    try {
+      const result = await downloadTemplate.mutateAsync('rooms')
+      const byteCharacters = atob(result.data)
+      const byteNumbers = new Array(byteCharacters.length)
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i)
+      }
+      const byteArray = new Uint8Array(byteNumbers)
+      const blob = new Blob([byteArray], { type: result.contentType })
+      
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = result.filename
+      document.body.appendChild(a)
+      a.click()
+      window.URL.revokeObjectURL(url)
+      document.body.removeChild(a)
+      toast.success('Template downloaded successfully')
+    } catch (error) {
+      toast.error('Failed to download template')
+    }
+  }
 
   return (
     <>
-        <DashboardHeader
-          title="Rooms"
-          description="Manage classrooms and facilities"
-        />
-        <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl space-y-6">
-            {/* Page Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-chart-3/10 border border-chart-3/20">
-                  <Building2 className="h-5 w-5 text-chart-3" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-semibold text-foreground">Classrooms & Facilities</h2>
-                  <p className="text-sm text-muted-foreground">{rooms.length} rooms available</p>
-                </div>
+      <DashboardHeader
+        title="Rooms"
+        description="Manage classrooms and facilities"
+      />
+      <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
+        <div className="mx-auto max-w-7xl space-y-6">
+          {/* Page Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-chart-3/10 border border-chart-3/20">
+                <Building2 className="h-5 w-5 text-chart-3" />
               </div>
-              
-              <div className="flex gap-2">
-                <Button 
-                  variant="outline"
-                  onClick={() => setIsImportDialogOpen(true)}
-                  className="border-chart-2/30 text-chart-2 "
-                >
-                  <Upload className="mr-2 h-4 w-4" />
-                  Import
-                </Button>
-                <Button 
-                  variant="outline"
-                  onClick={handleExport}
-                  className="border-chart-4/30 text-chart-4 "
-                >
-                  <Download className="mr-2 h-4 w-4" />
-                  Export
-                </Button>
-                <Button 
-                  onClick={handleAdd}
-                  className="bg-gradient-to-r from-chart-3 to-chart-3/90 hover:opacity-90 shadow-lg shadow-chart-3/20"
-                >
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Room
-                </Button>
-              </div>
-            </div>
-
-            {/* Main Card */}
-            <Card className="border-border/60 shadow-sm">
-              <CardHeader className="pb-4">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <CardTitle className="text-lg">All Rooms</CardTitle>
-                  <div className="relative max-w-sm">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      type="search"
-                      placeholder="Search rooms..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-10 bg-secondary/50 border-border/60 focus:bg-background"
-                    />
-                  </div>
-                </div>
-              </CardHeader>
-              
-              <CardContent className="pt-0">
-                <DataTable
-                  data={filteredRooms}
-                  columns={roomColumns}
-                  onDeleteItems={handleBulkDelete}
-                  defaultRowsPerPage={25}
-                  rowActions={(room) => (
-                    <>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleEdit(room)}
-                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Delete Room</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              Are you sure you want to delete <strong>{room.name}</strong>? 
-                              This action cannot be undone.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction
-                              onClick={() => handleDelete(room.id)}
-                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                            >
-                              Delete
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </>
-                  )}
-                />
-              </CardContent>
-            </Card>
-          </div>
-        </main>
-
-        {/* Add/Edit Sheet */}
-        <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-          <SheetContent className="sm:max-w-md">
-            <SheetHeader className="">
-              <SheetTitle>{editingRoom ? 'Edit Room' : 'Add New Room'}</SheetTitle>
-              <SheetDescription>
-                {editingRoom 
-                  ? 'Update the room details below.' 
-                  : 'Fill in the details to add a new room.'}
-              </SheetDescription>
-            </SheetHeader>
-            
-            <div className="grid flex-1 auto-rows-min gap-6 px-4">
-              <div className="grid gap-2">
-                <Label htmlFor="code">Room Code</Label>
-                <Input
-                  id="code"
-                  placeholder="e.g., CM-101"
-                  value={formData.code}
-                  onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                />
-              </div>
-              
-              <div className="grid gap-2">
-                <Label htmlFor="name">Room Name</Label>
-                <Input
-                  id="name"
-                  placeholder="e.g., Cendekia Merdeka 101"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                />
-              </div>
-              
-              <div className="grid gap-2">
-                <Label htmlFor="type">Room Type</Label>
-                <Select
-                  value={formData.type}
-                  onValueChange={(value: 'theory' | 'lab_multimedia') => 
-                    setFormData({ ...formData, type: value })
-                  }
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select room type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="theory">Theory</SelectItem>
-                    <SelectItem value="lab_multimedia">Lab Multimedia</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              
-              <div className="grid gap-2">
-                <Label htmlFor="capacity">Capacity</Label>
-                <Input
-                  id="capacity"
-                  type="number"
-                  min={1}
-                  placeholder="e.g., 40"
-                  value={formData.capacity}
-                  onChange={(e) => setFormData({ ...formData, capacity: parseInt(e.target.value) || 0 })}
-                />
+              <div>
+                <h2 className="text-xl font-semibold text-foreground">Classrooms & Facilities</h2>
+                <p className="text-sm text-muted-foreground">
+                  {isPending ? 'Loading...' : `${paginationMeta?.total || 0} rooms available`}
+                </p>
               </div>
             </div>
             
-            <SheetFooter className="flex-col sm:flex-row gap-2">
-              <SheetClose asChild>
-                <Button variant="outline" className="w-full sm:w-auto">
-                  <X className="mr-2 h-4 w-4" />
-                  Cancel
-                </Button>
-              </SheetClose>
+            <div className="flex gap-2">
               <Button 
-                onClick={handleSubmit}
-                disabled={!isFormValid}
-                className="w-full sm:w-auto"
+                variant="outline"
+                onClick={() => setIsImportDialogOpen(true)}
+                className="border-chart-2/30 text-chart-2"
+                disabled={isPending}
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                Import
+              </Button>
+              <Button 
+                variant="outline"
+                onClick={handleExport}
+                className="border-chart-4/30 text-chart-4"
+                disabled={isPending || exportRooms.isPending}
+              >
+                {exportRooms.isPending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="mr-2 h-4 w-4" />
+                )}
+                Export
+              </Button>
+              <Button 
+                onClick={handleAdd}
+                className="bg-gradient-to-r from-chart-3 to-chart-3/90 hover:opacity-90 shadow-lg shadow-chart-3/20"
+                disabled={isPending}
               >
                 <Plus className="mr-2 h-4 w-4" />
-                {editingRoom ? 'Update Room' : 'Add Room'}
+                Add Room
               </Button>
-            </SheetFooter>
-          </SheetContent>
-        </Sheet>
+            </div>
+          </div>
 
-        {/* Import Excel Dialog */}
-        <ExcelImportDialog
-          isOpen={isImportDialogOpen}
-          onOpenChange={setIsImportDialogOpen}
-          title="Import Rooms from Excel"
-          description="Import classroom and facility data from an Excel file. Make sure your file includes all required fields."
-          requiredFields={roomRequiredFields}
-          sheetName="Rooms"
-          onImport={handleImport}
-          onDownloadTemplate={handleDownloadTemplate}
-        />
+          {/* Main Card */}
+          <Card className="border-border/60 shadow-sm">
+            <CardHeader className="pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <CardTitle className="text-lg">All Rooms</CardTitle>
+                <div className="relative max-w-sm">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    placeholder="Search rooms..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10 bg-secondary/50 border-border/60 focus:bg-background"
+                    disabled={isPending}
+                  />
+                </div>
+              </div>
+            </CardHeader>
+            
+            <CardContent className="pt-0">
+              {isPending ? (
+                <div className="space-y-4">
+                  <Skeleton className="h-8 w-full" />
+                  <Skeleton className="h-[400px] w-full" />
+                </div>
+              ) : (
+                <>
+                  <DataTable
+                    data={rooms}
+                    columns={roomColumns}
+                    onDeleteItems={handleBulkDelete}
+                    defaultRowsPerPage={pageSize}
+                    rowActions={(room) => (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleEdit(room)}
+                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                          disabled={deleteRoom.isPending}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(room)}
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          disabled={deleteRoom.isPending}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </>
+                    )}
+                  />
+                  
+                  {/* Server-side Pagination Controls */}
+                  {paginationMeta && (
+                    <div className="flex items-center justify-between mt-4 px-2">
+                      <div className="text-sm text-muted-foreground">
+                        Showing {Math.min((currentPage - 1) * pageSize + 1, paginationMeta.total)}-{Math.min(currentPage * pageSize, paginationMeta.total)} of {paginationMeta.total} rooms
+                      </div>
+                      
+                      <div className="flex items-center gap-2">
+                        {/* Page Size Selector */}
+                        <Select
+                          value={String(pageSize)}
+                          onValueChange={(value) => {
+                            setPageSize(Number(value))
+                            setCurrentPage(1)
+                          }}
+                        >
+                          <SelectTrigger className="w-[120px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="10">10/page</SelectItem>
+                            <SelectItem value="25">25/page</SelectItem>
+                            <SelectItem value="50">50/page</SelectItem>
+                            <SelectItem value="100">100/page</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        
+                        {/* Pagination Buttons */}
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setCurrentPage(1)}
+                            disabled={!paginationMeta.hasPrevPage || isPending}
+                          >
+                            <ChevronsLeft className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setCurrentPage(currentPage - 1)}
+                            disabled={!paginationMeta.hasPrevPage || isPending}
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </Button>
+                          
+                          <span className="px-3 py-2 text-sm">
+                            Page {currentPage} of {paginationMeta.totalPages}
+                          </span>
+                          
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setCurrentPage(currentPage + 1)}
+                            disabled={!paginationMeta.hasNextPage || isPending}
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setCurrentPage(paginationMeta.totalPages)}
+                            disabled={!paginationMeta.hasNextPage || isPending}
+                          >
+                            <ChevronsRight className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </main>
+
+      {/* Room Form Dialog */}
+      <RoomFormDialog
+        roomId={editingRoomId}
+        isOpen={isFormOpen}
+        onClose={() => {
+          setIsFormOpen(false)
+          setEditingRoomId(null)
+        }}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <RoomDeleteDialog
+        isOpen={!!deletingRoom}
+        onClose={() => setDeletingRoom(null)}
+        onConfirm={handleConfirmDelete}
+        roomName={deletingRoom?.name || ''}
+        isDeleting={deleteRoom.isPending}
+      />
+
+      {/* Import Excel Dialog */}
+      <ExcelImportDialog
+        isOpen={isImportDialogOpen}
+        onOpenChange={setIsImportDialogOpen}
+        title="Import Rooms from Excel"
+        description="Import classroom and facility data from an Excel file. Make sure your file includes all required fields."
+        requiredFields={roomRequiredFields}
+        sheetName="Rooms"
+        onImport={handleImport}
+        onDownloadTemplate={handleDownloadTemplate}
+        isLoading={importRooms.isPending}
+      />
     </>
   )
 }
