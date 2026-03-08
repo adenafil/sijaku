@@ -98,6 +98,7 @@ function mapApiCourseToDisplay(apiCourse: ApiCourse): CourseDisplay {
 
 export default function CoursesPage() {
   const [searchQuery, setSearchQuery] = useState('')
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [isFormOpen, setIsFormOpen] = useState(false)
@@ -108,7 +109,7 @@ export default function CoursesPage() {
   const { data: response, isPending, isError, error } = useCourses({
     page: currentPage,
     limit: pageSize,
-    search: searchQuery || undefined,
+    search: debouncedSearchQuery || undefined,
   })
   const deleteCourse = useDeleteCourse()
   const exportCourses = useExportCourses()
@@ -121,11 +122,12 @@ export default function CoursesPage() {
 
   const paginationMeta = response?.meta
 
-  // Reset to page 1 when search changes (with debounce)
+  // Debounce search query to avoid API calls on every keystroke
   useEffect(() => {
     const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery)
       setCurrentPage(1)
-    }, 300)
+    }, 500)
     return () => clearTimeout(timer)
   }, [searchQuery])
 
