@@ -6,7 +6,14 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Calendar, Info, Maximize, Minimize } from 'lucide-react'
 
-export default function SchedulePage() {
+interface SchedulePageProps {
+  optimizationId?: string
+}
+
+export default function SchedulePage({ optimizationId }: SchedulePageProps = {}) {
+  // TODO: Use optimizationId to fetch optimization-specific data
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _optimizationId = optimizationId
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
   const timetableRef = useRef<HTMLDivElement>(null)

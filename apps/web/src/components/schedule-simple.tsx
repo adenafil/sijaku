@@ -37,6 +37,10 @@ const scheduleData = scheduleDataRaw as ScheduleData
 
 type ViewMode = 'grid' | 'list'
 
+interface ScheduleSimpleProps {
+  optimizationId?: string
+}
+
 const fullDayLabels: Record<string, string> = {
   Monday: 'Senin',
   Tuesday: 'Selasa',
@@ -94,7 +98,10 @@ const calculateRowSpan = (startTime: string, endTime: string) => {
   return Math.max(1, Math.ceil(durationMinutes / 50))
 }
 
-export function ScheduleSimple() {
+export function ScheduleSimple({ optimizationId }: ScheduleSimpleProps = {}) {
+  // TODO: Use optimizationId to fetch optimization-specific data
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _optimizationId = optimizationId
   const [selectedClass, setSelectedClass] = useState<string>('')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const timetableRef = useRef<HTMLDivElement>(null)

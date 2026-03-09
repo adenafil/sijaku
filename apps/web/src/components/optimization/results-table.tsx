@@ -1,9 +1,9 @@
 import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import {
   Play,
   Trash2,
   Download,
-  Check,
   MoreHorizontal,
   FileJson,
   FileSpreadsheet,
@@ -11,6 +11,10 @@ import {
   XCircle,
   StopCircle,
   Loader2,
+  Eye,
+  Calendar,
+  BarChart3,
+  Activity,
 } from 'lucide-react'
 import {
   Table,
@@ -45,7 +49,6 @@ import type { OptimizationResult } from '@/lib/optimization-types'
 
 interface ResultsTableProps {
   results: OptimizationResult[]
-  onSelect?: (result: OptimizationResult) => void
   onDelete?: (ids: string[]) => void
   onRerun?: (result: OptimizationResult) => void
   onExport?: (results: OptimizationResult[], format: 'csv' | 'json') => void
@@ -54,7 +57,6 @@ interface ResultsTableProps {
 
 export function ResultsTable({
   results,
-  onSelect,
   onDelete,
   onRerun,
   onExport,
@@ -211,7 +213,7 @@ export function ResultsTable({
                       ? 'bg-primary/5 hover:bg-primary/10'
                       : 'hover:bg-muted/50'
                   }
-                  onClick={() => onSelect?.(result)}
+                  onClick={() => window.location.href = `/optimization/${result.id}`}
                   style={{ cursor: 'pointer' }}
                 >
                   <TableCell onClick={(e) => e.stopPropagation()}>
@@ -265,10 +267,34 @@ export function ResultsTable({
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => onSelect?.(result)}>
-                          <Check className="mr-2 size-4" />
-                          Select
-                        </DropdownMenuItem>
+                        <Link to="/optimization/$id" params={{ id: result.id }}>
+                          <DropdownMenuItem>
+                            <Eye className="mr-2 size-4" />
+                            View Details
+                          </DropdownMenuItem>
+                        </Link>
+                        <DropdownMenuSeparator />
+                        <Link to="/optimization/$id/view-simple" params={{ id: result.id }}>
+                          <DropdownMenuItem>
+                            <Calendar className="mr-2 size-4" />
+                            Simple Schedule View
+                          </DropdownMenuItem>
+                        </Link>
+                        <Link to="/optimization/$id/view-complex" params={{ id: result.id }}>
+                          <DropdownMenuItem>
+                            <BarChart3 className="mr-2 size-4" />
+                            Complex Schedule View
+                          </DropdownMenuItem>
+                        </Link>
+                        {result.status === 'running' && (
+                          <Link to="/optimization/$id/monitor" params={{ id: result.id }}>
+                            <DropdownMenuItem>
+                              <Activity className="mr-2 size-4" />
+                              Monitor Progress
+                            </DropdownMenuItem>
+                          </Link>
+                        )}
+                        <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => onRerun?.(result)}>
                           <Play className="mr-2 size-4" />
                           Rerun
