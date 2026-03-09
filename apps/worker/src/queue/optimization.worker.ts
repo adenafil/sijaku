@@ -51,6 +51,13 @@ import {
   getOptimizationResult,
 } from '../database/index.js';
 import { OptimizationStatus } from '@prisma/client';
+import {
+  createIterationBatchWriter,
+  bulkInsertIterations,
+  MemoryProfiler,
+  PerformanceCollector,
+  type IterationData,
+} from '../utils/performance/index.js';
 
 // Redis connection
 const connection = {
@@ -60,17 +67,21 @@ const connection = {
 
 /**
  * Progress callback function for Simulated Annealing
+ * Uses batch writer to accumulate iterations and write in batches
  */
 async function onProgress(
   job: Job,
+  batchWriter: ReturnType<typeof createIterationBatchWriter> | null,
   iteration: number,
   cost: number,
   temperature: number,
   hardViolations: number,
   softViolations: number,
-  tabuHits: number
+  tabuHits: number,
+  performanceCollector: PerformanceCollector | null = null
 ) {
   const progress = Math.min((iteration / 20000) * 100, 100);
+  const startTime = Date.now();
 
   // Update job progress
   await job.updateProgress({
@@ -83,17 +94,22 @@ async function onProgress(
     progress,
   });
 
-  // Save iteration data to database every 100 iterations
-  if (iteration % 100 === 0) {
-    await saveOptimizationIteration(
-      job.id!,
+  // Add to batch writer (accumulates and flushes automatically)
+  if (batchWriter) {
+    batchWriter.add({
+      optimizationId: job.id!,
       iteration,
       cost,
       temperature,
       hardViolations,
       softViolations,
-      tabuHits
-    );
+      tabuHits,
+    });
+  }
+
+  // Record performance metrics
+  if (performanceCollector) {
+    performanceCollector.recordIteration(Date.now() - startTime);
   }
 }
 
@@ -208,10 +224,31 @@ async function processOptimizationJob(job: Job) {
   console.log(`🚀 Starting optimization job ${job.id} (Algorithm: ${algorithmType})`);
   const startTime = Date.now();
 
+  // Initialize performance monitoring
+  const memoryProfiler = new MemoryProfiler({ maxSnapshots: 100 });
+  const performanceCollector = new PerformanceCollector();
+  performanceCollector.start();
+
+  // Initialize batch writer for database writes (batch of 100)
+  const batchWriter = createIterationBatchWriter(
+    optimizationId,
+    async (iterations) => {
+      // Get Prisma client and perform bulk insert
+      const { getPrisma } = await import('../database/index.js');
+      const prisma = await getPrisma();
+      await bulkInsertIterations(prisma, optimizationId, iterations);
+      console.log(`💾 Bulk inserted ${iterations.length} iterations`);
+    },
+    100 // Batch size
+  );
+
   try {
     // Get optimization data from database
     console.log('📂 Loading optimization data from database...');
     const data = await getOptimizationData();
+    
+    // Log initial memory state
+    console.log(memoryProfiler.getFormattedStats());
 
     // Transform data
     const optimizationData = {
@@ -293,17 +330,25 @@ async function processOptimizationJob(job: Job) {
         level: 'info',
         logInterval: 500,
       },
-      // Progress callback
+      // Progress callback with batch writing and performance tracking
       onProgress: async (iteration, cost, temperature, state, stats) => {
         await onProgress(
           job,
+          batchWriter,
           iteration,
           cost,
           temperature,
           stats.hardViolations,
           stats.softViolations,
-          stats.tabuHits || 0
+          stats.tabuHits || 0,
+          performanceCollector
         );
+
+        // Log memory stats every 1000 iterations
+        if (iteration % 1000 === 0) {
+          console.log(`\n📊 Iteration ${iteration}:`);
+          console.log(memoryProfiler.getFormattedStats());
+        }
       },
     };
 
@@ -313,12 +358,24 @@ async function processOptimizationJob(job: Job) {
     const solution = solver.solve();
     const executionTime = Date.now() - startTime;
 
+    // Flush any remaining iterations in batch writer
+    await batchWriter.flush();
+
+    // Log performance metrics
+    console.log('\n📈 Performance Metrics:');
+    console.log(performanceCollector.getReport());
+    console.log(memoryProfiler.getFormattedStats());
+
     console.log('\n✨ OPTIMIZATION COMPLETE!');
     console.log(`   Final fitness: ${solution.fitness.toFixed(2)}`);
     console.log(`   Hard violations: ${solution.hardViolations}`);
     console.log(`   Soft violations: ${solution.softViolations}`);
     console.log(`   Total iterations: ${solution.iterations}`);
     console.log(`   Execution time: ${(executionTime / 1000).toFixed(2)}s`);
+
+    // Cleanup
+    await batchWriter.destroy();
+    memoryProfiler.destroy();
 
     // Update optimization result
     const initialCost = solution.violations.length > 0 
@@ -425,6 +482,14 @@ async function processOptimizationJob(job: Job) {
 
   } catch (error) {
     console.error('\n❌ OPTIMIZATION FAILED:', error);
+    
+    // Cleanup resources
+    try {
+      await batchWriter.destroy();
+      memoryProfiler.destroy();
+    } catch (cleanupError) {
+      console.error('Error during cleanup:', cleanupError);
+    }
     
     // Update optimization result with error
     await updateOptimizationResult(optimizationId, {
