@@ -26,7 +26,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useOptimization } from '@/integrations/api/optimization/optimization.hooks'
-import { AuthenticatedLayout } from '@/components/authenticated-layout'
 
 export const Route = createFileRoute('/optimization/$id/')({
   component: OptimizationDetailPage,
@@ -43,21 +42,19 @@ function OptimizationDetailPage() {
 
   if (!optimization) {
     return (
-      <AuthenticatedLayout>
-        <div className="flex flex-col items-center justify-center min-h-[400px]">
-          <XCircle className="h-12 w-12 text-destructive mb-4" />
-          <h2 className="text-xl font-semibold">Optimization Not Found</h2>
-          <p className="text-muted-foreground">The optimization you're looking for doesn't exist.</p>
-          <Button 
-            variant="outline" 
-            className="mt-4"
-            onClick={() => navigate({ to: '/optimization' })}
-          >
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to List
-          </Button>
-        </div>
-      </AuthenticatedLayout>
+      <div className="flex flex-col items-center justify-center min-h-[400px]">
+        <XCircle className="h-12 w-12 text-destructive mb-4" />
+        <h2 className="text-xl font-semibold">Optimization Not Found</h2>
+        <p className="text-muted-foreground">The optimization you're looking for doesn't exist.</p>
+        <Button 
+          variant="outline" 
+          className="mt-4"
+          onClick={() => navigate({ to: '/optimization' })}
+        >
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to List
+        </Button>
+      </div>
     )
   }
 
@@ -412,5 +409,3 @@ function formatDuration(ms: number): string {
     return `${seconds}s`
   }
 }
-
-import { AuthenticatedLayout } from '@/components/authenticated-layout'
