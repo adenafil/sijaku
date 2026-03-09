@@ -7,15 +7,13 @@
 
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { PrismaService } from '@/database/prisma.service';
+import { prisma } from '@sijaku/database';
 import { DataRetentionManager, CleanupResult } from './data-retention.manager';
 
 @Injectable()
 export class DataRetentionService {
   private readonly logger = new Logger(DataRetentionService.name);
   private isRunning = false;
-
-  constructor(private prisma: PrismaService) {}
 
   /**
    * Run daily cleanup at 2 AM
@@ -48,7 +46,7 @@ export class DataRetentionService {
     const startTime = Date.now();
 
     try {
-      const manager = new DataRetentionManager(this.prisma, {
+      const manager = new DataRetentionManager(prisma, {
         iterationRetentionDays: 7,
         resultRetentionDays: 30,
         dryRun,
@@ -78,7 +76,7 @@ export class DataRetentionService {
     backupsToDelete: number
     isRunning: boolean
   }> {
-    const manager = new DataRetentionManager(this.prisma);
+    const manager = new DataRetentionManager(prisma);
     const stats = await manager.getStats();
     
     return {
