@@ -336,14 +336,31 @@ model OptimizationResult {
   createdAt         DateTime            @default(now()) @db.DateTime(0)
   updatedAt         DateTime            @updatedAt @db.DateTime(0)
 
+  // Enhanced metrics for Phase 5
+  convergenceIteration Int?               // Iteration where solution stabilized
+  totalReheats         Int?               @default(0)
+  acceptedMoves        Int?               @default(0)
+  rejectedMoves        Int?               @default(0)
+  avgIterationTime     Decimal?           @db.Decimal(10, 2) // Average ms per iteration
+  peakMemoryUsage      Decimal?           @db.Decimal(10, 2) // Peak memory in MB
+  finalTemperature     Decimal?           @db.Decimal(10, 4)
+  canceledAt           DateTime?          @db.DateTime(0)
+  canceledBy           String?            @db.VarChar(36)
+
   user            User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   iterationsData  OptimizationIteration[] // [KF-12] Real-time tracking
   scheduleEntries ScheduleEntry[]
+  backups         ScheduleBackup[]        // Schedule backups before applying
+  job             OptimizationJob?        @relation(fields: [jobId], references: [id])
+  jobId           String?                 @db.VarChar(36)
 
   @@index([userId])
   @@index([status])
   @@index([algorithmType])
   @@index([appliedToSchedule])
+  @@index([createdAt])              // For data retention queries
+  @@index([status, createdAt])      // Compound index for cleanup jobs
+  @@index([jobId])
   @@map("optimization_results")
 }
 
@@ -362,12 +379,84 @@ model OptimizationIteration {
   moveType       String?  @db.VarChar(50)     // swap, move, insert
   createdAt      DateTime @default(now()) @db.DateTime(0)
 
+  // Enhanced fields for Phase 5
+  isReheating    Boolean  @default(false)     // Was reheating triggered at this iteration
+  deltaCost      Decimal? @db.Decimal(10, 4)   // Cost change from previous iteration
+  improvement    Decimal? @db.Decimal(5, 2)    // Percentage improvement
+  coolingRate    Decimal? @db.Decimal(10, 6)   // Current cooling rate
+  acceptanceProb Decimal? @db.Decimal(5, 4)   // Probability of accepting worse solution
+
   optimization OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
 
   @@unique([optimizationId, iteration])
   @@index([optimizationId])
   @@index([iteration])
+  @@index([optimizationId, createdAt])  // For data retention
   @@map("optimization_iterations")
+}
+
+// Schedule backups before applying optimization
+model ScheduleBackup {
+  id                String   @id @default(cuid()) @db.VarChar(36)
+  optimizationId    String   @db.VarChar(36)
+  backupData        Json     // Full backup of schedule entries
+  backupType        ScheduleBackupType @default(FULL)
+  entryCount        Int      // Number of entries backed up
+  originalStatus    String   @db.VarChar(20)  // DRFT, PUBLISHED, etc.
+  createdAt         DateTime @default(now()) @db.DateTime(0)
+  restoredAt        DateTime? @db.DateTime(0)
+  restoredBy        String?  @db.VarChar(36)
+  
+  // Relation
+  result            OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
+  
+  @@index([optimizationId])
+  @@index([createdAt])
+  @@index([backupType])
+  @@map("schedule_backups")
+}
+
+enum ScheduleBackupType {
+  FULL       // Complete schedule backup
+  INCREMENTAL // Only changes (for future use)
+}
+
+// Job queue tracking and management
+model OptimizationJob {
+  id               String            @id @default(cuid()) @db.VarChar(36)
+  jobName          String            @db.VarChar(255)
+  status           JobStatus         @default(PENDING)
+  priority         Int               @default(5)  // 1-10, 1 is highest
+  data             Json              // Job configuration data
+  progress         Int               @default(0)  // 0-100
+  progressData     Json?             // Detailed progress info
+  errorMessage     String?           @db.Text
+  errorStack       String?           @db.Text
+  startedAt        DateTime?         @db.DateTime(0)
+  completedAt      DateTime?         @db.DateTime(0)
+  failedAt         DateTime?         @db.DateTime(0)
+  attempts         Int               @default(0)
+  maxAttempts      Int               @default(3)
+  createdAt        DateTime          @default(now()) @db.DateTime(0)
+  updatedAt        DateTime          @updatedAt @db.DateTime(0)
+  
+  // Relations
+  results          OptimizationResult[]
+  
+  @@index([status])
+  @@index([priority])
+  @@index([createdAt])
+  @@index([status, priority, createdAt])  // For job queue queries
+  @@map("optimization_jobs")
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+  RETRYING
 }
 
 model ActivityLog {
