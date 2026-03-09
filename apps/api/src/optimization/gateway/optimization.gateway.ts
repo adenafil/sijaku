@@ -27,6 +27,10 @@ export class OptimizationGateway
   private queueEvents: QueueEvents | null = null;
   private connectedClients = new Map<string, Socket>();
   private clientSubscriptions = new Map<string, string>(); // clientId -> optimizationId
+  
+  // Throttling: track last broadcast time per optimization
+  private lastBroadcastTime = new Map<string, number>();
+  private readonly THROTTLE_MS = 1000; // Max 1 message per second
 
   constructor() {
     this.initializeQueueEvents();
@@ -134,15 +138,28 @@ export class OptimizationGateway
   }
 
   /**
-   * Broadcast progress update to subscribed clients
+   * Broadcast progress update to subscribed clients with throttling
+   * Max 1 message per second per optimization to prevent overwhelming clients
    */
   private broadcastProgress(jobId: string, data: any) {
+    const now = Date.now();
+    const lastTime = this.lastBroadcastTime.get(jobId) || 0;
+    
+    // Check if we should throttle
+    if (now - lastTime < this.THROTTLE_MS) {
+      // Skip this update - too soon since last broadcast
+      return;
+    }
+    
+    // Update last broadcast time
+    this.lastBroadcastTime.set(jobId, now);
+    
     const room = `optimization:${jobId}`;
 
     this.server.to(room).emit('progress', {
       optimizationId: jobId,
       ...data,
-      timestamp: Date.now(),
+      timestamp: now,
     });
 
     this.logger.debug(`Progress broadcast for job ${jobId}:`, data);
@@ -160,6 +177,9 @@ export class OptimizationGateway
       timestamp: Date.now(),
     });
 
+    // Cleanup throttle tracking
+    this.lastBroadcastTime.delete(jobId);
+
     this.logger.log(`Optimization ${jobId} completed`);
   }
 
@@ -174,6 +194,9 @@ export class OptimizationGateway
       error,
       timestamp: Date.now(),
     });
+
+    // Cleanup throttle tracking
+    this.lastBroadcastTime.delete(jobId);
 
     this.logger.error(`Optimization ${jobId} failed:`, error);
   }

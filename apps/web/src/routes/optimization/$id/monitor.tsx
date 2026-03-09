@@ -1,5 +1,6 @@
 import { createFileRoute, useParams } from '@tanstack/react-router'
 import { Link } from '@tanstack/react-router'
+import { useState, useEffect } from 'react'
 import { 
   ArrowLeft, 
   Activity, 
@@ -7,13 +8,15 @@ import {
   Thermometer, 
   AlertTriangle, 
   ListX,
-  Play,
   Pause,
   RotateCcw,
   BarChart3,
   Flame,
   TrendingDown,
-  Clock
+  Clock,
+  Wifi,
+  WifiOff,
+  Play
 } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
@@ -22,6 +25,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { StatCard } from '@/components/optimization/stats-card'
 import {
   CostConvergenceChart,
@@ -29,72 +33,124 @@ import {
   ViolationsChart,
   TabuListChart,
 } from '@/components/optimization/charts'
+import { useOptimizationSocket, useOptimizationControl } from '@/hooks/useOptimizationSocket'
+import type { OptimizationProgress } from '@/integrations/api/optimization/optimization.types'
 
 export const Route = createFileRoute('/optimization/$id/monitor')({
   component: OptimizationMonitorPage,
 })
 
-// Mock data for demonstration - In production, this would come from WebSocket
-const mockProgress = {
-  currentIteration: 15432,
-  maxIterations: 20000,
-  percentage: 77.16,
-  currentCost: 2150,
-  bestCost: 1250,
-  temperature: 342.5,
-  hardViolations: 0,
-  softViolations: 15,
-  tabuHits: 2341,
-  tabuListSize: 50,
+interface ChartDataPoint {
+  iteration: number
+  currentCost: number
+  bestCost: number
+  temperature: number
+  hardViolations: number
+  softViolations: number
+  tabuHits: number
+  tabuListSize: number
+  isReheating: boolean
 }
-
-// Generate realistic mock chart data (200 iterations)
-const mockChartData = Array.from({ length: 200 }, (_, i) => {
-  const progress = i / 199 // 0 to 1
-  const iteration = Math.floor(progress * 15432)
-  
-  // Cost decreases exponentially
-  const baseCost = 48500
-  const currentCost = baseCost * Math.exp(-progress * 5) + 1000 + Math.random() * 300
-  const bestCost = baseCost * Math.exp(-progress * 5.5) + 1000
-  
-  // Temperature cools with possible reheating
-  let temperature = 100000 * Math.pow(0.9995, iteration)
-  // Add reheating spikes at certain points
-  if (i === 100 || i === 150) {
-    temperature *= 5
-  }
-  
-  // Violations decrease over time
-  const hardViolations = Math.max(0, Math.floor(15 - progress * 20))
-  const softViolations = Math.max(8, Math.floor(89 - progress * 60))
-  
-  // Tabu hits accumulate
-  const tabuHits = Math.floor(iteration * 0.15)
-  const tabuListSize = Math.min(50, 10 + Math.floor(progress * 40))
-  
-  return {
-    iteration,
-    currentCost: Math.round(currentCost),
-    bestCost: Math.round(bestCost),
-    temperature: Math.round(temperature),
-    hardViolations,
-    softViolations,
-    tabuHits,
-    tabuListSize,
-    isReheating: i === 100 || i === 150,
-  }
-})
 
 function OptimizationMonitorPage() {
   const { id } = useParams({ from: '/optimization/$id/monitor' })
-  const isRunning = true // TODO: Check actual status from WebSocket
+  const [chartData, setChartData] = useState<ChartDataPoint[]>([])
+  const [optimizationStatus, setOptimizationStatus] = useState<'RUNNING' | 'COMPLETED' | 'FAILED' | 'IDLE'>('IDLE')
+  const [events, setEvents] = useState<Array<{ event: string; iteration: number; cost?: number; temperature?: number; time: string }>>([])
   
-  // Calculate improvement from initial cost
-  const initialCost = mockChartData[0]?.currentCost || 0
-  const improvement = initialCost > 0 
-    ? ((initialCost - mockProgress.bestCost) / initialCost * 100).toFixed(1)
+  const { cancelOptimization } = useOptimizationControl()
+
+  // WebSocket connection for real-time updates
+  const { 
+    isConnected, 
+    isSubscribed, 
+    error, 
+    lastProgress 
+  } = useOptimizationSocket({
+    optimizationId: id,
+    enabled: optimizationStatus === 'RUNNING' || optimizationStatus === 'IDLE',
+    onProgress: (data: OptimizationProgress) => {
+      // Add new data point to chart
+      setChartData(prev => {
+        const newPoint: ChartDataPoint = {
+          iteration: data.iteration || 0,
+          currentCost: data.currentCost || 0,
+          bestCost: data.bestCost || 0,
+          temperature: data.temperature || 0,
+          hardViolations: data.hardViolations || 0,
+          softViolations: data.softViolations || 0,
+          tabuHits: data.tabuHits || 0,
+          tabuListSize: data.tabuListSize || 0,
+          isReheating: data.isReheating || false,
+        }
+        
+        // Keep only last 1000 points for performance
+        const newData = [...prev, newPoint]
+        if (newData.length > 1000) {
+          return newData.slice(-1000)
+        }
+        return newData
+      })
+      
+      // Add event if significant change
+      if (data.event) {
+        setEvents(prev => [{
+          event: data.event,
+          iteration: data.iteration,
+          cost: data.currentCost,
+          temperature: data.temperature,
+          time: 'just now'
+        }, ...prev].slice(0, 10))
+      }
+    },
+    onCompleted: () => {
+      setOptimizationStatus('COMPLETED')
+    },
+    onFailed: (data) => {
+      setOptimizationStatus('FAILED')
+      console.error('Optimization failed:', data.error)
+    },
+  })
+
+  // Calculate stats from chart data
+  const latestData = chartData[chartData.length - 1]
+  const initialData = chartData[0]
+  
+  const progress = latestData && initialData
+    ? {
+        currentIteration: latestData.iteration,
+        maxIterations: 20000, // This should come from optimization config
+        percentage: Math.min((latestData.iteration / 20000) * 100, 100),
+        currentCost: latestData.currentCost,
+        bestCost: latestData.bestCost,
+        temperature: latestData.temperature,
+        hardViolations: latestData.hardViolations,
+        softViolations: latestData.softViolations,
+        tabuHits: latestData.tabuHits,
+        tabuListSize: latestData.tabuListSize,
+      }
+    : null
+
+  const improvement = initialData && latestData
+    ? ((initialData.currentCost - latestData.bestCost) / initialData.currentCost * 100).toFixed(1)
     : '0'
+
+  const isRunning = optimizationStatus === 'RUNNING'
+
+  const handleCancel = () => {
+    cancelOptimization(id)
+  }
+
+  // Connection status indicator
+  const getConnectionStatus = () => {
+    if (error) return { icon: WifiOff, color: 'text-destructive', text: 'Error' }
+    if (isConnected && isSubscribed) return { icon: Wifi, color: 'text-emerald-500', text: 'Connected' }
+    if (isConnected) return { icon: Wifi, color: 'text-amber-500', text: 'Connecting...' }
+    return { icon: WifiOff, color: 'text-muted-foreground', text: 'Disconnected' }
+  }
+
+  const connectionStatus = getConnectionStatus()
+  const ConnectionIcon = connectionStatus.icon
 
   return (
     <>
@@ -104,15 +160,29 @@ function OptimizationMonitorPage() {
       />
       <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
         <div className="mx-auto max-w-7xl space-y-6">
+          {/* Connection Status Alert */}
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
           {/* Back Navigation */}
-          <Link 
-            to="/optimization/$id" 
-            params={{ id }}
-            className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Optimization Details
-          </Link>
+          <div className="flex items-center justify-between">
+            <Link 
+              to="/optimization/$id" 
+              params={{ id }}
+              className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back to Optimization Details
+            </Link>
+            
+            <div className="flex items-center gap-2 text-sm">
+              <ConnectionIcon className={`h-4 w-4 ${connectionStatus.color}`} />
+              <span className={connectionStatus.color}>{connectionStatus.text}</span>
+            </div>
+          </div>
 
           {/* Control Panel */}
           <Card className="border-border/60 shadow-sm">
@@ -128,18 +198,29 @@ function OptimizationMonitorPage() {
                   </div>
                 </div>                
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="animate-pulse bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30">
-                    <div className="w-1.5 h-1.5 rounded-full bg-amber-500 mr-1.5 animate-pulse" />
-                    Running
-                  </Badge>
-                  <Button variant="destructive" size="sm">
-                    <Pause className="mr-2 size-4" />
-                    Stop
-                  </Button>
-                  <Button variant="outline" size="sm">
-                    <RotateCcw className="mr-2 size-4" />
-                    Reset
-                  </Button>
+                  <Badge 
+                    variant="outline" 
+                    className={`
+                      ${isRunning ? 'animate-pulse bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30' : ''}
+                      ${optimizationStatus === 'COMPLETED' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' : ''}
+                      ${optimizationStatus === 'FAILED' ? 'bg-destructive/10 text-destructive border-destructive/20' : ''}
+                    `}
+                  >
+                    {isRunning && <div className="w-1.5 h-1.5 rounded-full bg-amber-500 mr-1.5 animate-pulse" />}
+                    {optimizationStatus}
+                  </Badge>                  
+                  {isRunning && (
+                    <>
+                      <Button variant="destructive" size="sm" onClick={handleCancel}>
+                        <Pause className="mr-2 size-4" />
+                        Stop
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        <RotateCcw className="mr-2 size-4" />
+                        Reset
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
             </CardHeader>            
@@ -150,55 +231,61 @@ function OptimizationMonitorPage() {
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground font-medium">Optimization Progress</span>
                     <span className="text-foreground font-semibold">
-                      {mockProgress.currentIteration.toLocaleString()} / {mockProgress.maxIterations.toLocaleString()}
+                      {progress 
+                        ? `${progress.currentIteration.toLocaleString()} / ${progress.maxIterations.toLocaleString()}`
+                        : 'Loading...'
+                      }
                     </span>
                   </div>                  
-                  <Progress value={mockProgress.percentage} className="h-3" />
+                  <Progress 
+                    value={progress?.percentage || 0} 
+                    className="h-3" 
+                  />
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>{mockProgress.percentage.toFixed(1)}% Complete</span>
+                    <span>{progress?.percentage.toFixed(1) || 0}% Complete</span>
                     <span>ETA: ~5 minutes remaining</span>
                   </div>
                 </div>
 
-                {/* Stats Grid - Using new StatCard component */}
+                {/* Stats Grid */}
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                   <StatCard
                     title="Best Cost"
-                    value={mockProgress.bestCost.toLocaleString()}
-                    subtitle={`found at iter 15,234`}
+                    value={progress?.bestCost.toLocaleString() || 'N/A'}
+                    subtitle={progress ? `found at iter ${progress.currentIteration}` : undefined}
                     icon={<Target className="h-5 w-5" />}
                     color="green"
-                    trend={{ direction: 'down', value: `${improvement}%`, label: 'vs initial' }}
+                    trend={progress ? { direction: 'down', value: `${improvement}%`, label: 'vs initial' } : undefined}
                   />
                   <StatCard
                     title="Current Cost"
-                    value={mockProgress.currentCost.toLocaleString()}
+                    value={progress?.currentCost.toLocaleString() || 'N/A'}
                     icon={<Activity className="h-5 w-5" />}
                     color="blue"
                     isUpdating={isRunning}
                   />
                   <StatCard
                     title="Temperature"
-                    value={mockProgress.temperature.toExponential(2)}
+                    value={progress ? progress.temperature.toExponential(2) : 'N/A'}
                     icon={<Thermometer className="h-5 w-5" />}
                     color="amber"
                   />
                   <StatCard
                     title="Hard Violations"
-                    value={mockProgress.hardViolations}
+                    value={progress?.hardViolations ?? 'N/A'}
                     icon={<AlertTriangle className="h-5 w-5" />}
                     color="red"
                   />
                   <StatCard
                     title="Soft Violations"
-                    value={mockProgress.softViolations}
+                    value={progress?.softViolations ?? 'N/A'}
                     icon={<TrendingDown className="h-5 w-5" />}
                     color="purple"
                   />
                   <StatCard
                     title="Tabu Hits"
-                    value={mockProgress.tabuHits.toLocaleString()}
-                    subtitle={`list size: ${mockProgress.tabuListSize}`}
+                    value={progress ? progress.tabuHits.toLocaleString() : 'N/A'}
+                    subtitle={progress ? `list size: ${progress.tabuListSize}` : undefined}
                     icon={<ListX className="h-5 w-5" />}
                     color="cyan"
                   />
@@ -207,7 +294,7 @@ function OptimizationMonitorPage() {
             </CardContent>
           </Card>
 
-          {/* Charts Section - Using actual chart components */}
+          {/* Charts Section */}
           <Tabs defaultValue="cost" className="w-full">
             <TabsList className="grid w-full grid-cols-4 bg-muted/50 p-1">
               <TabsTrigger value="cost" className="data-[state=active]:bg-card gap-2">
@@ -230,7 +317,7 @@ function OptimizationMonitorPage() {
 
             <TabsContent value="cost" className="mt-4">
               <CostConvergenceChart
-                data={mockChartData.map(d => ({
+                data={chartData.map(d => ({
                   iteration: d.iteration,
                   currentCost: d.currentCost,
                   bestCost: d.bestCost,
@@ -242,7 +329,7 @@ function OptimizationMonitorPage() {
 
             <TabsContent value="temperature" className="mt-4">
               <TemperatureChart
-                data={mockChartData.map(d => ({
+                data={chartData.map(d => ({
                   iteration: d.iteration,
                   temperature: d.temperature,
                   isReheating: d.isReheating,
@@ -254,7 +341,7 @@ function OptimizationMonitorPage() {
 
             <TabsContent value="violations" className="mt-4">
               <ViolationsChart
-                data={mockChartData.map(d => ({
+                data={chartData.map(d => ({
                   iteration: d.iteration,
                   hardViolations: d.hardViolations,
                   softViolations: d.softViolations,
@@ -266,7 +353,7 @@ function OptimizationMonitorPage() {
 
             <TabsContent value="tabu" className="mt-4">
               <TabuListChart
-                data={mockChartData.map(d => ({
+                data={chartData.map(d => ({
                   iteration: d.iteration,
                   tabuHits: d.tabuHits,
                   tabuListSize: d.tabuListSize,
@@ -287,30 +374,31 @@ function OptimizationMonitorPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {[
-                  { event: 'Move accepted', iteration: 15432, cost: 2150, time: '2s ago' },
-                  { event: 'Best solution updated', iteration: 15234, cost: 1250, time: '15s ago' },
-                  { event: 'Reheating triggered', iteration: 15000, temperature: 5000, time: '45s ago' },
-                  { event: 'Move rejected (tabu)', iteration: 14999, cost: 3200, time: '1m ago' },
-                ].map((item, i) => (
-                  <div key={i} className="flex items-center justify-between py-2 border-b last:border-0">
-                    <div className="flex items-center gap-3">
-                      <Badge variant="outline" className="text-xs">
-                        Iter {item.iteration.toLocaleString()}
-                      </Badge>
-                      <span className="text-sm">{item.event}</span>
+                {events.length > 0 ? (
+                  events.map((item, i) => (
+                    <div key={i} className="flex items-center justify-between py-2 border-b last:border-0">
+                      <div className="flex items-center gap-3">
+                        <Badge variant="outline" className="text-xs">
+                          Iter {item.iteration.toLocaleString()}
+                        </Badge>
+                        <span className="text-sm">{item.event}</span>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        {item.cost && (
+                          <span className="text-sm text-muted-foreground">Cost: {item.cost}</span>
+                        )}
+                        {item.temperature && (
+                          <span className="text-sm text-muted-foreground">Temp: {item.temperature}</span>
+                        )}
+                        <span className="text-xs text-muted-foreground">{item.time}</span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-4">
-                      {'cost' in item && (
-                        <span className="text-sm text-muted-foreground">Cost: {item.cost}</span>
-                      )}
-                      {'temperature' in item && (
-                        <span className="text-sm text-muted-foreground">Temp: {item.temperature}</span>
-                      )}
-                      <span className="text-xs text-muted-foreground">{item.time}</span>
-                    </div>
+                  ))
+                ) : (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No events yet. Waiting for optimization to start...
                   </div>
-                ))}
+                )}
               </div>
             </CardContent>
           </Card>
