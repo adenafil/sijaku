@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import {
   Play,
   Pause,
@@ -13,6 +14,11 @@ import {
   ChevronUp,
   Sparkles,
   BarChart3,
+  Activity,
+  Target,
+  Thermometer,
+  AlertTriangle,
+  TrendingDown,
 } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
@@ -25,6 +31,7 @@ import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
+import { toast } from 'sonner'
 import {
   Select,
   SelectContent,
@@ -38,6 +45,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { StatCard } from '@/components/optimization/stats-card'
 import { SACostChart } from '@/components/optimization/sa-cost-chart'
 import { TemperatureChart } from '@/components/optimization/temperature-chart'
 import { ViolationsChart } from '@/components/optimization/violations-chart'
@@ -49,23 +57,120 @@ import {
   type OptimizationResult,
 } from '@/lib/optimization-types'
 import { mockOptimizationResults } from '@/lib/mock-optimization-data'
+import { useRunOptimization, useOptimizations } from '@/integrations/api/optimization/optimization.hooks'
+import { useOptimizationSocket } from '@/hooks/useOptimizationSocket'
+
+interface OptimizationStats {
+  bestCost: number
+  currentCost: number
+  temperature: number
+  hardViolations: number
+  softViolations: number
+  tabuHits: number
+  iteration: number
+}
 
 export default function OptimizationPage() {
-  const [isRunning, setIsRunning] = useState(false)
+  const navigate = useNavigate()
   const [config, setConfig] = useState<SAConfig>(DEFAULT_SA_CONFIG)
   const [results, setResults] = useState<OptimizationResult[]>(mockOptimizationResults)
   const [selectedResult, setSelectedResult] = useState<OptimizationResult | null>(
     mockOptimizationResults[0]
   )
+  const [activeOptimizationId, setActiveOptimizationId] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(false)
   const [expandedSections, setExpandedSections] = useState({
     core: true,
     reheating: false,
     tabu: true,
     intensification: false,
   })
+  
+  // Real-time stats from WebSocket
+  const [stats, setStats] = useState<OptimizationStats>({
+    bestCost: 0,
+    currentCost: 0,
+    temperature: config.initialTemperature,
+    hardViolations: 0,
+    softViolations: 0,
+    tabuHits: 0,
+    iteration: 0,
+  })
 
-  const currentIteration = 0
-  const progress = (currentIteration / config.maxIterations) * 100
+  const { data: optimizations, refetch: refetchOptimizations } = useOptimizations()
+  const runOptimizationMutation = useRunOptimization()
+  
+  // WebSocket connection for active optimization
+  const { 
+    isConnected, 
+    isSubscribed, 
+    lastProgress 
+  } = useOptimizationSocket({
+    optimizationId: activeOptimizationId || '',
+    enabled: !!activeOptimizationId,
+    onProgress: (data) => {
+      setStats({
+        bestCost: data.bestCost || 0,
+        currentCost: data.currentCost || 0,
+        temperature: data.temperature || 0,
+        hardViolations: data.hardViolations || 0,
+        softViolations: data.softViolations || 0,
+        tabuHits: data.tabuHits || 0,
+        iteration: data.iteration || 0,
+      })
+    },
+    onCompleted: () => {
+      toast.success('Optimization completed successfully!')
+      setActiveOptimizationId(null)
+      refetchOptimizations()
+    },
+    onFailed: (data) => {
+      toast.error(`Optimization failed: ${data.error}`)
+      setActiveOptimizationId(null)
+      refetchOptimizations()
+    },
+  })
+
+  // Update results when optimizations data changes
+  useEffect(() => {
+    if (optimizations) {
+      // Transform API data to match OptimizationResult type
+      const transformedResults: OptimizationResult[] = optimizations.map((opt: any) => ({
+        id: opt.id,
+        name: opt.name,
+        createdAt: opt.createdAt,
+        status: opt.status.toLowerCase() as 'completed' | 'running' | 'failed' | 'stopped',
+        config: opt.parameters,
+        metrics: {
+          initialCost: Number(opt.initialCost) || 0,
+          finalCost: Number(opt.finalCost) || 0,
+          improvement: Number(opt.improvement) || 0,
+          hardViolations: opt.hardViolations || 0,
+          softViolations: opt.softViolations || 0,
+          totalIterations: opt.iterations || 0,
+          duration: opt.executionTime ? `${Math.floor(opt.executionTime / 60000)}m ${Math.floor((opt.executionTime % 60000) / 1000)}s` : 'N/A',
+          acceptedMoves: opt.acceptedMoves || 0,
+          rejectedMoves: opt.rejectedMoves || 0,
+          totalReheats: opt.totalReheats || 0,
+          convergenceIteration: opt.convergenceIteration || 0,
+        },
+        history: opt.iterationsData?.map((iter: any) => ({
+          iteration: iter.iteration,
+          cost: Number(iter.cost),
+          bestCost: Number(iter.bestCost),
+          temperature: Number(iter.temperature),
+          hardViolations: iter.hardViolations,
+          softViolations: iter.softViolations,
+          tabuHits: iter.tabuHits,
+          tabuListSize: iter.tabuListSize,
+        })) || [],
+      }))
+      setResults(transformedResults)
+    }
+  }, [optimizations])
+
+  const isRunning = !!activeOptimizationId
+  const progress = stats.iteration > 0 ? Math.min((stats.iteration / config.maxIterations) * 100, 100) : 0
 
   const updateConfig = <K extends keyof SAConfig>(key: K, value: SAConfig[K]) => {
     setConfig((prev) => ({ ...prev, [key]: value }))
@@ -73,6 +178,48 @@ export default function OptimizationPage() {
 
   const toggleSection = (section: keyof typeof expandedSections) => {
     setExpandedSections((prev) => ({ ...prev, [section]: !prev[section] }))
+  }
+
+  const handleStartOptimization = async () => {
+    setIsLoading(true)
+    try {
+      const result = await runOptimizationMutation.mutateAsync({
+        name: `Semester Ganjil ${new Date().getFullYear()}/${new Date().getFullYear() + 1} - Run ${results.length + 1}`,
+        algorithmType: 'HYBRID',
+        parameters: config,
+        clearExisting: true,
+      })
+      
+      if (result?.id) {
+        setActiveOptimizationId(result.id)
+        toast.success('Optimization started successfully!')
+        
+        // Reset stats
+        setStats({
+          bestCost: 0,
+          currentCost: 0,
+          temperature: config.initialTemperature,
+          hardViolations: 0,
+          softViolations: 0,
+          tabuHits: 0,
+          iteration: 0,
+        })
+        
+        // Optionally redirect to monitor page
+        // navigate({ to: '/optimization/$id/monitor', params: { id: result.id } })
+      }
+    } catch (error) {
+      console.error('Failed to start optimization:', error)
+      toast.error('Failed to start optimization. Please try again.')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleStopOptimization = () => {
+    // TODO: Implement cancel optimization
+    setActiveOptimizationId(null)
+    toast.info('Optimization stopped')
   }
 
   const handleDelete = (ids: string[]) => {
@@ -86,7 +233,7 @@ export default function OptimizationPage() {
     if (result.config) {
       setConfig((prev) => ({ ...prev, ...result.config }))
     }
-    setIsRunning(true)
+    handleStartOptimization()
   }
 
   const handleExport = (toExport: OptimizationResult[], format: 'csv' | 'json') => {
@@ -147,6 +294,11 @@ export default function OptimizationPage() {
                     Running
                   </Badge>
                 )}
+                {isConnected && isSubscribed && (
+                  <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
+                    Live
+                  </Badge>
+                )}
               </div>
             </div>
 
@@ -167,10 +319,16 @@ export default function OptimizationPage() {
                   <div className="flex items-center gap-2">
                     <Button
                       variant={isRunning ? 'destructive' : 'default'}
-                      onClick={() => setIsRunning(!isRunning)}
+                      onClick={isRunning ? handleStopOptimization : handleStartOptimization}
+                      disabled={isLoading}
                       className={isRunning ? '' : 'bg-gradient-to-r from-primary to-primary/90 shadow-lg shadow-primary/20'}
                     >
-                      {isRunning ? (
+                      {isLoading ? (
+                        <>
+                          <div className="mr-2 size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                          Starting...
+                        </>
+                      ) : isRunning ? (
                         <>
                           <Pause className="mr-2 size-4" />
                           Stop
@@ -182,7 +340,7 @@ export default function OptimizationPage() {
                         </>
                       )}
                     </Button>
-                    <Button variant="outline" disabled={isRunning} className="border-border/60">
+                    <Button variant="outline" disabled={isRunning || isLoading} className="border-border/60">
                       <RotateCcw className="mr-2 size-4" />
                       Reset
                     </Button>
@@ -197,30 +355,60 @@ export default function OptimizationPage() {
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-muted-foreground font-medium">Optimization Progress</span>
                       <span className="text-foreground font-semibold">
-                        Iteration {currentIteration.toLocaleString()} / {config.maxIterations.toLocaleString()}
+                        Iteration {stats.iteration.toLocaleString()} / {config.maxIterations.toLocaleString()}
                       </span>
                     </div>                    
                     <Progress value={progress} className="h-3" />
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>{progress.toFixed(1)}% Complete</span>
+                      <span>ETA: ~{isRunning ? 'calculating...' : '5 minutes'}</span>
+                    </div>
                   </div>
 
-                  {/* Stats Grid */}
+                  {/* Stats Grid - Using real data from WebSocket */}
                   <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                    {[
-                      { label: 'Best Cost', value: '0', color: 'text-chart-1', bgColor: 'bg-chart-1/10', borderColor: 'border-chart-1/20' },
-                      { label: 'Current Cost', value: '0', color: 'text-chart-2', bgColor: 'bg-chart-2/10', borderColor: 'border-chart-2/20' },
-                      { label: 'Temperature', value: config.initialTemperature.toExponential(0), color: 'text-chart-4', bgColor: 'bg-chart-4/10', borderColor: 'border-chart-4/20' },
-                      { label: 'Hard Violations', value: '0', color: 'text-destructive', bgColor: 'bg-destructive/10', borderColor: 'border-destructive/20' },
-                      { label: 'Soft Violations', value: '0', color: 'text-chart-3', bgColor: 'bg-chart-3/10', borderColor: 'border-chart-3/20' },
-                      { label: 'Tabu Hits', value: '0', color: 'text-chart-5', bgColor: 'bg-chart-5/10', borderColor: 'border-chart-5/20' },
-                    ].map((stat) => (
-                      <div 
-                        key={stat.label}
-                        className={`p-4 rounded-xl border ${stat.borderColor} ${stat.bgColor} transition-all duration-200 hover:scale-[1.02]`}
-                      >
-                        <div className="text-xs text-muted-foreground font-medium mb-1">{stat.label}</div>
-                        <div className={`text-2xl font-bold ${stat.color}`}>{stat.value}</div>
-                      </div>
-                    ))}
+                    <StatCard
+                      title="Best Cost"
+                      value={stats.bestCost.toLocaleString()}
+                      icon={<Target className="h-5 w-5" />}
+                      color="green"
+                      isUpdating={isRunning}
+                    />
+                    <StatCard
+                      title="Current Cost"
+                      value={stats.currentCost.toLocaleString()}
+                      icon={<Activity className="h-5 w-5" />}
+                      color="blue"
+                      isUpdating={isRunning}
+                    />
+                    <StatCard
+                      title="Temperature"
+                      value={stats.temperature.toExponential(2)}
+                      icon={<Thermometer className="h-5 w-5" />}
+                      color="amber"
+                      isUpdating={isRunning}
+                    />
+                    <StatCard
+                      title="Hard Violations"
+                      value={stats.hardViolations}
+                      icon={<AlertTriangle className="h-5 w-5" />}
+                      color="red"
+                      isUpdating={isRunning}
+                    />
+                    <StatCard
+                      title="Soft Violations"
+                      value={stats.softViolations}
+                      icon={<TrendingDown className="h-5 w-5" />}
+                      color="purple"
+                      isUpdating={isRunning}
+                    />
+                    <StatCard
+                      title="Tabu Hits"
+                      value={stats.tabuHits.toLocaleString()}
+                      icon={<ListX className="h-5 w-5" />}
+                      color="cyan"
+                      isUpdating={isRunning}
+                    />
                   </div>
                 </div>
               </CardContent>
