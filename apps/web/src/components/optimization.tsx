@@ -636,7 +636,6 @@ export default function OptimizationPage() {
             <ResultsTable
               results={results}
               selectedId={selectedResult?.id}
-              onSelect={setSelectedResult}
               onDelete={handleDelete}
               onRerun={handleRerun}
               onExport={handleExport}

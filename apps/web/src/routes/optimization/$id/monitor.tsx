@@ -11,7 +11,6 @@ import {
   Pause,
   RotateCcw,
   BarChart3,
-  Zap,
   Flame,
   TrendingDown,
   Clock
@@ -23,14 +22,19 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Separator } from '@/components/ui/separator'
-import { Skeleton } from '@/components/ui/skeleton'
+import { StatCard } from '@/components/optimization/stats-card'
+import {
+  CostConvergenceChart,
+  TemperatureChart,
+  ViolationsChart,
+  TabuListChart,
+} from '@/components/optimization/charts'
 
 export const Route = createFileRoute('/optimization/$id/monitor')({
   component: OptimizationMonitorPage,
 })
 
-// Mock data for demonstration
+// Mock data for demonstration - In production, this would come from WebSocket
 const mockProgress = {
   currentIteration: 15432,
   maxIterations: 20000,
@@ -44,19 +48,53 @@ const mockProgress = {
   tabuListSize: 50,
 }
 
-const mockChartData = Array.from({ length: 200 }, (_, i) => ({
-  iteration: i * 100,
-  currentCost: 48500 * Math.exp(-i * 0.02) + 1000 + Math.random() * 500,
-  bestCost: 48500 * Math.exp(-i * 0.025) + 1000,
-  temperature: 100000 * Math.pow(0.9995, i * 100),
-  hardViolations: Math.max(0, 15 - Math.floor(i * 0.1)),
-  softViolations: Math.max(10, 89 - Math.floor(i * 0.4)),
-  tabuHits: Math.floor(i * 12),
-}))
+// Generate realistic mock chart data (200 iterations)
+const mockChartData = Array.from({ length: 200 }, (_, i) => {
+  const progress = i / 199 // 0 to 1
+  const iteration = Math.floor(progress * 15432)
+  
+  // Cost decreases exponentially
+  const baseCost = 48500
+  const currentCost = baseCost * Math.exp(-progress * 5) + 1000 + Math.random() * 300
+  const bestCost = baseCost * Math.exp(-progress * 5.5) + 1000
+  
+  // Temperature cools with possible reheating
+  let temperature = 100000 * Math.pow(0.9995, iteration)
+  // Add reheating spikes at certain points
+  if (i === 100 || i === 150) {
+    temperature *= 5
+  }
+  
+  // Violations decrease over time
+  const hardViolations = Math.max(0, Math.floor(15 - progress * 20))
+  const softViolations = Math.max(8, Math.floor(89 - progress * 60))
+  
+  // Tabu hits accumulate
+  const tabuHits = Math.floor(iteration * 0.15)
+  const tabuListSize = Math.min(50, 10 + Math.floor(progress * 40))
+  
+  return {
+    iteration,
+    currentCost: Math.round(currentCost),
+    bestCost: Math.round(bestCost),
+    temperature: Math.round(temperature),
+    hardViolations,
+    softViolations,
+    tabuHits,
+    tabuListSize,
+    isReheating: i === 100 || i === 150,
+  }
+})
 
 function OptimizationMonitorPage() {
   const { id } = useParams({ from: '/optimization/$id/monitor' })
-  const isRunning = true // TODO: Check actual status
+  const isRunning = true // TODO: Check actual status from WebSocket
+  
+  // Calculate improvement from initial cost
+  const initialCost = mockChartData[0]?.currentCost || 0
+  const improvement = initialCost > 0 
+    ? ((initialCost - mockProgress.bestCost) / initialCost * 100).toFixed(1)
+    : '0'
 
   return (
     <>
@@ -122,46 +160,46 @@ function OptimizationMonitorPage() {
                   </div>
                 </div>
 
-                {/* Stats Grid */}
+                {/* Stats Grid - Using new StatCard component */}
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                   <StatCard
-                    label="Best Cost"
+                    title="Best Cost"
                     value={mockProgress.bestCost.toLocaleString()}
-                    subtitle="found at iter 15,234"
-                    icon={Target}
+                    subtitle={`found at iter 15,234`}
+                    icon={<Target className="h-5 w-5" />}
                     color="green"
-                    trend={{ direction: 'down', value: '97.4%', label: 'vs initial' }}
+                    trend={{ direction: 'down', value: `${improvement}%`, label: 'vs initial' }}
                   />
                   <StatCard
-                    label="Current Cost"
+                    title="Current Cost"
                     value={mockProgress.currentCost.toLocaleString()}
-                    icon={Activity}
+                    icon={<Activity className="h-5 w-5" />}
                     color="blue"
-                    isUpdating={true}
+                    isUpdating={isRunning}
                   />
                   <StatCard
-                    label="Temperature"
+                    title="Temperature"
                     value={mockProgress.temperature.toExponential(2)}
-                    icon={Thermometer}
+                    icon={<Thermometer className="h-5 w-5" />}
                     color="amber"
                   />
                   <StatCard
-                    label="Hard Violations"
-                    value={mockProgress.hardViolations.toString()}
-                    icon={AlertTriangle}
+                    title="Hard Violations"
+                    value={mockProgress.hardViolations}
+                    icon={<AlertTriangle className="h-5 w-5" />}
                     color="red"
                   />
                   <StatCard
-                    label="Soft Violations"
-                    value={mockProgress.softViolations.toString()}
-                    icon={TrendingDown}
+                    title="Soft Violations"
+                    value={mockProgress.softViolations}
+                    icon={<TrendingDown className="h-5 w-5" />}
                     color="purple"
                   />
                   <StatCard
-                    label="Tabu Hits"
+                    title="Tabu Hits"
                     value={mockProgress.tabuHits.toLocaleString()}
                     subtitle={`list size: ${mockProgress.tabuListSize}`}
-                    icon={ListX}
+                    icon={<ListX className="h-5 w-5" />}
                     color="cyan"
                   />
                 </div>
@@ -169,61 +207,73 @@ function OptimizationMonitorPage() {
             </CardContent>
           </Card>
 
-          {/* Charts Section */}
+          {/* Charts Section - Using actual chart components */}
           <Tabs defaultValue="cost" className="w-full">
             <TabsList className="grid w-full grid-cols-4 bg-muted/50 p-1">
-              <TabsTrigger value="cost" className="data-[state=active]:bg-card">
-                <BarChart3 className="mr-2 h-4 w-4" />
+              <TabsTrigger value="cost" className="data-[state=active]:bg-card gap-2">
+                <BarChart3 className="h-4 w-4 hidden sm:block" />
                 Cost Convergence
               </TabsTrigger>
-              <TabsTrigger value="temperature" className="data-[state=active]:bg-card">
-                <Flame className="mr-2 h-4 w-4" />
+              <TabsTrigger value="temperature" className="data-[state=active]:bg-card gap-2">
+                <Flame className="h-4 w-4 hidden sm:block" />
                 Temperature
               </TabsTrigger>
-              <TabsTrigger value="violations" className="data-[state=active]:bg-card">
-                <AlertTriangle className="mr-2 h-4 w-4" />
+              <TabsTrigger value="violations" className="data-[state=active]:bg-card gap-2">
+                <AlertTriangle className="h-4 w-4 hidden sm:block" />
                 Violations
               </TabsTrigger>
-              <TabsTrigger value="tabu" className="data-[state=active]:bg-card">
-                <ListX className="mr-2 h-4 w-4" />
+              <TabsTrigger value="tabu" className="data-[state=active]:bg-card gap-2">
+                <ListX className="h-4 w-4 hidden sm:block" />
                 Tabu Search
               </TabsTrigger>
             </TabsList>
 
             <TabsContent value="cost" className="mt-4">
-              <ChartCard title="Cost Convergence" description="Current cost vs Best cost over iterations">
-                <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-                  <BarChart3 className="h-12 w-12 mb-2 opacity-20" />
-                  <p>Cost convergence chart will be implemented here</p>
-                </div>
-              </ChartCard>
+              <CostConvergenceChart
+                data={mockChartData.map(d => ({
+                  iteration: d.iteration,
+                  currentCost: d.currentCost,
+                  bestCost: d.bestCost,
+                }))}
+                maxPoints={500}
+                isLive={isRunning}
+              />
             </TabsContent>
 
             <TabsContent value="temperature" className="mt-4">
-              <ChartCard title="Temperature Cooling" description="Simulated annealing temperature over time">
-                <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-                  <Flame className="h-12 w-12 mb-2 opacity-20" />
-                  <p>Temperature chart will be implemented here</p>
-                </div>
-              </ChartCard>
+              <TemperatureChart
+                data={mockChartData.map(d => ({
+                  iteration: d.iteration,
+                  temperature: d.temperature,
+                  isReheating: d.isReheating,
+                }))}
+                maxPoints={500}
+                isLive={isRunning}
+              />
             </TabsContent>
 
             <TabsContent value="violations" className="mt-4">
-              <ChartCard title="Constraint Violations" description="Hard and soft violations over iterations">
-                <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-                  <AlertTriangle className="h-12 w-12 mb-2 opacity-20" />
-                  <p>Violations chart will be implemented here</p>
-                </div>
-              </ChartCard>
+              <ViolationsChart
+                data={mockChartData.map(d => ({
+                  iteration: d.iteration,
+                  hardViolations: d.hardViolations,
+                  softViolations: d.softViolations,
+                }))}
+                maxPoints={500}
+                isLive={isRunning}
+              />
             </TabsContent>
 
             <TabsContent value="tabu" className="mt-4">
-              <ChartCard title="Tabu Search Metrics" description="Tabu hits and list size over time">
-                <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-                  <ListX className="h-12 w-12 mb-2 opacity-20" />
-                  <p>Tabu search chart will be implemented here</p>
-                </div>
-              </ChartCard>
+              <TabuListChart
+                data={mockChartData.map(d => ({
+                  iteration: d.iteration,
+                  tabuHits: d.tabuHits,
+                  tabuListSize: d.tabuListSize,
+                }))}
+                maxPoints={500}
+                isLive={isRunning}
+              />
             </TabsContent>
           </Tabs>
 
@@ -267,82 +317,5 @@ function OptimizationMonitorPage() {
         </div>
       </main>
     </>
-  )
-}
-
-// Helper Components
-function StatCard({ 
-  label, 
-  value, 
-  subtitle, 
-  icon: Icon, 
-  color,
-  trend,
-  isUpdating,
-}: {
-  label: string
-  value: string
-  subtitle?: string
-  icon: React.ComponentType<{ className?: string }>
-  color: 'blue' | 'green' | 'amber' | 'red' | 'purple' | 'cyan'
-  trend?: { direction: 'up' | 'down' | 'neutral'; value: string; label?: string }
-  isUpdating?: boolean
-}) {
-  const colorClasses = {
-    blue: 'bg-chart-1/10 text-chart-1 border-chart-1/20',
-    green: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-    amber: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
-    red: 'bg-destructive/10 text-destructive border-destructive/20',
-    purple: 'bg-chart-3/10 text-chart-3 border-chart-3/20',
-    cyan: 'bg-chart-5/10 text-chart-5 border-chart-5/20',
-  }
-
-  return (
-    <div 
-      className={`p-4 rounded-xl border ${colorClasses[color]} transition-all duration-200 hover:scale-[1.02] ${
-        isUpdating ? 'animate-pulse' : ''
-      }`}
-    >
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-xs text-muted-foreground font-medium">{label}</span>
-        <Icon className="h-4 w-4 opacity-60" />
-      </div>
-      <div className="text-2xl font-bold">{value}</div>
-      {subtitle && (
-        <div className="text-xs text-muted-foreground mt-1">{subtitle}</div>
-      )}
-      {trend && (
-        <div className={`text-xs mt-1 flex items-center gap-1 ${
-          trend.direction === 'down' ? 'text-emerald-600 dark:text-emerald-400' : 
-          trend.direction === 'up' ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'
-        }`}>
-          {trend.direction === 'down' && '↓'}
-          {trend.direction === 'up' && '↑'}
-          {trend.direction === 'neutral' && '→'}
-          {trend.value}
-          {trend.label && <span className="text-muted-foreground"> ({trend.label})</span>}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function ChartCard({ 
-  title, 
-  description, 
-  children 
-}: { 
-  title: string
-  description?: string
-  children: React.ReactNode
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
   )
 }

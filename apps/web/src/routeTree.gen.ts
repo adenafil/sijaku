@@ -21,6 +21,11 @@ import { Route as LecturersRouteImport } from './routes/lecturers'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as OptimizationIdRouteImport } from './routes/optimization/$id'
+import { Route as OptimizationIdIndexRouteImport } from './routes/optimization/$id/index'
+import { Route as OptimizationIdViewSimpleRouteImport } from './routes/optimization/$id/view-simple'
+import { Route as OptimizationIdViewComplexRouteImport } from './routes/optimization/$id/view-complex'
+import { Route as OptimizationIdMonitorRouteImport } from './routes/optimization/$id/monitor'
 
 const TimetableRoute = TimetableRouteImport.update({
   id: '/timetable',
@@ -82,6 +87,33 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OptimizationIdRoute = OptimizationIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => OptimizationRoute,
+} as any)
+const OptimizationIdIndexRoute = OptimizationIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => OptimizationIdRoute,
+} as any)
+const OptimizationIdViewSimpleRoute =
+  OptimizationIdViewSimpleRouteImport.update({
+    id: '/view-simple',
+    path: '/view-simple',
+    getParentRoute: () => OptimizationIdRoute,
+  } as any)
+const OptimizationIdViewComplexRoute =
+  OptimizationIdViewComplexRouteImport.update({
+    id: '/view-complex',
+    path: '/view-complex',
+    getParentRoute: () => OptimizationIdRoute,
+  } as any)
+const OptimizationIdMonitorRoute = OptimizationIdMonitorRouteImport.update({
+  id: '/monitor',
+  path: '/monitor',
+  getParentRoute: () => OptimizationIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -90,12 +122,17 @@ export interface FileRoutesByFullPath {
   '/lecturers': typeof LecturersRoute
   '/login': typeof LoginRoute
   '/monitor': typeof MonitorRoute
-  '/optimization': typeof OptimizationRoute
+  '/optimization': typeof OptimizationRouteWithChildren
   '/rooms': typeof RoomsRoute
   '/schedule': typeof ScheduleRoute
   '/schedule-simple': typeof ScheduleSimpleRoute
   '/settings': typeof SettingsRoute
   '/timetable': typeof TimetableRoute
+  '/optimization/$id': typeof OptimizationIdRouteWithChildren
+  '/optimization/$id/monitor': typeof OptimizationIdMonitorRoute
+  '/optimization/$id/view-complex': typeof OptimizationIdViewComplexRoute
+  '/optimization/$id/view-simple': typeof OptimizationIdViewSimpleRoute
+  '/optimization/$id/': typeof OptimizationIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -104,12 +141,16 @@ export interface FileRoutesByTo {
   '/lecturers': typeof LecturersRoute
   '/login': typeof LoginRoute
   '/monitor': typeof MonitorRoute
-  '/optimization': typeof OptimizationRoute
+  '/optimization': typeof OptimizationRouteWithChildren
   '/rooms': typeof RoomsRoute
   '/schedule': typeof ScheduleRoute
   '/schedule-simple': typeof ScheduleSimpleRoute
   '/settings': typeof SettingsRoute
   '/timetable': typeof TimetableRoute
+  '/optimization/$id/monitor': typeof OptimizationIdMonitorRoute
+  '/optimization/$id/view-complex': typeof OptimizationIdViewComplexRoute
+  '/optimization/$id/view-simple': typeof OptimizationIdViewSimpleRoute
+  '/optimization/$id': typeof OptimizationIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -119,12 +160,17 @@ export interface FileRoutesById {
   '/lecturers': typeof LecturersRoute
   '/login': typeof LoginRoute
   '/monitor': typeof MonitorRoute
-  '/optimization': typeof OptimizationRoute
+  '/optimization': typeof OptimizationRouteWithChildren
   '/rooms': typeof RoomsRoute
   '/schedule': typeof ScheduleRoute
   '/schedule-simple': typeof ScheduleSimpleRoute
   '/settings': typeof SettingsRoute
   '/timetable': typeof TimetableRoute
+  '/optimization/$id': typeof OptimizationIdRouteWithChildren
+  '/optimization/$id/monitor': typeof OptimizationIdMonitorRoute
+  '/optimization/$id/view-complex': typeof OptimizationIdViewComplexRoute
+  '/optimization/$id/view-simple': typeof OptimizationIdViewSimpleRoute
+  '/optimization/$id/': typeof OptimizationIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -141,6 +187,11 @@ export interface FileRouteTypes {
     | '/schedule-simple'
     | '/settings'
     | '/timetable'
+    | '/optimization/$id'
+    | '/optimization/$id/monitor'
+    | '/optimization/$id/view-complex'
+    | '/optimization/$id/view-simple'
+    | '/optimization/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -155,6 +206,10 @@ export interface FileRouteTypes {
     | '/schedule-simple'
     | '/settings'
     | '/timetable'
+    | '/optimization/$id/monitor'
+    | '/optimization/$id/view-complex'
+    | '/optimization/$id/view-simple'
+    | '/optimization/$id'
   id:
     | '__root__'
     | '/'
@@ -169,6 +224,11 @@ export interface FileRouteTypes {
     | '/schedule-simple'
     | '/settings'
     | '/timetable'
+    | '/optimization/$id'
+    | '/optimization/$id/monitor'
+    | '/optimization/$id/view-complex'
+    | '/optimization/$id/view-simple'
+    | '/optimization/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -178,7 +238,7 @@ export interface RootRouteChildren {
   LecturersRoute: typeof LecturersRoute
   LoginRoute: typeof LoginRoute
   MonitorRoute: typeof MonitorRoute
-  OptimizationRoute: typeof OptimizationRoute
+  OptimizationRoute: typeof OptimizationRouteWithChildren
   RoomsRoute: typeof RoomsRoute
   ScheduleRoute: typeof ScheduleRoute
   ScheduleSimpleRoute: typeof ScheduleSimpleRoute
@@ -272,8 +332,73 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/optimization/$id': {
+      id: '/optimization/$id'
+      path: '/$id'
+      fullPath: '/optimization/$id'
+      preLoaderRoute: typeof OptimizationIdRouteImport
+      parentRoute: typeof OptimizationRoute
+    }
+    '/optimization/$id/': {
+      id: '/optimization/$id/'
+      path: '/'
+      fullPath: '/optimization/$id/'
+      preLoaderRoute: typeof OptimizationIdIndexRouteImport
+      parentRoute: typeof OptimizationIdRoute
+    }
+    '/optimization/$id/view-simple': {
+      id: '/optimization/$id/view-simple'
+      path: '/view-simple'
+      fullPath: '/optimization/$id/view-simple'
+      preLoaderRoute: typeof OptimizationIdViewSimpleRouteImport
+      parentRoute: typeof OptimizationIdRoute
+    }
+    '/optimization/$id/view-complex': {
+      id: '/optimization/$id/view-complex'
+      path: '/view-complex'
+      fullPath: '/optimization/$id/view-complex'
+      preLoaderRoute: typeof OptimizationIdViewComplexRouteImport
+      parentRoute: typeof OptimizationIdRoute
+    }
+    '/optimization/$id/monitor': {
+      id: '/optimization/$id/monitor'
+      path: '/monitor'
+      fullPath: '/optimization/$id/monitor'
+      preLoaderRoute: typeof OptimizationIdMonitorRouteImport
+      parentRoute: typeof OptimizationIdRoute
+    }
   }
 }
+
+interface OptimizationIdRouteChildren {
+  OptimizationIdMonitorRoute: typeof OptimizationIdMonitorRoute
+  OptimizationIdViewComplexRoute: typeof OptimizationIdViewComplexRoute
+  OptimizationIdViewSimpleRoute: typeof OptimizationIdViewSimpleRoute
+  OptimizationIdIndexRoute: typeof OptimizationIdIndexRoute
+}
+
+const OptimizationIdRouteChildren: OptimizationIdRouteChildren = {
+  OptimizationIdMonitorRoute: OptimizationIdMonitorRoute,
+  OptimizationIdViewComplexRoute: OptimizationIdViewComplexRoute,
+  OptimizationIdViewSimpleRoute: OptimizationIdViewSimpleRoute,
+  OptimizationIdIndexRoute: OptimizationIdIndexRoute,
+}
+
+const OptimizationIdRouteWithChildren = OptimizationIdRoute._addFileChildren(
+  OptimizationIdRouteChildren,
+)
+
+interface OptimizationRouteChildren {
+  OptimizationIdRoute: typeof OptimizationIdRouteWithChildren
+}
+
+const OptimizationRouteChildren: OptimizationRouteChildren = {
+  OptimizationIdRoute: OptimizationIdRouteWithChildren,
+}
+
+const OptimizationRouteWithChildren = OptimizationRoute._addFileChildren(
+  OptimizationRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -282,7 +407,7 @@ const rootRouteChildren: RootRouteChildren = {
   LecturersRoute: LecturersRoute,
   LoginRoute: LoginRoute,
   MonitorRoute: MonitorRoute,
-  OptimizationRoute: OptimizationRoute,
+  OptimizationRoute: OptimizationRouteWithChildren,
   RoomsRoute: RoomsRoute,
   ScheduleRoute: ScheduleRoute,
   ScheduleSimpleRoute: ScheduleSimpleRoute,
