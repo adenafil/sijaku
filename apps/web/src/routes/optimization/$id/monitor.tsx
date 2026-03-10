@@ -1,5 +1,4 @@
-import { createFileRoute, useParams } from '@tanstack/react-router'
-import { Link } from '@tanstack/react-router'
+import { createFileRoute, useParams, Link } from '@tanstack/react-router'
 import { useState, useEffect } from 'react'
 import { 
   ArrowLeft, 
@@ -8,15 +7,13 @@ import {
   Thermometer, 
   AlertTriangle, 
   ListX,
-  Pause,
   RotateCcw,
   BarChart3,
   Flame,
   TrendingDown,
   Clock,
   Wifi,
-  WifiOff,
-  Play
+  WifiOff
 } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
@@ -33,8 +30,7 @@ import {
   ViolationsChart,
   TabuListChart,
 } from '@/components/optimization/charts'
-import { useOptimizationSocket, useOptimizationControl } from '@/hooks/useOptimizationSocket'
-import type { OptimizationProgress } from '@/integrations/api/optimization/optimization.types'
+
 
 export const Route = createFileRoute('/optimization/$id/monitor')({
   component: OptimizationMonitorPage,
@@ -57,60 +53,84 @@ function OptimizationMonitorPage() {
   const [chartData, setChartData] = useState<ChartDataPoint[]>([])
   const [optimizationStatus, setOptimizationStatus] = useState<'RUNNING' | 'COMPLETED' | 'FAILED' | 'IDLE'>('IDLE')
   const [events, setEvents] = useState<Array<{ event: string; iteration: number; cost?: number; temperature?: number; time: string }>>([])
-  
-  const { cancelOptimization } = useOptimizationControl()
+  const [isPolling, setIsPolling] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  // WebSocket connection for real-time updates
-  const { 
-    isConnected, 
-    isSubscribed, 
-    error, 
-    lastProgress 
-  } = useOptimizationSocket({
-    optimizationId: id,
-    enabled: optimizationStatus === 'RUNNING' || optimizationStatus === 'IDLE',
-    onProgress: (data: OptimizationProgress) => {
-      // Add new data point to chart
-      setChartData(prev => {
-        const newPoint: ChartDataPoint = {
-          iteration: data.iteration || 0,
-          currentCost: data.currentCost || 0,
-          bestCost: data.bestCost || 0,
-          temperature: data.temperature || 0,
-          hardViolations: data.hardViolations || 0,
-          softViolations: data.softViolations || 0,
-          tabuHits: data.tabuHits || 0,
-          tabuListSize: data.tabuListSize || 0,
-          isReheating: data.isReheating || false,
+  // Polling for real-time updates
+  useEffect(() => {
+    if (!id || optimizationStatus === 'COMPLETED' || optimizationStatus === 'FAILED') return;
+
+    setIsPolling(true);
+    setError(null);
+    
+    const pollProgress = async () => {
+      try {
+        const response = await fetch(
+          `http://localhost:3000/optimization/${id}/progress`,
+          {
+            credentials: 'include',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+          }
+        );
+        
+        if (!response.ok) {
+          console.warn('[Monitor] Polling failed:', response.status);
+          return;
         }
         
-        // Keep only last 1000 points for performance
-        const newData = [...prev, newPoint]
-        if (newData.length > 1000) {
-          return newData.slice(-1000)
+        const data = await response.json();
+        
+        // Update status
+        if (data.status === 'RUNNING') {
+          setOptimizationStatus('RUNNING');
+        } else if (data.status === 'COMPLETED') {
+          setOptimizationStatus('COMPLETED');
+        } else if (data.status === 'FAILED') {
+          setOptimizationStatus('FAILED');
         }
-        return newData
-      })
-      
-      // Add event if significant change
-      if (data.event) {
-        setEvents(prev => [{
-          event: data.event,
-          iteration: data.iteration,
-          cost: data.currentCost,
-          temperature: data.temperature,
-          time: 'just now'
-        }, ...prev].slice(0, 10))
+        
+        // Add new data point to chart
+        if (data.iteration > 0) {
+          setChartData(prev => {
+            const newPoint: ChartDataPoint = {
+              iteration: data.iteration || 0,
+              currentCost: data.cost || 0,
+              bestCost: data.bestCost || 0,
+              temperature: data.temperature || 0,
+              hardViolations: data.hardViolations || 0,
+              softViolations: data.softViolations || 0,
+              tabuHits: data.tabuHits || 0,
+              tabuListSize: data.tabuListSize || 0,
+              isReheating: data.isReheating || false,
+            }
+            
+            // Keep only last 1000 points for performance
+            const newData = [...prev, newPoint]
+            if (newData.length > 1000) {
+              return newData.slice(-1000)
+            }
+            return newData
+          });
+        }
+      } catch (err) {
+        console.error('[Monitor] Polling error:', err);
+        setError('Failed to fetch progress');
       }
-    },
-    onCompleted: () => {
-      setOptimizationStatus('COMPLETED')
-    },
-    onFailed: (data) => {
-      setOptimizationStatus('FAILED')
-      console.error('Optimization failed:', data.error)
-    },
-  })
+    };
+
+    // Poll every 1 second
+    const interval = setInterval(pollProgress, 1000);
+    
+    // Initial poll
+    pollProgress();
+    
+    return () => {
+      setIsPolling(false);
+      clearInterval(interval);
+    };
+  }, [id, optimizationStatus]);
 
   // Calculate stats from chart data
   const latestData = chartData[chartData.length - 1]
@@ -137,16 +157,11 @@ function OptimizationMonitorPage() {
 
   const isRunning = optimizationStatus === 'RUNNING'
 
-  const handleCancel = () => {
-    cancelOptimization(id)
-  }
-
   // Connection status indicator
   const getConnectionStatus = () => {
     if (error) return { icon: WifiOff, color: 'text-destructive', text: 'Error' }
-    if (isConnected && isSubscribed) return { icon: Wifi, color: 'text-emerald-500', text: 'Connected' }
-    if (isConnected) return { icon: Wifi, color: 'text-amber-500', text: 'Connecting...' }
-    return { icon: WifiOff, color: 'text-muted-foreground', text: 'Disconnected' }
+    if (isPolling) return { icon: Wifi, color: 'text-blue-500', text: 'Polling' }
+    return { icon: WifiOff, color: 'text-muted-foreground', text: 'Stopped' }
   }
 
   const connectionStatus = getConnectionStatus()
@@ -210,16 +225,10 @@ function OptimizationMonitorPage() {
                     {optimizationStatus}
                   </Badge>                  
                   {isRunning && (
-                    <>
-                      <Button variant="destructive" size="sm" onClick={handleCancel}>
-                        <Pause className="mr-2 size-4" />
-                        Stop
-                      </Button>
-                      <Button variant="outline" size="sm">
-                        <RotateCcw className="mr-2 size-4" />
-                        Reset
-                      </Button>
-                    </>
+                    <Button variant="outline" size="sm">
+                      <RotateCcw className="mr-2 size-4" />
+                      Reset
+                    </Button>
                   )}
                 </div>
               </div>

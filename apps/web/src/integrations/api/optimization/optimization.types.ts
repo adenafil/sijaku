@@ -55,6 +55,15 @@ export interface OptimizationProgress {
   hardViolations: number;
   softViolations: number;
   progress: number;
+  // TAMBAH: Data untuk Stats Cards
+  tabuHits?: number;
+  acceptedMoves?: number;
+  rejectedMoves?: number;
+  totalReheats?: number;
+  convergenceIteration?: number;
+  stagnationCount?: number;
+  phase?: string;
+  timestamp?: number;
 }
 
 export interface QueueStatus {
@@ -66,6 +75,8 @@ export interface QueueStatus {
 }
 
 export interface RunOptimizationDto {
-  algorithm?: AlgorithmType;
-  params?: OptimizationParams;
+  name: string;
+  algorithmType: 'SA' | 'TS' | 'HYBRID';
+  parameters?: OptimizationParams;
+  clearExisting?: boolean;
 }

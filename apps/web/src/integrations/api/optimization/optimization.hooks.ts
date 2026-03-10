@@ -20,7 +20,8 @@ export function useOptimizations() {
   return useQuery({
     queryKey: [OPTIMIZATION_KEY, 'list'],
     queryFn: () => getOptimizations(),
-    staleTime: 1000 * 60 * 2,
+    staleTime: 0, // Always fetch fresh data to show real-time status updates
+    refetchInterval: 5000, // Poll every 5 seconds for active optimizations
   });
 }
 
@@ -29,6 +30,14 @@ export function useOptimization(id: string) {
     queryKey: [OPTIMIZATION_KEY, id],
     queryFn: () => getOptimizationById({ data: { id } }),
     enabled: !!id,
+    // Poll while optimization is in a non-terminal state so completion is
+    // detected automatically without a manual page refresh.
+    refetchInterval: (query) => {
+      const status = (query.state.data as any)?.status;
+      const terminalStatuses = ['COMPLETED', 'FAILED', 'CANCELLED'];
+      if (!status || terminalStatuses.includes(status)) return false;
+      return 2000;
+    },
   });
 }
 

@@ -20,43 +20,62 @@ class SocketClient {
     if (this.socket?.connected || this.isConnecting) return;
 
     this.isConnecting = true;
-    this.socket = io(WS_URL, {
+    console.log('[Socket] Connecting to WebSocket...');
+    
+    this.socket = io(`${WS_URL}/optimization`, {
       withCredentials: true,
       transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: 5,
+      reconnectionDelay: 1000,
     });
 
     this.socket.on('connect', () => {
-      console.log('WebSocket connected');
+      console.log('[Socket] Connected successfully:', this.socket?.id);
       this.isConnecting = false;
     });
 
     this.socket.on('optimization-progress', (data: OptimizationProgress) => {
+      console.log('[Socket] Progress received:', data.optimizationId, 'iteration:', data.iteration);
       const callbacks = this.optimizationCallbacks.get(data.optimizationId);
+      if (!callbacks) {
+        console.warn('[Socket] No callbacks registered for:', data.optimizationId);
+      }
       callbacks?.forEach((cb) => cb(data));
     });
 
     this.socket.on('optimization-completed', (data: { optimizationId: string; finalCost: number; duration: number; totalIterations: number }) => {
+      console.log('[Socket] Completed received:', data.optimizationId);
       const callbacks = this.optimizationCallbacks.get(data.optimizationId);
       callbacks?.forEach((cb) => cb({ type: 'completed', data }));
     });
 
     this.socket.on('optimization-error', (data: { optimizationId: string; error: string }) => {
+      console.log('[Socket] Error received:', data.optimizationId, data.error);
       const callbacks = this.optimizationCallbacks.get(data.optimizationId);
       callbacks?.forEach((cb) => cb({ type: 'error', data }));
     });
 
     this.socket.on('queue-status', (data) => {
-      console.log('Queue status:', data);
+      console.log('[Socket] Queue status:', data);
     });
 
-    this.socket.on('disconnect', () => {
-      console.log('WebSocket disconnected');
+    this.socket.on('disconnect', (reason) => {
+      console.log('[Socket] Disconnected:', reason);
       this.isConnecting = false;
     });
 
     this.socket.on('connect_error', (error) => {
-      console.error('WebSocket connection error:', error);
+      console.error('[Socket] Connection error:', error.message);
       this.isConnecting = false;
+    });
+
+    this.socket.on('reconnect', (attemptNumber) => {
+      console.log('[Socket] Reconnected after', attemptNumber, 'attempts');
+    });
+
+    this.socket.on('reconnect_failed', () => {
+      console.error('[Socket] Failed to reconnect after all attempts');
     });
   }
 

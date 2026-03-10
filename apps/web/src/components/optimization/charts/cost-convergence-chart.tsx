@@ -44,14 +44,16 @@ export function CostConvergenceChart({
   })
 
   // Calculate domain for Y-axis (add some padding)
-  const costs = data.flatMap(d => [d.currentCost, d.bestCost]).filter(c => c > 0)
-  const minCost = Math.min(...costs) * 0.9
-  const maxCost = Math.max(...costs) * 1.1
+  const costs = data.flatMap(d => [d.currentCost, d.bestCost]).filter(c => typeof c === 'number' && isFinite(c) && c > 0)
+  const minCost = costs.length > 0 ? Math.min(...costs) * 0.9 : 0
+  const maxCost = costs.length > 0 ? Math.max(...costs) * 1.1 : 1
 
   // Get latest values
   const latest = data[data.length - 1]
-  const improvement = latest && data[0] 
-    ? ((data[0].currentCost - latest.bestCost) / data[0].currentCost * 100).toFixed(1)
+  const latestBestCost = latest?.bestCost
+  const hasValidBestCost = typeof latestBestCost === 'number' && isFinite(latestBestCost)
+  const improvement = hasValidBestCost && data[0]?.currentCost
+    ? ((data[0].currentCost - latestBestCost) / data[0].currentCost * 100).toFixed(1)
     : '0'
 
   return (
@@ -69,10 +71,10 @@ export function CostConvergenceChart({
               )}
             </CardDescription>
           </div>
-          {latest && (
+          {hasValidBestCost && (
             <div className="text-right">
               <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                {latest.bestCost.toLocaleString()}
+                {latestBestCost.toLocaleString()}
               </div>
               <div className="text-xs text-muted-foreground">
                 ↓ {improvement}% from start

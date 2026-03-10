@@ -1,7 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { useState, useEffect, useCallback } from 'react'
 import {
   Play,
   Pause,
@@ -46,7 +45,6 @@ import {
 } from '@/components/ui/collapsible'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { StatCard } from '@/components/optimization/stats-card'
-import { SACostChart } from '@/components/optimization/sa-cost-chart'
 import { TemperatureChart } from '@/components/optimization/temperature-chart'
 import { ViolationsChart } from '@/components/optimization/violations-chart'
 import { TabuChart } from '@/components/optimization/tabu-chart'
@@ -55,10 +53,12 @@ import {
   DEFAULT_SA_CONFIG,
   type SAConfig,
   type OptimizationResult,
+  type OptimizationHistoryPoint,
 } from '@/lib/optimization-types'
+import { OptimizationStatus } from '@/integrations/api/optimization/optimization.types'
 import { mockOptimizationResults } from '@/lib/mock-optimization-data'
-import { useRunOptimization, useOptimizations } from '@/integrations/api/optimization/optimization.hooks'
-import { useOptimizationSocket } from '@/hooks/useOptimizationSocket'
+import { useRunOptimization, useOptimizations, useOptimizationProgress, useOptimization } from '@/integrations/api/optimization/optimization.hooks'
+import { CostConvergenceChart } from './optimization/charts'
 
 interface OptimizationStats {
   bestCost: number
@@ -68,17 +68,41 @@ interface OptimizationStats {
   softViolations: number
   tabuHits: number
   iteration: number
+  // TAMBAH: Stats untuk Cards
+  acceptedMoves: number
+  rejectedMoves: number
+  totalReheats: number
+  convergenceIteration: number
 }
 
+const ACTIVE_OPTIMIZATION_KEY = 'sijaku_active_optimization'
+
 export default function OptimizationPage() {
-  const navigate = useNavigate()
   const [config, setConfig] = useState<SAConfig>(DEFAULT_SA_CONFIG)
   const [results, setResults] = useState<OptimizationResult[]>(mockOptimizationResults)
   const [selectedResult, setSelectedResult] = useState<OptimizationResult | null>(
     mockOptimizationResults[0]
   )
-  const [activeOptimizationId, setActiveOptimizationId] = useState<string | null>(null)
+  const [activeOptimizationId, setActiveOptimizationIdState] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+
+  // Persist active optimization ID to localStorage
+  const setActiveOptimizationId = useCallback((id: string | null) => {
+    setActiveOptimizationIdState(id)
+    if (id) {
+      localStorage.setItem(ACTIVE_OPTIMIZATION_KEY, id)
+    } else {
+      localStorage.removeItem(ACTIVE_OPTIMIZATION_KEY)
+    }
+  }, [])
+
+  // Restore active optimization ID on mount
+  useEffect(() => {
+    const storedId = localStorage.getItem(ACTIVE_OPTIMIZATION_KEY)
+    if (storedId) {
+      setActiveOptimizationIdState(storedId)
+    }
+  }, [])
   const [expandedSections, setExpandedSections] = useState({
     core: true,
     reheating: false,
@@ -86,7 +110,7 @@ export default function OptimizationPage() {
     intensification: false,
   })
   
-  // Real-time stats from WebSocket
+    // Real-time stats from polling
   const [stats, setStats] = useState<OptimizationStats>({
     bestCost: 0,
     currentCost: 0,
@@ -95,41 +119,101 @@ export default function OptimizationPage() {
     softViolations: 0,
     tabuHits: 0,
     iteration: 0,
+    // TAMBAH: Stats untuk Cards
+    acceptedMoves: 0,
+    rejectedMoves: 0,
+    totalReheats: 0,
+    convergenceIteration: 0,
   })
+
+  // History untuk Charts (accumulate dari polling)
+  const [optimizationHistory, setOptimizationHistory] = useState<OptimizationHistoryPoint[]>([])
 
   const { data: optimizations, refetch: refetchOptimizations } = useOptimizations()
   const runOptimizationMutation = useRunOptimization()
-  
-  // WebSocket connection for active optimization
-  const { 
-    isConnected, 
-    isSubscribed, 
-    lastProgress 
-  } = useOptimizationSocket({
-    optimizationId: activeOptimizationId || '',
-    enabled: !!activeOptimizationId,
-    onProgress: (data) => {
+
+  // Debug: Log state changes (only in development)
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'development') {
+      console.log('[Optimization] Stats updated:', stats);
+    }
+  }, [stats]);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'development') {
+      console.log('[Optimization] History updated:', optimizationHistory.length, 'items');
+    }
+  }, [optimizationHistory]);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'development') {
+      console.log('[Optimization] Active optimization ID:', activeOptimizationId);
+    }
+  }, [activeOptimizationId]);
+
+  // Use TanStack Query hooks for polling progress and getting optimization status
+  const { data: progressData } = useOptimizationProgress(activeOptimizationId || '');
+  const { data: activeOptimizationData } = useOptimization(activeOptimizationId || '');
+
+  // Handle progress updates from polling
+  useEffect(() => {
+    if (!progressData || !activeOptimizationId || !activeOptimizationData) return;
+
+    console.log('[Optimization] Progress received:', progressData);
+    
+    const status = activeOptimizationData.status;
+    
+    // Update stats from polling data for active/running states
+    if (status === OptimizationStatus.RUNNING || status === OptimizationStatus.PENDING) {
       setStats({
-        bestCost: data.bestCost || 0,
-        currentCost: data.currentCost || 0,
-        temperature: data.temperature || 0,
-        hardViolations: data.hardViolations || 0,
-        softViolations: data.softViolations || 0,
-        tabuHits: data.tabuHits || 0,
-        iteration: data.iteration || 0,
-      })
-    },
-    onCompleted: () => {
-      toast.success('Optimization completed successfully!')
-      setActiveOptimizationId(null)
-      refetchOptimizations()
-    },
-    onFailed: (data) => {
-      toast.error(`Optimization failed: ${data.error}`)
-      setActiveOptimizationId(null)
-      refetchOptimizations()
-    },
-  })
+        bestCost: progressData.bestCost || 0,
+        currentCost: progressData.cost || 0,
+        temperature: progressData.temperature || 0,
+        hardViolations: progressData.hardViolations || 0,
+        softViolations: progressData.softViolations || 0,
+        tabuHits: progressData.tabuHits || 0,
+        iteration: progressData.iteration || 0,
+        acceptedMoves: progressData.acceptedMoves || 0,
+        rejectedMoves: progressData.rejectedMoves || 0,
+        totalReheats: progressData.totalReheats || 0,
+        convergenceIteration: progressData.convergenceIteration || 0,
+      });
+      
+      // Add to history only if we have valid cost data
+      const currentCost = progressData.cost ?? 0;
+      const bestCost = progressData.bestCost ?? 0;
+      if (currentCost > 0 || bestCost > 0) {
+        setOptimizationHistory(prev => {
+          if (prev.some(h => h.iteration === progressData.iteration)) {
+            return prev;
+          }
+          return [...prev, {
+            iteration: progressData.iteration,
+            currentCost,
+            bestCost,
+            temperature: progressData.temperature ?? 0,
+            hardViolations: progressData.hardViolations ?? 0,
+            softViolations: progressData.softViolations ?? 0,
+            tabuListSize: progressData.tabuHits || 0,
+            accepted: true,
+          }];
+        });
+      }
+    }
+    
+    // Handle completion
+    if (status === OptimizationStatus.COMPLETED) {
+      console.log('[Optimization] Polling detected completion');
+      toast.success('Optimization completed successfully!');
+      setActiveOptimizationId(null);
+      refetchOptimizations();
+    } else if (status === OptimizationStatus.FAILED) {
+      console.log('[Optimization] Polling detected failure');
+      toast.error(`Optimization failed: ${activeOptimizationData.errorMessage || 'Unknown error'}`);
+      setActiveOptimizationId(null);
+      refetchOptimizations();
+    }
+  }, [progressData, activeOptimizationData, activeOptimizationId, refetchOptimizations, setActiveOptimizationId]);
 
   // Update results when optimizations data changes
   useEffect(() => {
@@ -139,7 +223,7 @@ export default function OptimizationPage() {
         id: opt.id,
         name: opt.name,
         createdAt: opt.createdAt,
-        status: opt.status.toLowerCase() as 'completed' | 'running' | 'failed' | 'stopped',
+        status: opt.status.toLowerCase() as 'completed' | 'running' | 'failed' | 'stopped' | 'pending',
         config: opt.parameters,
         metrics: {
           initialCost: Number(opt.initialCost) || 0,
@@ -152,6 +236,7 @@ export default function OptimizationPage() {
           acceptedMoves: opt.acceptedMoves || 0,
           rejectedMoves: opt.rejectedMoves || 0,
           totalReheats: opt.totalReheats || 0,
+          tabuHits: opt.tabuHits || 0,
           convergenceIteration: opt.convergenceIteration || 0,
         },
         history: opt.iterationsData?.map((iter: any) => ({
@@ -166,8 +251,28 @@ export default function OptimizationPage() {
         })) || [],
       }))
       setResults(transformedResults)
+      
+      // Auto-select running/pending optimization jika ada activeOptimizationId
+      if (activeOptimizationId) {
+        const activeResult = transformedResults.find(r => r.id === activeOptimizationId);
+        if (activeResult && (activeResult.status === 'running' || activeResult.status === 'pending')) {
+          setSelectedResult(activeResult);
+          console.log('[Optimization] Auto-selected active result from API:', activeResult.id, 'status:', activeResult.status);
+        }
+      }
     }
-  }, [optimizations])
+  }, [optimizations, activeOptimizationId])
+
+  // Auto-select newly created optimization when it appears in the results
+  useEffect(() => {
+    if (activeOptimizationId && results.length > 0) {
+      const runningResult = results.find(r => r.id === activeOptimizationId);
+      if (runningResult && !selectedResult) {
+        console.log('[Optimization] Auto-selecting newly created optimization:', runningResult.id);
+        setSelectedResult(runningResult);
+      }
+    }
+  }, [results, activeOptimizationId, selectedResult])
 
   const isRunning = !!activeOptimizationId
   const progress = stats.iteration > 0 ? Math.min((stats.iteration / config.maxIterations) * 100, 100) : 0
@@ -181,20 +286,23 @@ export default function OptimizationPage() {
   }
 
   const handleStartOptimization = async () => {
+    console.log('[Optimization] handleStartOptimization called');
     setIsLoading(true)
     try {
+      console.log('[Optimization] Calling mutation...');
       const result = await runOptimizationMutation.mutateAsync({
         name: `Semester Ganjil ${new Date().getFullYear()}/${new Date().getFullYear() + 1} - Run ${results.length + 1}`,
-        algorithmType: 'HYBRID',
+        algorithmType: 'HYBRID' as 'SA' | 'TS' | 'HYBRID',
         parameters: config,
         clearExisting: true,
       })
       
+      console.log('[Optimization] Mutation result:', result);
+      
       if (result?.id) {
-        setActiveOptimizationId(result.id)
-        toast.success('Optimization started successfully!')
+        console.log('[Optimization] Starting optimization with ID:', result.id);
         
-        // Reset stats
+        // Reset stats and history first
         setStats({
           bestCost: 0,
           currentCost: 0,
@@ -203,10 +311,48 @@ export default function OptimizationPage() {
           softViolations: 0,
           tabuHits: 0,
           iteration: 0,
-        })
+          acceptedMoves: 0,
+          rejectedMoves: 0,
+          totalReheats: 0,
+          convergenceIteration: 0,
+        });
+        setOptimizationHistory([]);
         
-        // Optionally redirect to monitor page
-        // navigate({ to: '/optimization/$id/monitor', params: { id: result.id } })
+        // Set active optimization ID to start polling
+        setActiveOptimizationId(result.id);
+        
+        // Create temporary result for immediate UI feedback
+        const tempResult: OptimizationResult = {
+          id: result.id,
+          name: `Semester Ganjil ${new Date().getFullYear()}/${new Date().getFullYear() + 1} - Run ${results.length + 1}`,
+          createdAt: new Date().toISOString(),
+          status: 'pending',
+          config: config,
+          metrics: {
+            initialCost: 0,
+            finalCost: 0,
+            improvement: 0,
+            hardViolations: 0,
+            softViolations: 0,
+            totalIterations: 0,
+            duration: 'N/A',
+            acceptedMoves: 0,
+            rejectedMoves: 0,
+            totalReheats: 0,
+            tabuHits: 0,
+            convergenceIteration: 0,
+          },
+          history: [],
+        };
+        setSelectedResult(tempResult);
+        
+        toast.success('Optimization started successfully!');
+        console.log('[Optimization] Polling started for:', result.id);
+        
+        // Wait a bit then refetch to get the new optimization in the list
+        setTimeout(() => {
+          refetchOptimizations();
+        }, 500);
       }
     } catch (error) {
       console.error('Failed to start optimization:', error)
@@ -267,6 +413,20 @@ export default function OptimizationPage() {
     }
   }
 
+  const handleSelectResult = (result: OptimizationResult) => {
+    console.log('[Optimization] Selected result:', result.id, 'status:', result.status);
+    setSelectedResult(result);
+    
+    // Jika status running atau pending, aktifkan real-time monitoring
+    if (result.status === 'running' || result.status === 'pending') {
+      console.log('[Optimization] Activating real-time monitoring for:', result.id);
+      setActiveOptimizationId(result.id);
+    } else {
+      // Reset active optimization jika tidak running/pending
+      setActiveOptimizationId(null);
+    }
+  }
+
   return (
     <>
         <DashboardHeader
@@ -294,9 +454,9 @@ export default function OptimizationPage() {
                     Running
                   </Badge>
                 )}
-                {isConnected && isSubscribed && (
-                  <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
-                    Live
+                {isRunning && (
+                  <Badge variant="outline" className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20">
+                    Polling
                   </Badge>
                 )}
               </div>
@@ -747,8 +907,10 @@ export default function OptimizationPage() {
                   </TabsList>
                   
                   <TabsContent value="cost" className="mt-4">
-                    {selectedResult ? (
-                      <SACostChart data={selectedResult.history} />
+                    {isRunning || optimizationHistory.length > 0 ? (
+                      <CostConvergenceChart data={optimizationHistory.length > 0 ? optimizationHistory : selectedResult?.history || []} />
+                    ) : selectedResult ? (
+                      <CostConvergenceChart data={selectedResult.history} />
                     ) : (
                       <Card className="flex h-[350px] items-center justify-center border-border/60">
                         <p className="text-muted-foreground">Select a result to view charts</p>
@@ -757,7 +919,9 @@ export default function OptimizationPage() {
                   </TabsContent>
                   
                   <TabsContent value="temperature" className="mt-4">
-                    {selectedResult ? (
+                    {isRunning || optimizationHistory.length > 0 ? (
+                      <TemperatureChart data={optimizationHistory.length > 0 ? optimizationHistory : selectedResult?.history || []} />
+                    ) : selectedResult ? (
                       <TemperatureChart data={selectedResult.history} />
                     ) : (
                       <Card className="flex h-[350px] items-center justify-center border-border/60">
@@ -767,7 +931,9 @@ export default function OptimizationPage() {
                   </TabsContent>
                   
                   <TabsContent value="violations" className="mt-4">
-                    {selectedResult ? (
+                    {isRunning || optimizationHistory.length > 0 ? (
+                      <ViolationsChart data={optimizationHistory.length > 0 ? optimizationHistory : selectedResult?.history || []} />
+                    ) : selectedResult ? (
                       <ViolationsChart data={selectedResult.history} />
                     ) : (
                       <Card className="flex h-[350px] items-center justify-center border-border/60">
@@ -777,7 +943,9 @@ export default function OptimizationPage() {
                   </TabsContent>
                   
                   <TabsContent value="tabu" className="mt-4">
-                    {selectedResult ? (
+                    {isRunning || optimizationHistory.length > 0 ? (
+                      <TabuChart data={optimizationHistory.length > 0 ? optimizationHistory : selectedResult?.history || []} />
+                    ) : selectedResult ? (
                       <TabuChart data={selectedResult.history} />
                     ) : (
                       <Card className="flex h-[350px] items-center justify-center border-border/60">
@@ -795,17 +963,37 @@ export default function OptimizationPage() {
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-base">{selectedResult.name}</CardTitle>                        
                         <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
-                          {selectedResult.status}
+                          {isRunning ? 'RUNNING' : selectedResult.status}
                         </Badge>
                       </div>
                     </CardHeader>                    
                     <CardContent>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         {[
-                          { label: 'Accepted Moves', value: selectedResult.metrics.acceptedMoves.toLocaleString() },
-                          { label: 'Rejected Moves', value: selectedResult.metrics.rejectedMoves.toLocaleString() },
-                          { label: 'Total Reheats', value: selectedResult.metrics.totalReheats },
-                          { label: 'Convergence At', value: selectedResult.metrics.convergenceIteration > 0 ? selectedResult.metrics.convergenceIteration.toLocaleString() : 'N/A' },
+                          { 
+                            label: 'Accepted Moves', 
+                            value: isRunning 
+                              ? stats.acceptedMoves.toLocaleString() 
+                              : selectedResult.metrics.acceptedMoves.toLocaleString() 
+                          },
+                          { 
+                            label: 'Rejected Moves', 
+                            value: isRunning 
+                              ? stats.rejectedMoves.toLocaleString() 
+                              : selectedResult.metrics.rejectedMoves.toLocaleString() 
+                          },
+                          { 
+                            label: 'Total Reheats', 
+                            value: isRunning 
+                              ? stats.totalReheats 
+                              : selectedResult.metrics.totalReheats 
+                          },
+                          { 
+                            label: 'Convergence At', 
+                            value: isRunning 
+                              ? (stats.convergenceIteration > 0 ? stats.convergenceIteration.toLocaleString() : 'N/A')
+                              : (selectedResult.metrics.convergenceIteration > 0 ? selectedResult.metrics.convergenceIteration.toLocaleString() : 'N/A')
+                          },
                         ].map((metric) => (
                           <div key={metric.label} className="p-3 rounded-xl bg-muted/30">
                             <div className="text-xs text-muted-foreground mb-1">{metric.label}</div>                            
@@ -827,6 +1015,7 @@ export default function OptimizationPage() {
               onDelete={handleDelete}
               onRerun={handleRerun}
               onExport={handleExport}
+              onSelect={handleSelectResult}
             />
           </div>
         </main>

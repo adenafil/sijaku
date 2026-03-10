@@ -29,8 +29,9 @@ export class OptimizationGateway
   private clientSubscriptions = new Map<string, string>(); // clientId -> optimizationId
   
   // Throttling: track last broadcast time per optimization
+  // Match worker logInterval (500ms) for real-time updates
   private lastBroadcastTime = new Map<string, number>();
-  private readonly THROTTLE_MS = 1000; // Max 1 message per second
+  private readonly THROTTLE_MS = 500; // Match worker logInterval for real-time updates
 
   constructor() {
     this.initializeQueueEvents();
@@ -83,7 +84,7 @@ export class OptimizationGateway
     this.clientSubscriptions.delete(client.id);
   }
 
-  @SubscribeMessage('subscribe')
+  @SubscribeMessage('subscribe-optimization')
   handleSubscribe(
     @MessageBody() data: { optimizationId: string },
     @ConnectedSocket() client: Socket,
@@ -109,7 +110,7 @@ export class OptimizationGateway
     });
   }
 
-  @SubscribeMessage('unsubscribe')
+  @SubscribeMessage('unsubscribe-optimization')
   handleUnsubscribe(
     @MessageBody() data: { optimizationId: string },
     @ConnectedSocket() client: Socket,
@@ -156,10 +157,24 @@ export class OptimizationGateway
     
     const room = `optimization:${jobId}`;
 
-    this.server.to(room).emit('progress', {
+    this.server.to(room).emit('optimization-progress', {
       optimizationId: jobId,
-      ...data,
+      iteration: data.iteration,
+      currentCost: data.cost,
+      bestCost: data.bestCost ?? data.cost,
+      temperature: data.temperature,
+      hardViolations: data.hardViolations,
+      softViolations: data.softViolations,
+      tabuHits: data.tabuHits ?? 0,
+      progress: data.progress,
       timestamp: now,
+      // TAMBAH: Data untuk Stats Cards
+      acceptedMoves: data.acceptedMoves ?? 0,
+      rejectedMoves: data.rejectedMoves ?? 0,
+      totalReheats: data.totalReheats ?? 0,
+      convergenceIteration: data.convergenceIteration ?? 0,
+      stagnationCount: data.stagnationCount ?? 0,
+      phase: data.phase ?? 'unknown',
     });
 
     this.logger.debug(`Progress broadcast for job ${jobId}:`, data);
@@ -171,7 +186,7 @@ export class OptimizationGateway
   private broadcastCompletion(jobId: string, result: any) {
     const room = `optimization:${jobId}`;
 
-    this.server.to(room).emit('completed', {
+    this.server.to(room).emit('optimization-completed', {
       optimizationId: jobId,
       result,
       timestamp: Date.now(),
@@ -189,7 +204,7 @@ export class OptimizationGateway
   private broadcastFailure(jobId: string, error: string) {
     const room = `optimization:${jobId}`;
 
-    this.server.to(room).emit('failed', {
+    this.server.to(room).emit('optimization-error', {
       optimizationId: jobId,
       error,
       timestamp: Date.now(),

@@ -35,7 +35,7 @@ export interface OptimizationResult {
   id: string
   name: string
   createdAt: string
-  status: 'completed' | 'running' | 'failed' | 'stopped'
+  status: 'completed' | 'running' | 'failed' | 'stopped' | 'pending'
   config: Partial<SAConfig>
   metrics: {
     finalCost: number

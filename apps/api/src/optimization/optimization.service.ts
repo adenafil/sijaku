@@ -3,12 +3,19 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue, Job } from 'bullmq';
 import { prisma } from '@sijaku/database';
 import { AlgorithmType, OptimizationStatus } from '@prisma/client';
+import Redis from 'ioredis';
 import {
   RunOptimizationDto,
   OptimizationFiltersDto,
   ApplyOptimizationDto,
   OptimizationProgressDto,
 } from './dto/optimization.dto';
+
+// Redis client for real-time progress access
+const redisClient = new Redis({
+  host: process.env.REDIS_HOST || 'localhost',
+  port: parseInt(process.env.REDIS_PORT || '6379', 10),
+});
 
 @Injectable()
 export class OptimizationService {
@@ -158,32 +165,54 @@ export class OptimizationService {
 
   /**
    * Get optimization progress
+   * Uses Redis for real-time data during execution, fallback to database
    */
   async getProgress(optimizationId: string): Promise<OptimizationProgressDto> {
     const result = await this.findOne(optimizationId);
 
-    // Get latest iteration data
+    // Get job from queue for state
+    const job = await this.optimizationQueue.getJob(optimizationId);
+    const jobState = job ? await job.getState() : 'unknown';
+
+    // Try to get real-time progress from Redis (set by worker every 10 iterations)
+    let redisProgress: any = null;
+    try {
+      const redisData = await redisClient.get(`optimization:progress:${optimizationId}`);
+      if (redisData) {
+        redisProgress = JSON.parse(redisData);
+      }
+    } catch (error) {
+      console.error('Failed to read progress from Redis:', error);
+    }
+
+    // Get latest iteration data from database (for completed jobs or fallback)
     const latestIteration = await prisma.optimizationIteration.findFirst({
       where: { optimizationId },
       orderBy: { iteration: 'desc' },
     });
 
-    // Get job state from queue
-    const job = await this.optimizationQueue.getJob(optimizationId);
-    const jobState = job ? await job.getState() : 'unknown';
-
     // Calculate progress
     const totalIterations = (result.parameters as any)?.maxIterations || 20000;
-    const currentIteration = latestIteration?.iteration || 0;
+
+    // Use Redis progress for real-time data during execution, fallback to database
+    const currentIteration = redisProgress?.iteration ?? latestIteration?.iteration ?? 0;
+    const currentCost = redisProgress?.cost ?? latestIteration?.cost ?? result.initialCost ?? 0;
+    const bestCost = redisProgress?.bestCost ?? latestIteration?.bestCost ?? undefined;
+    const temperature = redisProgress?.temperature ?? latestIteration?.temperature ?? undefined;
+    const hardViolations = redisProgress?.hardViolations ?? latestIteration?.hardViolations ?? result.hardViolations ?? 0;
+    const softViolations = redisProgress?.softViolations ?? latestIteration?.softViolations ?? result.softViolations ?? 0;
+    const tabuHits = redisProgress?.tabuHits ?? latestIteration?.tabuHits ?? undefined;
+
     const progress = Math.min((currentIteration / totalIterations) * 100, 100);
 
     // Calculate elapsed time
     const elapsedTime =
       result.executionTime ||
-      (latestIteration
-        ? new Date(latestIteration.createdAt).getTime() -
-          new Date(result.createdAt).getTime()
-        : 0);
+      (redisProgress?.timestamp
+        ? redisProgress.timestamp - new Date(result.createdAt).getTime()
+        : latestIteration
+          ? new Date(latestIteration.createdAt).getTime() - new Date(result.createdAt).getTime()
+          : Date.now() - new Date(result.createdAt).getTime());
 
     // Estimate time remaining
     const estimatedTimeRemaining =
@@ -194,18 +223,12 @@ export class OptimizationService {
     return {
       iteration: currentIteration,
       totalIterations,
-      cost: latestIteration
-        ? Number(latestIteration.cost)
-        : Number(result.initialCost) || 0,
-      bestCost: latestIteration?.bestCost
-        ? Number(latestIteration.bestCost)
-        : undefined,
-      temperature: latestIteration?.temperature
-        ? Number(latestIteration.temperature)
-        : undefined,
-      hardViolations: latestIteration?.hardViolations || result.hardViolations,
-      softViolations: latestIteration?.softViolations || result.softViolations,
-      tabuHits: latestIteration?.tabuHits || undefined,
+      cost: Number(currentCost),
+      bestCost: bestCost ? Number(bestCost) : undefined,
+      temperature: temperature ? Number(temperature) : undefined,
+      hardViolations,
+      softViolations,
+      tabuHits,
       tabuListSize: latestIteration?.tabuListSize || undefined,
       progress,
       status:
@@ -213,7 +236,7 @@ export class OptimizationService {
           ? OptimizationStatus.COMPLETED
           : jobState === 'failed'
             ? OptimizationStatus.FAILED
-            : jobState === 'waiting'
+            : jobState === 'waiting' || jobState === 'active'
               ? OptimizationStatus.RUNNING
               : result.status,
       elapsedTime,

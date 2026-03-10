@@ -80,7 +80,7 @@ export class MemoryProfiler {
    */
   getStats(): MemoryStats {
     const current = this.snapshot()
-    const peakSnapshot = this.snapshots.reduce((max, s) =
+    const peakSnapshot = this.snapshots.reduce((max, s) =>
       s.heapUsed > max.heapUsed ? s : max,
       this.snapshots[0] || current
     )

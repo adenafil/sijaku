@@ -3,9 +3,11 @@
  * Processes optimization jobs from the queue
  */
 
+console.log('[WORKER] Loading optimization.worker.ts - DEBUG VERSION');
+
 import { Worker, Job } from 'bullmq';
 import { SimulatedAnnealing } from 'timetable-sa';
-import type { SAConfig, Constraint, MoveGenerator } from 'timetable-sa';
+import type { SAConfig, Constraint, MoveGenerator, ProgressStats } from 'timetable-sa';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
 import { generateInitialSolution } from '../utils/initial-solution.js';
 import {
@@ -58,12 +60,46 @@ import {
   PerformanceCollector,
   type IterationData,
 } from '../utils/performance/index.js';
+import Redis from 'ioredis';
 
 // Redis connection
 const connection = {
   host: process.env.REDIS_HOST || 'localhost',
   port: parseInt(process.env.REDIS_PORT || '6379', 10),
 };
+
+// Redis client for real-time progress tracking
+const redisClient = new Redis(connection);
+
+/**
+ * Save real-time progress to Redis for instant access
+ */
+async function saveProgressToRedis(
+  optimizationId: string,
+  progress: {
+    iteration: number;
+    cost: number;
+    bestCost: number;
+    temperature: number;
+    hardViolations: number;
+    softViolations: number;
+    tabuHits: number;
+    timestamp: number;
+  }
+) {
+  try {
+    await redisClient.setex(
+      `optimization:progress:${optimizationId}`,
+      3600, // 1 hour TTL
+      JSON.stringify(progress)
+    );
+    if (progress.iteration % 100 === 0 || progress.iteration === 1) {
+      console.log(`💾 Saved progress to Redis: ${optimizationId} - Iteration ${progress.iteration}`);
+    }
+  } catch (error) {
+    console.error('Failed to save progress to Redis:', error);
+  }
+}
 
 /**
  * Progress callback function for Simulated Annealing
@@ -78,15 +114,19 @@ async function onProgress(
   hardViolations: number,
   softViolations: number,
   tabuHits: number,
-  performanceCollector: PerformanceCollector | null = null
+  performanceCollector: PerformanceCollector | null = null,
+  bestCost?: number
 ) {
+  console.log(`[onProgress] Called with iteration: ${iteration}, cost: ${cost.toFixed(2)}`);
   const progress = Math.min((iteration / 20000) * 100, 100);
   const startTime = Date.now();
 
-  // Update job progress
+  // Update job progress with proper data structure
   await job.updateProgress({
+    optimizationId: job.id,
     iteration,
-    cost,
+    currentCost: cost,
+    bestCost: bestCost ?? cost,
     temperature,
     hardViolations,
     softViolations,
@@ -110,6 +150,22 @@ async function onProgress(
   // Record performance metrics
   if (performanceCollector) {
     performanceCollector.recordIteration(Date.now() - startTime);
+  }
+
+  // Save to Redis for real-time access (every 10 iterations to reduce load)
+  console.log(`[DEBUG] Checking iteration ${iteration}, should save: ${iteration % 10 === 0 || iteration === 1}`);
+  if (iteration % 10 === 0 || iteration === 1) {
+    console.log(`[DEBUG] Saving to Redis for iteration ${iteration}`);
+    await saveProgressToRedis(job.id!, {
+      iteration,
+      cost,
+      bestCost: bestCost ?? cost,
+      temperature,
+      hardViolations,
+      softViolations,
+      tabuHits,
+      timestamp: Date.now(),
+    });
   }
 }
 
@@ -330,24 +386,71 @@ async function processOptimizationJob(job: Job) {
         level: 'info',
         logInterval: 500,
       },
-      // Progress callback with batch writing and performance tracking
-      onProgress: async (iteration, cost, temperature, state, stats) => {
-        await onProgress(
-          job,
-          batchWriter,
+      // onProgress callback v2.3.0: Real-time progress tracking
+      onProgress: async (iteration: number, cost: number, temperature: number, _state: TimetableState | null, stats: ProgressStats) => {
+        // Save progress to Redis for real-time API access
+        await saveProgressToRedis(optimizationId, {
           iteration,
           cost,
+          bestCost: stats.bestCost,
           temperature,
-          stats.hardViolations,
-          stats.softViolations,
-          stats.tabuHits || 0,
-          performanceCollector
-        );
+          hardViolations: stats.hardViolations,
+          softViolations: stats.softViolations,
+          tabuHits: stats.tabuHits,
+          timestamp: Date.now(),
+        });
+
+        // Update BullMQ job progress for WebSocket broadcast - KIRIM SEMUA DATA
+        await job.updateProgress({
+          optimizationId: job.id,
+          iteration,
+          currentCost: cost,
+          bestCost: stats.bestCost,
+          temperature,
+          hardViolations: stats.hardViolations,
+          softViolations: stats.softViolations,
+          tabuHits: stats.tabuHits,
+          progress: stats.progressPercent,
+          // TAMBAH: Data untuk Stats Cards
+          acceptedMoves: stats.acceptedMoves,
+          rejectedMoves: stats.rejectedMoves,
+          totalReheats: stats.reheatingCount,
+          convergenceIteration: stats.bestCostIteration,
+          stagnationCount: stats.stagnationCount,
+          phase: stats.phase,
+        });
+
+        // Add to batch writer (accumulates and flushes to database)
+        if (batchWriter) {
+          batchWriter.add({
+            optimizationId,
+            iteration,
+            cost,
+            temperature,
+            hardViolations: stats.hardViolations,
+            softViolations: stats.softViolations,
+            tabuHits: stats.tabuHits,
+          });
+        }
+
+        // Track performance metrics
+        if (performanceCollector) {
+          performanceCollector.recordIteration(0); // Duration tracked separately
+        }
 
         // Log memory stats every 1000 iterations
         if (iteration % 1000 === 0) {
           console.log(`\n📊 Iteration ${iteration}:`);
           console.log(memoryProfiler.getFormattedStats());
+        }
+
+        // Update database with current progress every 2000 iterations
+        if (iteration % 2000 === 0 && iteration > 0) {
+          await updateOptimizationResult(optimizationId, {
+            iterations: iteration,
+            hardViolations: stats.hardViolations,
+            softViolations: stats.softViolations,
+          });
         }
       },
     };
@@ -355,7 +458,7 @@ async function processOptimizationJob(job: Job) {
     // Run optimization
     console.log('\n⚙️  Running optimization...');
     const solver = new SimulatedAnnealing(initialState, constraints, moveGenerators, config);
-    const solution = solver.solve();
+    const solution = await solver.solve();
     const executionTime = Date.now() - startTime;
 
     // Flush any remaining iterations in batch writer

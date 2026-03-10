@@ -52,6 +52,7 @@ interface ResultsTableProps {
   onDelete?: (ids: string[]) => void
   onRerun?: (result: OptimizationResult) => void
   onExport?: (results: OptimizationResult[], format: 'csv' | 'json') => void
+  onSelect?: (result: OptimizationResult) => void
   selectedId?: string
 }
 
@@ -60,6 +61,7 @@ export function ResultsTable({
   onDelete,
   onRerun,
   onExport,
+  onSelect,
   selectedId,
 }: ResultsTableProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -213,7 +215,7 @@ export function ResultsTable({
                       ? 'bg-primary/5 hover:bg-primary/10'
                       : 'hover:bg-muted/50'
                   }
-                  onClick={() => window.location.href = `/optimization/${result.id}`}
+                  onClick={() => onSelect?.(result)}
                   style={{ cursor: 'pointer' }}
                 >
                   <TableCell onClick={(e) => e.stopPropagation()}>
