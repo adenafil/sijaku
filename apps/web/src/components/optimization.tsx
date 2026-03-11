@@ -412,7 +412,7 @@ export default function OptimizationPage() {
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
                             <Label className="text-xs font-medium">Max Iterations</Label>
-                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxIterations.toLocaleString()}</span>
+                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxIterations}</span>
                           </div>
                           <Slider value={[config.maxIterations]} onValueChange={([v]) => updateConfig("maxIterations", v)} min={1000} max={50000} step={1000} />
                         </div>
@@ -617,7 +617,7 @@ export default function OptimizationPage() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-muted-foreground">
-                        Iteration {progressData.iteration?.toLocaleString() || 0} / {activeOptimizationData.params?.maxIterations?.toLocaleString() || "?"}
+                        Iteration {progressData.iteration?.toLocaleString() || 0} / {activeOptimizationData.parameters?.maxIterations?.toLocaleString() || "?"}
                       </span>
                       <span className="font-medium">{Math.min((progressData.progress || 0) * 100, 100).toFixed(1)}%</span>
                     </div>
@@ -682,7 +682,7 @@ export default function OptimizationPage() {
                             <div className="font-medium">{item.name}</div>
                             {item.iteration !== undefined && item.maxIterations !== undefined && (
                               <div className="text-xs text-muted-foreground">
-                                Iteration {item.iteration.toLocaleString()} / {item.maxIterations.toLocaleString()}
+                                Iteration {item.iteration.toLocaleString()} / {item.maxIterations}
                               </div>
                             )}
                           </TableCell>

@@ -33,7 +33,7 @@ export interface OptimizationResult {
   id: string;
   algorithm: AlgorithmType;
   status: OptimizationStatus;
-  params: OptimizationParams;
+  parameters: OptimizationParams;
   startTime?: Date;
   endTime?: Date;
   duration?: number;
