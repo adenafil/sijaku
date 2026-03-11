@@ -166,6 +166,7 @@ export default function OptimizationPage() {
     
     if (runningOptimization && runningOptimization.id !== activeOptimizationId) {
       console.log('[Optimization] Auto-detected active optimization:', runningOptimization.id)
+      
       setActiveOptimizationId(runningOptimization.id)
     }
     
@@ -318,20 +319,22 @@ export default function OptimizationPage() {
   }
 
   const transformToListItems = (opts: any[]): OptimizationListItem[] => {
+    console.log(opts[opts.length - 1]);
+    
     return opts.map((opt) => ({
       id: opt.id,
       name: opt.name,
       createdAt: opt.createdAt,
       status: opt.status,
-      progress: opt.totalIterations && opt.parameters?.maxIterations
-        ? Math.min((opt.totalIterations / opt.parameters.maxIterations) * 100, 100)
+      progress: opt.metrics?.totalIterations && (opt.config?.maxIterations || opt.parameters?.maxIterations)
+        ? Math.min((opt.metrics.totalIterations / (opt.config?.maxIterations || opt.parameters?.maxIterations)) * 100, 100)
         : 0,
-      currentCost: opt.finalCost || opt.currentCost,
-      bestCost: opt.finalCost,
-      iteration: opt.totalIterations,
-      maxIterations: opt.parameters?.maxIterations,
-      hardViolations: opt.hardViolations,
-      softViolations: opt.softViolations,
+      currentCost: opt.metrics?.finalCost || opt.finalCost || opt.currentCost,
+      bestCost: opt.metrics?.finalCost || opt.finalCost,
+      iteration: opt.metrics?.totalIterations || opt.totalIterations,
+      maxIterations: opt.config?.maxIterations || opt.parameters?.maxIterations,
+      hardViolations: opt.metrics?.hardViolations ?? opt.hardViolations,
+      softViolations: opt.metrics?.softViolations ?? opt.softViolations,
     }))
   }
 
@@ -617,7 +620,7 @@ export default function OptimizationPage() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-muted-foreground">
-                        Iteration {progressData.iteration?.toLocaleString() || 0} / {activeOptimizationData.parameters?.maxIterations?.toLocaleString() || "?"}
+                        Iteration {progressData.iteration?.toLocaleString() || 0} / {activeOptimizationData.parameters?.maxIterations || activeOptimizationData.config.maxIterations}
                       </span>
                       <span className="font-medium">{Math.min((progressData.progress || 0) * 100, 100).toFixed(1)}%</span>
                     </div>

@@ -29,14 +29,45 @@ export interface OptimizationParams {
   intensificationIterations?: number;
 }
 
+export interface OptimizationMetrics {
+  finalCost?: number;
+  initialCost?: number;
+  improvement?: number;
+  hardViolations?: number;
+  softViolations?: number;
+  totalIterations?: number;
+  totalReheats?: number;
+  tabuHits?: number;
+  acceptedMoves?: number;
+  rejectedMoves?: number;
+  duration?: string;
+  convergenceIteration?: number;
+}
+
+export interface OptimizationHistoryItem {
+  iteration: number;
+  currentCost: number;
+  bestCost: number;
+  temperature: number;
+  hardViolations: number;
+  softViolations: number;
+  tabuListSize?: number;
+  accepted?: boolean;
+}
+
 export interface OptimizationResult {
   id: string;
+  name?: string;
   algorithm: AlgorithmType;
+  algorithmType?: string;
   status: OptimizationStatus;
-  parameters: OptimizationParams;
+  parameters?: OptimizationParams;
+  config?: OptimizationParams;
+  metrics?: OptimizationMetrics;
+  history?: OptimizationHistoryItem[];
   startTime?: Date;
   endTime?: Date;
-  duration?: number;
+  duration?: number | string;
   finalCost?: number;
   bestCost?: number;
   totalIterations?: number;
