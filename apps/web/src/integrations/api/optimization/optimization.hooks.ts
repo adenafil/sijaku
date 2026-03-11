@@ -12,16 +12,33 @@ import {
   deleteOptimization,
   exportOptimization,
 } from './optimization.api';
-import type { RunOptimizationDto } from './optimization.types';
+import { OptimizationStatus } from './optimization.types';
+import type { RunOptimizationDto, OptimizationProgress } from './optimization.types';
 
 const OPTIMIZATION_KEY = 'optimization';
+
+const terminalStatuses: OptimizationStatus[] = [
+  OptimizationStatus.COMPLETED,
+  OptimizationStatus.FAILED,
+  OptimizationStatus.CANCELLED,
+];
 
 export function useOptimizations() {
   return useQuery({
     queryKey: [OPTIMIZATION_KEY, 'list'],
     queryFn: () => getOptimizations(),
-    staleTime: 0, // Always fetch fresh data to show real-time status updates
-    refetchInterval: 5000, // Poll every 5 seconds for active optimizations
+    staleTime: 0,
+    // Only poll when there are active (non-terminal) optimizations
+    refetchInterval: (query) => {
+      const data = query.state.data as any[];
+      if (!data || data.length === 0) return false;
+      
+      const hasActiveOptimizations = data.some(
+        (opt) => !terminalStatuses.includes(opt.status)
+      );
+      
+      return hasActiveOptimizations ? 5000 : false;
+    },
   });
 }
 
@@ -87,11 +104,18 @@ export function useRetryOptimization() {
 }
 
 export function useOptimizationProgress(id: string) {
-  return useQuery({
+  return useQuery<OptimizationProgress>({
     queryKey: [OPTIMIZATION_KEY, 'progress', id],
     queryFn: () => getOptimizationProgress({ data: { id } }),
     enabled: !!id,
-    refetchInterval: 1000,
+    // Poll every second, but stop when we have a terminal status
+    refetchInterval: (query) => {
+      const data = query.state.data as OptimizationProgress | undefined;
+      if (!data) return 1000;
+      // Check if this optimization has reached 100% progress or has terminal status indicators
+      if (data.progress >= 1) return false;
+      return 1000;
+    },
   });
 }
 

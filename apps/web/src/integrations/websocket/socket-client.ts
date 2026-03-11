@@ -16,6 +16,13 @@ class SocketClient {
   private isConnecting = false;
   private monitorNamespace: Socket | null = null;
 
+  /**
+   * Check if the socket is currently connected
+   */
+  get isConnected() {
+    return this.socket?.connected ?? false;
+  }
+
   connect() {
     if (this.socket?.connected || this.isConnecting) return;
 
@@ -99,14 +106,6 @@ class SocketClient {
         this.socket?.emit('unsubscribe-optimization', { optimizationId });
       }
     };
-  }
-
-  runOptimization(config: unknown) {
-    this.socket?.emit('run-optimization', { config });
-  }
-
-  cancelOptimization(optimizationId: string) {
-    this.socket?.emit('cancel-optimization', { optimizationId });
   }
 
   /**

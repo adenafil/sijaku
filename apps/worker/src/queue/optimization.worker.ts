@@ -118,7 +118,7 @@ async function onProgress(
   bestCost?: number
 ) {
   console.log(`[onProgress] Called with iteration: ${iteration}, cost: ${cost.toFixed(2)}`);
-  const progress = Math.min((iteration / 20000) * 100, 100);
+  const progress = Math.min((iteration / 20000), 1); // 0-1 fraction
   const startTime = Date.now();
 
   // Update job progress with proper data structure
@@ -285,6 +285,17 @@ async function processOptimizationJob(job: Job) {
   const performanceCollector = new PerformanceCollector();
   performanceCollector.start();
 
+  // Setup lock extension timer to prevent job stalling
+  // BullMQ requires periodic lock extension for long-running jobs
+  const lockExtensionInterval = setInterval(async () => {
+    try {
+      await job.extendLock(600000); // Extend lock by 10 minutes
+      console.log(`🔒 Extended job lock for ${job.id}`);
+    } catch (error) {
+      console.error(`❌ Failed to extend lock for job ${job.id}:`, error);
+    }
+  }, 30000); // Extend every 30 seconds
+
   // Initialize batch writer for database writes (batch of 100)
   const batchWriter = createIterationBatchWriter(
     optimizationId,
@@ -410,7 +421,7 @@ async function processOptimizationJob(job: Job) {
           hardViolations: stats.hardViolations,
           softViolations: stats.softViolations,
           tabuHits: stats.tabuHits,
-          progress: stats.progressPercent,
+          progress: stats.progressPercent / 100, // Convert 0-100 to 0-1
           // TAMBAH: Data untuk Stats Cards
           acceptedMoves: stats.acceptedMoves,
           rejectedMoves: stats.rejectedMoves,
@@ -571,6 +582,10 @@ async function processOptimizationJob(job: Job) {
       console.log(`✅ Saved ${entries.length} schedule entries`);
     }
 
+    // Clear lock extension timer before completing
+    clearInterval(lockExtensionInterval);
+    console.log(`🔓 Cleared lock extension timer for job ${job.id}`);
+
     // Return result
     return {
       success: true,
@@ -601,6 +616,10 @@ async function processOptimizationJob(job: Job) {
     });
 
     throw error;
+  } finally {
+    // Clear lock extension timer
+    clearInterval(lockExtensionInterval);
+    console.log(`🔓 Cleared lock extension timer for job ${job.id}`);
   }
 }
 
@@ -617,8 +636,9 @@ export function createOptimizationWorker() {
       max: 1,
       duration: 1000,
     },
-    lockDuration: 300000, // 5 minutes - prevent job stalling for long optimizations
-    maxStalledCount: 3, // Allow 3 stall attempts before failing
+    lockDuration: 600000, // 10 minutes - prevent job stalling for long optimizations
+    maxStalledCount: 5, // Allow 5 stall attempts before failing
+    stalledInterval: 60000, // Check for stalled jobs every 60 seconds (default is 30s)
   });
 
   // Handle worker events
