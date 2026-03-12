@@ -710,7 +710,7 @@ export default function OptimizationPage() {
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <Link to="/optimization/$id/" params={{ id: item.id }}>
+                                <Link to="/optimization/$id" params={{ id: item.id }}>
                                   <DropdownMenuItem>
                                     <Eye className="mr-2 size-4" />
                                     View Details

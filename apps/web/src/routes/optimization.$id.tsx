@@ -1,5 +1,4 @@
-import { createFileRoute, useParams } from '@tanstack/react-router'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { 
   ArrowLeft, 
   Play, 
@@ -28,31 +27,25 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Progress } from '@/components/ui/progress'
 import { useOptimization } from '@/integrations/api/optimization/optimization.hooks'
+import { useCancelOptimization } from '@/integrations/api/optimization/optimization.hooks'
 import { OptimizationStatus } from '@/integrations/api/optimization/optimization.types'
 import { CostConvergenceChart } from '@/components/optimization/charts/cost-convergence-chart'
 import { TemperatureChart } from '@/components/optimization/charts/temperature-chart'
 import { ViolationsChart } from '@/components/optimization/charts/violations-chart'
 import type { OptimizationHistoryItem } from '@/integrations/api/optimization/optimization.types'
+import { toast } from 'sonner'
 
-export const Route = createFileRoute('/optimization/$id/')({
-  beforeLoad: ({ params }) => {
-    console.log("hello");
-    
-    if (!params.id) {
-      throw new Response('Optimization ID is required', { status: 400 })
-    }
-  },
+export const Route = createFileRoute('/optimization/$id')({
   component: OptimizationDetailPage,
 })
 
 function OptimizationDetailPage() {
-  const { id } = useParams({ from: '/optimization/$id/' })
-  const navigate = useNavigate()
+  const { id } = Route.useParams()
   const { data: optimization, isLoading } = useOptimization(id)
+  const cancelMutation = useCancelOptimization()
 
   if (isLoading) {
     return <OptimizationDetailSkeleton />
@@ -64,14 +57,12 @@ function OptimizationDetailPage() {
         <XCircle className="h-12 w-12 text-destructive mb-4" />
         <h2 className="text-xl font-semibold">Optimization Not Found</h2>
         <p className="text-muted-foreground">The optimization you're looking for doesn't exist.</p>
-        <Button 
-          variant="outline" 
-          className="mt-4"
-          onClick={() => navigate({ to: '/optimization' })}
-        >
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to List
-        </Button>
+        <Link to="/optimization">
+          <Button variant="outline" className="mt-4">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to List
+          </Button>
+        </Link>
       </div>
     )
   }
@@ -92,6 +83,15 @@ function OptimizationDetailPage() {
     tabuListSize: h.tabuListSize,
     accepted: h.accepted
   }))
+
+  const handleCancel = async () => {
+    try {
+      await cancelMutation.mutateAsync(id)
+      toast.success('Optimization cancelled')
+    } catch (error) {
+      toast.error('Failed to cancel optimization')
+    }
+  }
 
   return (
     <>
@@ -133,7 +133,7 @@ function OptimizationDetailPage() {
             
             <div className="flex items-center gap-2">
               {optimization.status === OptimizationStatus.RUNNING && (
-                <Button variant="destructive">
+                <Button variant="destructive" onClick={handleCancel} disabled={cancelMutation.isPending}>
                   <Pause className="mr-2 h-4 w-4" />
                   Stop
                 </Button>
@@ -164,7 +164,6 @@ function OptimizationDetailPage() {
             </TabsList>
 
             <TabsContent value="overview" className="space-y-6">
-              {/* Key Metrics Grid */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <MetricCard
                   title="Best Cost"
@@ -200,7 +199,6 @@ function OptimizationDetailPage() {
                 />
               </div>
 
-              {/* Violations Summary */}
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base flex items-center gap-2">
@@ -229,7 +227,6 @@ function OptimizationDetailPage() {
                 </CardContent>
               </Card>
 
-              {/* Move Statistics */}
               {metrics && (metrics.acceptedMoves !== undefined || metrics.rejectedMoves !== undefined) && (
                 <Card>
                   <CardHeader>
@@ -249,7 +246,6 @@ function OptimizationDetailPage() {
                 </Card>
               )}
 
-              {/* Quick Actions */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Link to="/optimization/$id/view-simple" params={{ id }}>
                   <Card className="hover:border-primary/50 transition-colors cursor-pointer group">
@@ -671,17 +667,17 @@ function OptimizationDetailSkeleton() {
       <DashboardHeader title="Loading..." description="Fetching optimization details" />
       <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
         <div className="mx-auto max-w-7xl space-y-6">
-          <Skeleton className="h-4 w-48" />
+          <div className="h-4 w-48 bg-muted rounded animate-pulse" />
           <div className="flex items-center gap-3">
-            <Skeleton className="h-12 w-12 rounded-xl" />
+            <div className="h-12 w-12 rounded-xl bg-muted animate-pulse" />
             <div className="space-y-2">
-              <Skeleton className="h-6 w-64" />
-              <Skeleton className="h-4 w-32" />
+              <div className="h-6 w-64 bg-muted rounded animate-pulse" />
+              <div className="h-4 w-32 bg-muted rounded animate-pulse" />
             </div>
           </div>
           <div className="grid grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-24" />
+              <div key={i} className="h-24 bg-muted rounded animate-pulse" />
             ))}
           </div>
         </div>
