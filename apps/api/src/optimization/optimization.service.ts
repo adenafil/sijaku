@@ -24,7 +24,7 @@ export class OptimizationService {
   ) {}
 
   /**
-   * Get all optimization results with optional filters
+   * Get all optimization results with optional filters and pagination
    */
   async findAll(filters?: OptimizationFiltersDto) {
     const where: any = {};
@@ -39,7 +39,18 @@ export class OptimizationService {
       where.appliedToSchedule = filters.appliedToSchedule;
     }
 
-    return prisma.optimizationResult.findMany({
+    // Pagination settings
+    const page = filters?.page || 1;
+    const pageSize = filters?.pageSize || 10;
+    const skip = (page - 1) * pageSize;
+    const take = pageSize;
+
+    // Get total count for pagination metadata
+    const totalItems = await prisma.optimizationResult.count({ where });
+    const totalPages = Math.ceil(totalItems / pageSize);
+
+    // Get paginated data
+    const data = await prisma.optimizationResult.findMany({
       where,
       include: {
         user: {
@@ -57,7 +68,22 @@ export class OptimizationService {
         },
       },
       orderBy: { createdAt: 'desc' },
+      skip,
+      take,
     });
+
+    // Return paginated response
+    return {
+      data,
+      meta: {
+        page,
+        pageSize,
+        totalItems,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
   }
 
   /**

@@ -21,6 +21,8 @@ import {
   Settings2,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Flame,
   ListX,
   Zap,
@@ -138,11 +140,15 @@ export default function OptimizationPage() {
   const [newName, setNewName] = useState('')
   const [activeOptimizationId, setActiveOptimizationId] = useState<string | null>(null)
   
+  // Pagination state
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  
   // Track which optimization IDs have already shown completion toast
   const shownToastsRef = useRef<Set<string>>(new Set())
 
   // WebSocket hooks for real-time updates
-  const { data: optimizations, isLoading: isLoadingOptimizations } = useOptimizationsWS()
+  const { data: paginatedOptimizations, isLoading: isLoadingOptimizations } = useOptimizationsWS({ page, pageSize })
   const { runOptimization, cancelOptimization } = useRunOptimizationWS()
   const deleteOptimizationMutation = useDeleteOptimization()
   
@@ -157,6 +163,7 @@ export default function OptimizationPage() {
 
   // Auto-detect active optimization from the list
   useEffect(() => {
+    const optimizations = paginatedOptimizations?.data
     if (!optimizations || optimizations.length === 0) return
     
     // Find the most recent running optimization
@@ -170,7 +177,7 @@ export default function OptimizationPage() {
       setActiveOptimizationId(runningOptimization.id)
     }
     
-  }, [optimizations, activeOptimizationId])
+  }, [paginatedOptimizations, activeOptimizationId])
 
   // Stop polling when optimization reaches terminal state
   useEffect(() => {
@@ -202,7 +209,7 @@ export default function OptimizationPage() {
   const handleStartOptimization = async () => {
     try {
       await runOptimization({
-        name: `Optimization ${new Date().toLocaleDateString('id-ID')} - ${optimizations?.length ? optimizations.length + 1 : 1}`,
+        name: `Optimization ${new Date().toLocaleDateString('id-ID')} - ${paginatedOptimizations?.meta?.totalItems ? paginatedOptimizations.meta.totalItems + 1 : 1}`,
         algorithmType: 'HYBRID',
         parameters: config,
         clearExisting: true,
@@ -338,7 +345,7 @@ export default function OptimizationPage() {
     }))
   }
 
-  const listItems = optimizations ? transformToListItems(optimizations) : []
+  const listItems = paginatedOptimizations?.data ? transformToListItems(paginatedOptimizations.data) : []
   
   return (
     <>
@@ -354,7 +361,7 @@ export default function OptimizationPage() {
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Optimization Jobs</h2>
                 <p className="text-sm text-muted-foreground">
-                  {listItems.length} job{listItems.length !== 1 ? "s" : ""} total
+                  {paginatedOptimizations?.meta?.totalItems || 0} job{paginatedOptimizations?.meta?.totalItems !== 1 ? "s" : ""} total
                 </p>
               </div>
             </div>
@@ -764,6 +771,76 @@ export default function OptimizationPage() {
                   </TableBody>
                 </Table>
               </div>
+              {/* Pagination Controls */}
+              {paginatedOptimizations?.meta && paginatedOptimizations.meta.totalPages > 1 && (
+                <div className="flex items-center justify-between px-2 pt-4 border-t">
+                  <div className="text-sm text-muted-foreground">
+                    Showing {(paginatedOptimizations.meta.page - 1) * paginatedOptimizations.meta.pageSize + 1} - {Math.min(paginatedOptimizations.meta.page * paginatedOptimizations.meta.pageSize, paginatedOptimizations.meta.totalItems)} of {paginatedOptimizations.meta.totalItems} results
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPage(p => Math.max(1, p - 1))}
+                      disabled={!paginatedOptimizations.meta.hasPreviousPage || isLoadingOptimizations}
+                    >
+                      <ChevronLeft className="h-4 w-4 mr-1" />
+                      Previous
+                    </Button>
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: paginatedOptimizations.meta.totalPages }, (_, i) => i + 1)
+                        .filter(p => {
+                          // Show first page, last page, current page, and pages around current
+                          const current = paginatedOptimizations.meta.page;
+                          return p === 1 || p === paginatedOptimizations.meta.totalPages || 
+                                 (p >= current - 1 && p <= current + 1);
+                        })
+                        .map((p, idx, arr) => (
+                          <div key={p} className="flex items-center">
+                            {idx > 0 && arr[idx - 1] !== p - 1 && (
+                              <span className="px-2 text-muted-foreground">...</span>
+                            )}
+                            <Button
+                              variant={p === paginatedOptimizations.meta.page ? "default" : "outline"}
+                              size="sm"
+                              className="w-8 h-8 p-0"
+                              onClick={() => setPage(p)}
+                              disabled={isLoadingOptimizations}
+                            >
+                              {p}
+                            </Button>
+                          </div>
+                        ))}
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPage(p => Math.min(paginatedOptimizations.meta.totalPages, p + 1))}
+                      disabled={!paginatedOptimizations.meta.hasNextPage || isLoadingOptimizations}
+                    >
+                      Next
+                      <ChevronRight className="h-4 w-4 ml-1" />
+                    </Button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">Page size:</span>
+                    <select
+                      value={pageSize}
+                      onChange={(e) => {
+                        setPageSize(Number(e.target.value));
+                        setPage(1);
+                      }}
+                      className="h-8 w-20 rounded-md border border-input bg-background px-2 text-sm"
+                      disabled={isLoadingOptimizations}
+                    >
+                      <option value={5}>5</option>
+                      <option value={10}>10</option>
+                      <option value={20}>20</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

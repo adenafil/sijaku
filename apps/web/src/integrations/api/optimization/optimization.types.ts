@@ -111,3 +111,25 @@ export interface RunOptimizationDto {
   parameters?: OptimizationParams;
   clearExisting?: boolean;
 }
+
+export interface PaginationMeta {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface PaginatedOptimizationResponse {
+  data: OptimizationResult[];
+  meta: PaginationMeta;
+}
+
+export interface OptimizationFilters {
+  page?: number;
+  pageSize?: number;
+  algorithmType?: AlgorithmType;
+  status?: OptimizationStatus;
+  appliedToSchedule?: boolean;
+}

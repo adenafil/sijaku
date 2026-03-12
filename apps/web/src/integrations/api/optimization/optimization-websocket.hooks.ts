@@ -188,17 +188,17 @@ export function useRunOptimizationWS() {
  * Enhanced optimizations list hook that uses WebSocket for real-time updates
  * but still relies on HTTP for initial data and when no active optimizations
  */
-export function useOptimizationsWS() {
+export function useOptimizationsWS(filters?: { page?: number; pageSize?: number }) {
   const query = useQuery({
-    queryKey: [OPTIMIZATION_KEY, 'list'],
+    queryKey: [OPTIMIZATION_KEY, 'list', filters],
     queryFn: async () => {
       const { getOptimizations } = await import('./optimization.api');
-      return getOptimizations();
+      return getOptimizations({ data: { filters } });
     },
     staleTime: 0,
     // Reduce polling frequency since WebSocket provides real-time updates for active optimizations
     refetchInterval: (query) => {
-      const data = query.state.data as any[];
+      const data = query.state.data?.data;
       if (!data || data.length === 0) return false;
       
       const terminalStatuses = [
@@ -218,7 +218,7 @@ export function useOptimizationsWS() {
 
   // Initialize WebSocket connection when we have active optimizations
   useEffect(() => {
-    const data = query.data;
+    const data = query.data?.data;
     if (!data || data.length === 0) return;
 
     const terminalStatuses = [
@@ -228,7 +228,7 @@ export function useOptimizationsWS() {
     ];
 
     const hasActiveOptimizations = data.some(
-      (opt: any) => !terminalStatuses.includes(opt.status)
+      (opt) => !terminalStatuses.includes(opt.status)
     );
 
     if (hasActiveOptimizations && !socketClient.isConnected) {

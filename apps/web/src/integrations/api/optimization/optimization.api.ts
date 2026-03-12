@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
-import type { OptimizationResult, OptimizationProgress, QueueStatus } from './optimization.types';
+import type { OptimizationResult, OptimizationProgress, QueueStatus, PaginatedOptimizationResponse, OptimizationFilters } from './optimization.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/optimization';
@@ -16,8 +16,21 @@ function getAuthHeaders() {
 }
 
 export const getOptimizations = createServerFn({ method: 'GET' })
-  .handler(async (): Promise<OptimizationResult[]> => {
-    const response = await fetch(`${API_URL}${BASE_URL}`, {
+  .inputValidator((data?: { filters?: OptimizationFilters }) => data)
+  .handler(async ({ data }): Promise<PaginatedOptimizationResponse> => {
+    const filters = data?.filters;
+    const queryParams = new URLSearchParams();
+    
+    if (filters?.page) queryParams.set('page', String(filters.page));
+    if (filters?.pageSize) queryParams.set('pageSize', String(filters.pageSize));
+    if (filters?.algorithmType) queryParams.set('algorithmType', filters.algorithmType);
+    if (filters?.status) queryParams.set('status', filters.status);
+    if (filters?.appliedToSchedule !== undefined) queryParams.set('appliedToSchedule', String(filters.appliedToSchedule));
+    
+    const queryString = queryParams.toString();
+    const url = `${API_URL}${BASE_URL}${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await fetch(url, {
       headers: getAuthHeaders(),
     });
 

@@ -13,7 +13,7 @@ import {
   exportOptimization,
 } from './optimization.api';
 import { OptimizationStatus } from './optimization.types';
-import type { RunOptimizationDto, OptimizationProgress } from './optimization.types';
+import type { RunOptimizationDto, OptimizationProgress, OptimizationFilters } from './optimization.types';
 
 const OPTIMIZATION_KEY = 'optimization';
 
@@ -23,14 +23,14 @@ const terminalStatuses: OptimizationStatus[] = [
   OptimizationStatus.CANCELLED,
 ];
 
-export function useOptimizations() {
+export function useOptimizations(filters?: OptimizationFilters) {
   return useQuery({
-    queryKey: [OPTIMIZATION_KEY, 'list'],
-    queryFn: () => getOptimizations(),
+    queryKey: [OPTIMIZATION_KEY, 'list', filters],
+    queryFn: () => getOptimizations({ data: { filters } }),
     staleTime: 0,
     // Only poll when there are active (non-terminal) optimizations
     refetchInterval: (query) => {
-      const data = query.state.data as any[];
+      const data = query.state.data?.data;
       if (!data || data.length === 0) return false;
       
       const hasActiveOptimizations = data.some(

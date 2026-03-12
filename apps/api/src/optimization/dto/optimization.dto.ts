@@ -1,5 +1,6 @@
 import { AlgorithmType, OptimizationStatus } from '@prisma/client';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsString,
   IsOptional,
@@ -210,6 +211,30 @@ export class OptimizationFiltersDto {
   @IsOptional()
   @IsBoolean()
   appliedToSchedule?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Page number (1-based)',
+    minimum: 1,
+    default: 1,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({
+    description: 'Number of items per page',
+    minimum: 1,
+    maximum: 100,
+    default: 10,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  pageSize?: number;
 }
 
 export class ApplyOptimizationDto {
@@ -380,4 +405,35 @@ export class OptimizationResultDetailDto extends OptimizationResultSummaryDto {
     type: [OptimizationIterationDto],
   })
   history: OptimizationIterationDto[];
+}
+
+export class PaginationMetaDto {
+  @ApiProperty({ description: 'Current page number' })
+  page: number;
+
+  @ApiProperty({ description: 'Number of items per page' })
+  pageSize: number;
+
+  @ApiProperty({ description: 'Total number of items' })
+  totalItems: number;
+
+  @ApiProperty({ description: 'Total number of pages' })
+  totalPages: number;
+
+  @ApiProperty({ description: 'Whether there is a next page' })
+  hasNextPage: boolean;
+
+  @ApiProperty({ description: 'Whether there is a previous page' })
+  hasPreviousPage: boolean;
+}
+
+export class PaginatedOptimizationResponseDto {
+  @ApiProperty({
+    description: 'List of optimization results',
+    type: [OptimizationResultSummaryDto],
+  })
+  data: any[];
+
+  @ApiProperty({ description: 'Pagination metadata', type: PaginationMetaDto })
+  meta: PaginationMetaDto;
 }
