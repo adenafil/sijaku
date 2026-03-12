@@ -51,6 +51,8 @@ import {
   saveScheduleEntries,
   getOptimizationData,
   getOptimizationResult,
+  saveOperatorStats,
+  saveViolations,
 } from '../database/index.js';
 import { OptimizationStatus } from '@prisma/client';
 import {
@@ -524,6 +526,24 @@ async function processOptimizationJob(job: Job) {
       solution.softViolations,
       0
     );
+
+    // Save operator statistics
+    console.log('\n📊 Saving operator statistics...');
+    await saveOperatorStats(optimizationId, solution.operatorStats);
+
+    // Save constraint violations
+    console.log('\n⚠️ Saving constraint violations...');
+    if (solution.violations.length > 0) {
+      await saveViolations(
+        optimizationId,
+        solution.violations.map((v) => ({
+          constraintType: v.constraintType as 'hard' | 'soft',
+          constraintName: v.constraintName,
+          description: v.description,
+          penalty: v.penalty,
+        }))
+      );
+    }
 
     // Save schedule entries if clearExisting is true
     if (clearExisting !== false) {

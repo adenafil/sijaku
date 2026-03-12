@@ -103,6 +103,12 @@ export class OptimizationService {
         iterationsData: {
           orderBy: { iteration: 'asc' },
         },
+        operatorStats: {
+          orderBy: { attempts: 'desc' },
+        },
+        violations: {
+          orderBy: [{ constraintType: 'asc' }, { penalty: 'desc' }],
+        },
         scheduleEntries: {
           include: {
             course: {
@@ -506,6 +512,29 @@ export class OptimizationService {
         rejectedMoves,
         duration: this.formatDuration(result.executionTime || 0),
         convergenceIteration: 0, // Would need to calculate based on when bestCost stopped improving
+      },
+      operatorStats: result.operatorStats?.map((stat) => ({
+        operatorName: stat.operatorName,
+        attempts: stat.attempts,
+        improvements: stat.improvements,
+        accepted: stat.accepted,
+        successRate: Number(stat.successRate),
+      })) || [],
+      violations: {
+        hard: result.violations
+          ?.filter((v) => v.constraintType === 'hard')
+          .map((v) => ({
+            constraintName: v.constraintName,
+            description: v.description,
+            penalty: Number(v.penalty),
+          })) || [],
+        soft: result.violations
+          ?.filter((v) => v.constraintType === 'soft')
+          .map((v) => ({
+            constraintName: v.constraintName,
+            description: v.description,
+            penalty: Number(v.penalty),
+          })) || [],
       },
       history,
       createdAt: result.createdAt,

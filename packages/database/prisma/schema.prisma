@@ -350,6 +350,8 @@ model OptimizationResult {
   user            User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   iterationsData  OptimizationIteration[] // [KF-12] Real-time tracking
   scheduleEntries ScheduleEntry[]
+  operatorStats   OptimizationOperatorStat[] // Operator performance statistics
+  violations      OptimizationViolation[]     // Constraint violations found
   backups         ScheduleBackup[]        // Schedule backups before applying
   job             OptimizationJob?        @relation(fields: [jobId], references: [id])
   jobId           String?                 @db.VarChar(36)
@@ -393,6 +395,42 @@ model OptimizationIteration {
   @@index([iteration])
   @@index([optimizationId, createdAt])  // For data retention
   @@map("optimization_iterations")
+}
+
+// Operator statistics for each optimization run
+model OptimizationOperatorStat {
+  id                String   @id @default(cuid()) @db.VarChar(36)
+  optimizationId    String   @db.VarChar(36)
+  operatorName      String   @db.VarChar(100)
+  attempts          Int      @default(0)
+  improvements      Int      @default(0)
+  accepted          Int      @default(0)
+  successRate       Decimal  @db.Decimal(5, 2)
+  createdAt         DateTime @default(now()) @db.DateTime(0)
+  updatedAt         DateTime @updatedAt @db.DateTime(0)
+
+  optimization OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
+
+  @@unique([optimizationId, operatorName])
+  @@index([optimizationId])
+  @@map("optimization_operator_stats")
+}
+
+// Constraint violations found in optimization
+model OptimizationViolation {
+  id                String   @id @default(cuid()) @db.VarChar(36)
+  optimizationId    String   @db.VarChar(36)
+  constraintType    String   @db.VarChar(10)  // 'hard' or 'soft'
+  constraintName    String   @db.VarChar(100)
+  description       String?  @db.Text
+  penalty           Decimal  @db.Decimal(10, 4) @default(0)
+  createdAt         DateTime @default(now()) @db.DateTime(0)
+
+  optimization OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
+
+  @@index([optimizationId])
+  @@index([constraintType])
+  @@map("optimization_violations")
 }
 
 // Schedule backups before applying optimization

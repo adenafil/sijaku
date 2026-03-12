@@ -3,7 +3,7 @@
  * Connects to database using Prisma via @sijaku/database package
  */
 
-import { ScheduleEntry, OptimizationResult, OptimizationIteration, OptimizationStatus, PrismaClient } from '@prisma/client';
+import { ScheduleEntry, OptimizationResult, OptimizationIteration, OptimizationStatus, OptimizationOperatorStat, OptimizationViolation, PrismaClient } from '@prisma/client';
 import { getPrisma } from '@sijaku/database';
 
 // Initialize Prisma client from shared package
@@ -237,6 +237,80 @@ export async function getOptimizationResult(optimizationId: string) {
 
 // Export prisma instance getter for advanced use cases
 export { getPrismaClient as getPrisma };
+
+/**
+ * Save operator statistics for an optimization run
+ */
+export async function saveOperatorStats(
+  optimizationId: string,
+  operatorStats: Record<
+    string,
+    {
+      attempts: number;
+      improvements: number;
+      accepted: number;
+      successRate: number;
+    }
+  >
+) {
+  const prisma = await getPrismaClient();
+  
+  // Delete existing stats for this optimization
+  await prisma.optimizationOperatorStat.deleteMany({
+    where: { optimizationId },
+  });
+
+  // Insert new stats
+  const statsData = Object.entries(operatorStats).map(([operatorName, stats]) => ({
+    optimizationId,
+    operatorName,
+    attempts: stats.attempts,
+    improvements: stats.improvements,
+    accepted: stats.accepted,
+    successRate: stats.successRate,
+  }));
+
+  await prisma.optimizationOperatorStat.createMany({
+    data: statsData,
+  });
+
+  console.log(`💾 Saved ${statsData.length} operator statistics`);
+}
+
+/**
+ * Save constraint violations for an optimization run
+ */
+export async function saveViolations(
+  optimizationId: string,
+  violations: Array<{
+    constraintType: 'hard' | 'soft';
+    constraintName: string;
+    description?: string;
+    penalty: number;
+  }>
+) {
+  const prisma = await getPrismaClient();
+  
+  // Delete existing violations for this optimization
+  await prisma.optimizationViolation.deleteMany({
+    where: { optimizationId },
+  });
+
+  // Insert new violations
+  const violationsData = violations.map((v) => ({
+    optimizationId,
+    constraintType: v.constraintType,
+    constraintName: v.constraintName,
+    description: v.description,
+    penalty: v.penalty,
+  }));
+
+  await prisma.optimizationViolation.createMany({
+    data: violationsData,
+  });
+
+  console.log(`💾 Saved ${violationsData.length} violations`);
+}
 
 // Synchronous proxy for compatibility with existing code
 export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
