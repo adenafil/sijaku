@@ -39,6 +39,13 @@ import { ViolationsChart } from '@/components/optimization/charts/violations-cha
 import type { OptimizationHistoryItem } from '@/integrations/api/optimization/optimization.types'
 
 export const Route = createFileRoute('/optimization/$id/')({
+  beforeLoad: ({ params }) => {
+    console.log("hello");
+    
+    if (!params.id) {
+      throw new Response('Optimization ID is required', { status: 400 })
+    }
+  },
   component: OptimizationDetailPage,
 })
 
