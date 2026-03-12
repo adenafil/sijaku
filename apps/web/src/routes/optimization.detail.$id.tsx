@@ -102,10 +102,7 @@ function OptimizationDetailPage() {
 
   return (
     <AuthenticatedLayout>
-      <DashboardHeader
-        title={optimization.name || 'Optimization Detail'}
-        description={`${optimization.algorithmType || 'HYBRID'} Algorithm • Started ${new Date(optimization.createdAt).toLocaleString()}`}
-      />
+      <DashboardHeader title={optimization.name || "Optimization Detail"} description={`${optimization.algorithmType || "HYBRID"} Algorithm • Started ${new Date(optimization.createdAt).toLocaleString()}`} />
       <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
         <div className="mx-auto max-w-7xl space-y-6">
           {/* Navigation Breadcrumb */}
@@ -114,9 +111,7 @@ function OptimizationDetailPage() {
               Optimizations
             </Link>
             <ChevronRight className="h-4 w-4 mx-2" />
-            <span className="text-foreground font-medium truncate max-w-[200px]">
-              {optimization.name}
-            </span>
+            <span className="text-foreground font-medium truncate max-w-[200px]">{optimization.name}</span>
           </nav>
 
           {/* Status & Quick Actions */}
@@ -132,12 +127,10 @@ function OptimizationDetailPage() {
                     {optimization.status}
                   </Badge>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  {metrics?.duration ? `Duration: ${metrics.duration}` : `Created ${new Date(optimization.createdAt).toLocaleString()}`}
-                </p>
+                <p className="text-sm text-muted-foreground">{metrics?.duration ? `Duration: ${metrics.duration}` : `Created ${new Date(optimization.createdAt).toLocaleString()}`}</p>
               </div>
             </div>
-            
+
             <div className="flex items-center gap-2">
               {optimization.status === OptimizationStatus.RUNNING && (
                 <Button variant="destructive" onClick={handleCancel} disabled={cancelMutation.isPending}>
@@ -151,7 +144,7 @@ function OptimizationDetailPage() {
                   Rerun
                 </Button>
               )}
-              <Link to="/optimization/$id/monitor" params={{ id }}>
+              <Link to="/optimization/monitor/$id/" params={{ id }}>
                 <Button variant="outline">
                   <Activity className="mr-2 h-4 w-4" />
                   Monitor
@@ -174,36 +167,22 @@ function OptimizationDetailPage() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <MetricCard
                   title="Best Cost"
-                  value={metrics?.finalCost?.toFixed(2) ?? 'N/A'}
+                  value={metrics?.finalCost?.toFixed(2) ?? "N/A"}
                   subtitle={metrics?.initialCost ? `From ${metrics.initialCost.toFixed(2)}` : undefined}
                   icon={Target}
                   color="green"
-                  trend={metrics?.initialCost && metrics?.finalCost ? 
-                    `${((1 - metrics.finalCost / metrics.initialCost) * 100).toFixed(1)}%↓` : undefined}
+                  trend={metrics?.initialCost && metrics?.finalCost ? `${((1 - metrics.finalCost / metrics.initialCost) * 100).toFixed(1)}%↓` : undefined}
                 />
                 <MetricCard
                   title="Iterations"
-                  value={metrics?.totalIterations?.toLocaleString() ?? 'N/A'}
-                  subtitle={`of ${config?.maxIterations?.toLocaleString() ?? '?'}`}
+                  value={metrics?.totalIterations?.toLocaleString() ?? "N/A"}
+                  subtitle={`of ${config?.maxIterations?.toLocaleString() ?? "?"}`}
                   icon={Activity}
                   color="blue"
-                  progress={config?.maxIterations && metrics?.totalIterations ? 
-                    (metrics.totalIterations / config.maxIterations) * 100 : undefined}
+                  progress={config?.maxIterations && metrics?.totalIterations ? (metrics.totalIterations / config.maxIterations) * 100 : undefined}
                 />
-                <MetricCard
-                  title="Duration"
-                  value={metrics?.duration ?? 'N/A'}
-                  subtitle="Total time"
-                  icon={Clock}
-                  color="amber"
-                />
-                <MetricCard
-                  title="Algorithm"
-                  value={optimization.algorithmType || 'HYBRID'}
-                  subtitle={config?.tabuSearchEnabled ? 'SA + Tabu Search' : 'SA Only'}
-                  icon={Settings2}
-                  color="purple"
-                />
+                <MetricCard title="Duration" value={metrics?.duration ?? "N/A"} subtitle="Total time" icon={Clock} color="amber" />
+                <MetricCard title="Algorithm" value={optimization.algorithmType || "HYBRID"} subtitle={config?.tabuSearchEnabled ? "SA + Tabu Search" : "SA Only"} icon={Settings2} color="purple" />
               </div>
 
               <Card>
@@ -215,21 +194,9 @@ function OptimizationDetailPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-3 gap-4">
-                    <ViolationCard 
-                      title="Hard Violations"
-                      value={metrics?.hardViolations ?? 0}
-                      type="hard"
-                    />
-                    <ViolationCard 
-                      title="Soft Violations"
-                      value={metrics?.softViolations ?? 0}
-                      type="soft"
-                    />
-                    <ViolationCard 
-                      title="Total Violations"
-                      value={(metrics?.hardViolations ?? 0) + (metrics?.softViolations ?? 0)}
-                      type="total"
-                    />
+                    <ViolationCard title="Hard Violations" value={metrics?.hardViolations ?? 0} type="hard" />
+                    <ViolationCard title="Soft Violations" value={metrics?.softViolations ?? 0} type="soft" />
+                    <ViolationCard title="Total Violations" value={(metrics?.hardViolations ?? 0) + (metrics?.softViolations ?? 0)} type="total" />
                   </div>
                 </CardContent>
               </Card>
@@ -293,22 +260,10 @@ function OptimizationDetailPage() {
             <TabsContent value="charts" className="space-y-6">
               {chartData.length > 0 ? (
                 <>
-                  <CostConvergenceChart 
-                    data={chartData} 
-                    title="Cost Convergence"
-                    description="Best and current cost over iterations"
-                  />
+                  <CostConvergenceChart data={chartData} title="Cost Convergence" description="Best and current cost over iterations" />
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <TemperatureChart 
-                      data={chartData} 
-                      title="Temperature"
-                      description="Simulated annealing temperature"
-                    />
-                    <ViolationsChart 
-                      data={chartData} 
-                      title="Constraint Violations"
-                      description="Hard and soft violations over time"
-                    />
+                    <TemperatureChart data={chartData} title="Temperature" description="Simulated annealing temperature" />
+                    <ViolationsChart data={chartData} title="Constraint Violations" description="Hard and soft violations over time" />
                   </div>
                 </>
               ) : (
@@ -335,7 +290,7 @@ function OptimizationDetailPage() {
         </div>
       </main>
     </AuthenticatedLayout>
-  )
+  );
 }
 
 // Helper Components

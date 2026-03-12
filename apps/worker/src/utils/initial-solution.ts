@@ -1,5 +1,6 @@
 /**
  * Generate initial timetable solution using greedy algorithm
+ * VERSI DETERMINISTIC - dengan seed support
  */
 
 import type { TimetableState, ScheduleEntry, TimetableInput, TimeSlot } from '../types/index.js';
@@ -12,15 +13,32 @@ import fs from 'fs';
 export interface GreedyConfig {
   /** Enable randomization by shuffling class order before placement */
   randomize?: boolean;
+  /** Optional seed for deterministic shuffling (default: Date.now()) */
+  seed?: number;
 }
 
 /**
- * Shuffle array using Fisher-Yates algorithm
+ * Simple seeded random number generator (Mulberry32)
+ * Deterministic untuk reproducible results
  */
-function shuffleArray<T>(array: T[]): T[] {
+function createSeededRandom(seed: number): () => number {
+  return function() {
+    let t = seed += 0x6D2B79F5;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Shuffle array using Fisher-Yates algorithm with optional seed
+ */
+function shuffleArray<T>(array: T[], seed?: number): T[] {
   const shuffled = [...array];
+  const random = seed !== undefined ? createSeededRandom(seed) : Math.random;
+  
   for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   return shuffled;
@@ -66,7 +84,7 @@ function hasConflict(entry: ScheduleEntry, schedule: ScheduleEntry[]): boolean {
 
 export function generateInitialSolution(data: TimetableInput, config: GreedyConfig = {}): TimetableState {
   const { rooms, lecturers, classes } = data;
-
+  const seed = config.seed ?? Date.now();
 
   // Initialize default time slots
   initializeTimeSlots();
@@ -76,14 +94,14 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
 
   console.log(`\nGenerating initial solution for ${classes.length} classes...`);
   if (config.randomize) {
-    console.log(`   🔀 Randomization enabled - shuffling class order`);
+    console.log(`   🔀 Randomization enabled (seed: ${seed}) - shuffling class order`);
   }
 
   let successCount = 0;
   let failCount = 0;
 
   // Shuffle classes if randomization is enabled for diverse starting points
-  const classesToPlace = config.randomize ? shuffleArray(classes) : classes;
+  const classesToPlace = config.randomize ? shuffleArray(classes, seed) : classes;
 
   for (const classReq of classesToPlace) {
     // Extract lecturer codes

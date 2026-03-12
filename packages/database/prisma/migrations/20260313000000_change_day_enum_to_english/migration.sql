@@ -1,0 +1,2 @@
+-- Change DayOfWeek enum from Indonesian to English (already applied manually)
+-- This migration is a placeholder to mark the schema change

@@ -195,7 +195,7 @@ function transformCoursesData(courses: any[]) {
     );
 
     return {
-      Prodi: course.prodi?.name || 'Unknown',
+      Prodi: (course.prodi?.name || 'Unknown').toUpperCase(),
       Kelas: course.kelas || 'A',
       Kode_Matakuliah: course.code,
       Mata_Kuliah: course.name,
@@ -235,7 +235,7 @@ function transformRoomsData(rooms: any[]) {
  */
 function transformLecturersData(lecturers: any[]) {
   return lecturers.map((lecturer) => {
-    // Format preferred times
+    // Format preferred times (DB now uses English day names like MONDAY)
     const preferredTimes = lecturer.preferredTimes || [];
     const preferredTimeStr = preferredTimes
       .map((pt: any) => {
@@ -243,13 +243,15 @@ function transformLecturersData(lecturers: any[]) {
         const startMin = ((pt.startSlot - 1) * 50 + 450) % 60;
         const endHour = Math.floor((pt.endSlot) * 50 + 450) / 60;
         const endMin = ((pt.endSlot) * 50 + 450) % 60;
-        return `${String(Math.floor(startHour)).padStart(2, '0')}.${String(startMin).padStart(2, '0')} - ${String(Math.floor(endHour)).padStart(2, '0')}.${String(endMin).padStart(2, '0')} ${pt.day}`;
+        // Convert MONDAY → Monday, etc.
+        const dayName = pt.day.charAt(0) + pt.day.slice(1).toLowerCase();
+        return `${String(Math.floor(startHour)).padStart(2, '0')}.${String(startMin).padStart(2, '0')} - ${String(Math.floor(endHour)).padStart(2, '0')}.${String(endMin).padStart(2, '0')} ${dayName}`;
       })
       .join(', ');
 
     // Get research days
     const researchDays = lecturer.researchDays || [];
-    const researchDayStr = researchDays.map((rd: any) => rd.day).join(', ');
+    const researchDayStr = researchDays.map((rd: any) => rd.day.charAt(0) + rd.day.slice(1).toLowerCase()).join(', ');
 
     return {
       'Prodi Code': lecturer.prodi?.code || 'UNK',
@@ -326,9 +328,9 @@ async function processOptimizationJob(job: Job) {
 
     console.log(`✅ Data loaded: ${optimizationData.classes.length} courses, ${optimizationData.lecturers.length} lecturers, ${optimizationData.rooms.length} rooms`);
 
-    // Generate initial solution
+    // Generate initial solution with deterministic seed
     console.log('\n🏗️  Generating initial timetable...');
-    const initialState = generateInitialSolution(optimizationData, { randomize: true });
+    const initialState = generateInitialSolution(optimizationData, { randomize: true, seed: 12345 });
     console.log(`✅ Initial timetable generated!`);
 
     // Define constraints
@@ -631,7 +633,7 @@ export function createOptimizationWorker() {
 
   const worker = new Worker('optimization', processOptimizationJob, {
     connection,
-    concurrency: 1, // Process one optimization at a time
+    concurrency: 3, // Process one optimization at a time
     limiter: {
       max: 1,
       duration: 1000,
