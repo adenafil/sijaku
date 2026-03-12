@@ -14,14 +14,14 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ScheduleSimpleRouteImport } from './routes/schedule-simple'
 import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as RoomsRouteImport } from './routes/rooms'
-import { Route as OptimizationRouteImport } from './routes/optimization'
 import { Route as MonitorRouteImport } from './routes/monitor'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LecturersRouteImport } from './routes/lecturers'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as OptimizationIdRouteImport } from './routes/optimization.$id'
+import { Route as OptimizationIndexRouteImport } from './routes/optimization.index'
+import { Route as OptimizationDetailIdRouteImport } from './routes/optimization.detail.$id'
 
 const TimetableRoute = TimetableRouteImport.update({
   id: '/timetable',
@@ -46,11 +46,6 @@ const ScheduleRoute = ScheduleRouteImport.update({
 const RoomsRoute = RoomsRouteImport.update({
   id: '/rooms',
   path: '/rooms',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OptimizationRoute = OptimizationRouteImport.update({
-  id: '/optimization',
-  path: '/optimization',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MonitorRoute = MonitorRouteImport.update({
@@ -83,10 +78,15 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OptimizationIdRoute = OptimizationIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => OptimizationRoute,
+const OptimizationIndexRoute = OptimizationIndexRouteImport.update({
+  id: '/optimization/',
+  path: '/optimization/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OptimizationDetailIdRoute = OptimizationDetailIdRouteImport.update({
+  id: '/optimization/detail/$id',
+  path: '/optimization/detail/$id',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -96,13 +96,13 @@ export interface FileRoutesByFullPath {
   '/lecturers': typeof LecturersRoute
   '/login': typeof LoginRoute
   '/monitor': typeof MonitorRoute
-  '/optimization': typeof OptimizationRouteWithChildren
   '/rooms': typeof RoomsRoute
   '/schedule': typeof ScheduleRoute
   '/schedule-simple': typeof ScheduleSimpleRoute
   '/settings': typeof SettingsRoute
   '/timetable': typeof TimetableRoute
-  '/optimization/$id': typeof OptimizationIdRoute
+  '/optimization/': typeof OptimizationIndexRoute
+  '/optimization/detail/$id': typeof OptimizationDetailIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -111,13 +111,13 @@ export interface FileRoutesByTo {
   '/lecturers': typeof LecturersRoute
   '/login': typeof LoginRoute
   '/monitor': typeof MonitorRoute
-  '/optimization': typeof OptimizationRouteWithChildren
   '/rooms': typeof RoomsRoute
   '/schedule': typeof ScheduleRoute
   '/schedule-simple': typeof ScheduleSimpleRoute
   '/settings': typeof SettingsRoute
   '/timetable': typeof TimetableRoute
-  '/optimization/$id': typeof OptimizationIdRoute
+  '/optimization': typeof OptimizationIndexRoute
+  '/optimization/detail/$id': typeof OptimizationDetailIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -127,13 +127,13 @@ export interface FileRoutesById {
   '/lecturers': typeof LecturersRoute
   '/login': typeof LoginRoute
   '/monitor': typeof MonitorRoute
-  '/optimization': typeof OptimizationRouteWithChildren
   '/rooms': typeof RoomsRoute
   '/schedule': typeof ScheduleRoute
   '/schedule-simple': typeof ScheduleSimpleRoute
   '/settings': typeof SettingsRoute
   '/timetable': typeof TimetableRoute
-  '/optimization/$id': typeof OptimizationIdRoute
+  '/optimization/': typeof OptimizationIndexRoute
+  '/optimization/detail/$id': typeof OptimizationDetailIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -144,13 +144,13 @@ export interface FileRouteTypes {
     | '/lecturers'
     | '/login'
     | '/monitor'
-    | '/optimization'
     | '/rooms'
     | '/schedule'
     | '/schedule-simple'
     | '/settings'
     | '/timetable'
-    | '/optimization/$id'
+    | '/optimization/'
+    | '/optimization/detail/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -159,13 +159,13 @@ export interface FileRouteTypes {
     | '/lecturers'
     | '/login'
     | '/monitor'
-    | '/optimization'
     | '/rooms'
     | '/schedule'
     | '/schedule-simple'
     | '/settings'
     | '/timetable'
-    | '/optimization/$id'
+    | '/optimization'
+    | '/optimization/detail/$id'
   id:
     | '__root__'
     | '/'
@@ -174,13 +174,13 @@ export interface FileRouteTypes {
     | '/lecturers'
     | '/login'
     | '/monitor'
-    | '/optimization'
     | '/rooms'
     | '/schedule'
     | '/schedule-simple'
     | '/settings'
     | '/timetable'
-    | '/optimization/$id'
+    | '/optimization/'
+    | '/optimization/detail/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -190,12 +190,13 @@ export interface RootRouteChildren {
   LecturersRoute: typeof LecturersRoute
   LoginRoute: typeof LoginRoute
   MonitorRoute: typeof MonitorRoute
-  OptimizationRoute: typeof OptimizationRouteWithChildren
   RoomsRoute: typeof RoomsRoute
   ScheduleRoute: typeof ScheduleRoute
   ScheduleSimpleRoute: typeof ScheduleSimpleRoute
   SettingsRoute: typeof SettingsRoute
   TimetableRoute: typeof TimetableRoute
+  OptimizationIndexRoute: typeof OptimizationIndexRoute
+  OptimizationDetailIdRoute: typeof OptimizationDetailIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -233,13 +234,6 @@ declare module '@tanstack/react-router' {
       path: '/rooms'
       fullPath: '/rooms'
       preLoaderRoute: typeof RoomsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/optimization': {
-      id: '/optimization'
-      path: '/optimization'
-      fullPath: '/optimization'
-      preLoaderRoute: typeof OptimizationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/monitor': {
@@ -284,27 +278,22 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/optimization/$id': {
-      id: '/optimization/$id'
-      path: '/$id'
-      fullPath: '/optimization/$id'
-      preLoaderRoute: typeof OptimizationIdRouteImport
-      parentRoute: typeof OptimizationRoute
+    '/optimization/': {
+      id: '/optimization/'
+      path: '/optimization'
+      fullPath: '/optimization/'
+      preLoaderRoute: typeof OptimizationIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/optimization/detail/$id': {
+      id: '/optimization/detail/$id'
+      path: '/optimization/detail/$id'
+      fullPath: '/optimization/detail/$id'
+      preLoaderRoute: typeof OptimizationDetailIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
-
-interface OptimizationRouteChildren {
-  OptimizationIdRoute: typeof OptimizationIdRoute
-}
-
-const OptimizationRouteChildren: OptimizationRouteChildren = {
-  OptimizationIdRoute: OptimizationIdRoute,
-}
-
-const OptimizationRouteWithChildren = OptimizationRoute._addFileChildren(
-  OptimizationRouteChildren,
-)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -313,12 +302,13 @@ const rootRouteChildren: RootRouteChildren = {
   LecturersRoute: LecturersRoute,
   LoginRoute: LoginRoute,
   MonitorRoute: MonitorRoute,
-  OptimizationRoute: OptimizationRouteWithChildren,
   RoomsRoute: RoomsRoute,
   ScheduleRoute: ScheduleRoute,
   ScheduleSimpleRoute: ScheduleSimpleRoute,
   SettingsRoute: SettingsRoute,
   TimetableRoute: TimetableRoute,
+  OptimizationIndexRoute: OptimizationIndexRoute,
+  OptimizationDetailIdRoute: OptimizationDetailIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

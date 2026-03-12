@@ -37,8 +37,9 @@ import { TemperatureChart } from '@/components/optimization/charts/temperature-c
 import { ViolationsChart } from '@/components/optimization/charts/violations-chart'
 import type { OptimizationHistoryItem } from '@/integrations/api/optimization/optimization.types'
 import { toast } from 'sonner'
+import { AuthenticatedLayout } from '@/components/authenticated-layout'
 
-export const Route = createFileRoute('/optimization/$id')({
+export const Route = createFileRoute('/optimization/detail/$id')({
   component: OptimizationDetailPage,
 })
 
@@ -48,22 +49,28 @@ function OptimizationDetailPage() {
   const cancelMutation = useCancelOptimization()
 
   if (isLoading) {
-    return <OptimizationDetailSkeleton />
+    return (
+      <AuthenticatedLayout>
+        <OptimizationDetailSkeleton />
+      </AuthenticatedLayout>
+    )
   }
 
   if (!optimization) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px]">
-        <XCircle className="h-12 w-12 text-destructive mb-4" />
-        <h2 className="text-xl font-semibold">Optimization Not Found</h2>
-        <p className="text-muted-foreground">The optimization you're looking for doesn't exist.</p>
-        <Link to="/optimization">
-          <Button variant="outline" className="mt-4">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to List
-          </Button>
-        </Link>
-      </div>
+      <AuthenticatedLayout>
+        <div className="flex flex-col items-center justify-center min-h-[400px]">
+          <XCircle className="h-12 w-12 text-destructive mb-4" />
+          <h2 className="text-xl font-semibold">Optimization Not Found</h2>
+          <p className="text-muted-foreground">The optimization you're looking for doesn't exist.</p>
+          <Link to="/optimization">
+            <Button variant="outline" className="mt-4">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back to List
+            </Button>
+          </Link>
+        </div>
+      </AuthenticatedLayout>
     )
   }
 
@@ -94,7 +101,7 @@ function OptimizationDetailPage() {
   }
 
   return (
-    <>
+    <AuthenticatedLayout>
       <DashboardHeader
         title={optimization.name || 'Optimization Detail'}
         description={`${optimization.algorithmType || 'HYBRID'} Algorithm • Started ${new Date(optimization.createdAt).toLocaleString()}`}
@@ -327,7 +334,7 @@ function OptimizationDetailPage() {
           </Tabs>
         </div>
       </main>
-    </>
+    </AuthenticatedLayout>
   )
 }
 
