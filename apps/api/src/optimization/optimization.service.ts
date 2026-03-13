@@ -341,17 +341,25 @@ export class OptimizationService {
       };
     }
 
-    // Remove job from queue
-    const job = await this.optimizationQueue.getJob(id);
-    if (job) {
-      await job.remove();
-    }
+    // Set cancellation flag in Redis for the worker to detect
+    await redisClient.set(`optimization:cancel:${id}`, '1', 'EX', 3600);
 
-    // Update status
+    // Update DB status to CANCELLED immediately
     const updated = await prisma.optimizationResult.update({
       where: { id },
       data: { status: OptimizationStatus.CANCELLED },
     });
+
+    // Try to remove the job from queue (non-critical — may fail if locked by worker)
+    try {
+      const job = await this.optimizationQueue.getJob(id);
+      if (job) {
+        await job.remove();
+      }
+    } catch {
+      // Job is locked by the worker — that's OK, the worker will detect the Redis cancel flag
+      console.log(`[Cancel] Job ${id} is locked by worker, cancellation flag set in Redis`);
+    }
 
     return {
       message: 'Optimization cancelled successfully',

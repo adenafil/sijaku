@@ -403,6 +403,15 @@ async function processOptimizationJob(job: Job) {
       },
       // onProgress callback v2.3.0: Real-time progress tracking
       onProgress: async (iteration: number, cost: number, temperature: number, _state: TimetableState | null, stats: ProgressStats) => {
+        // Check cancellation flag in Redis
+        if (iteration % 100 === 0) {
+          const cancelled = await redisClient.get(`optimization:cancel:${optimizationId}`);
+          if (cancelled) {
+            console.log(`🛑 Cancellation detected for ${optimizationId} at iteration ${iteration}`);
+            throw new Error('OPTIMIZATION_CANCELLED');
+          }
+        }
+
         // Save progress to Redis for real-time API access
         await saveProgressToRedis(optimizationId, {
           iteration,
@@ -475,6 +484,18 @@ async function processOptimizationJob(job: Job) {
     const solver = new SimulatedAnnealing(initialState, constraints, moveGenerators, config);
     const solution = await solver.solve();
     const executionTime = Date.now() - startTime;
+
+    // Check if optimization was cancelled during execution
+    const wasCancelled = await redisClient.get(`optimization:cancel:${optimizationId}`);
+    if (wasCancelled) {
+      console.log(`\n🛑 Optimization ${optimizationId} was cancelled — skipping result save`);
+      await redisClient.del(`optimization:cancel:${optimizationId}`);
+      clearInterval(lockExtensionInterval);
+      await batchWriter.flush();
+      await batchWriter.destroy();
+      memoryProfiler.destroy();
+      return { success: false, cancelled: true, optimizationId };
+    }
 
     // Flush any remaining iterations in batch writer
     await batchWriter.flush();

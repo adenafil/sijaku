@@ -615,10 +615,18 @@ export default function OptimizationPage() {
                       </div>
                     </div>
                   </div>
-                  <Button variant="destructive" size="sm" onClick={() => handleStopOptimization(activeOptimizationId!)}>
-                    <Pause className="mr-2 size-4" />
-                    Stop
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Link to="/optimization/monitor/$id" params={{ id: activeOptimizationId! }}>
+                      <Button variant="outline" size="sm">
+                        <Activity className="mr-2 size-4" />
+                        Monitor
+                      </Button>
+                    </Link>
+                    <Button variant="destructive" size="sm" onClick={() => handleStopOptimization(activeOptimizationId!)}>
+                      <Pause className="mr-2 size-4" />
+                      Stop
+                    </Button>
+                  </div>
                 </div>
 
                 {progressData && (
@@ -721,6 +729,14 @@ export default function OptimizationPage() {
                                     View Details
                                   </DropdownMenuItem>
                                 </Link>
+                                {item.status === OptimizationStatus.RUNNING && (
+                                  <Link to="/optimization/monitor/$id" params={{ id: item.id }}>
+                                    <DropdownMenuItem>
+                                      <Activity className="mr-2 size-4" />
+                                      Monitor
+                                    </DropdownMenuItem>
+                                  </Link>
+                                )}
                                 <DropdownMenuSeparator />
                                 <Link to="/optimization/$id/view-simple" params={{ id: item.id }}>
                                   <DropdownMenuItem>
