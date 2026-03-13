@@ -55,6 +55,25 @@ export interface OptimizationHistoryItem {
   accepted?: boolean;
 }
 
+export interface OperatorStat {
+  operatorName: string;
+  attempts: number;
+  improvements: number;
+  accepted: number;
+  successRate: number;
+}
+
+export interface ViolationItem {
+  constraintName: string;
+  description: string;
+  penalty: number;
+}
+
+export interface ViolationsData {
+  hard: ViolationItem[];
+  soft: ViolationItem[];
+}
+
 export interface OptimizationResult {
   id: string;
   name?: string;
@@ -73,6 +92,8 @@ export interface OptimizationResult {
   totalIterations?: number;
   schedulesCreated?: number;
   errorMessage?: string;
+  operatorStats?: OperatorStat[];
+  violations?: ViolationsData;
   createdAt: Date;
   updatedAt: Date;
 }

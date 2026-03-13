@@ -34,7 +34,7 @@ import { OptimizationStatus } from '@/integrations/api/optimization/optimization
 import { CostConvergenceChart } from '@/components/optimization/charts/cost-convergence-chart'
 import { TemperatureChart } from '@/components/optimization/charts/temperature-chart'
 import { ViolationsChart } from '@/components/optimization/charts/violations-chart'
-import type { OptimizationHistoryItem } from '@/integrations/api/optimization/optimization.types'
+import type { OptimizationHistoryItem, OperatorStat, ViolationsData } from '@/integrations/api/optimization/optimization.types'
 import { toast } from 'sonner'
 import { AuthenticatedLayout } from '@/components/authenticated-layout'
 
@@ -80,6 +80,8 @@ function OptimizationDetailPage() {
   const metrics = optimization.metrics
   const config = optimization.config || optimization.parameters
   const history = optimization.history || []
+  const operatorStats: OperatorStat[] = (optimization as any).operatorStats || []
+  const violations: ViolationsData | undefined = (optimization as any).violations
 
   // Convert history to chart data format
   const chartData: OptimizationHistoryItem[] = history.map(h => ({
@@ -220,6 +222,16 @@ function OptimizationDetailPage() {
                     </div>
                   </CardContent>
                 </Card>
+              )}
+
+              {/* Operator Statistics */}
+              {operatorStats.length > 0 && (
+                <OperatorStatsPanel operatorStats={operatorStats} />
+              )}
+
+              {/* Constraint Violations Detail */}
+              {violations && (violations.hard.length > 0 || violations.soft.length > 0) && (
+                <ViolationsPanel violations={violations} />
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -395,6 +407,145 @@ function StatItem({ label, value, icon: Icon }: { label: string; value: number; 
         <div className="text-xs text-muted-foreground">{label}</div>
       </div>
     </div>
+  )
+}
+
+function OperatorStatsPanel({ operatorStats }: { operatorStats: OperatorStat[] }) {
+  const sorted = [...operatorStats].sort((a, b) => b.attempts - a.attempts)
+  const maxAttempts = Math.max(...sorted.map(s => s.attempts), 1)
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <BarChart3 className="h-4 w-4" />
+          Operator Statistics
+        </CardTitle>
+        <CardDescription>Performance breakdown of each neighborhood operator</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="overflow-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-muted">
+              <tr>
+                <th className="text-left p-2 font-medium">Operator</th>
+                <th className="text-right p-2 font-medium">Attempts</th>
+                <th className="text-right p-2 font-medium">Improvements</th>
+                <th className="text-right p-2 font-medium">Accepted</th>
+                <th className="text-right p-2 font-medium">Success Rate</th>
+                <th className="p-2 font-medium w-32">Usage</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((stat) => (
+                <tr key={stat.operatorName} className="border-b border-border/50 hover:bg-muted/50">
+                  <td className="p-2 font-medium">{stat.operatorName}</td>
+                  <td className="p-2 text-right font-mono">{stat.attempts.toLocaleString()}</td>
+                  <td className="p-2 text-right font-mono">
+                    <span className={stat.improvements > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+                      {stat.improvements.toLocaleString()}
+                    </span>
+                  </td>
+                  <td className="p-2 text-right font-mono">{stat.accepted.toLocaleString()}</td>
+                  <td className="p-2 text-right">
+                    <Badge
+                      variant="outline"
+                      className={
+                        stat.successRate >= 0.1
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                          : stat.successRate > 0
+                            ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                            : 'bg-muted text-muted-foreground border-border'
+                      }
+                    >
+                      {(stat.successRate * 100).toFixed(1)}%
+                    </Badge>
+                  </td>
+                  <td className="p-2">
+                    <div className="w-full bg-muted rounded-full h-2">
+                      <div
+                        className="bg-chart-1 h-2 rounded-full transition-all"
+                        style={{ width: `${(stat.attempts / maxAttempts) * 100}%` }}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+function ViolationsPanel({ violations }: { violations: ViolationsData }) {
+  const totalHard = violations.hard.length
+  const totalSoft = violations.soft.length
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4" />
+          Constraint Violations Detail
+        </CardTitle>
+        <CardDescription>
+          {totalHard} hard violation{totalHard !== 1 ? 's' : ''} and {totalSoft} soft violation{totalSoft !== 1 ? 's' : ''}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {/* Hard Violations */}
+        {violations.hard.length > 0 && (
+          <div>
+            <h4 className="text-sm font-semibold flex items-center gap-2 mb-2">
+              <XCircle className="h-4 w-4 text-destructive" />
+              Hard Violations
+              <Badge variant="destructive" className="ml-1">{totalHard}</Badge>
+            </h4>
+            <div className="space-y-2">
+              {violations.hard.map((v, i) => (
+                <div key={i} className="p-3 rounded-lg bg-destructive/5 border border-destructive/20">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="font-medium text-sm text-destructive">{v.constraintName}</div>
+                      <div className="text-xs text-muted-foreground mt-0.5 break-words">{v.description}</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Soft Violations */}
+        {violations.soft.length > 0 && (
+          <div>
+            <h4 className="text-sm font-semibold flex items-center gap-2 mb-2">
+              <AlertTriangle className="h-4 w-4 text-amber-500" />
+              Soft Violations
+              <Badge variant="outline" className="ml-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20">
+                {totalSoft}
+              </Badge>
+            </h4>
+            <div className="overflow-auto max-h-[400px] space-y-2">
+              {violations.soft.map((v, i) => (
+                <div key={i} className="p-3 rounded-lg bg-amber-500/5 border border-amber-500/20">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-500 mt-0.5 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="font-medium text-sm text-amber-700 dark:text-amber-400">{v.constraintName}</div>
+                      <div className="text-xs text-muted-foreground mt-0.5 break-words">{v.description}</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
