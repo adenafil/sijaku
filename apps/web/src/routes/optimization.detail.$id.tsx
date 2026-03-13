@@ -158,12 +158,14 @@ function OptimizationDetailPage() {
                   Rerun
                 </Button>
               )}
-              <Link to="/optimization/monitor/$id/" params={{ id }}>
-                <Button variant="outline">
-                  <Activity className="mr-2 h-4 w-4" />
-                  Monitor
-                </Button>
-              </Link>
+              {optimization.status === OptimizationStatus.RUNNING && (
+                <Link to="/optimization/monitor/$id" params={{ id }}>
+                  <Button variant="outline">
+                    <Activity className="mr-2 h-4 w-4" />
+                    Monitor
+                  </Button>
+                </Link>
+              )}
             </div>
           </div>
 

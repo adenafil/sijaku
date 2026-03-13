@@ -616,12 +616,14 @@ export default function OptimizationPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Link to="/optimization/monitor/$id" params={{ id: activeOptimizationId! }}>
-                      <Button variant="outline" size="sm">
-                        <Activity className="mr-2 size-4" />
-                        Monitor
-                      </Button>
-                    </Link>
+                    {activeOptimizationData.status === OptimizationStatus.RUNNING && (
+                      <Link to="/optimization/monitor/$id" params={{ id: activeOptimizationId! }}>
+                        <Button variant="outline" size="sm">
+                          <Activity className="mr-2 size-4" />
+                          Monitor
+                        </Button>
+                      </Link>
+                    )}
                     <Button variant="destructive" size="sm" onClick={() => handleStopOptimization(activeOptimizationId!)}>
                       <Pause className="mr-2 size-4" />
                       Stop
