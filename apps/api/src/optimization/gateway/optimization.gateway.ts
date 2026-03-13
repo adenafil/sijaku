@@ -10,6 +10,15 @@ import {
 import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
 import { QueueEvents } from 'bullmq';
+import { OptimizationService } from '../optimization.service';
+import { OptimizationFiltersDto } from '../dto/optimization.dto';
+import { auth } from '../../auth/auth';
+
+interface AuthenticatedUser {
+  id: string;
+  email?: string;
+  name?: string;
+}
 
 @WebSocketGateway({
   cors: {
@@ -27,13 +36,14 @@ export class OptimizationGateway
   private queueEvents: QueueEvents | null = null;
   private connectedClients = new Map<string, Socket>();
   private clientSubscriptions = new Map<string, string>(); // clientId -> optimizationId
-  
+  private authenticatedUsers = new Map<string, AuthenticatedUser>(); // clientId -> user
+
   // Throttling: track last broadcast time per optimization
   // Match worker logInterval (500ms) for real-time updates
   private lastBroadcastTime = new Map<string, number>();
   private readonly THROTTLE_MS = 500; // Match worker logInterval for real-time updates
 
-  constructor() {
+  constructor(private readonly optimizationService: OptimizationService) {
     this.initializeQueueEvents();
   }
 
@@ -67,13 +77,35 @@ export class OptimizationGateway
     }
   }
 
-  handleConnection(client: Socket) {
+  async handleConnection(client: Socket) {
     this.logger.log(`Client connected: ${client.id}`);
     this.connectedClients.set(client.id, client);
+
+    // Authenticate via cookies from handshake
+    try {
+      const cookieHeader = client.handshake.headers.cookie;
+      if (cookieHeader) {
+        const headers = new Headers();
+        headers.set('cookie', cookieHeader);
+
+        const session = await auth.api.getSession({ headers });
+        if (session?.user) {
+          this.authenticatedUsers.set(client.id, {
+            id: session.user.id,
+            email: session.user.email,
+            name: session.user.name,
+          });
+          this.logger.log(`Client ${client.id} authenticated as ${session.user.email}`);
+        }
+      }
+    } catch (error) {
+      this.logger.debug(`Client ${client.id} connected without auth`);
+    }
 
     // Send connection acknowledgment
     client.emit('connected', {
       clientId: client.id,
+      authenticated: this.authenticatedUsers.has(client.id),
       message: 'Connected to optimization gateway',
     });
   }
@@ -82,6 +114,11 @@ export class OptimizationGateway
     this.logger.log(`Client disconnected: ${client.id}`);
     this.connectedClients.delete(client.id);
     this.clientSubscriptions.delete(client.id);
+    this.authenticatedUsers.delete(client.id);
+  }
+
+  private getAuthenticatedUser(client: Socket): AuthenticatedUser | null {
+    return this.authenticatedUsers.get(client.id) || null;
   }
 
   @SubscribeMessage('subscribe-optimization')
@@ -138,37 +175,172 @@ export class OptimizationGateway
     client.emit('pong', { timestamp: Date.now() });
   }
 
+  // ── New CRUD Event Handlers ──────────────────────────────────────────
+
+  @SubscribeMessage('get-optimizations')
+  async handleGetOptimizations(
+    @MessageBody() data: Record<string, any>,
+    @ConnectedSocket() client: Socket,
+  ) {
+    try {
+      const result = await this.optimizationService.findAll(data as OptimizationFiltersDto);
+      client.emit('optimizations-list', result);
+    } catch (error) {
+      client.emit('optimizations-list', {
+        error: true,
+        message: error instanceof Error ? error.message : 'Failed to fetch optimizations',
+      });
+    }
+  }
+
+  @SubscribeMessage('get-optimization')
+  async handleGetOptimization(
+    @MessageBody() data: { id: string },
+    @ConnectedSocket() client: Socket,
+  ) {
+    try {
+      if (!data?.id) {
+        client.emit('optimization-detail', { error: true, message: 'id is required' });
+        return;
+      }
+      const result = await this.optimizationService.getResultWithHistory(data.id);
+      client.emit('optimization-detail', result);
+    } catch (error) {
+      client.emit('optimization-detail', {
+        error: true,
+        message: error instanceof Error ? error.message : 'Failed to fetch optimization',
+      });
+    }
+  }
+
+  @SubscribeMessage('run-optimization')
+  async handleRunOptimization(
+    @MessageBody() data: { name: string; algorithmType: string; parameters?: any; clearExisting?: boolean },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const user = this.getAuthenticatedUser(client);
+    if (!user) {
+      client.emit('optimization-started', {
+        error: true,
+        message: 'Authentication required to run optimization',
+      });
+      return;
+    }
+
+    try {
+      const result = await this.optimizationService.runOptimization(user.id, data as any);
+      client.emit('optimization-started', result);
+
+      // Broadcast to all clients that the list has changed
+      this.server.emit('optimizations-list-updated');
+    } catch (error) {
+      client.emit('optimization-started', {
+        error: true,
+        message: error instanceof Error ? error.message : 'Failed to run optimization',
+      });
+    }
+  }
+
+  @SubscribeMessage('cancel-optimization')
+  async handleCancelOptimization(
+    @MessageBody() data: { id: string },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const user = this.getAuthenticatedUser(client);
+    if (!user) {
+      client.emit('optimization-cancelled', {
+        error: true,
+        message: 'Authentication required to cancel optimization',
+      });
+      return;
+    }
+
+    try {
+      if (!data?.id) {
+        client.emit('optimization-cancelled', { error: true, message: 'id is required' });
+        return;
+      }
+      const result = await this.optimizationService.cancelOptimization(data.id);
+      client.emit('optimization-cancelled', result);
+
+      // Notify the optimization room about status change
+      this.server.to(`optimization:${data.id}`).emit('optimization-status-changed', {
+        optimizationId: data.id,
+        status: 'CANCELLED',
+        timestamp: Date.now(),
+      });
+
+      // Broadcast to all clients that the list has changed
+      this.server.emit('optimizations-list-updated');
+    } catch (error) {
+      client.emit('optimization-cancelled', {
+        error: true,
+        message: error instanceof Error ? error.message : 'Failed to cancel optimization',
+      });
+    }
+  }
+
+  @SubscribeMessage('delete-optimization')
+  async handleDeleteOptimization(
+    @MessageBody() data: { id: string },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const user = this.getAuthenticatedUser(client);
+    if (!user) {
+      client.emit('optimization-deleted', {
+        error: true,
+        message: 'Authentication required to delete optimization',
+      });
+      return;
+    }
+
+    try {
+      if (!data?.id) {
+        client.emit('optimization-deleted', { error: true, message: 'id is required' });
+        return;
+      }
+      await this.optimizationService.remove(data.id);
+      client.emit('optimization-deleted', { id: data.id, success: true });
+
+      // Broadcast to all clients that the list has changed
+      this.server.emit('optimizations-list-updated');
+    } catch (error) {
+      client.emit('optimization-deleted', {
+        error: true,
+        message: error instanceof Error ? error.message : 'Failed to delete optimization',
+      });
+    }
+  }
+
+  // ── Existing Broadcast Methods ───────────────────────────────────────
+
   /**
    * Broadcast progress update to subscribed clients with throttling
-   * Max 1 message per second per optimization to prevent overwhelming clients
    */
   private broadcastProgress(jobId: string, data: any) {
     const now = Date.now();
     const lastTime = this.lastBroadcastTime.get(jobId) || 0;
-    
+
     // Check if we should throttle
     if (now - lastTime < this.THROTTLE_MS) {
-      // Skip this update - too soon since last broadcast
       return;
     }
-    
-    // Update last broadcast time
+
     this.lastBroadcastTime.set(jobId, now);
-    
+
     const room = `optimization:${jobId}`;
 
     this.server.to(room).emit('optimization-progress', {
       optimizationId: jobId,
       iteration: data.iteration,
-      currentCost: data.cost,
-      bestCost: data.bestCost ?? data.cost,
+      currentCost: data.currentCost,
+      bestCost: data.bestCost ?? data.currentCost,
       temperature: data.temperature,
       hardViolations: data.hardViolations,
       softViolations: data.softViolations,
       tabuHits: data.tabuHits ?? 0,
       progress: data.progress,
       timestamp: now,
-      // TAMBAH: Data untuk Stats Cards
       acceptedMoves: data.acceptedMoves ?? 0,
       rejectedMoves: data.rejectedMoves ?? 0,
       totalReheats: data.totalReheats ?? 0,
@@ -188,9 +360,21 @@ export class OptimizationGateway
 
     this.server.to(room).emit('optimization-completed', {
       optimizationId: jobId,
-      result,
+      finalCost: result?.fitness,
+      totalIterations: result?.iterations,
+      duration: result?.executionTime,
       timestamp: Date.now(),
     });
+
+    // Notify status change
+    this.server.to(room).emit('optimization-status-changed', {
+      optimizationId: jobId,
+      status: 'COMPLETED',
+      timestamp: Date.now(),
+    });
+
+    // Broadcast list update signal
+    this.server.emit('optimizations-list-updated');
 
     // Cleanup throttle tracking
     this.lastBroadcastTime.delete(jobId);
@@ -209,6 +393,16 @@ export class OptimizationGateway
       error,
       timestamp: Date.now(),
     });
+
+    // Notify status change
+    this.server.to(room).emit('optimization-status-changed', {
+      optimizationId: jobId,
+      status: 'FAILED',
+      timestamp: Date.now(),
+    });
+
+    // Broadcast list update signal
+    this.server.emit('optimizations-list-updated');
 
     // Cleanup throttle tracking
     this.lastBroadcastTime.delete(jobId);

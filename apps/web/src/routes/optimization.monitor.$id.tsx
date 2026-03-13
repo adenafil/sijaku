@@ -1,6 +1,6 @@
 import { createFileRoute, useParams, Link } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
-import { ArrowLeft, Activity, Target, Thermometer, AlertTriangle, ListX, RotateCcw, BarChart3, Flame, TrendingDown, Clock, Wifi, WifiOff } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { ArrowLeft, Activity, Target, Thermometer, AlertTriangle, ListX, RotateCcw, BarChart3, Flame, TrendingDown, Wifi, WifiOff } from "lucide-react";
 
 import { DashboardHeader } from "@/components/dashboard-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,10 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { StatCard } from "@/components/optimization/stats-card";
 import { CostConvergenceChart, TemperatureChart, ViolationsChart, TabuListChart } from "@/components/optimization/charts";
 import { AuthenticatedLayout } from "@/components/authenticated-layout";
+import {
+  useOptimizationWebSocket,
+  useOptimizationProgressWS,
+  useOptimizationWS,
+} from "@/integrations/api/optimization/optimization-websocket.hooks";
 
 export const Route = createFileRoute("/optimization/monitor/$id")({
   component: RouteComponent,
@@ -33,93 +37,70 @@ function RouteComponent() {
   const { id } = useParams({ from: "/optimization/monitor/$id" });
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
   const [optimizationStatus, setOptimizationStatus] = useState<"RUNNING" | "COMPLETED" | "FAILED" | "IDLE">("IDLE");
-  const [events, setEvents] = useState<Array<{ event: string; iteration: number; cost?: number; temperature?: number; time: string }>>([]);
-  const [isPolling, setIsPolling] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const lastIterationRef = useRef<number>(-1);
 
-  // Polling for real-time updates
+  // WebSocket connection + data hooks
+  useOptimizationWebSocket();
+  const { data: optimizationConfig } = useOptimizationWS(id);
+  const { data: progressData, isConnected } = useOptimizationProgressWS(id, true);
+
+  // Accumulate chart data from WS progress updates
   useEffect(() => {
-    if (!id || optimizationStatus === "COMPLETED" || optimizationStatus === "FAILED") return;
+    if (!progressData || progressData.iteration <= 0) return;
 
-    setIsPolling(true);
-    setError(null);
+    // Deduplicate: skip if we already recorded this iteration
+    if (progressData.iteration <= lastIterationRef.current) return;
+    lastIterationRef.current = progressData.iteration;
 
-    const pollProgress = async () => {
-      try {
-        const response = await fetch(`http://localhost:3000/optimization/${id}/progress`, {
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        });
+    const newPoint: ChartDataPoint = {
+      iteration: progressData.iteration,
+      currentCost: progressData.currentCost ?? 0,
+      bestCost: progressData.bestCost ?? 0,
+      temperature: progressData.temperature ?? 0,
+      hardViolations: progressData.hardViolations ?? 0,
+      softViolations: progressData.softViolations ?? 0,
+      tabuHits: progressData.tabuHits ?? 0,
+      tabuListSize: 0,
+      isReheating: false,
+    };
 
-        if (!response.ok) {
-          console.warn("[Monitor] Polling failed:", response.status);
-          return;
-        }
+    setChartData((prev) => {
+      const newData = [...prev, newPoint];
+      return newData.length > 1000 ? newData.slice(-1000) : newData;
+    });
+  }, [progressData]);
 
-        const data = await response.json();
-
-        // Update status
-        if (data.status === "RUNNING") {
-          setOptimizationStatus("RUNNING");
-        } else if (data.status === "COMPLETED") {
-          setOptimizationStatus("COMPLETED");
-        } else if (data.status === "FAILED") {
-          setOptimizationStatus("FAILED");
-        }
-
-        // Add new data point to chart
-        if (data.iteration > 0) {
-          setChartData((prev) => {
-            const newPoint: ChartDataPoint = {
-              iteration: data.iteration || 0,
-              currentCost: data.cost || 0,
-              bestCost: data.bestCost || 0,
-              temperature: data.temperature || 0,
-              hardViolations: data.hardViolations || 0,
-              softViolations: data.softViolations || 0,
-              tabuHits: data.tabuHits || 0,
-              tabuListSize: data.tabuListSize || 0,
-              isReheating: data.isReheating || false,
-            };
-
-            // Keep only last 1000 points for performance
-            const newData = [...prev, newPoint];
-            if (newData.length > 1000) {
-              return newData.slice(-1000);
-            }
-            return newData;
-          });
-        }
-      } catch (err) {
-        console.error("[Monitor] Polling error:", err);
-        setError("Failed to fetch progress");
+  // Derive optimization status from WS data
+  useEffect(() => {
+    if (optimizationConfig?.status === "FAILED") {
+      setOptimizationStatus("FAILED");
+      return;
+    }
+    if (optimizationConfig?.status === "CANCELLED") {
+      setOptimizationStatus("FAILED");
+      return;
+    }
+    if (progressData) {
+      if (progressData.progress >= 1) {
+        setOptimizationStatus("COMPLETED");
+      } else {
+        setOptimizationStatus("RUNNING");
       }
-    };
-
-    // Poll every 1 second
-    const interval = setInterval(pollProgress, 1000);
-
-    // Initial poll
-    pollProgress();
-
-    return () => {
-      setIsPolling(false);
-      clearInterval(interval);
-    };
-  }, [id, optimizationStatus]);
+    }
+  }, [progressData, optimizationConfig]);
 
   // Calculate stats from chart data
   const latestData = chartData[chartData.length - 1];
   const initialData = chartData[0];
 
+  const maxIterations = optimizationConfig?.parameters?.maxIterations ?? optimizationConfig?.config?.maxIterations ?? 20000;
+
   const progress =
     latestData && initialData
       ? {
           currentIteration: latestData.iteration,
-          maxIterations: 20000, // This should come from optimization config
-          percentage: Math.min((latestData.iteration / 20000) * 100, 100),
+          maxIterations,
+          percentage: Math.min((latestData.iteration / maxIterations) * 100, 100),
           currentCost: latestData.currentCost,
           bestCost: latestData.bestCost,
           temperature: latestData.temperature,
@@ -135,27 +116,15 @@ function RouteComponent() {
   const isRunning = optimizationStatus === "RUNNING";
 
   // Connection status indicator
-  const getConnectionStatus = () => {
-    if (error) return { icon: WifiOff, color: "text-destructive", text: "Error" };
-    if (isPolling) return { icon: Wifi, color: "text-blue-500", text: "Polling" };
-    return { icon: WifiOff, color: "text-muted-foreground", text: "Stopped" };
-  };
-
-  const connectionStatus = getConnectionStatus();
-  const ConnectionIcon = connectionStatus.icon;
+  const ConnectionIcon = isConnected ? Wifi : WifiOff;
+  const connectionColor = isConnected ? "text-emerald-500" : "text-destructive";
+  const connectionText = isConnected ? "Connected" : "Disconnected";
 
   return (
     <AuthenticatedLayout>
       <DashboardHeader title="Optimization Monitor" description="Real-time monitoring of optimization progress" />
       <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
         <div className="mx-auto max-w-7xl space-y-6">
-          {/* Connection Status Alert */}
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
           {/* Back Navigation */}
           <div className="flex items-center justify-between">
             <Link to="/optimization/detail/$id" params={{ id }} className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
@@ -164,8 +133,8 @@ function RouteComponent() {
             </Link>
 
             <div className="flex items-center gap-2 text-sm">
-              <ConnectionIcon className={`h-4 w-4 ${connectionStatus.color}`} />
-              <span className={connectionStatus.color}>{connectionStatus.text}</span>
+              <ConnectionIcon className={`h-4 w-4 ${connectionColor}`} />
+              <span className={connectionColor}>{connectionText}</span>
             </div>
           </div>
 
@@ -307,39 +276,6 @@ function RouteComponent() {
               />
             </TabsContent>
           </Tabs>
-
-          {/* Recent Events */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2">
-                <Clock className="h-4 w-4" />
-                Recent Events
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {events.length > 0 ? (
-                  events.map((item, i) => (
-                    <div key={i} className="flex items-center justify-between py-2 border-b last:border-0">
-                      <div className="flex items-center gap-3">
-                        <Badge variant="outline" className="text-xs">
-                          Iter {item.iteration.toLocaleString()}
-                        </Badge>
-                        <span className="text-sm">{item.event}</span>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        {item.cost && <span className="text-sm text-muted-foreground">Cost: {item.cost}</span>}
-                        {item.temperature && <span className="text-sm text-muted-foreground">Temp: {item.temperature}</span>}
-                        <span className="text-xs text-muted-foreground">{item.time}</span>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-8 text-muted-foreground">No events yet. Waiting for optimization to start...</div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
         </div>
       </main>
     </AuthenticatedLayout>
