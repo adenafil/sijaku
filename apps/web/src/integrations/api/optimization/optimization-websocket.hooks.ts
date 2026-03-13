@@ -230,14 +230,16 @@ export function useRunOptimizationWS() {
         // Fallback to REST
         const { cancelOptimization } = await import('./optimization.api');
         await cancelOptimization({ data: { id: optimizationId } });
+      } finally {
+        // Always invalidate queries, even if cancel threw —
+        // the DB status may have been updated before the error
+        queryClient.invalidateQueries({
+          queryKey: [OPTIMIZATION_KEY, optimizationId]
+        });
+        queryClient.invalidateQueries({
+          queryKey: [OPTIMIZATION_KEY, 'list']
+        });
       }
-
-      queryClient.invalidateQueries({
-        queryKey: [OPTIMIZATION_KEY, optimizationId]
-      });
-      queryClient.invalidateQueries({
-        queryKey: [OPTIMIZATION_KEY, 'list']
-      });
     }, [queryClient]),
   };
 }

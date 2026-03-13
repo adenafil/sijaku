@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { 
-  ArrowLeft, 
-  Play, 
-  Pause, 
-  RotateCcw, 
-  Calendar, 
-  BarChart3, 
+import { useState } from 'react'
+import {
+  ArrowLeft,
+  Pause,
+  RotateCcw,
+  Calendar,
+  BarChart3,
   Settings2,
   ChevronRight,
   Clock,
@@ -19,7 +19,8 @@ import {
   Zap,
   CheckCheck,
   Flame,
-  Hash
+  Hash,
+  Loader2
 } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
@@ -46,6 +47,7 @@ function OptimizationDetailPage() {
   const { id } = Route.useParams()
   const { data: optimization, isLoading } = useOptimizationWS(id)
   const { cancelOptimization } = useRunOptimizationWS()
+  const [isCancelling, setIsCancelling] = useState(false)
 
   // Initialize WebSocket connection for real-time updates
   useOptimizationWebSocket()
@@ -96,11 +98,15 @@ function OptimizationDetailPage() {
   }))
 
   const handleCancel = async () => {
+    if (isCancelling) return
+    setIsCancelling(true)
     try {
       await cancelOptimization(id)
       toast.success('Optimization cancelled')
     } catch (error) {
-      toast.error('Failed to cancel optimization')
+      toast.error(error instanceof Error ? error.message : 'Failed to cancel optimization')
+    } finally {
+      setIsCancelling(false)
     }
   }
 
@@ -137,9 +143,13 @@ function OptimizationDetailPage() {
 
             <div className="flex items-center gap-2">
               {optimization.status === OptimizationStatus.RUNNING && (
-                <Button variant="destructive" onClick={handleCancel}>
-                  <Pause className="mr-2 h-4 w-4" />
-                  Stop
+                <Button variant="destructive" onClick={handleCancel} disabled={isCancelling}>
+                  {isCancelling ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Pause className="mr-2 h-4 w-4" />
+                  )}
+                  {isCancelling ? 'Stopping...' : 'Stop'}
                 </Button>
               )}
               {(optimization.status === OptimizationStatus.COMPLETED || optimization.status === OptimizationStatus.FAILED) && (

@@ -375,6 +375,12 @@ async function processOptimizationJob(job: Job) {
       new SwapClasses(),
     ];
 
+    // Cancellation signal — resolved from inside onProgress when cancel flag is detected
+    let signalCancelled: (() => void) | null = null;
+    const cancelledPromise = new Promise<'cancelled'>((resolve) => {
+      signalCancelled = () => resolve('cancelled');
+    });
+
     // Configure SA
     const config: SAConfig<TimetableState> = {
       initialTemperature: parameters?.initialTemperature || 100000,
@@ -403,12 +409,25 @@ async function processOptimizationJob(job: Job) {
       },
       // onProgress callback v2.3.0: Real-time progress tracking
       onProgress: async (iteration: number, cost: number, temperature: number, _state: TimetableState | null, stats: ProgressStats) => {
-        // Check cancellation flag in Redis
-        if (iteration % 100 === 0) {
+        // Check cancellation flag in Redis every 500 iterations
+        if (iteration % 500 === 0) {
           const cancelled = await redisClient.get(`optimization:cancel:${optimizationId}`);
           if (cancelled) {
-            console.log(`🛑 Cancellation detected for ${optimizationId} at iteration ${iteration}`);
-            throw new Error('OPTIMIZATION_CANCELLED');
+            console.log(`🛑 Cancellation detected for ${optimizationId} at iteration ${iteration} — halting solver`);
+
+            // Clean up resources before freezing
+            clearInterval(lockExtensionInterval);
+            await batchWriter.flush();
+            await batchWriter.destroy();
+            memoryProfiler.destroy();
+            await redisClient.del(`optimization:cancel:${optimizationId}`);
+
+            // Signal the Promise.race that cancellation is done
+            if (signalCancelled) signalCancelled();
+
+            // Freeze the solver by never resolving — the library awaits this,
+            // so the solver loop stops here permanently.
+            await new Promise(() => {});
           }
         }
 
@@ -479,23 +498,23 @@ async function processOptimizationJob(job: Job) {
       },
     };
 
-    // Run optimization
+    // Run optimization with cancellation support via Promise.race
     console.log('\n⚙️  Running optimization...');
     const solver = new SimulatedAnnealing(initialState, constraints, moveGenerators, config);
-    const solution = await solver.solve();
-    const executionTime = Date.now() - startTime;
 
-    // Check if optimization was cancelled during execution
-    const wasCancelled = await redisClient.get(`optimization:cancel:${optimizationId}`);
-    if (wasCancelled) {
-      console.log(`\n🛑 Optimization ${optimizationId} was cancelled — skipping result save`);
-      await redisClient.del(`optimization:cancel:${optimizationId}`);
-      clearInterval(lockExtensionInterval);
-      await batchWriter.flush();
-      await batchWriter.destroy();
-      memoryProfiler.destroy();
+    const raceResult = await Promise.race([
+      solver.solve().then((solution) => ({ type: 'completed' as const, solution })),
+      cancelledPromise.then(() => ({ type: 'cancelled' as const, solution: null })),
+    ]);
+
+    if (raceResult.type === 'cancelled') {
+      console.log(`\n🛑 Optimization ${optimizationId} cancelled — solver halted via Promise.race`);
+      // Resources already cleaned up inside onProgress before signalCancelled() was called
       return { success: false, cancelled: true, optimizationId };
     }
+
+    const solution = raceResult.solution!;
+    const executionTime = Date.now() - startTime;
 
     // Flush any remaining iterations in batch writer
     await batchWriter.flush();
