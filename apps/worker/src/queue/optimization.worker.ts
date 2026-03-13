@@ -545,9 +545,8 @@ async function processOptimizationJob(job: Job) {
       );
     }
 
-    // Save schedule entries if clearExisting is true
-    if (clearExisting !== false) {
-      console.log('\n💾 Saving schedule entries to database...');
+    // Save schedule entries
+    console.log('\n💾 Saving schedule entries to database...');
       
       // Helper function to convert time to slot number
       const timeToSlot = (timeStr: string): number => {
@@ -558,16 +557,16 @@ async function processOptimizationJob(job: Job) {
         return Math.floor((totalMinutes - firstSlotMinutes) / slotDuration) + 1;
       };
       
-      // Helper function to map day name to enum
+      // Helper function to map day name to enum (Prisma uses English day names)
       const mapDayToEnum = (day: string): string => {
         const dayMap: Record<string, string> = {
-          'Monday': 'SENIN',
-          'Tuesday': 'SELASA',
-          'Wednesday': 'RABU',
-          'Thursday': 'KAMIS',
-          'Friday': 'JUMAT',
-          'Saturday': 'SABTU',
-          'Sunday': 'MINGGU',
+          'Monday': 'MONDAY',
+          'Tuesday': 'TUESDAY',
+          'Wednesday': 'WEDNESDAY',
+          'Thursday': 'THURSDAY',
+          'Friday': 'FRIDAY',
+          'Saturday': 'SATURDAY',
+          'Sunday': 'SUNDAY',
         };
         return dayMap[day] || day.toUpperCase();
       };
@@ -586,6 +585,15 @@ async function processOptimizationJob(job: Job) {
         });
       }
       
+      // Helper function to add duration to startTime
+      const addDuration = (startTime: string, durationMinutes: number): string => {
+        const [hours, minutes] = startTime.split(':').map(Number);
+        const totalMinutes = hours * 60 + minutes + durationMinutes;
+        const endHours = Math.floor(totalMinutes / 60);
+        const endMinutes = totalMinutes % 60;
+        return `${endHours.toString().padStart(2, '0')}:${endMinutes.toString().padStart(2, '0')}`;
+      };
+
       const entries = solution.state.schedule.map((entry) => ({
         courseId: entry.classId,  // classId is the course code
         lecturerId: entry.lecturers?.[0] || '',  // Take first lecturer
@@ -593,6 +601,8 @@ async function processOptimizationJob(job: Job) {
         day: mapDayToEnum(entry.timeSlot?.day || 'Monday'),
         startSlot: timeToSlot(entry.timeSlot?.startTime || '07:30'),
         duration: entry.sks || 3,
+        startTime: entry.timeSlot?.startTime || '07:30',
+        endTime: addDuration(entry.timeSlot?.startTime || '07:30', (entry.sks || 3) * 50),
       }));
       
       console.log(`   📝 Prepared ${entries.length} entries for saving`);
@@ -602,7 +612,6 @@ async function processOptimizationJob(job: Job) {
 
       await saveScheduleEntries(optimizationId, entries);
       console.log(`✅ Saved ${entries.length} schedule entries`);
-    }
 
     // Clear lock extension timer before completing
     clearInterval(lockExtensionInterval);

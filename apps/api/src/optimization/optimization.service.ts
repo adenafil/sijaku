@@ -17,6 +17,50 @@ const redisClient = new Redis({
   port: parseInt(process.env.REDIS_PORT || '6379', 10),
 });
 
+/**
+ * Helper function to convert slot number to time
+ * Slot 1 = 07:30, each slot = 50 minutes
+ */
+function slotToTime(slot: number): string {
+  const firstSlotMinutes = 7 * 60 + 30; // 07:30 in minutes
+  const slotDuration = 50; // 50 minutes per slot
+  const totalMinutes = firstSlotMinutes + (slot - 1) * slotDuration;
+
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Helper function to add time (in format HH:MM) with duration in minutes
+ */
+function addTime(startTime: string, durationMinutes: number): string {
+  const [hours, minutes] = startTime.split(':').map(Number);
+  const totalMinutes = hours * 60 + minutes + durationMinutes;
+
+  const endHours = Math.floor(totalMinutes / 60);
+  const endMinutes = totalMinutes % 60;
+
+  return `${endHours.toString().padStart(2, '0')}:${endMinutes.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Convert DayOfWeek enum to readable day name
+ */
+function dayToReadable(day: string): string {
+  const dayMap: Record<string, string> = {
+    'MONDAY': 'Senin',
+    'TUESDAY': 'Selasa',
+    'WEDNESDAY': 'Rabu',
+    'THURSDAY': 'Kamis',
+    'FRIDAY': 'Jumat',
+    'SATURDAY': 'Sabtu',
+    'SUNDAY': 'Minggu',
+  };
+  return dayMap[day] || day;
+}
+
 @Injectable()
 export class OptimizationService {
   constructor(
@@ -112,11 +156,19 @@ export class OptimizationService {
         scheduleEntries: {
           include: {
             course: {
-              select: {
-                id: true,
-                code: true,
-                name: true,
-                kelas: true,
+              include: {
+                prodi: true,
+                lecturers: {
+                  include: {
+                    lecturer: {
+                      select: {
+                        id: true,
+                        code: true,
+                        name: true,
+                      },
+                    },
+                  },
+                },
               },
             },
             lecturer: {
@@ -537,6 +589,44 @@ export class OptimizationService {
           })) || [],
       },
       history,
+      scheduleEntries:
+        result.scheduleEntries?.map((entry) => {
+          const startTime = slotToTime(entry.startSlot);
+          const endTime = addTime(startTime, entry.duration * 50);
+
+          return {
+            id: entry.id,
+            course: entry.course
+              ? {
+                  id: entry.course.id,
+                  code: entry.course.code,
+                  name: entry.course.name,
+                  kelas: entry.course.kelas,
+                  prodi: entry.course.prodi,
+                  lecturers: entry.course.lecturers?.map((cl: { lecturer: { id: string; code: string; name: string } }) => ({
+                    id: cl.lecturer.id,
+                    code: cl.lecturer.code,
+                    name: cl.lecturer.name,
+                  })),
+                }
+              : null,
+            lecturer: entry.lecturer,
+            room: entry.room,
+            day: entry.day,
+            startSlot: entry.startSlot,
+            duration: entry.duration,
+            startTime: entry.startTime,
+            endTime: entry.endTime,
+            isOptimized: entry.isOptimized,
+            isManualEdit: entry.isManualEdit,
+            timeSlot: {
+              period: entry.startSlot,
+              day: dayToReadable(entry.day),
+              startTime: entry.startTime || startTime,
+              endTime: entry.endTime || endTime,
+            },
+          };
+        }) || [],
       createdAt: result.createdAt,
     };
   }

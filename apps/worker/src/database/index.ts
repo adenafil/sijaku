@@ -97,6 +97,8 @@ export async function saveScheduleEntries(
     day: string;
     startSlot: number;
     duration: number;
+    startTime?: string;  // Format: "07:30"
+    endTime?: string;    // Format: "09:10"
   }>
 ) {
   const prisma = await getPrismaClient();
@@ -158,6 +160,8 @@ export async function saveScheduleEntries(
       day: entry.day as any,
       startSlot: entry.startSlot,
       duration: entry.duration,
+      startTime: entry.startTime,
+      endTime: entry.endTime,
       isOptimized: true,
       isManualEdit: false,
       optimizationId,

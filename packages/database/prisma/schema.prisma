@@ -290,6 +290,8 @@ model ScheduleEntry {
   day            DayOfWeek
   startSlot      Int      // 1-11 (slot 50 menit)
   duration       Int      // 1-4 slot (50-200 menit)
+  startTime      String?  @db.VarChar(10)  // Format: "07:30"
+  endTime        String?  @db.VarChar(10)  // Format: "09:10"
   isOptimized    Boolean  @default(true)   // [KF-08]
   isManualEdit   Boolean  @default(false)  // [KF-08]
   optimizationId String?  @db.VarChar(36)

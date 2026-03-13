@@ -21,6 +21,7 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as OptimizationIndexRouteImport } from './routes/optimization.index'
+import { Route as OptimizationMonitorIdRouteImport } from './routes/optimization.monitor.$id'
 import { Route as OptimizationDetailIdRouteImport } from './routes/optimization.detail.$id'
 
 const TimetableRoute = TimetableRouteImport.update({
@@ -83,6 +84,11 @@ const OptimizationIndexRoute = OptimizationIndexRouteImport.update({
   path: '/optimization/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OptimizationMonitorIdRoute = OptimizationMonitorIdRouteImport.update({
+  id: '/optimization/monitor/$id',
+  path: '/optimization/monitor/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OptimizationDetailIdRoute = OptimizationDetailIdRouteImport.update({
   id: '/optimization/detail/$id',
   path: '/optimization/detail/$id',
@@ -103,6 +109,7 @@ export interface FileRoutesByFullPath {
   '/timetable': typeof TimetableRoute
   '/optimization/': typeof OptimizationIndexRoute
   '/optimization/detail/$id': typeof OptimizationDetailIdRoute
+  '/optimization/monitor/$id': typeof OptimizationMonitorIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -118,6 +125,7 @@ export interface FileRoutesByTo {
   '/timetable': typeof TimetableRoute
   '/optimization': typeof OptimizationIndexRoute
   '/optimization/detail/$id': typeof OptimizationDetailIdRoute
+  '/optimization/monitor/$id': typeof OptimizationMonitorIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -134,6 +142,7 @@ export interface FileRoutesById {
   '/timetable': typeof TimetableRoute
   '/optimization/': typeof OptimizationIndexRoute
   '/optimization/detail/$id': typeof OptimizationDetailIdRoute
+  '/optimization/monitor/$id': typeof OptimizationMonitorIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -151,6 +160,7 @@ export interface FileRouteTypes {
     | '/timetable'
     | '/optimization/'
     | '/optimization/detail/$id'
+    | '/optimization/monitor/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -166,6 +176,7 @@ export interface FileRouteTypes {
     | '/timetable'
     | '/optimization'
     | '/optimization/detail/$id'
+    | '/optimization/monitor/$id'
   id:
     | '__root__'
     | '/'
@@ -181,6 +192,7 @@ export interface FileRouteTypes {
     | '/timetable'
     | '/optimization/'
     | '/optimization/detail/$id'
+    | '/optimization/monitor/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -197,6 +209,7 @@ export interface RootRouteChildren {
   TimetableRoute: typeof TimetableRoute
   OptimizationIndexRoute: typeof OptimizationIndexRoute
   OptimizationDetailIdRoute: typeof OptimizationDetailIdRoute
+  OptimizationMonitorIdRoute: typeof OptimizationMonitorIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -285,6 +298,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OptimizationIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/optimization/monitor/$id': {
+      id: '/optimization/monitor/$id'
+      path: '/optimization/monitor/$id'
+      fullPath: '/optimization/monitor/$id'
+      preLoaderRoute: typeof OptimizationMonitorIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/optimization/detail/$id': {
       id: '/optimization/detail/$id'
       path: '/optimization/detail/$id'
@@ -309,6 +329,7 @@ const rootRouteChildren: RootRouteChildren = {
   TimetableRoute: TimetableRoute,
   OptimizationIndexRoute: OptimizationIndexRoute,
   OptimizationDetailIdRoute: OptimizationDetailIdRoute,
+  OptimizationMonitorIdRoute: OptimizationMonitorIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
