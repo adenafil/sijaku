@@ -100,13 +100,11 @@ import {
 } from '@/lib/optimization-types'
 import { OptimizationStatus } from '@/integrations/api/optimization/optimization.types'
 import {
-  useOptimization,
-  useDeleteOptimization,
-} from '@/integrations/api/optimization/optimization.hooks'
-import {
   useOptimizationsWS,
+  useOptimizationWS,
   useOptimizationProgressWS,
   useRunOptimizationWS,
+  useDeleteOptimizationWS,
   useOptimizationWebSocket,
 } from '@/integrations/api/optimization/optimization-websocket.hooks'
 
@@ -150,12 +148,12 @@ export default function OptimizationPage() {
   // WebSocket hooks for real-time updates
   const { data: paginatedOptimizations, isLoading: isLoadingOptimizations } = useOptimizationsWS({ page, pageSize })
   const { runOptimization, cancelOptimization } = useRunOptimizationWS()
-  const deleteOptimizationMutation = useDeleteOptimization()
+  const deleteOptimizationMutation = useDeleteOptimizationWS()
   
   // Initialize WebSocket connection
   useOptimizationWebSocket()
 
-  const { data: activeOptimizationData } = useOptimization(activeOptimizationId || '')
+  const { data: activeOptimizationData } = useOptimizationWS(activeOptimizationId || '')
   const { data: progressData, isConnected: isWSConnected } = useOptimizationProgressWS(
     activeOptimizationId || '', 
     !!activeOptimizationId

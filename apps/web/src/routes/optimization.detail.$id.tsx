@@ -29,8 +29,7 @@ import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Progress } from '@/components/ui/progress'
-import { useOptimization } from '@/integrations/api/optimization/optimization.hooks'
-import { useCancelOptimization } from '@/integrations/api/optimization/optimization.hooks'
+import { useOptimizationWS, useRunOptimizationWS, useOptimizationWebSocket } from '@/integrations/api/optimization/optimization-websocket.hooks'
 import { OptimizationStatus } from '@/integrations/api/optimization/optimization.types'
 import { CostConvergenceChart } from '@/components/optimization/charts/cost-convergence-chart'
 import { TemperatureChart } from '@/components/optimization/charts/temperature-chart'
@@ -45,8 +44,11 @@ export const Route = createFileRoute('/optimization/detail/$id')({
 
 function OptimizationDetailPage() {
   const { id } = Route.useParams()
-  const { data: optimization, isLoading } = useOptimization(id)
-  const cancelMutation = useCancelOptimization()
+  const { data: optimization, isLoading } = useOptimizationWS(id)
+  const { cancelOptimization } = useRunOptimizationWS()
+
+  // Initialize WebSocket connection for real-time updates
+  useOptimizationWebSocket()
 
   if (isLoading) {
     return (
@@ -93,7 +95,7 @@ function OptimizationDetailPage() {
 
   const handleCancel = async () => {
     try {
-      await cancelMutation.mutateAsync(id)
+      await cancelOptimization(id)
       toast.success('Optimization cancelled')
     } catch (error) {
       toast.error('Failed to cancel optimization')
@@ -133,7 +135,7 @@ function OptimizationDetailPage() {
 
             <div className="flex items-center gap-2">
               {optimization.status === OptimizationStatus.RUNNING && (
-                <Button variant="destructive" onClick={handleCancel} disabled={cancelMutation.isPending}>
+                <Button variant="destructive" onClick={handleCancel}>
                   <Pause className="mr-2 h-4 w-4" />
                   Stop
                 </Button>
