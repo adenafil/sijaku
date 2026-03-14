@@ -103,7 +103,9 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
   // Shuffle classes if randomization is enabled for diverse starting points
   const classesToPlace = config.randomize ? shuffleArray(classes, seed) : classes;
 
-  for (const classReq of classesToPlace) {
+  for (const classReq of classesToPlace) {    
+    
+
     // Extract lecturer codes
     const lecturerCodes: string[] = [];
     if (classReq.Kode_Dosen1) lecturerCodes.push(classReq.Kode_Dosen1);

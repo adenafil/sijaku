@@ -62,12 +62,12 @@ function transformScheduleToEntry(schedule: Schedule): ScheduleEntry | null {
   const prayerTimeAdded = hasOverlapWithPrayerTime(startTime, endTime) ? 1 : 0
 
   return {
-    classId: course.id,
+    classId: schedule.courseCode ?? course.id,  // Use original course code if available
     className: course.name,
     class: course.kelas,
     prodi: prodiName,
-    lecturers,
-    room: schedule.room?.code ?? schedule.room?.name ?? '',
+    lecturers: schedule.lecturerCode ? [schedule.lecturerCode] : lecturers,  // Use original lecturer code if available
+    room: schedule.roomCode ?? schedule.room?.code ?? schedule.room?.name ?? '',  // Use original room code if available
     timeSlot: {
       period,
       day: dayEn,

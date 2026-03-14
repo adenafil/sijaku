@@ -10,8 +10,11 @@ export enum DayOfWeek {
 export interface Schedule {
   id: string;
   courseId: string;
+  courseCode?: string;  // Original code from Excel (e.g., "GS13RG02")
   lecturerId: string;
+  lecturerCode?: string;  // Original code from Excel (e.g., "NGT")
   roomId: string;
+  roomCode?: string;  // Original code from Excel (e.g., "G4-R3")
   day: DayOfWeek;
   startSlot: number;
   duration: number;

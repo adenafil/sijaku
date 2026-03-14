@@ -328,12 +328,14 @@ async function processOptimizationJob(job: Job) {
       rooms: transformRoomsData(data.rooms),
     };
 
+    console.log(JSON.stringify(optimizationData.classes, null, 2));
+    
+
     console.log(`✅ Data loaded: ${optimizationData.classes.length} courses, ${optimizationData.lecturers.length} lecturers, ${optimizationData.rooms.length} rooms`);
 
     // Generate initial solution with deterministic seed
     console.log('\n🏗️  Generating initial timetable...');
     const initialState = generateInitialSolution(optimizationData, { randomize: true, seed: 12345 });
-    console.log(`✅ Initial timetable generated!`);
 
     // Define constraints
     const constraints: Constraint<TimetableState>[] = [
@@ -580,7 +582,7 @@ async function processOptimizationJob(job: Job) {
           constraintType: v.constraintType as 'hard' | 'soft',
           constraintName: v.constraintName,
           description: v.description,
-          penalty: v.penalty,
+          penalty: v.score,
         }))
       );
     }
@@ -634,9 +636,20 @@ async function processOptimizationJob(job: Job) {
         return `${endHours.toString().padStart(2, '0')}:${endMinutes.toString().padStart(2, '0')}`;
       };
 
+      // Analyze entries before saving
+      const emptyLecturerEntries = solution.state.schedule.filter(e => !e.lecturers || e.lecturers.length === 0 || !e.lecturers[0]);
+      if (emptyLecturerEntries.length > 0) {
+        console.warn(`⚠️  WARNING: ${emptyLecturerEntries.length} entries have empty lecturers!`);
+        console.warn(`   Sample entries with empty lecturers:`);
+        emptyLecturerEntries.slice(0, 3).forEach(e => {
+          console.warn(`     - ${e.classId} (${e.className}): lecturers=[${e.lecturers?.join(', ') || 'EMPTY'}]`);
+        });
+      }
+
       const entries = solution.state.schedule.map((entry) => ({
         courseId: entry.classId,  // classId is the course code
-        lecturerId: entry.lecturers?.[0] || '',  // Take first lecturer
+        className: typeof entry.class === 'string' ? entry.class : entry.class?.[0] || '',  // Ensure string
+        lecturerId: entry.lecturers?.[0] || '',  // Take first lecturer - CAN BE EMPTY!
         roomId: entry.room,
         day: mapDayToEnum(entry.timeSlot?.day || 'Monday'),
         startSlot: timeToSlot(entry.timeSlot?.startTime || '07:30'),
@@ -644,14 +657,50 @@ async function processOptimizationJob(job: Job) {
         startTime: entry.timeSlot?.startTime || '07:30',
         endTime: addDuration(entry.timeSlot?.startTime || '07:30', (entry.sks || 3) * 50),
       }));
-      
+
+      // Log entries with empty lecturer codes
+      const entriesWithEmptyLecturer = entries.filter(e => !e.lecturerId);
+      if (entriesWithEmptyLecturer.length > 0) {
+        console.warn(`⚠️  ${entriesWithEmptyLecturer.length} prepared entries have empty lecturerId`);
+      }
+
       console.log(`   📝 Prepared ${entries.length} entries for saving`);
       if (entries.length > 0) {
         console.log(`   📋 Sample prepared entry:`, entries[0]);
       }
 
-      await saveScheduleEntries(optimizationId, entries);
-      console.log(`✅ Saved ${entries.length} schedule entries`);
+      const saveResult = await saveScheduleEntries(optimizationId, entries);
+
+      // Log detailed validation report
+      console.log(`\n📊 =========================================`);
+      console.log(`📊 SCHEDULE SAVING VALIDATION REPORT`);
+      console.log(`📊 =========================================`);
+      console.log(`📊 Total entries from optimizer: ${saveResult.validationReport.totalReceived}`);
+      console.log(`📊 Valid entries (found in DB):   ${saveResult.validationReport.validCount}`);
+      console.log(`📊 Invalid entries:               ${saveResult.validationReport.invalidCount}`);
+      console.log(`📊 Successfully saved:            ${saveResult.validationReport.savedCount}`);
+      console.log(`📊 -----------------------------------------`);
+      console.log(`📊 Missing courses:    ${saveResult.validationReport.missingCourses}`);
+      console.log(`📊 Missing lecturers:  ${saveResult.validationReport.missingLecturers}`);
+      console.log(`📊 Missing rooms:      ${saveResult.validationReport.missingRooms}`);
+      console.log(`📊 =========================================`);
+
+      if (saveResult.validationReport.sampleInvalidEntries.length > 0) {
+        console.log(`\n❌ SAMPLE INVALID ENTRIES:`);
+        saveResult.validationReport.sampleInvalidEntries.forEach((entry, idx) => {
+          console.log(`   [${idx + 1}] Course: ${entry.courseId}, Lecturer: "${entry.lecturerId}", Room: ${entry.roomId}`);
+          console.log(`       → ${entry.reasons.join(', ')}`);
+        });
+      }
+
+      // Store validation report in optimization result
+      await updateOptimizationResult(optimizationId, {
+        errorMessage: saveResult.validationReport.invalidCount > 0
+          ? `Saved ${saveResult.validationReport.savedCount}/${saveResult.validationReport.totalReceived} entries. ${saveResult.validationReport.missingLecturers} missing lecturers, ${saveResult.validationReport.missingCourses} missing courses.`
+          : null,
+      });
+
+      console.log(`✅ Saved ${saveResult.result.count} schedule entries to database`);
 
     // Clear lock extension timer before completing
     clearInterval(lockExtensionInterval);
@@ -667,6 +716,7 @@ async function processOptimizationJob(job: Job) {
       iterations: solution.iterations,
       executionTime,
       schedule: solution.state.schedule,
+      validationReport: saveResult.validationReport,
     };
 
   } catch (error) {

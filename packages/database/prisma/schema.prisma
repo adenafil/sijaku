@@ -284,9 +284,12 @@ model CourseClass {
 
 model ScheduleEntry {
   id             String   @id @default(cuid()) @db.VarChar(36)
-  courseId       String   @db.VarChar(36)
+  courseId       String   @db.VarChar(36)  // Database UUID for relations
+  courseCode     String?  @db.VarChar(50)  // Original course code from Excel (e.g., "GS13RG02")
   lecturerId     String   @db.VarChar(36)
+  lecturerCode   String?  @db.VarChar(50)  // Original lecturer code from Excel (e.g., "NGT")
   roomId         String   @db.VarChar(36)
+  roomCode       String?  @db.VarChar(50)  // Original room code from Excel (e.g., "G4-R3")
   day            DayOfWeek
   startSlot      Int      // 1-11 (slot 50 menit)
   duration       Int      // 1-4 slot (50-200 menit)
@@ -309,8 +312,11 @@ model ScheduleEntry {
   updater      User?              @relation("ScheduleUpdatedBy", fields: [updatedBy], references: [id])
 
   @@index([courseId])
+  @@index([courseCode])
   @@index([lecturerId])
+  @@index([lecturerCode])
   @@index([roomId])
+  @@index([roomCode])
   @@index([day])
   @@index([startSlot])
   @@index([optimizationId])
