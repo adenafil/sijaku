@@ -7,13 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Calendar, Info, Maximize, Minimize } from 'lucide-react'
 
 interface SchedulePageProps {
-  optimizationId?: string
+  data?: import('@/lib/schedule-types').ScheduleData
 }
 
-export default function SchedulePage({ optimizationId }: SchedulePageProps = {}) {
-  // TODO: Use optimizationId to fetch optimization-specific data
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _optimizationId = optimizationId
+export default function SchedulePage({ data }: SchedulePageProps = {}) {
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
   const timetableRef = useRef<HTMLDivElement>(null)
@@ -164,7 +161,7 @@ export default function SchedulePage({ optimizationId }: SchedulePageProps = {})
                   </div>
                 </CardHeader>
                 <CardContent className="pt-0">
-                  <ScheduleGridWrapper zoomLevel={zoomLevel} />
+                  <ScheduleGridWrapper zoomLevel={zoomLevel} data={data} />
                 </CardContent>
               </Card>
             </div>

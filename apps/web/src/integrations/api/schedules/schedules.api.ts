@@ -1,61 +1,147 @@
 import { createServerFn } from '@tanstack/react-start';
-import { apiClient } from '@/lib/api-client';
-import type { Schedule, ConflictResult } from './schedules.types';
+import { getRequestHeaders } from '@tanstack/react-start/server';
+import type { Schedule, ScheduleFilters, ConflictResult } from './schedules.types';
 
+const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/schedules';
 
+function getAuthHeaders() {
+  const headers = getRequestHeaders();
+  return {
+    'Content-Type': 'application/json',
+    'Cookie': headers.get('cookie') || '',
+  };
+}
+
 export const getSchedules = createServerFn({ method: 'GET' })
-  .handler(async ({ data }: { data?: { filters?: any } }): Promise<Schedule[]> => {
-    const response = await apiClient.get<Schedule[]>(BASE_URL, {
-      params: data?.filters,
+  .inputValidator((data?: { filters?: ScheduleFilters }) => data)
+  .handler(async ({ data }): Promise<Schedule[]> => {
+    const params = new URLSearchParams();
+    if (data?.filters) {
+      for (const [key, value] of Object.entries(data.filters)) {
+        if (value !== undefined && value !== null) {
+          params.append(key, String(value));
+        }
+      }
+    }
+    const queryString = params.toString();
+    const url = `${API_URL}${BASE_URL}${queryString ? `?${queryString}` : ''}`;
+    const response = await fetch(url, {
+      headers: getAuthHeaders(),
     });
-    return response.data;
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to fetch schedules' }));
+      throw new Error(error.message || 'Failed to fetch schedules');
+    }
+    return response.json();
   });
 
 export const getScheduleById = createServerFn({ method: 'GET' })
-  .handler(async ({ data }: { data: { id: string } }): Promise<Schedule> => {
-    const response = await apiClient.get<Schedule>(`${BASE_URL}/${data.id}`);
-    return response.data;
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }): Promise<Schedule> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to fetch schedule' }));
+      throw new Error(error.message || 'Failed to fetch schedule');
+    }
+    return response.json();
   });
 
 export const createSchedule = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { data: any } }): Promise<Schedule> => {
-    const response = await apiClient.post<Schedule>(BASE_URL, data.data);
-    return response.data;
+  .inputValidator((data: { data: any }) => data)
+  .handler(async ({ data }): Promise<Schedule> => {
+    const response = await fetch(`${API_URL}${BASE_URL}`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data.data),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to create schedule' }));
+      throw new Error(error.message || 'Failed to create schedule');
+    }
+    return response.json();
   });
 
 export const updateSchedule = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { id: string; data: any } }): Promise<Schedule> => {
-    const response = await apiClient.put<Schedule>(`${BASE_URL}/${data.id}`, data.data);
-    return response.data;
+  .inputValidator((data: { id: string; data: any }) => data)
+  .handler(async ({ data }): Promise<Schedule> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data.data),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to update schedule' }));
+      throw new Error(error.message || 'Failed to update schedule');
+    }
+    return response.json();
   });
 
 export const deleteSchedule = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { id: string } }): Promise<void> => {
-    await apiClient.delete(`${BASE_URL}/${data.id}`);
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }): Promise<void> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to delete schedule' }));
+      throw new Error(error.message || 'Failed to delete schedule');
+    }
   });
 
 export const bulkCreateSchedules = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { data: any[] } }): Promise<Schedule[]> => {
-    const response = await apiClient.post<Schedule[]>(`${BASE_URL}/bulk-create`, data.data);
-    return response.data;
+  .inputValidator((data: { data: any[] }) => data)
+  .handler(async ({ data }): Promise<Schedule[]> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/bulk-create`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data.data),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to bulk create schedules' }));
+      throw new Error(error.message || 'Failed to bulk create schedules');
+    }
+    return response.json();
   });
 
 export const checkConflicts = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { data: any } }): Promise<ConflictResult> => {
-    const response = await apiClient.post<ConflictResult>(`${BASE_URL}/check-conflicts`, data.data);
-    return response.data;
+  .inputValidator((data: { data: any }) => data)
+  .handler(async ({ data }): Promise<ConflictResult> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/check-conflicts`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data.data),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to check conflicts' }));
+      throw new Error(error.message || 'Failed to check conflicts');
+    }
+    return response.json();
   });
 
 export const clearOptimizedSchedules = createServerFn({ method: 'POST' })
   .handler(async (): Promise<void> => {
-    await apiClient.delete(`${BASE_URL}/optimized/clear`);
+    const response = await fetch(`${API_URL}${BASE_URL}/optimized/clear`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to clear schedules' }));
+      throw new Error(error.message || 'Failed to clear schedules');
+    }
   });
 
 export const exportSchedules = createServerFn({ method: 'GET' })
-  .handler(async (): Promise<Blob> => {
-    const response = await apiClient.get(`${BASE_URL}/export`, {
-      responseType: 'blob',
+  .handler(async (): Promise<any> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/export`, {
+      headers: getAuthHeaders(),
     });
-    return response.data;
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to export schedules' }));
+      throw new Error(error.message || 'Failed to export schedules');
+    }
+    return response.text();
   });

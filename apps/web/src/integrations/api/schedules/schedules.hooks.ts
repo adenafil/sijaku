@@ -34,7 +34,7 @@ export function useCreateSchedule() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: CreateScheduleDto) => createSchedule({ data: { data } }),
+    mutationFn: (dto: CreateScheduleDto) => createSchedule({ data: { data: dto } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
     },
@@ -69,7 +69,7 @@ export function useBulkCreateSchedules() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: CreateScheduleDto[]) => bulkCreateSchedules({ data: { data } }),
+    mutationFn: (dto: CreateScheduleDto[]) => bulkCreateSchedules({ data: { data: dto } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
     },
@@ -78,7 +78,7 @@ export function useBulkCreateSchedules() {
 
 export function useCheckConflicts() {
   return useMutation({
-    mutationFn: (data: CreateScheduleDto) => checkConflicts({ data: { data } }),
+    mutationFn: (dto: CreateScheduleDto) => checkConflicts({ data: { data: dto } }),
   });
 }
 

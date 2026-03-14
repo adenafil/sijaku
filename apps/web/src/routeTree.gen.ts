@@ -23,6 +23,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as OptimizationIndexRouteImport } from './routes/optimization.index'
 import { Route as OptimizationMonitorIdRouteImport } from './routes/optimization.monitor.$id'
 import { Route as OptimizationDetailIdRouteImport } from './routes/optimization.detail.$id'
+import { Route as OptimizationIdViewSimpleRouteImport } from './routes/optimization.$id.view-simple'
+import { Route as OptimizationIdViewComplexRouteImport } from './routes/optimization.$id.view-complex'
 
 const TimetableRoute = TimetableRouteImport.update({
   id: '/timetable',
@@ -94,6 +96,18 @@ const OptimizationDetailIdRoute = OptimizationDetailIdRouteImport.update({
   path: '/optimization/detail/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OptimizationIdViewSimpleRoute =
+  OptimizationIdViewSimpleRouteImport.update({
+    id: '/optimization/$id/view-simple',
+    path: '/optimization/$id/view-simple',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const OptimizationIdViewComplexRoute =
+  OptimizationIdViewComplexRouteImport.update({
+    id: '/optimization/$id/view-complex',
+    path: '/optimization/$id/view-complex',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -108,6 +122,8 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/timetable': typeof TimetableRoute
   '/optimization/': typeof OptimizationIndexRoute
+  '/optimization/$id/view-complex': typeof OptimizationIdViewComplexRoute
+  '/optimization/$id/view-simple': typeof OptimizationIdViewSimpleRoute
   '/optimization/detail/$id': typeof OptimizationDetailIdRoute
   '/optimization/monitor/$id': typeof OptimizationMonitorIdRoute
 }
@@ -124,6 +140,8 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/timetable': typeof TimetableRoute
   '/optimization': typeof OptimizationIndexRoute
+  '/optimization/$id/view-complex': typeof OptimizationIdViewComplexRoute
+  '/optimization/$id/view-simple': typeof OptimizationIdViewSimpleRoute
   '/optimization/detail/$id': typeof OptimizationDetailIdRoute
   '/optimization/monitor/$id': typeof OptimizationMonitorIdRoute
 }
@@ -141,6 +159,8 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/timetable': typeof TimetableRoute
   '/optimization/': typeof OptimizationIndexRoute
+  '/optimization/$id/view-complex': typeof OptimizationIdViewComplexRoute
+  '/optimization/$id/view-simple': typeof OptimizationIdViewSimpleRoute
   '/optimization/detail/$id': typeof OptimizationDetailIdRoute
   '/optimization/monitor/$id': typeof OptimizationMonitorIdRoute
 }
@@ -159,6 +179,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/timetable'
     | '/optimization/'
+    | '/optimization/$id/view-complex'
+    | '/optimization/$id/view-simple'
     | '/optimization/detail/$id'
     | '/optimization/monitor/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -175,6 +197,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/timetable'
     | '/optimization'
+    | '/optimization/$id/view-complex'
+    | '/optimization/$id/view-simple'
     | '/optimization/detail/$id'
     | '/optimization/monitor/$id'
   id:
@@ -191,6 +215,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/timetable'
     | '/optimization/'
+    | '/optimization/$id/view-complex'
+    | '/optimization/$id/view-simple'
     | '/optimization/detail/$id'
     | '/optimization/monitor/$id'
   fileRoutesById: FileRoutesById
@@ -208,6 +234,8 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   TimetableRoute: typeof TimetableRoute
   OptimizationIndexRoute: typeof OptimizationIndexRoute
+  OptimizationIdViewComplexRoute: typeof OptimizationIdViewComplexRoute
+  OptimizationIdViewSimpleRoute: typeof OptimizationIdViewSimpleRoute
   OptimizationDetailIdRoute: typeof OptimizationDetailIdRoute
   OptimizationMonitorIdRoute: typeof OptimizationMonitorIdRoute
 }
@@ -312,6 +340,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OptimizationDetailIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/optimization/$id/view-simple': {
+      id: '/optimization/$id/view-simple'
+      path: '/optimization/$id/view-simple'
+      fullPath: '/optimization/$id/view-simple'
+      preLoaderRoute: typeof OptimizationIdViewSimpleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/optimization/$id/view-complex': {
+      id: '/optimization/$id/view-complex'
+      path: '/optimization/$id/view-complex'
+      fullPath: '/optimization/$id/view-complex'
+      preLoaderRoute: typeof OptimizationIdViewComplexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -328,6 +370,8 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   TimetableRoute: TimetableRoute,
   OptimizationIndexRoute: OptimizationIndexRoute,
+  OptimizationIdViewComplexRoute: OptimizationIdViewComplexRoute,
+  OptimizationIdViewSimpleRoute: OptimizationIdViewSimpleRoute,
   OptimizationDetailIdRoute: OptimizationDetailIdRoute,
   OptimizationMonitorIdRoute: OptimizationMonitorIdRoute,
 }

@@ -1,3 +1,3 @@
-export * from './schedules/schedules.types';
-export * from './schedules/schedules.api';
-export * from './schedules/schedules.hooks';
+export * from './schedules.types';
+export * from './schedules.api';
+export * from './schedules.hooks';
