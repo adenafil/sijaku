@@ -541,14 +541,30 @@ export class OptimizationService {
         hardViolations: iteration.hardViolations,
         softViolations: iteration.softViolations,
         tabuListSize: iteration.tabuListSize,
-        accepted: iteration.acceptedMove ?? true,
+        accepted: iteration.acceptedMove, // Don't default to true
       })) || [];
 
     // Calculate metrics
+    // Use stored values from result if available, otherwise calculate from history
     const totalIterations = result.iterations || history.length || 0;
-    const acceptedMoves = history.filter((h) => h.accepted).length;
-    const rejectedMoves = totalIterations - acceptedMoves;
-    const totalReheats = Math.floor(acceptedMoves / 1000); // Estimate based on accepted moves
+
+    // Prefer stored accepted/rejected moves from result
+    let acceptedMoves: number;
+    let rejectedMoves: number;
+
+    if (result.acceptedMoves != null && result.rejectedMoves != null) {
+      // Use stored values from optimization result
+      acceptedMoves = result.acceptedMoves;
+      rejectedMoves = result.rejectedMoves;
+    } else {
+      // Fall back to calculating from history (for legacy data)
+      // Only count iterations with known accepted status
+      const iterationsWithKnownStatus = history.filter((h) => h.accepted !== null && h.accepted !== undefined);
+      acceptedMoves = iterationsWithKnownStatus.filter((h) => h.accepted === true).length;
+      rejectedMoves = iterationsWithKnownStatus.filter((h) => h.accepted === false).length;
+    }
+
+    const totalReheats = result.totalReheats ?? Math.floor(acceptedMoves / 1000);
 
     return {
       id: result.id,

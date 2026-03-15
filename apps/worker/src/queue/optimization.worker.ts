@@ -383,6 +383,9 @@ async function processOptimizationJob(job: Job) {
       signalCancelled = () => resolve('cancelled');
     });
 
+    // Track accepted moves for per-iteration acceptance status
+    let previousAcceptedMoves = 0;
+
     // Configure SA
     const config: SAConfig<TimetableState> = {
       initialTemperature: parameters?.initialTemperature || 100000,
@@ -467,6 +470,11 @@ async function processOptimizationJob(job: Job) {
 
         // Add to batch writer (accumulates and flushes to database)
         if (batchWriter) {
+          // Track if this iteration was accepted by comparing with previous stats
+          const currentAcceptedMoves = stats.acceptedMoves;
+          const wasAccepted = currentAcceptedMoves > previousAcceptedMoves;
+          previousAcceptedMoves = currentAcceptedMoves;
+
           batchWriter.add({
             optimizationId,
             iteration,
@@ -475,6 +483,7 @@ async function processOptimizationJob(job: Job) {
             hardViolations: stats.hardViolations,
             softViolations: stats.softViolations,
             tabuHits: stats.tabuHits,
+            acceptedMove: wasAccepted,
           });
         }
 
@@ -538,13 +547,17 @@ async function processOptimizationJob(job: Job) {
     memoryProfiler.destroy();
 
     // Update optimization result
-    const initialCost = solution.violations.length > 0 
-      ? solution.fitness + solution.violations.reduce((sum, v) => sum + v.penalty, 0)
+    const initialCost = solution.violations.length > 0
+      ? solution.fitness + solution.violations.reduce((sum, v) => sum + (v as any).penalty, 0)
       : solution.fitness;
-    
-    const improvement = initialCost > 0 
-      ? ((initialCost - solution.fitness) / initialCost) * 100 
+
+    const improvement = initialCost > 0
+      ? ((initialCost - solution.fitness) / initialCost) * 100
       : 0;
+
+    // Calculate accepted/rejected moves from tracked stats
+    const acceptedMoves = previousAcceptedMoves;
+    const rejectedMoves = solution.iterations - acceptedMoves;
 
     await updateOptimizationResult(optimizationId, {
       status: OptimizationStatus.COMPLETED,
@@ -555,8 +568,10 @@ async function processOptimizationJob(job: Job) {
       softViolations: solution.softViolations,
       executionTime,
       iterations: solution.iterations,
+      acceptedMoves,
+      rejectedMoves,
       errorMessage: null,
-    });
+    } as any);
 
     // Save final iteration
     await saveOptimizationIteration(

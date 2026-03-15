@@ -20,6 +20,7 @@ export interface IterationData {
   softViolations: number
   tabuHits: number
   moveType?: string
+  acceptedMove?: boolean
 }
 
 export interface BatchWriterConfig {
@@ -188,6 +189,7 @@ export async function bulkInsertIterations(
       softViolations: data.softViolations,
       tabuHits: data.tabuHits,
       moveType: data.moveType || null,
+      acceptedMove: data.acceptedMove ?? null,
     })),
     skipDuplicates: true,
   })
