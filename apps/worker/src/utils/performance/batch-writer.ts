@@ -19,8 +19,16 @@ export interface IterationData {
   hardViolations: number
   softViolations: number
   tabuHits: number
-  moveType?: string
-  acceptedMove?: boolean
+  tabuSize?: number           // v2.4.0: Current tabu list size
+  // v2.4.0: Complete real-time metrics
+  bestCost?: number           // Best cost achieved so far
+  acceptedMoves?: number      // Cumulative accepted moves
+  rejectedMoves?: number      // Cumulative rejected moves
+  totalReheats?: number       // Total reheats count
+  stagnationCount?: number    // Current stagnation count
+  phase?: string              // Current optimization phase
+  improvement?: number        // Percentage improvement from initial cost
+  initialCost?: number        // Initial cost for improvement calculation
 }
 
 export interface BatchWriterConfig {
@@ -188,8 +196,14 @@ export async function bulkInsertIterations(
       hardViolations: data.hardViolations,
       softViolations: data.softViolations,
       tabuHits: data.tabuHits,
-      moveType: data.moveType || null,
-      acceptedMove: data.acceptedMove ?? null,
+      tabuSize: data.tabuSize ?? null,           // v2.4.0: Current tabu list size
+      // v2.4.0: Additional real-time metrics
+      acceptedMoves: data.acceptedMoves ?? 0,
+      rejectedMoves: data.rejectedMoves ?? 0,
+      totalReheats: data.totalReheats ?? 0,
+      stagnationCount: data.stagnationCount ?? 0,
+      phase: data.phase ?? null,
+      improvement: data.improvement ?? null,
     })),
     skipDuplicates: true,
   })
@@ -205,13 +219,16 @@ export async function upsertIterationOptimized(
 ): Promise<void> {
   // Using raw query for better performance
   await prisma.$executeRaw`
-    INSERT INTO OptimizationIteration (
+    INSERT INTO optimization_iterations (
       id, optimizationId, iteration, cost, temperature,
-      hardViolations, softViolations, tabuHits, moveType, createdAt
+      hardViolations, softViolations, tabuHits, tabuSize, createdAt,
+      acceptedMoves, rejectedMoves, totalReheats, stagnationCount, phase, improvement
     ) VALUES (
       ${crypto.randomUUID()}, ${data.optimizationId}, ${data.iteration}, ${data.cost},
       ${data.temperature}, ${data.hardViolations}, ${data.softViolations},
-      ${data.tabuHits}, ${data.moveType || null}, ${new Date()}
+      ${data.tabuHits}, ${data.tabuSize || null}, ${new Date()},
+      ${data.acceptedMoves ?? 0}, ${data.rejectedMoves ?? 0}, ${data.totalReheats ?? 0},
+      ${data.stagnationCount ?? 0}, ${data.phase || null}, ${data.improvement || null}
     )
     ON DUPLICATE KEY UPDATE
       cost = VALUES(cost),
@@ -219,6 +236,12 @@ export async function upsertIterationOptimized(
       hardViolations = VALUES(hardViolations),
       softViolations = VALUES(softViolations),
       tabuHits = VALUES(tabuHits),
-      moveType = VALUES(moveType)
+      tabuSize = VALUES(tabuSize),
+      acceptedMoves = VALUES(acceptedMoves),
+      rejectedMoves = VALUES(rejectedMoves),
+      totalReheats = VALUES(totalReheats),
+      stagnationCount = VALUES(stagnationCount),
+      phase = VALUES(phase),
+      improvement = VALUES(improvement)
   `
 }

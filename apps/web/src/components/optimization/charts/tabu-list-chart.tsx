@@ -51,7 +51,8 @@ export function TabuListChart({
           <div>
             <CardTitle className="text-base">Tabu Search Metrics</CardTitle>
             <CardDescription>
-              Tabu hits and list size over iterations
+              {/* v2.4.0: tabuHits counts rejections, tabuListSize is current list size */}
+              Tabu rejections and list size over iterations
               {isDecimated && (
                 <Badge variant="outline" className="ml-2 text-xs">
                   {compressionRatio} compressed
@@ -66,13 +67,13 @@ export function TabuListChart({
                   <div className="text-xl font-bold text-purple-600 dark:text-purple-400">
                     {totalHits.toLocaleString()}
                   </div>
-                  <div className="text-xs text-muted-foreground">Total Hits</div>
+                  <div className="text-xs text-muted-foreground">Total Rejections</div>
                 </div>
                 <div>
                   <div className="text-xl font-bold text-cyan-600 dark:text-cyan-400">
                     {latest.tabuListSize}
                   </div>
-                  <div className="text-xs text-muted-foreground">List Size</div>
+                  <div className="text-xs text-muted-foreground">Tabu List Size</div>
                 </div>
               </div>
             </div>
@@ -100,14 +101,14 @@ export function TabuListChart({
                 yAxisId="left"
                 tick={{ fontSize: 11 }}
                 allowDecimals={false}
-                label={{ value: 'Tabu Hits', angle: -90, position: 'insideLeft', fontSize: 12 }}
+                label={{ value: 'Tabu Rejections', angle: -90, position: 'insideLeft', fontSize: 12 }}
               />
               <YAxis
                 yAxisId="right"
                 orientation="right"
                 tick={{ fontSize: 11 }}
                 allowDecimals={false}
-                label={{ value: 'List Size', angle: 90, position: 'insideRight', fontSize: 12 }}
+                label={{ value: 'Tabu List Size', angle: 90, position: 'insideRight', fontSize: 12 }}
               />
               
               <Tooltip
@@ -133,7 +134,7 @@ export function TabuListChart({
               <Bar
                 yAxisId="left"
                 dataKey="tabuHits"
-                name="Tabu Hits"
+                name="Tabu Rejections"
                 fill="#9333ea"
                 radius={[2, 2, 0, 0]}
                 opacity={0.7}
@@ -145,7 +146,7 @@ export function TabuListChart({
                 yAxisId="right"
                 type="monotone"
                 dataKey="tabuListSize"
-                name="List Size"
+                name="Tabu List Size"
                 stroke="#06b6d4"
                 strokeWidth={2}
                 dot={false}
@@ -156,9 +157,9 @@ export function TabuListChart({
           </ResponsiveContainer>
         </div>
         
-        {/* Legend explanation */}
+        {/* Legend explanation - v2.4.0: clarified difference between hits (rejections) and list size */}
         <div className="mt-4 text-xs text-muted-foreground text-center">
-          <span className="text-purple-600 dark:text-purple-400">Bars</span> show tabu hits per iteration
+          <span className="text-purple-600 dark:text-purple-400">Bars</span> show tabu rejections
           {' • '}
           <span className="text-cyan-600 dark:text-cyan-400">Line</span> shows active list size
         </div>

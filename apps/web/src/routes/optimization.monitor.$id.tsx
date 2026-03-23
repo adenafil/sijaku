@@ -59,8 +59,9 @@ function RouteComponent() {
       temperature: progressData.temperature ?? 0,
       hardViolations: progressData.hardViolations ?? 0,
       softViolations: progressData.softViolations ?? 0,
+      // v2.4.0: tabuHits now counts rejections, tabuSize is the list size
       tabuHits: progressData.tabuHits ?? 0,
-      tabuListSize: 0,
+      tabuListSize: progressData.tabuSize ?? 0,
       isReheating: false,
     };
 
@@ -201,7 +202,14 @@ function RouteComponent() {
                   <StatCard title="Temperature" value={progress ? progress.temperature.toExponential(2) : "N/A"} icon={<Thermometer className="h-5 w-5" />} color="amber" />
                   <StatCard title="Hard Violations" value={progress?.hardViolations ?? "N/A"} icon={<AlertTriangle className="h-5 w-5" />} color="red" />
                   <StatCard title="Soft Violations" value={progress?.softViolations ?? "N/A"} icon={<TrendingDown className="h-5 w-5" />} color="purple" />
-                  <StatCard title="Tabu Hits" value={progress ? progress.tabuHits.toLocaleString() : "N/A"} subtitle={progress ? `list size: ${progress.tabuListSize}` : undefined} icon={<ListX className="h-5 w-5" />} color="cyan" />
+                  {/* v2.4.0: tabuHits counts rejections, tabuSize is list size */}
+                  <StatCard
+                    title="Tabu Hits"
+                    value={progress ? progress.tabuHits.toLocaleString() : "N/A"}
+                    subtitle={progress ? `list size: ${progress.tabuListSize}` : undefined}
+                    icon={<ListX className="h-5 w-5" />}
+                    color="cyan"
+                  />
                 </div>
               </div>
             </CardContent>

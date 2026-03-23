@@ -383,10 +383,9 @@ model OptimizationIteration {
   temperature    Decimal? @db.Decimal(10, 4)  // For SA
   hardViolations Int      @default(0)
   softViolations Int      @default(0)
-  tabuHits       Int      @default(0)         // For TS
-  tabuListSize   Int      @default(0)         // Track tabu list size for chart
-  acceptedMove   Boolean?
-  moveType       String?  @db.VarChar(50)     // swap, move, insert
+  tabuHits       Int      @default(0)         // v2.4.0: Count of tabu rejections
+  tabuSize       Int      @default(0)         // v2.4.0: Current tabu list size
+  tabuListSize   Int      @default(0)         // Legacy: Track tabu list size for chart (deprecated, use tabuSize)
   createdAt      DateTime @default(now()) @db.DateTime(0)
 
   // Enhanced fields for Phase 5
@@ -395,6 +394,13 @@ model OptimizationIteration {
   improvement    Decimal? @db.Decimal(5, 2)    // Percentage improvement
   coolingRate    Decimal? @db.Decimal(10, 6)   // Current cooling rate
   acceptanceProb Decimal? @db.Decimal(5, 4)   // Probability of accepting worse solution
+
+  // v2.4.0: Additional real-time metrics for complete history
+  acceptedMoves  Int?     @default(0)         // Cumulative accepted moves up to this iteration
+  rejectedMoves  Int?     @default(0)         // Cumulative rejected moves up to this iteration
+  totalReheats   Int?     @default(0)         // Total reheats at this iteration
+  stagnationCount Int?    @default(0)         // Current stagnation count
+  phase          String?  @db.VarChar(20)     // Current phase (e.g., 'phase1', 'phase2')
 
   optimization OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
 

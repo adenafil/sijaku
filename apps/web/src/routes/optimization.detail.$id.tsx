@@ -17,7 +17,6 @@ import {
   TrendingDown,
   Thermometer,
   Zap,
-  CheckCheck,
   Flame,
   Hash,
   Loader2
@@ -28,7 +27,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Progress } from '@/components/ui/progress'
 import { useOptimizationWS, useRunOptimizationWS, useOptimizationWebSocket } from '@/integrations/api/optimization/optimization-websocket.hooks'
 import { OptimizationStatus } from '@/integrations/api/optimization/optimization.types'
@@ -42,6 +40,64 @@ import { AuthenticatedLayout } from '@/components/authenticated-layout'
 export const Route = createFileRoute('/optimization/detail/$id')({
   component: OptimizationDetailPage,
 })
+
+// Helper function to calculate metrics from history data
+function calculateMetricsFromHistory(
+  history: OptimizationHistoryItem[],
+  duration?: string
+) {
+  if (!history || history.length === 0) {
+    return undefined
+  }
+
+  const firstPoint = history[0]
+  const lastPoint = history[history.length - 1]
+
+  // Calculate initial and final costs
+  const initialCost = firstPoint.bestCost ?? firstPoint.currentCost ?? 0
+  const finalCost = lastPoint.bestCost ?? lastPoint.currentCost ?? 0
+
+  // Use stored improvement from history if available, otherwise calculate
+  // The improvement field represents percentage reduction from initial to best cost
+  const improvement = lastPoint.improvement ?? (initialCost > 0 ? ((initialCost - finalCost) / initialCost) * 100 : 0)
+
+  // Get final violations
+  const hardViolations = lastPoint.hardViolations ?? 0
+  const softViolations = lastPoint.softViolations ?? 0
+
+  // v2.4.0: Use stored metrics from history (last iteration has cumulative counts)
+  // These fields are stored in each iteration for complete history
+  const acceptedMoves = lastPoint.acceptedMoves ?? 0
+  const rejectedMoves = lastPoint.rejectedMoves ?? 0
+  const totalReheats = lastPoint.totalReheats ?? 0
+  const tabuHits = lastPoint.tabuHits ?? 0
+
+  // Find convergence iteration (where bestCost stopped improving)
+  // v2.4.0: Use stored convergenceIteration if available
+  let convergenceIteration = lastPoint.iteration
+  let lastBestCost = finalCost
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].bestCost !== lastBestCost) {
+      convergenceIteration = history[i + 1]?.iteration ?? history[i].iteration
+      break
+    }
+  }
+
+  return {
+    finalCost,
+    initialCost,
+    improvement,
+    hardViolations,
+    softViolations,
+    totalIterations: lastPoint.iteration ?? history.length,
+    totalReheats,
+    tabuHits,
+    acceptedMoves,
+    rejectedMoves,
+    duration: duration ?? 'N/A',
+    convergenceIteration,
+  }
+}
 
 function OptimizationDetailPage() {
   const { id } = Route.useParams()
@@ -79,14 +135,16 @@ function OptimizationDetailPage() {
   }
 
   const statusConfig = getStatusConfig(optimization.status)
-  const metrics = optimization.metrics
   const config = optimization.config || optimization.parameters
   const history = optimization.history || []
+
+  // Calculate metrics from history data (API no longer returns metrics field)
+  const metrics = calculateMetricsFromHistory(history, optimization.duration as string | undefined)
   const operatorStats: OperatorStat[] = (optimization as any).operatorStats || []
   const violations: ViolationsData | undefined = (optimization as any).violations
 
   // Convert history to chart data format
-  const chartData: OptimizationHistoryItem[] = history.map(h => ({
+  const chartData: OptimizationHistoryItem[] = history.map((h: OptimizationHistoryItem) => ({
     iteration: h.iteration,
     currentCost: h.currentCost,
     bestCost: h.bestCost,
@@ -94,7 +152,6 @@ function OptimizationDetailPage() {
     hardViolations: h.hardViolations,
     softViolations: h.softViolations,
     tabuListSize: h.tabuListSize,
-    accepted: h.accepted
   }))
 
   const handleCancel = async () => {
@@ -171,11 +228,10 @@ function OptimizationDetailPage() {
 
           {/* Main Content Tabs */}
           <Tabs defaultValue="overview" className="w-full">
-            <TabsList className="grid w-full grid-cols-5 lg:w-fit">
+            <TabsList className="grid w-full grid-cols-4 lg:w-fit">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="charts">Charts</TabsTrigger>
               <TabsTrigger value="config">Configuration</TabsTrigger>
-              <TabsTrigger value="metrics">Metrics</TabsTrigger>
               <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
 
@@ -187,7 +243,7 @@ function OptimizationDetailPage() {
                   subtitle={metrics?.initialCost ? `From ${metrics.initialCost.toFixed(2)}` : undefined}
                   icon={Target}
                   color="green"
-                  trend={metrics?.initialCost && metrics?.finalCost ? `${((1 - metrics.finalCost / metrics.initialCost) * 100).toFixed(1)}%↓` : undefined}
+                  trend={metrics?.improvement !== undefined ? `${metrics.improvement.toFixed(1)}%↓` : undefined}
                 />
                 <MetricCard
                   title="Iterations"
@@ -216,25 +272,6 @@ function OptimizationDetailPage() {
                   </div>
                 </CardContent>
               </Card>
-
-              {metrics && (metrics.acceptedMoves !== undefined || metrics.rejectedMoves !== undefined) && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Zap className="h-4 w-4" />
-                      Move Statistics
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      <StatItem label="Accepted" value={metrics.acceptedMoves ?? 0} icon={CheckCheck} />
-                      <StatItem label="Rejected" value={metrics.rejectedMoves ?? 0} icon={XCircle} />
-                      <StatItem label="Total Reheats" value={metrics.totalReheats ?? 0} icon={Flame} />
-                      <StatItem label="Tabu Hits" value={metrics.tabuHits ?? 0} icon={Hash} />
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
 
               {/* Operator Statistics */}
               {operatorStats.length > 0 && (
@@ -286,10 +323,10 @@ function OptimizationDetailPage() {
             <TabsContent value="charts" className="space-y-6">
               {chartData.length > 0 ? (
                 <>
-                  <CostConvergenceChart data={chartData} title="Cost Convergence" description="Best and current cost over iterations" />
+                  <CostConvergenceChart data={chartData} />
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <TemperatureChart data={chartData} title="Temperature" description="Simulated annealing temperature" />
-                    <ViolationsChart data={chartData} title="Constraint Violations" description="Hard and soft violations over time" />
+                    <TemperatureChart data={chartData} />
+                    <ViolationsChart data={chartData} />
                   </div>
                 </>
               ) : (
@@ -303,10 +340,6 @@ function OptimizationDetailPage() {
 
             <TabsContent value="config">
               <ConfigurationPanel config={config} />
-            </TabsContent>
-
-            <TabsContent value="metrics">
-              <MetricsPanel metrics={metrics} />
             </TabsContent>
 
             <TabsContent value="history">
@@ -406,18 +439,6 @@ function ViolationCard({ title, value, type }: { title: string; value: number; t
       <Icon className={`h-5 w-5 mx-auto mb-2 ${text}`} />
       <div className={`text-2xl font-bold ${text}`}>{value}</div>
       <div className="text-xs text-muted-foreground">{title}</div>
-    </div>
-  )
-}
-
-function StatItem({ label, value, icon: Icon }: { label: string; value: number; icon: React.ComponentType<{ className?: string }> }) {
-  return (
-    <div className="flex items-center gap-2">
-      <Icon className="h-4 w-4 text-muted-foreground" />
-      <div>
-        <div className="text-lg font-semibold">{value.toLocaleString()}</div>
-        <div className="text-xs text-muted-foreground">{label}</div>
-      </div>
     </div>
   )
 }
@@ -664,66 +685,6 @@ function ConfigurationPanel({ config }: { config?: Record<string, unknown> }) {
   )
 }
 
-function MetricsPanel({ metrics }: { metrics?: Record<string, unknown> }) {
-  if (!metrics) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Metrics</CardTitle>
-          <CardDescription>No metrics data available</CardDescription>
-        </CardHeader>
-      </Card>
-    )
-  }
-
-  const metricItems = [
-    { key: 'finalCost', label: 'Final Cost', format: 'number' },
-    { key: 'initialCost', label: 'Initial Cost', format: 'number' },
-    { key: 'improvement', label: 'Improvement', format: 'percentage' },
-    { key: 'hardViolations', label: 'Hard Violations', format: 'number' },
-    { key: 'softViolations', label: 'Soft Violations', format: 'number' },
-    { key: 'totalIterations', label: 'Total Iterations', format: 'number' },
-    { key: 'totalReheats', label: 'Total Reheats', format: 'number' },
-    { key: 'tabuHits', label: 'Tabu Hits', format: 'number' },
-    { key: 'acceptedMoves', label: 'Accepted Moves', format: 'number' },
-    { key: 'rejectedMoves', label: 'Rejected Moves', format: 'number' },
-    { key: 'duration', label: 'Duration', format: 'string' },
-    { key: 'convergenceIteration', label: 'Convergence Iteration', format: 'number' },
-  ]
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Detailed Metrics</CardTitle>
-        <CardDescription>Complete performance metrics and statistics</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {metricItems.map((item) => {
-            const value = metrics[item.key]
-            if (value === undefined || value === null) return null
-
-            return (
-              <div key={item.key} className="p-3 rounded-lg bg-muted/50">
-                <div className="text-xs text-muted-foreground mb-1">{item.label}</div>
-                <div className="font-mono font-medium">
-                  {item.format === 'percentage' && typeof value === 'number' ? (
-                    `${value.toFixed(2)}%`
-                  ) : item.format === 'number' && typeof value === 'number' ? (
-                    value.toLocaleString()
-                  ) : (
-                    String(value)
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
-
 function HistoryPanel({ history }: { history: OptimizationHistoryItem[] }) {
   if (history.length === 0) {
     return (
@@ -743,25 +704,42 @@ function HistoryPanel({ history }: { history: OptimizationHistoryItem[] }) {
         <CardDescription>Recorded iterations during optimization ({history.length} snapshots)</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="overflow-auto max-h-[500px]">
-          <table className="w-full text-sm">
-            <thead className="bg-muted sticky top-0">
+        <div className="overflow-auto max-h-[600px]">
+          <table className="w-full text-sm min-w-[1200px]">
+            <thead className="bg-muted sticky top-0 z-10">
               <tr>
-                <th className="text-left p-2 font-medium">Iteration</th>
+                <th className="text-left p-2 font-medium sticky left-0 bg-muted">Iteration</th>
+                <th className="text-right p-2 font-medium">Phase</th>
                 <th className="text-right p-2 font-medium">Current Cost</th>
                 <th className="text-right p-2 font-medium">Best Cost</th>
+                <th className="text-right p-2 font-medium">Improvement</th>
                 <th className="text-right p-2 font-medium">Hard V.</th>
                 <th className="text-right p-2 font-medium">Soft V.</th>
                 <th className="text-right p-2 font-medium">Temperature</th>
-                <th className="text-center p-2 font-medium">Status</th>
+                <th className="text-right p-2 font-medium">Tabu Hits</th>
+                <th className="text-right p-2 font-medium">Tabu Size</th>
+                <th className="text-right p-2 font-medium">Accepted</th>
+                <th className="text-right p-2 font-medium">Rejected</th>
+                <th className="text-right p-2 font-medium">Reheats</th>
+                <th className="text-right p-2 font-medium">Stagnation</th>
               </tr>
             </thead>
             <tbody>
               {history.map((item, index) => (
                 <tr key={index} className="border-b border-border/50 hover:bg-muted/50">
-                  <td className="p-2 font-mono">{item.iteration.toLocaleString()}</td>
+                  <td className="p-2 font-mono sticky left-0 bg-background">{item.iteration.toLocaleString()}</td>
+                  <td className="p-2 text-right">
+                    <Badge variant="outline" className="text-xs">
+                      {item.phase ?? '-'}
+                    </Badge>
+                  </td>
                   <td className="p-2 text-right font-mono">{item.currentCost.toFixed(2)}</td>
-                  <td className="p-2 text-right font-mono">{item.bestCost.toFixed(2)}</td>
+                  <td className="p-2 text-right font-mono font-semibold">{item.bestCost.toFixed(2)}</td>
+                  <td className="p-2 text-right">
+                    <span className={item.improvement && item.improvement > 0 ? 'text-emerald-600' : 'text-muted-foreground'}>
+                      {item.improvement !== undefined ? `${item.improvement.toFixed(2)}%` : '-'}
+                    </span>
+                  </td>
                   <td className="p-2 text-right">
                     <span className={item.hardViolations === 0 ? 'text-emerald-600' : 'text-destructive'}>
                       {item.hardViolations}
@@ -771,13 +749,12 @@ function HistoryPanel({ history }: { history: OptimizationHistoryItem[] }) {
                   <td className="p-2 text-right font-mono text-muted-foreground">
                     {item.temperature.toExponential(2)}
                   </td>
-                  <td className="p-2 text-center">
-                    {item.accepted ? (
-                      <span className="text-emerald-600 text-xs">Accepted</span>
-                    ) : (
-                      <span className="text-muted-foreground text-xs">Rejected</span>
-                    )}
-                  </td>
+                  <td className="p-2 text-right font-mono">{item.tabuHits ?? 0}</td>
+                  <td className="p-2 text-right font-mono">{item.tabuListSize ?? item.tabuSize ?? 0}</td>
+                  <td className="p-2 text-right font-mono text-emerald-600">{item.acceptedMoves ?? 0}</td>
+                  <td className="p-2 text-right font-mono text-muted-foreground">{item.rejectedMoves ?? 0}</td>
+                  <td className="p-2 text-right font-mono">{item.totalReheats ?? 0}</td>
+                  <td className="p-2 text-right font-mono text-muted-foreground">{item.stagnationCount ?? 0}</td>
                 </tr>
               ))}
             </tbody>

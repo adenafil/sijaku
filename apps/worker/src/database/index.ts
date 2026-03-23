@@ -27,8 +27,7 @@ export async function saveOptimizationIteration(
   temperature: number | null,
   hardViolations: number,
   softViolations: number,
-  tabuHits: number,
-  moveType?: string
+  tabuHits: number
 ) {
   const prisma = await getPrismaClient();
   return prisma.optimizationIteration.upsert({
@@ -44,7 +43,6 @@ export async function saveOptimizationIteration(
       hardViolations,
       softViolations,
       tabuHits,
-      moveType: moveType || null,
     },
     create: {
       optimizationId,
@@ -54,7 +52,6 @@ export async function saveOptimizationIteration(
       hardViolations,
       softViolations,
       tabuHits,
-      moveType: moveType || null,
     },
   });
 }

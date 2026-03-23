@@ -37,7 +37,8 @@ export interface OptimizationResult {
   createdAt: string
   status: 'completed' | 'running' | 'failed' | 'stopped' | 'pending'
   config: Partial<SAConfig>
-  metrics: {
+  // Metrics are now calculated from history data (API no longer returns metrics field)
+  metrics?: {
     finalCost: number
     initialCost: number
     improvement: number
@@ -46,6 +47,7 @@ export interface OptimizationResult {
     totalIterations: number
     totalReheats: number
     tabuHits: number
+    tabuSize?: number  // v2.4.0: Current tabu list size
     acceptedMoves: number
     rejectedMoves: number
     duration: string
@@ -62,7 +64,14 @@ export interface OptimizationHistoryPoint {
   hardViolations: number
   softViolations: number
   tabuListSize: number
-  accepted: boolean
+  tabuHits?: number  // v2.4.0: tabuHits now counts rejections
+  // v2.4.0: Additional real-time metrics
+  acceptedMoves?: number
+  rejectedMoves?: number
+  totalReheats?: number
+  stagnationCount?: number
+  phase?: string
+  improvement?: number
 }
 
 export const DEFAULT_SA_CONFIG: SAConfig = {

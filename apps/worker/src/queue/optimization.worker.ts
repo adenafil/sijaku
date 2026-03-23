@@ -86,6 +86,16 @@ async function saveProgressToRedis(
     hardViolations: number;
     softViolations: number;
     tabuHits: number;
+    tabuSize: number;
+    // v2.4.0: Additional real-time metrics
+    initialCost?: number;
+    improvement?: number;
+    acceptedMoves?: number;
+    rejectedMoves?: number;
+    totalReheats?: number;
+    convergenceIteration?: number;
+    stagnationCount?: number;
+    phase?: string;
     timestamp: number;
   }
 ) {
@@ -166,6 +176,7 @@ async function onProgress(
       hardViolations,
       softViolations,
       tabuHits,
+      tabuSize: 0, // v2.4.0: Added tabuSize, default to 0 for legacy calls
       timestamp: Date.now(),
     });
   }
@@ -326,10 +337,7 @@ async function processOptimizationJob(job: Job) {
       classes: transformCoursesData(data.courses),
       lecturers: transformLecturersData(data.lecturers),
       rooms: transformRoomsData(data.rooms),
-    };
-
-    console.log(JSON.stringify(optimizationData.classes, null, 2));
-    
+    };    
 
     console.log(`✅ Data loaded: ${optimizationData.classes.length} courses, ${optimizationData.lecturers.length} lecturers, ${optimizationData.rooms.length} rooms`);
 
@@ -386,6 +394,16 @@ async function processOptimizationJob(job: Job) {
     // Track accepted moves for per-iteration acceptance status
     let previousAcceptedMoves = 0;
 
+    // Store latest stats for final update (v2.4.0)
+    let latestStats: {
+      initialCost: number;
+      improvement: number;
+      acceptedMoves: number;
+      rejectedMoves: number;
+      reheatingCount: number;
+      bestCostIteration: number;
+    } | null = null;
+
     // Configure SA
     const config: SAConfig<TimetableState> = {
       initialTemperature: parameters?.initialTemperature || 100000,
@@ -414,6 +432,7 @@ async function processOptimizationJob(job: Job) {
       },
       // onProgress callback v2.3.0: Real-time progress tracking
       onProgress: async (iteration: number, cost: number, temperature: number, _state: TimetableState | null, stats: ProgressStats) => {
+        
         // Check cancellation flag in Redis every 500 iterations
         if (iteration % 500 === 0) {
           const cancelled = await redisClient.get(`optimization:cancel:${optimizationId}`);
@@ -436,7 +455,18 @@ async function processOptimizationJob(job: Job) {
           }
         }
 
+        // Store latest stats for final update (v2.4.0)
+        latestStats = {
+          initialCost: stats.initialCost,
+          improvement: stats.improvement,
+          acceptedMoves: stats.acceptedMoves,
+          rejectedMoves: stats.rejectedMoves,
+          reheatingCount: stats.reheatingCount,
+          bestCostIteration: stats.bestCostIteration,
+        };
+
         // Save progress to Redis for real-time API access
+        // v2.4.0: tabuHits now counts tabu rejections, tabuSize is the list size
         await saveProgressToRedis(optimizationId, {
           iteration,
           cost,
@@ -445,6 +475,16 @@ async function processOptimizationJob(job: Job) {
           hardViolations: stats.hardViolations,
           softViolations: stats.softViolations,
           tabuHits: stats.tabuHits,
+          tabuSize: stats.tabuSize,
+          // v2.4.0: Additional real-time metrics
+          initialCost: stats.initialCost,
+          improvement: stats.improvement,
+          acceptedMoves: stats.acceptedMoves,
+          rejectedMoves: stats.rejectedMoves,
+          totalReheats: stats.reheatingCount,
+          convergenceIteration: stats.bestCostIteration,
+          stagnationCount: stats.stagnationCount,
+          phase: stats.phase,
           timestamp: Date.now(),
         });
 
@@ -458,8 +498,11 @@ async function processOptimizationJob(job: Job) {
           hardViolations: stats.hardViolations,
           softViolations: stats.softViolations,
           tabuHits: stats.tabuHits,
-          progress: stats.progressPercent / 100, // Convert 0-100 to 0-1
-          // TAMBAH: Data untuk Stats Cards
+          tabuSize: stats.tabuSize,
+          progress: stats.progressPercent, // Convert 0-100 to 0-1
+          // TAMBAH: Data untuk Stats Cards (v2.4.0 includes initialCost and improvement)
+          initialCost: stats.initialCost,
+          improvement: stats.improvement,
           acceptedMoves: stats.acceptedMoves,
           rejectedMoves: stats.rejectedMoves,
           totalReheats: stats.reheatingCount,
@@ -470,11 +513,6 @@ async function processOptimizationJob(job: Job) {
 
         // Add to batch writer (accumulates and flushes to database)
         if (batchWriter) {
-          // Track if this iteration was accepted by comparing with previous stats
-          const currentAcceptedMoves = stats.acceptedMoves;
-          const wasAccepted = currentAcceptedMoves > previousAcceptedMoves;
-          previousAcceptedMoves = currentAcceptedMoves;
-
           batchWriter.add({
             optimizationId,
             iteration,
@@ -483,7 +521,15 @@ async function processOptimizationJob(job: Job) {
             hardViolations: stats.hardViolations,
             softViolations: stats.softViolations,
             tabuHits: stats.tabuHits,
-            acceptedMove: wasAccepted,
+            tabuSize: stats.tabuSize,
+            // v2.4.0: Complete real-time metrics for history
+            bestCost: stats.bestCost,
+            acceptedMoves: stats.acceptedMoves,
+            rejectedMoves: stats.rejectedMoves,
+            totalReheats: stats.reheatingCount,
+            stagnationCount: stats.stagnationCount,
+            phase: stats.phase,
+            improvement: stats.improvement,
           });
         }
 
@@ -547,17 +593,27 @@ async function processOptimizationJob(job: Job) {
     memoryProfiler.destroy();
 
     // Update optimization result
-    const initialCost = solution.violations.length > 0
-      ? solution.fitness + solution.violations.reduce((sum, v) => sum + (v as any).penalty, 0)
-      : solution.fitness;
+    // v2.4.0: Use latestStats if available for accurate initialCost and improvement
+    const finalStats = latestStats as { initialCost: number; improvement: number; acceptedMoves: number; rejectedMoves: number; reheatingCount: number; bestCostIteration: number } | null;
+    const initialCost = finalStats ? finalStats.initialCost : (
+      solution.violations.length > 0
+        ? solution.fitness + solution.violations.reduce((sum, v) => sum + (v as any).penalty, 0)
+        : solution.fitness
+    );
 
-    const improvement = initialCost > 0
-      ? ((initialCost - solution.fitness) / initialCost) * 100
-      : 0;
+    const improvement = finalStats ? finalStats.improvement : (
+      initialCost > 0
+        ? ((initialCost - solution.fitness) / initialCost) * 100
+        : 0
+    );
 
     // Calculate accepted/rejected moves from tracked stats
-    const acceptedMoves = previousAcceptedMoves;
-    const rejectedMoves = solution.iterations - acceptedMoves;
+    const acceptedMoves = finalStats ? finalStats.acceptedMoves : previousAcceptedMoves;
+    const rejectedMoves = finalStats ? finalStats.rejectedMoves : (solution.iterations - acceptedMoves);
+
+    // v2.4.0: Additional metrics
+    const totalReheats = finalStats ? finalStats.reheatingCount : (solution.reheats ?? 0);
+    const convergenceIteration = finalStats ? finalStats.bestCostIteration : 0;
 
     await updateOptimizationResult(optimizationId, {
       status: OptimizationStatus.COMPLETED,
@@ -570,6 +626,8 @@ async function processOptimizationJob(job: Job) {
       iterations: solution.iterations,
       acceptedMoves,
       rejectedMoves,
+      totalReheats,
+      convergenceIteration,
       errorMessage: null,
     } as any);
 

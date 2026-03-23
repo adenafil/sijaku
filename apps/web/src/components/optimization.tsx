@@ -635,11 +635,12 @@ export default function OptimizationPage() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-muted-foreground">
+                        {JSON.stringify(progressData, null, 2)}
                         Iteration {progressData.iteration?.toLocaleString() || 0} / {activeOptimizationData.parameters?.maxIterations || activeOptimizationData.config.maxIterations}
                       </span>
-                      <span className="font-medium">{Math.min((progressData.progress || 0) * 100, 100).toFixed(1)}%</span>
+                      <span className="font-medium">{Math.min(parseInt(progressData.progress.toFixed(2)))}%</span>
                     </div>
-                    <Progress value={Math.min((progressData.progress || 0) * 100, 100)} className="h-2" />
+                    <Progress value={Math.min(parseInt(progressData.progress.toFixed(2)))} className="h-2" />
                     <div className="grid grid-cols-3 gap-4 text-sm">
                       <div>
                         <span className="text-muted-foreground">Best Cost</span>
@@ -647,7 +648,7 @@ export default function OptimizationPage() {
                       </div>
                       <div>
                         <span className="text-muted-foreground">Current Cost</span>
-                        <p className="font-mono font-medium">{progressData.bestCost?.toLocaleString() || 0}</p>
+                        <p className="font-mono font-medium">{progressData.currentCost?.toLocaleString() || 0}</p>
                       </div>
                       <div>
                         <span className="text-muted-foreground">Temperature</span>
@@ -791,49 +792,31 @@ export default function OptimizationPage() {
               {paginatedOptimizations?.meta && paginatedOptimizations.meta.totalPages > 1 && (
                 <div className="flex items-center justify-between px-2 pt-4 border-t">
                   <div className="text-sm text-muted-foreground">
-                    Showing {(paginatedOptimizations.meta.page - 1) * paginatedOptimizations.meta.pageSize + 1} - {Math.min(paginatedOptimizations.meta.page * paginatedOptimizations.meta.pageSize, paginatedOptimizations.meta.totalItems)} of {paginatedOptimizations.meta.totalItems} results
+                    Showing {(paginatedOptimizations.meta.page - 1) * paginatedOptimizations.meta.pageSize + 1} - {Math.min(paginatedOptimizations.meta.page * paginatedOptimizations.meta.pageSize, paginatedOptimizations.meta.totalItems)} of{" "}
+                    {paginatedOptimizations.meta.totalItems} results
                   </div>
                   <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage(p => Math.max(1, p - 1))}
-                      disabled={!paginatedOptimizations.meta.hasPreviousPage || isLoadingOptimizations}
-                    >
+                    <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={!paginatedOptimizations.meta.hasPreviousPage || isLoadingOptimizations}>
                       <ChevronLeft className="h-4 w-4 mr-1" />
                       Previous
                     </Button>
                     <div className="flex items-center gap-1">
                       {Array.from({ length: paginatedOptimizations.meta.totalPages }, (_, i) => i + 1)
-                        .filter(p => {
+                        .filter((p) => {
                           // Show first page, last page, current page, and pages around current
                           const current = paginatedOptimizations.meta.page;
-                          return p === 1 || p === paginatedOptimizations.meta.totalPages || 
-                                 (p >= current - 1 && p <= current + 1);
+                          return p === 1 || p === paginatedOptimizations.meta.totalPages || (p >= current - 1 && p <= current + 1);
                         })
                         .map((p, idx, arr) => (
                           <div key={p} className="flex items-center">
-                            {idx > 0 && arr[idx - 1] !== p - 1 && (
-                              <span className="px-2 text-muted-foreground">...</span>
-                            )}
-                            <Button
-                              variant={p === paginatedOptimizations.meta.page ? "default" : "outline"}
-                              size="sm"
-                              className="w-8 h-8 p-0"
-                              onClick={() => setPage(p)}
-                              disabled={isLoadingOptimizations}
-                            >
+                            {idx > 0 && arr[idx - 1] !== p - 1 && <span className="px-2 text-muted-foreground">...</span>}
+                            <Button variant={p === paginatedOptimizations.meta.page ? "default" : "outline"} size="sm" className="w-8 h-8 p-0" onClick={() => setPage(p)} disabled={isLoadingOptimizations}>
                               {p}
                             </Button>
                           </div>
                         ))}
                     </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage(p => Math.min(paginatedOptimizations.meta.totalPages, p + 1))}
-                      disabled={!paginatedOptimizations.meta.hasNextPage || isLoadingOptimizations}
-                    >
+                    <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.min(paginatedOptimizations.meta.totalPages, p + 1))} disabled={!paginatedOptimizations.meta.hasNextPage || isLoadingOptimizations}>
                       Next
                       <ChevronRight className="h-4 w-4 ml-1" />
                     </Button>

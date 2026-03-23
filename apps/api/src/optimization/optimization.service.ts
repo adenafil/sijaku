@@ -285,7 +285,9 @@ export class OptimizationService {
     const temperature = redisProgress?.temperature ?? latestIteration?.temperature ?? undefined;
     const hardViolations = redisProgress?.hardViolations ?? latestIteration?.hardViolations ?? result.hardViolations ?? 0;
     const softViolations = redisProgress?.softViolations ?? latestIteration?.softViolations ?? result.softViolations ?? 0;
-    const tabuHits = redisProgress?.tabuHits ?? latestIteration?.tabuHits ?? undefined;
+    // v2.4.0: tabuHits is count of rejections, tabuSize is current list size
+    const tabuHits = redisProgress?.tabuHits ?? latestIteration?.tabuHits ?? 0;
+    const tabuSize = redisProgress?.tabuSize ?? latestIteration?.tabuSize ?? latestIteration?.tabuListSize ?? 0;
 
     const progress = Math.min((currentIteration / totalIterations) * 100, 100);
 
@@ -304,16 +306,27 @@ export class OptimizationService {
         ? (elapsedTime / progress) * (100 - progress)
         : 0;
 
+    // v2.4.0: Calculate additional metrics
+    const bestCostValue = bestCost ? Number(bestCost) : Number(currentCost);
+    const initialCostValue = redisProgress?.initialCost ??
+      (result.initialCost ? Number(result.initialCost) :
+        (Number(currentCost) > bestCostValue ? Number(currentCost) : bestCostValue * 1.1));
+    const improvementValue = redisProgress?.improvement ??
+      ((Number(initialCostValue) > 0 && bestCostValue > 0) ?
+        ((Number(initialCostValue) - bestCostValue) / Number(initialCostValue)) * 100 : 0);
+
     return {
       iteration: currentIteration,
       totalIterations,
       cost: Number(currentCost),
-      bestCost: bestCost ? Number(bestCost) : undefined,
+      bestCost: bestCostValue,
       temperature: temperature ? Number(temperature) : undefined,
       hardViolations,
       softViolations,
+      // v2.4.0: tabuHits counts rejections, tabuSize is current list size
       tabuHits,
-      tabuListSize: latestIteration?.tabuListSize || undefined,
+      tabuSize,
+      tabuListSize: tabuSize, // For backward compatibility
       progress,
       status:
         jobState === 'completed'
@@ -325,6 +338,15 @@ export class OptimizationService {
               : result.status,
       elapsedTime,
       estimatedTimeRemaining,
+      // v2.4.0: Additional real-time metrics
+      initialCost: Number(initialCostValue),
+      improvement: Number(improvementValue),
+      acceptedMoves: redisProgress?.acceptedMoves ?? result.acceptedMoves ?? undefined,
+      rejectedMoves: redisProgress?.rejectedMoves ?? result.rejectedMoves ?? undefined,
+      totalReheats: redisProgress?.totalReheats ?? result.totalReheats ?? 0,
+      convergenceIteration: redisProgress?.convergenceIteration ?? undefined,
+      stagnationCount: redisProgress?.stagnationCount ?? undefined,
+      phase: redisProgress?.phase ?? undefined,
     };
   }
 
@@ -527,7 +549,7 @@ export class OptimizationService {
   async getResultWithHistory(id: string) {
     const result = await this.findOne(id);
 
-    // Map iterations data to chart format
+    // Map iterations data to chart format with all v2.4.0 fields
     const history =
       result.iterationsData?.map((iteration) => ({
         iteration: iteration.iteration,
@@ -540,55 +562,33 @@ export class OptimizationService {
           : undefined,
         hardViolations: iteration.hardViolations,
         softViolations: iteration.softViolations,
-        tabuListSize: iteration.tabuListSize,
-        accepted: iteration.acceptedMove, // Don't default to true
+        // v2.4.0: tabuHits is count of rejections, tabuSize/tabuListSize is current list size
+        tabuHits: iteration.tabuHits,
+        tabuListSize: iteration.tabuSize || iteration.tabuListSize,
+        // v2.4.0: Additional real-time metrics
+        acceptedMoves: iteration.acceptedMoves,
+        rejectedMoves: iteration.rejectedMoves,
+        totalReheats: iteration.totalReheats,
+        stagnationCount: iteration.stagnationCount,
+        phase: iteration.phase,
+        improvement: iteration.improvement
+          ? Number(iteration.improvement)
+          : undefined,
       })) || [];
 
-    // Calculate metrics
-    // Use stored values from result if available, otherwise calculate from history
-    const totalIterations = result.iterations || history.length || 0;
+    // Calculate duration from executionTime
+    const duration = result.executionTime
+      ? this.formatDuration(result.executionTime)
+      : 'N/A';
 
-    // Prefer stored accepted/rejected moves from result
-    let acceptedMoves: number;
-    let rejectedMoves: number;
-
-    if (result.acceptedMoves != null && result.rejectedMoves != null) {
-      // Use stored values from optimization result
-      acceptedMoves = result.acceptedMoves;
-      rejectedMoves = result.rejectedMoves;
-    } else {
-      // Fall back to calculating from history (for legacy data)
-      // Only count iterations with known accepted status
-      const iterationsWithKnownStatus = history.filter((h) => h.accepted !== null && h.accepted !== undefined);
-      acceptedMoves = iterationsWithKnownStatus.filter((h) => h.accepted === true).length;
-      rejectedMoves = iterationsWithKnownStatus.filter((h) => h.accepted === false).length;
-    }
-
-    const totalReheats = result.totalReheats ?? Math.floor(acceptedMoves / 1000);
-
+    // v2.4.0: Metrics dihapus, frontend menghitung dari history
     return {
       id: result.id,
       name: result.name,
       status: result.status,
       algorithmType: result.algorithmType,
       config: result.parameters as any,
-      metrics: {
-        finalCost: result.finalCost ? Number(result.finalCost) : 0,
-        initialCost: result.initialCost ? Number(result.initialCost) : 0,
-        improvement: result.improvement ? Number(result.improvement) : 0,
-        hardViolations: result.hardViolations,
-        softViolations: result.softViolations,
-        totalIterations,
-        totalReheats,
-        tabuHits: history.reduce(
-          (sum, h) => sum + (h.tabuListSize > 0 ? 1 : 0),
-          0,
-        ),
-        acceptedMoves,
-        rejectedMoves,
-        duration: this.formatDuration(result.executionTime || 0),
-        convergenceIteration: 0, // Would need to calculate based on when bestCost stopped improving
-      },
+      // Metrics dihapus - frontend menghitung dari history
       operatorStats: result.operatorStats?.map((stat) => ({
         operatorName: stat.operatorName,
         attempts: stat.attempts,
@@ -613,6 +613,7 @@ export class OptimizationService {
           })) || [],
       },
       history,
+      duration, // v2.4.0: Added duration field
       scheduleEntries:
         result.scheduleEntries?.map((entry) => {
           const startTime = slotToTime(entry.startSlot);
@@ -690,23 +691,42 @@ export class OptimizationService {
       'Duration',
     ];
 
-    const rows = results.map((r) => [
-      r.id,
-      r.name,
-      r.createdAt,
-      r.status,
-      r.algorithmType,
-      r.metrics.finalCost,
-      r.metrics.initialCost,
-      r.metrics.improvement,
-      r.metrics.hardViolations,
-      r.metrics.softViolations,
-      r.metrics.totalIterations,
-      r.metrics.totalReheats,
-      r.metrics.acceptedMoves,
-      r.metrics.rejectedMoves,
-      r.metrics.duration,
-    ]);
+    // v2.4.0: Calculate metrics from history
+    const rows = results.map((r) => {
+      const history = r.history || [];
+      const firstPoint = history[0];
+      const lastPoint = history[history.length - 1];
+
+      const finalCost = lastPoint?.bestCost ?? lastPoint?.currentCost ?? 0;
+      const initialCost = firstPoint?.bestCost ?? firstPoint?.currentCost ?? 0;
+      const improvement = initialCost > 0 ? ((initialCost - finalCost) / initialCost) * 100 : 0;
+      const hardViolations = lastPoint?.hardViolations ?? 0;
+      const softViolations = lastPoint?.softViolations ?? 0;
+      const totalIterations = lastPoint?.iteration ?? 0;
+      const acceptedMoves = history.filter((h: any) => h.accepted === true).length;
+      const rejectedMoves = history.filter((h: any) => h.accepted === false).length;
+      // v2.4.0: Duration and totalReheats are not stored in DB, calculated from history if possible
+      const duration = 'N/A'; // Duration not available without metrics field
+      const totalReheats = 0; // Not available in history data
+
+      return [
+        r.id,
+        r.name,
+        r.createdAt,
+        r.status,
+        r.algorithmType,
+        finalCost,
+        initialCost,
+        improvement,
+        hardViolations,
+        softViolations,
+        totalIterations,
+        totalReheats,
+        acceptedMoves,
+        rejectedMoves,
+        duration,
+      ];
+    });
 
     const csv = [headers, ...rows].map((row) => row.join(',')).join('\n');
 

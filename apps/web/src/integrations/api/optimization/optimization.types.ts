@@ -52,7 +52,15 @@ export interface OptimizationHistoryItem {
   hardViolations: number;
   softViolations: number;
   tabuListSize?: number;
-  accepted?: boolean;
+  // v2.4.0: Additional real-time metrics
+  tabuHits?: number;
+  tabuSize?: number;
+  acceptedMoves?: number;
+  rejectedMoves?: number;
+  totalReheats?: number;
+  stagnationCount?: number;
+  phase?: string;
+  improvement?: number;
 }
 
 export interface OperatorStat {
@@ -86,7 +94,7 @@ export interface OptimizationResult {
   history?: OptimizationHistoryItem[];
   startTime?: Date;
   endTime?: Date;
-  duration?: number | string;
+  duration?: number | string;  // v2.4.0: Formatted duration (e.g., "HH:MM:SS")
   finalCost?: number;
   bestCost?: number;
   totalIterations?: number;
@@ -107,8 +115,12 @@ export interface OptimizationProgress {
   hardViolations: number;
   softViolations: number;
   progress: number;
-  // TAMBAH: Data untuk Stats Cards
+  // v2.4.0: tabuHits counts rejections, tabuSize is the list size
   tabuHits?: number;
+  tabuSize?: number;
+  // v2.4.0: Added initialCost and improvement
+  initialCost?: number;
+  improvement?: number;
   acceptedMoves?: number;
   rejectedMoves?: number;
   totalReheats?: number;

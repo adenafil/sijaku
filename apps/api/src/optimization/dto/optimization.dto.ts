@@ -269,10 +269,13 @@ export class OptimizationProgressDto {
   @ApiProperty({ description: 'Number of soft constraint violations' })
   softViolations: number;
 
-  @ApiProperty({ description: 'Number of tabu hits (for TS)' })
+  @ApiProperty({ description: 'Number of tabu hits/rejections (v2.4.0)' })
   tabuHits?: number;
 
-  @ApiProperty({ description: 'Current tabu list size' })
+  @ApiProperty({ description: 'Current tabu list size (v2.4.0)' })
+  tabuSize?: number;
+
+  @ApiProperty({ description: 'Current tabu list size (legacy)' })
   tabuListSize?: number;
 
   @ApiProperty({ description: 'Percentage complete' })
@@ -286,6 +289,31 @@ export class OptimizationProgressDto {
 
   @ApiProperty({ description: 'Estimated time remaining in milliseconds' })
   estimatedTimeRemaining: number;
+
+  // v2.4.0: Additional real-time metrics
+  @ApiPropertyOptional({ description: 'Initial cost (v2.4.0)' })
+  initialCost?: number;
+
+  @ApiPropertyOptional({ description: 'Improvement percentage (v2.4.0)' })
+  improvement?: number;
+
+  @ApiPropertyOptional({ description: 'Accepted moves (v2.4.0)' })
+  acceptedMoves?: number;
+
+  @ApiPropertyOptional({ description: 'Rejected moves (v2.4.0)' })
+  rejectedMoves?: number;
+
+  @ApiPropertyOptional({ description: 'Total reheats (v2.4.0)' })
+  totalReheats?: number;
+
+  @ApiPropertyOptional({ description: 'Convergence iteration (v2.4.0)' })
+  convergenceIteration?: number;
+
+  @ApiPropertyOptional({ description: 'Stagnation count (v2.4.0)' })
+  stagnationCount?: number;
+
+  @ApiPropertyOptional({ description: 'Current phase (v2.4.0)' })
+  phase?: string;
 }
 
 export class OptimizationIterationDto {
@@ -310,8 +338,14 @@ export class OptimizationIterationDto {
   @ApiProperty({ description: 'Number of soft constraint violations' })
   softViolations: number;
 
-  @ApiProperty({ description: 'Tabu list size at this iteration' })
-  tabuListSize: number;
+  @ApiProperty({ description: 'Tabu hits/rejections at this iteration (v2.4.0)' })
+  tabuHits?: number;
+
+  @ApiProperty({ description: 'Tabu list size at this iteration (v2.4.0)' })
+  tabuSize?: number;
+
+  @ApiProperty({ description: 'Tabu list size at this iteration (legacy)' })
+  tabuListSize?: number;
 
   @ApiProperty({ description: 'Whether the move was accepted' })
   accepted: boolean;
@@ -339,8 +373,11 @@ export class OptimizationMetricsDto {
   @ApiProperty({ description: 'Total reheats' })
   totalReheats: number;
 
-  @ApiProperty({ description: 'Total tabu hits' })
+  @ApiProperty({ description: 'Total tabu hits (rejections) (v2.4.0)' })
   tabuHits: number;
+
+  @ApiProperty({ description: 'Final tabu list size (v2.4.0)' })
+  tabuSize?: number;
 
   @ApiProperty({ description: 'Number of accepted moves' })
   acceptedMoves: number;
