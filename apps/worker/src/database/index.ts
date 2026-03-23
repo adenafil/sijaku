@@ -27,7 +27,8 @@ export async function saveOptimizationIteration(
   temperature: number | null,
   hardViolations: number,
   softViolations: number,
-  tabuHits: number
+  tabuHits: number,
+  bestCost?: number  // v2.4.0: Best cost achieved so far
 ) {
   const prisma = await getPrismaClient();
   return prisma.optimizationIteration.upsert({
@@ -39,6 +40,7 @@ export async function saveOptimizationIteration(
     },
     update: {
       cost,
+      bestCost: bestCost ?? null,
       temperature,
       hardViolations,
       softViolations,
@@ -48,6 +50,7 @@ export async function saveOptimizationIteration(
       optimizationId,
       iteration,
       cost,
+      bestCost: bestCost ?? null,
       temperature,
       hardViolations,
       softViolations,

@@ -465,6 +465,7 @@ async function processOptimizationJob(job: Job) {
           bestCostIteration: stats.bestCostIteration,
         };
 
+
         // Save progress to Redis for real-time API access
         // v2.4.0: tabuHits now counts tabu rejections, tabuSize is the list size
         await saveProgressToRedis(optimizationId, {
@@ -639,7 +640,8 @@ async function processOptimizationJob(job: Job) {
       solution.finalTemperature,
       solution.hardViolations,
       solution.softViolations,
-      0
+      0,
+      solution.fitness  // bestCost = final fitness
     );
 
     // Save operator statistics

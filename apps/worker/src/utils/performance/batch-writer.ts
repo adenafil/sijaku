@@ -192,6 +192,7 @@ export async function bulkInsertIterations(
       optimizationId,
       iteration: data.iteration,
       cost: data.cost,
+      bestCost: data.bestCost ?? null,            // v2.4.0: Save best cost for convergence tracking
       temperature: data.temperature,
       hardViolations: data.hardViolations,
       softViolations: data.softViolations,
@@ -220,18 +221,19 @@ export async function upsertIterationOptimized(
   // Using raw query for better performance
   await prisma.$executeRaw`
     INSERT INTO optimization_iterations (
-      id, optimizationId, iteration, cost, temperature,
+      id, optimizationId, iteration, cost, bestCost, temperature,
       hardViolations, softViolations, tabuHits, tabuSize, createdAt,
       acceptedMoves, rejectedMoves, totalReheats, stagnationCount, phase, improvement
     ) VALUES (
       ${crypto.randomUUID()}, ${data.optimizationId}, ${data.iteration}, ${data.cost},
-      ${data.temperature}, ${data.hardViolations}, ${data.softViolations},
+      ${data.bestCost || null}, ${data.temperature}, ${data.hardViolations}, ${data.softViolations},
       ${data.tabuHits}, ${data.tabuSize || null}, ${new Date()},
       ${data.acceptedMoves ?? 0}, ${data.rejectedMoves ?? 0}, ${data.totalReheats ?? 0},
       ${data.stagnationCount ?? 0}, ${data.phase || null}, ${data.improvement || null}
     )
     ON DUPLICATE KEY UPDATE
       cost = VALUES(cost),
+      bestCost = VALUES(bestCost),
       temperature = VALUES(temperature),
       hardViolations = VALUES(hardViolations),
       softViolations = VALUES(softViolations),
