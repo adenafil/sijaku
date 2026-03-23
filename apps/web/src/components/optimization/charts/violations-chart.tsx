@@ -1,17 +1,17 @@
 'use client'
 
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from 'recharts'
+import { AlertTriangle } from 'lucide-react'
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  type ChartConfig,
+} from '@/components/ui/chart'
 import { useChartData } from '@/hooks/useChartData'
 import { formatIteration } from '@/lib/charts/decimation'
 
@@ -26,6 +26,17 @@ interface ViolationsChartProps {
   maxPoints?: number
   isLive?: boolean
 }
+
+const chartConfig = {
+  hardViolations: {
+    label: "Hard Violations",
+    color: "#ef4444", // Red for hard violations
+  },
+  softViolations: {
+    label: "Soft Violations",
+    color: "#f59e0b", // Amber for soft violations
+  },
+} satisfies ChartConfig
 
 export function ViolationsChart({
   data,
@@ -49,9 +60,12 @@ export function ViolationsChart({
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle className="text-base">Constraint Violations</CardTitle>
+            <CardTitle className="text-base flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4" />
+              Constraint Violations
+            </CardTitle>
             <CardDescription>
-              Hard and soft violations over iterations
+              Stacked view of hard and soft violations
               {isDecimated && (
                 <Badge variant="outline" className="ml-2 text-xs">
                   {compressionRatio} compressed
@@ -68,11 +82,19 @@ export function ViolationsChart({
                   </div>
                   <div className="text-xs text-muted-foreground">Hard</div>
                 </div>
+                <div className="text-muted-foreground">|</div>
                 <div>
                   <div className="text-xl font-bold text-amber-600 dark:text-amber-400">
                     {latest.softViolations}
                   </div>
                   <div className="text-xs text-muted-foreground">Soft</div>
+                </div>
+                <div className="text-muted-foreground">=</div>
+                <div>
+                  <div className="text-xl font-bold">
+                    {latest.hardViolations + latest.softViolations}
+                  </div>
+                  <div className="text-xs text-muted-foreground">Total</div>
                 </div>
               </div>
             </div>
@@ -81,69 +103,89 @@ export function ViolationsChart({
       </CardHeader>
       <CardContent>
         <div className="h-[300px]">
-          <ResponsiveContainer width="100%" height="100%">
+          <ChartContainer config={chartConfig} className="h-full w-full">
             <BarChart
               data={decimatedData}
               margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
             >
-              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="iteration"
+                tickLine={false}
+                tickMargin={10}
+                axisLine={false}
                 tickFormatter={formatIteration}
                 type="number"
                 scale="linear"
                 domain={['dataMin', 'dataMax']}
                 tick={{ fontSize: 11 }}
-                label={{ value: 'Iteration', position: 'bottom', fontSize: 12 }}
               />
-              
               <YAxis
+                tickLine={false}
+                axisLine={false}
                 tick={{ fontSize: 11 }}
                 allowDecimals={false}
                 label={{ value: 'Violations', angle: -90, position: 'insideLeft', fontSize: 12 }}
               />
-              
-              <Tooltip
-                content={({ active, payload, label }) => {
-                  if (active && payload && payload.length) {
-                    return (
-                      <div className="bg-background border border-border rounded-lg p-3 shadow-lg">
-                        <p className="text-sm font-medium mb-1">Iteration {label}</p>
-                        {payload.map((entry, index) => (
-                          <p key={index} className="text-xs" style={{ color: entry.color }}>
-                            {entry.name}: {entry.value}
-                          </p>
-                        ))}
+              <ChartTooltip
+                content={({ active, payload }) => {
+                  if (!active || !payload?.length) return null
+
+                  const iteration = payload[0]?.payload?.iteration
+                  const hardValue = payload.find(p => p.dataKey === 'hardViolations')?.value as number || 0
+                  const softValue = payload.find(p => p.dataKey === 'softViolations')?.value as number || 0
+                  const total = hardValue + softValue
+
+                  return (
+                    <div className="bg-background border border-border rounded-lg p-3 shadow-lg min-w-[150px]">
+                      <p className="text-sm font-medium mb-2">Iteration {iteration}</p>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-2">
+                            <div className="h-2 w-2 rounded-full bg-[#ef4444]" />
+                            <span className="text-muted-foreground">Hard</span>
+                          </div>
+                          <span className="font-mono font-medium">{hardValue}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-2">
+                            <div className="h-2 w-2 rounded-full bg-[#f59e0b]" />
+                            <span className="text-muted-foreground">Soft</span>
+                          </div>
+                          <span className="font-mono font-medium">{softValue}</span>
+                        </div>
+                        <div className="border-t pt-1 mt-1">
+                          <div className="flex items-center justify-between text-xs font-medium">
+                            <span>Total</span>
+                            <span className="font-mono">{total}</span>
+                          </div>
+                        </div>
                       </div>
-                    )
-                  }
-                  return null
+                    </div>
+                  )
                 }}
               />
-              
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              
+              <ChartLegend content={<ChartLegendContent />} />
               <Bar
                 dataKey="hardViolations"
-                name="Hard Violations"
+                stackId="violations"
                 fill="#ef4444"
-                radius={[2, 2, 0, 0]}
+                radius={[0, 0, 4, 4]}
                 isAnimationActive={!isLive}
                 animationDuration={500}
               />
-              
               <Bar
                 dataKey="softViolations"
-                name="Soft Violations"
+                stackId="violations"
                 fill="#f59e0b"
-                radius={[2, 2, 0, 0]}
+                radius={[4, 4, 0, 0]}
                 isAnimationActive={!isLive}
                 animationDuration={500}
               />
             </BarChart>
-          </ResponsiveContainer>
+          </ChartContainer>
         </div>
-        
+
         {!hasViolations && (
           <div className="mt-4 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
             <p className="text-sm text-emerald-600 dark:text-emerald-400 text-center">

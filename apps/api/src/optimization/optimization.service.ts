@@ -447,14 +447,8 @@ export class OptimizationService {
    * Delete optimization result
    */
   async remove(id: string) {
-    const result = await this.findOne(id);
-
-    // Remove associated schedule entries if applied
-    if (result.appliedToSchedule) {
-      await prisma.scheduleEntry.deleteMany({
-        where: { optimizationId: id },
-      });
-    }
+    // Verify optimization exists (will throw NotFoundException if not)
+    await this.findOne(id);
 
     // Remove job from queue if exists
     const job = await this.optimizationQueue.getJob(id);
@@ -462,12 +456,13 @@ export class OptimizationService {
       await job.remove();
     }
 
-    // Delete optimization iterations
+    // Delete optimization iterations (handled by cascade, but explicit for clarity)
     await prisma.optimizationIteration.deleteMany({
       where: { optimizationId: id },
     });
 
     // Delete optimization result
+    // Schedule entries are automatically deleted via onDelete: Cascade
     return prisma.optimizationResult.delete({ where: { id } });
   }
 

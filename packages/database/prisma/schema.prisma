@@ -307,7 +307,7 @@ model ScheduleEntry {
   course       Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
   lecturer     Lecturer           @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
   room         Room               @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  optimization OptimizationResult? @relation(fields: [optimizationId], references: [id])
+  optimization OptimizationResult? @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
   creator      User?              @relation("ScheduleCreatedBy", fields: [createdBy], references: [id])
   updater      User?              @relation("ScheduleUpdatedBy", fields: [updatedBy], references: [id])
 
