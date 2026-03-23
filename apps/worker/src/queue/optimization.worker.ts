@@ -428,7 +428,7 @@ async function processOptimizationJob(job: Job) {
       logging: {
         enabled: true,
         level: 'info',
-        logInterval: 500,
+        logInterval: 100,
       },
       // onProgress callback v2.3.0: Real-time progress tracking
       onProgress: async (iteration: number, cost: number, temperature: number, _state: TimetableState | null, stats: ProgressStats) => {

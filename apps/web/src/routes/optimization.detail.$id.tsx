@@ -31,8 +31,6 @@ import { Progress } from '@/components/ui/progress'
 import { useOptimizationWS, useRunOptimizationWS, useOptimizationWebSocket } from '@/integrations/api/optimization/optimization-websocket.hooks'
 import { OptimizationStatus } from '@/integrations/api/optimization/optimization.types'
 import { CostConvergenceChart } from '@/components/optimization/charts/cost-convergence-chart'
-import { TemperatureChart } from '@/components/optimization/charts/temperature-chart'
-import { ViolationsChart } from '@/components/optimization/charts/violations-chart'
 import type { OptimizationHistoryItem, OperatorStat, ViolationsData } from '@/integrations/api/optimization/optimization.types'
 import { toast } from 'sonner'
 import { AuthenticatedLayout } from '@/components/authenticated-layout'
@@ -228,9 +226,8 @@ function OptimizationDetailPage() {
 
           {/* Main Content Tabs */}
           <Tabs defaultValue="overview" className="w-full">
-            <TabsList className="grid w-full grid-cols-4 lg:w-fit">
+            <TabsList className="grid w-full grid-cols-3 lg:w-fit">
               <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="charts">Charts</TabsTrigger>
               <TabsTrigger value="config">Configuration</TabsTrigger>
               <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
@@ -272,6 +269,11 @@ function OptimizationDetailPage() {
                   </div>
                 </CardContent>
               </Card>
+
+              {/* Cost Convergence Chart */}
+              {chartData.length > 0 && (
+                <CostConvergenceChart data={chartData} />
+              )}
 
               {/* Operator Statistics */}
               {operatorStats.length > 0 && (
@@ -318,24 +320,6 @@ function OptimizationDetailPage() {
                   </Card>
                 </Link>
               </div>
-            </TabsContent>
-
-            <TabsContent value="charts" className="space-y-6">
-              {chartData.length > 0 ? (
-                <>
-                  <CostConvergenceChart data={chartData} />
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <TemperatureChart data={chartData} />
-                    <ViolationsChart data={chartData} />
-                  </div>
-                </>
-              ) : (
-                <div className="text-center py-12">
-                  <BarChart3 className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                  <h3 className="text-lg font-semibold mb-2">No Chart Data</h3>
-                  <p className="text-muted-foreground">Charts will be available once the optimization starts generating data.</p>
-                </div>
-              )}
             </TabsContent>
 
             <TabsContent value="config">
