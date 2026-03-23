@@ -1,1 +1,1 @@
-better-auth.session_token=M1fuxpVDU23hyV2XftAt5q5sXLe8xGDD.cAlZQi99INNHVMzwkRZ5Q8ifyhIz08cYMSg9Ho8IuIw%3D; Max-Age=604800; Path=/; HttpOnly; SameSite=Lax
+better-auth.session_token=yOJOiEeBzqu8HS6VXaCtuJXwOOkSUVdX.M9HI0qG9qYaZdJef826uK3BWgkKhKtlk4NzCCKfWpLc%3D; Max-Age=604800; Domain=localhost; Path=/; HttpOnly; SameSite=Lax

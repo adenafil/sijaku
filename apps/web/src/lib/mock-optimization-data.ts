@@ -29,7 +29,6 @@ function generateMockHistory(iterations: number): OptimizationHistoryPoint[] {
       hardViolations,
       softViolations,
       tabuListSize: Math.min(i / 10, 1000),
-      accepted: Math.random() > 0.3,
     })
   }
 

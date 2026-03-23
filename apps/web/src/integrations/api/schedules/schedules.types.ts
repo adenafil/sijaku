@@ -10,14 +10,20 @@ export enum DayOfWeek {
 export interface Schedule {
   id: string;
   courseId: string;
+  courseCode?: string;  // Original code from Excel (e.g., "GS13RG02")
   lecturerId: string;
+  lecturerCode?: string;  // Original code from Excel (e.g., "NGT")
   roomId: string;
+  roomCode?: string;  // Original code from Excel (e.g., "G4-R3")
   day: DayOfWeek;
   startSlot: number;
   duration: number;
+  startTime?: string;
+  endTime?: string;
   isOptimized: boolean;
   isManualEdit: boolean;
   optimizationId: string | null;
+  conflictInfo?: any;
   createdAt: Date;
   updatedAt: Date;
   course?: {
@@ -26,11 +32,28 @@ export interface Schedule {
     name: string;
     sks: number;
     kelas: string;
+    jenis?: string;
+    peserta?: number;
+    classType?: string;
+    shouldOnTheLab?: boolean;
     programStudi?: {
       id: string;
       name: string;
       code: string;
     };
+    prodi?: {
+      id: string;
+      name: string;
+      code: string;
+    };
+    lecturers?: Array<{
+      lecturerType?: string;
+      lecturer: {
+        id: string;
+        code: string;
+        name: string;
+      };
+    }>;
   };
   lecturer?: {
     id: string;
@@ -41,7 +64,19 @@ export interface Schedule {
     id: string;
     code: string;
     name: string;
-    type: string;
+    type?: string;
+    capacity?: number;
+  };
+  optimization?: {
+    id: string;
+    name: string;
+    status: string;
+  };
+  timeSlot?: {
+    period: number;
+    day: string;
+    startTime: string;
+    endTime: string;
   };
 }
 
@@ -74,6 +109,7 @@ export interface ScheduleFilters {
   roomId?: string;
   day?: DayOfWeek;
   isOptimized?: boolean;
+  optimizationId?: string;
 }
 
 export interface ConflictResult {

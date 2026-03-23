@@ -51,23 +51,23 @@ function loadDataFromExcel() {
   return { rooms, lecturers, courses };
 }
 
-// Parse day names to enum
+// Parse day names to enum (keep English as-is, convert Indonesian to English)
 function parseDay(day: string): string {
   const dayMap: Record<string, string> = {
-    'Monday': 'SENIN',
-    'Tuesday': 'SELASA',
-    'Wednesday': 'RABU',
-    'Thursday': 'KAMIS',
-    'Friday': 'JUMAT',
-    'Saturday': 'SABTU',
-    'Sunday': 'MINGGU',
-    'Senin': 'SENIN',
-    'Selasa': 'SELASA',
-    'Rabu': 'RABU',
-    'Kamis': 'KAMIS',
-    'Jumat': 'JUMAT',
-    'Sabtu': 'SABTU',
-    'Minggu': 'MINGGU',
+    'Monday': 'MONDAY',
+    'Tuesday': 'TUESDAY',
+    'Wednesday': 'WEDNESDAY',
+    'Thursday': 'THURSDAY',
+    'Friday': 'FRIDAY',
+    'Saturday': 'SATURDAY',
+    'Sunday': 'SUNDAY',
+    'Senin': 'MONDAY',
+    'Selasa': 'TUESDAY',
+    'Rabu': 'WEDNESDAY',
+    'Kamis': 'THURSDAY',
+    'Jumat': 'FRIDAY',
+    'Sabtu': 'SATURDAY',
+    'Minggu': 'SUNDAY',
   };
   return dayMap[day] || day.toUpperCase();
 }

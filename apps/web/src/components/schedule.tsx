@@ -6,7 +6,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Calendar, Info, Maximize, Minimize } from 'lucide-react'
 
-export default function SchedulePage() {
+interface SchedulePageProps {
+  data?: import('@/lib/schedule-types').ScheduleData
+}
+
+export default function SchedulePage({ data }: SchedulePageProps = {}) {
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
   const timetableRef = useRef<HTMLDivElement>(null)
@@ -157,7 +161,7 @@ export default function SchedulePage() {
                   </div>
                 </CardHeader>
                 <CardContent className="pt-0">
-                  <ScheduleGridWrapper zoomLevel={zoomLevel} />
+                  <ScheduleGridWrapper zoomLevel={zoomLevel} data={data} />
                 </CardContent>
               </Card>
             </div>

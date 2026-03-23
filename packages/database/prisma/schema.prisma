@@ -284,12 +284,17 @@ model CourseClass {
 
 model ScheduleEntry {
   id             String   @id @default(cuid()) @db.VarChar(36)
-  courseId       String   @db.VarChar(36)
+  courseId       String   @db.VarChar(36)  // Database UUID for relations
+  courseCode     String?  @db.VarChar(50)  // Original course code from Excel (e.g., "GS13RG02")
   lecturerId     String   @db.VarChar(36)
+  lecturerCode   String?  @db.VarChar(50)  // Original lecturer code from Excel (e.g., "NGT")
   roomId         String   @db.VarChar(36)
+  roomCode       String?  @db.VarChar(50)  // Original room code from Excel (e.g., "G4-R3")
   day            DayOfWeek
   startSlot      Int      // 1-11 (slot 50 menit)
   duration       Int      // 1-4 slot (50-200 menit)
+  startTime      String?  @db.VarChar(10)  // Format: "07:30"
+  endTime        String?  @db.VarChar(10)  // Format: "09:10"
   isOptimized    Boolean  @default(true)   // [KF-08]
   isManualEdit   Boolean  @default(false)  // [KF-08]
   optimizationId String?  @db.VarChar(36)
@@ -302,13 +307,16 @@ model ScheduleEntry {
   course       Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
   lecturer     Lecturer           @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
   room         Room               @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  optimization OptimizationResult? @relation(fields: [optimizationId], references: [id])
+  optimization OptimizationResult? @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
   creator      User?              @relation("ScheduleCreatedBy", fields: [createdBy], references: [id])
   updater      User?              @relation("ScheduleUpdatedBy", fields: [updatedBy], references: [id])
 
   @@index([courseId])
+  @@index([courseCode])
   @@index([lecturerId])
+  @@index([lecturerCode])
   @@index([roomId])
+  @@index([roomCode])
   @@index([day])
   @@index([startSlot])
   @@index([optimizationId])
@@ -336,14 +344,33 @@ model OptimizationResult {
   createdAt         DateTime            @default(now()) @db.DateTime(0)
   updatedAt         DateTime            @updatedAt @db.DateTime(0)
 
+  // Enhanced metrics for Phase 5
+  convergenceIteration Int?               // Iteration where solution stabilized
+  totalReheats         Int?               @default(0)
+  acceptedMoves        Int?               @default(0)
+  rejectedMoves        Int?               @default(0)
+  avgIterationTime     Decimal?           @db.Decimal(10, 2) // Average ms per iteration
+  peakMemoryUsage      Decimal?           @db.Decimal(10, 2) // Peak memory in MB
+  finalTemperature     Decimal?           @db.Decimal(10, 4)
+  canceledAt           DateTime?          @db.DateTime(0)
+  canceledBy           String?            @db.VarChar(36)
+
   user            User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   iterationsData  OptimizationIteration[] // [KF-12] Real-time tracking
   scheduleEntries ScheduleEntry[]
+  operatorStats   OptimizationOperatorStat[] // Operator performance statistics
+  violations      OptimizationViolation[]     // Constraint violations found
+  backups         ScheduleBackup[]        // Schedule backups before applying
+  job             OptimizationJob?        @relation(fields: [jobId], references: [id])
+  jobId           String?                 @db.VarChar(36)
 
   @@index([userId])
   @@index([status])
   @@index([algorithmType])
   @@index([appliedToSchedule])
+  @@index([createdAt])              // For data retention queries
+  @@index([status, createdAt])      // Compound index for cleanup jobs
+  @@index([jobId])
   @@map("optimization_results")
 }
 
@@ -356,18 +383,132 @@ model OptimizationIteration {
   temperature    Decimal? @db.Decimal(10, 4)  // For SA
   hardViolations Int      @default(0)
   softViolations Int      @default(0)
-  tabuHits       Int      @default(0)         // For TS
-  tabuListSize   Int      @default(0)         // Track tabu list size for chart
-  acceptedMove   Boolean?
-  moveType       String?  @db.VarChar(50)     // swap, move, insert
+  tabuHits       Int      @default(0)         // v2.4.0: Count of tabu rejections
+  tabuSize       Int      @default(0)         // v2.4.0: Current tabu list size
+  tabuListSize   Int      @default(0)         // Legacy: Track tabu list size for chart (deprecated, use tabuSize)
   createdAt      DateTime @default(now()) @db.DateTime(0)
+
+  // Enhanced fields for Phase 5
+  isReheating    Boolean  @default(false)     // Was reheating triggered at this iteration
+  deltaCost      Decimal? @db.Decimal(10, 4)   // Cost change from previous iteration
+  improvement    Decimal? @db.Decimal(5, 2)    // Percentage improvement
+  coolingRate    Decimal? @db.Decimal(10, 6)   // Current cooling rate
+  acceptanceProb Decimal? @db.Decimal(5, 4)   // Probability of accepting worse solution
+
+  // v2.4.0: Additional real-time metrics for complete history
+  acceptedMoves  Int?     @default(0)         // Cumulative accepted moves up to this iteration
+  rejectedMoves  Int?     @default(0)         // Cumulative rejected moves up to this iteration
+  totalReheats   Int?     @default(0)         // Total reheats at this iteration
+  stagnationCount Int?    @default(0)         // Current stagnation count
+  phase          String?  @db.VarChar(20)     // Current phase (e.g., 'phase1', 'phase2')
 
   optimization OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
 
   @@unique([optimizationId, iteration])
   @@index([optimizationId])
   @@index([iteration])
+  @@index([optimizationId, createdAt])  // For data retention
   @@map("optimization_iterations")
+}
+
+// Operator statistics for each optimization run
+model OptimizationOperatorStat {
+  id                String   @id @default(cuid()) @db.VarChar(36)
+  optimizationId    String   @db.VarChar(36)
+  operatorName      String   @db.VarChar(100)
+  attempts          Int      @default(0)
+  improvements      Int      @default(0)
+  accepted          Int      @default(0)
+  successRate       Decimal  @db.Decimal(5, 2)
+  createdAt         DateTime @default(now()) @db.DateTime(0)
+  updatedAt         DateTime @updatedAt @db.DateTime(0)
+
+  optimization OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
+
+  @@unique([optimizationId, operatorName])
+  @@index([optimizationId])
+  @@map("optimization_operator_stats")
+}
+
+// Constraint violations found in optimization
+model OptimizationViolation {
+  id                String   @id @default(cuid()) @db.VarChar(36)
+  optimizationId    String   @db.VarChar(36)
+  constraintType    String   @db.VarChar(10)  // 'hard' or 'soft'
+  constraintName    String   @db.VarChar(100)
+  description       String?  @db.Text
+  penalty           Decimal  @db.Decimal(10, 4) @default(0)
+  createdAt         DateTime @default(now()) @db.DateTime(0)
+
+  optimization OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
+
+  @@index([optimizationId])
+  @@index([constraintType])
+  @@map("optimization_violations")
+}
+
+// Schedule backups before applying optimization
+model ScheduleBackup {
+  id                String   @id @default(cuid()) @db.VarChar(36)
+  optimizationId    String   @db.VarChar(36)
+  backupData        Json     // Full backup of schedule entries
+  backupType        ScheduleBackupType @default(FULL)
+  entryCount        Int      // Number of entries backed up
+  originalStatus    String   @db.VarChar(20)  // DRFT, PUBLISHED, etc.
+  createdAt         DateTime @default(now()) @db.DateTime(0)
+  restoredAt        DateTime? @db.DateTime(0)
+  restoredBy        String?  @db.VarChar(36)
+  
+  // Relation
+  result            OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
+  
+  @@index([optimizationId])
+  @@index([createdAt])
+  @@index([backupType])
+  @@map("schedule_backups")
+}
+
+enum ScheduleBackupType {
+  FULL       // Complete schedule backup
+  INCREMENTAL // Only changes (for future use)
+}
+
+// Job queue tracking and management
+model OptimizationJob {
+  id               String            @id @default(cuid()) @db.VarChar(36)
+  jobName          String            @db.VarChar(255)
+  status           JobStatus         @default(PENDING)
+  priority         Int               @default(5)  // 1-10, 1 is highest
+  data             Json              // Job configuration data
+  progress         Int               @default(0)  // 0-100
+  progressData     Json?             // Detailed progress info
+  errorMessage     String?           @db.Text
+  errorStack       String?           @db.Text
+  startedAt        DateTime?         @db.DateTime(0)
+  completedAt      DateTime?         @db.DateTime(0)
+  failedAt         DateTime?         @db.DateTime(0)
+  attempts         Int               @default(0)
+  maxAttempts      Int               @default(3)
+  createdAt        DateTime          @default(now()) @db.DateTime(0)
+  updatedAt        DateTime          @updatedAt @db.DateTime(0)
+  
+  // Relations
+  results          OptimizationResult[]
+  
+  @@index([status])
+  @@index([priority])
+  @@index([createdAt])
+  @@index([status, priority, createdAt])  // For job queue queries
+  @@map("optimization_jobs")
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+  RETRYING
 }
 
 model ActivityLog {
@@ -406,13 +547,13 @@ enum RoomType {
 }
 
 enum DayOfWeek {
-  SENIN
-  SELASA
-  RABU
-  KAMIS
-  JUMAT
-  SABTU
-  MINGGU
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
 }
 
 enum PreferenceLevel {

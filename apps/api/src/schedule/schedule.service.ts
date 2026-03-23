@@ -14,6 +14,50 @@ import {
   ScheduleFiltersDto,
 } from './dto/schedule.dto';
 
+/**
+ * Helper function to convert slot number to time
+ * Slot 1 = 07:30, each slot = 50 minutes
+ */
+function slotToTime(slot: number): string {
+  const firstSlotMinutes = 7 * 60 + 30; // 07:30 in minutes
+  const slotDuration = 50; // 50 minutes per slot
+  const totalMinutes = firstSlotMinutes + (slot - 1) * slotDuration;
+
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Helper function to add time (in format HH:MM) with duration in minutes
+ */
+function addTime(startTime: string, durationMinutes: number): string {
+  const [hours, minutes] = startTime.split(':').map(Number);
+  const totalMinutes = hours * 60 + minutes + durationMinutes;
+
+  const endHours = Math.floor(totalMinutes / 60);
+  const endMinutes = totalMinutes % 60;
+
+  return `${endHours.toString().padStart(2, '0')}:${endMinutes.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Convert DayOfWeek enum to readable day name
+ */
+function dayToReadable(day: string): string {
+  const dayMap: Record<string, string> = {
+    'MONDAY': 'Senin',
+    'TUESDAY': 'Selasa',
+    'WEDNESDAY': 'Rabu',
+    'THURSDAY': 'Kamis',
+    'FRIDAY': 'Jumat',
+    'SATURDAY': 'Sabtu',
+    'SUNDAY': 'Minggu',
+  };
+  return dayMap[day] || day;
+}
+
 @Injectable()
 export class ScheduleService {
   /**
@@ -41,7 +85,7 @@ export class ScheduleService {
       where.isOptimized = filters.isOptimized;
     }
 
-    return prisma.scheduleEntry.findMany({
+    const entries = await prisma.scheduleEntry.findMany({
       where,
       include: {
         course: {
@@ -85,6 +129,22 @@ export class ScheduleService {
       },
       orderBy: [{ day: 'asc' }, { startSlot: 'asc' }],
     });
+
+    // Add timeSlot field to each entry using stored values or fallback to calculation
+    return entries.map((entry) => {
+      const startTime = entry.startTime || slotToTime(entry.startSlot);
+      const endTime = entry.endTime || addTime(startTime, entry.duration * 50);
+
+      return {
+        ...entry,
+        timeSlot: {
+          period: entry.startSlot,
+          day: dayToReadable(entry.day),
+          startTime,
+          endTime,
+        },
+      };
+    });
   }
 
   /**
@@ -114,7 +174,19 @@ export class ScheduleService {
       throw new NotFoundException(`Schedule entry with ID ${id} not found`);
     }
 
-    return schedule;
+    // Add timeSlot field using stored values or fallback to calculation
+    const startTime = schedule.startTime || slotToTime(schedule.startSlot);
+    const endTime = schedule.endTime || addTime(startTime, schedule.duration * 50);
+
+    return {
+      ...schedule,
+      timeSlot: {
+        period: schedule.startSlot,
+        day: dayToReadable(schedule.day),
+        startTime,
+        endTime,
+      },
+    };
   }
 
   /**
@@ -130,7 +202,7 @@ export class ScheduleService {
       throw new NotFoundException(`Course with ID ${courseId} not found`);
     }
 
-    return prisma.scheduleEntry.findMany({
+    const entries = await prisma.scheduleEntry.findMany({
       where: { courseId },
       include: {
         lecturer: {
@@ -149,6 +221,22 @@ export class ScheduleService {
         },
       },
       orderBy: [{ day: 'asc' }, { startSlot: 'asc' }],
+    });
+
+    // Add timeSlot field to each entry
+    return entries.map((entry) => {
+      const startTime = slotToTime(entry.startSlot);
+      const endTime = addTime(startTime, entry.duration * 50);
+
+      return {
+        ...entry,
+        timeSlot: {
+          period: entry.startSlot,
+          day: dayToReadable(entry.day),
+          startTime: entry.startTime || slotToTime(entry.startSlot),
+          endTime: entry.endTime || addTime(entry.startTime || slotToTime(entry.startSlot), entry.duration * 50),
+        },
+      };
     });
   }
 

@@ -27,7 +27,7 @@ console.log("=".repeat(70));
 
 // 1. Load data from Excel
 console.log("\n📂 Loading data from Excel file...");
-const dataPath = "./src/data_uisi.xlsx";
+const dataPath = "/home/emmanuelabayor/skripsi/sijaku/apps/worker/src/data_uisi.xlsx";
 const data = loadDataFromExcel(dataPath);
 
 console.log(`✅ Data loaded successfully!`);
@@ -35,9 +35,26 @@ console.log(`   Rooms: ${data.rooms.length}`);
 console.log(`   Lecturers: ${data.lecturers.length}`);
 console.log(`   Classes: ${data.classes.length}`);
 
+// 1b. Filter out classes without lecturers to match DB behavior
+const validClasses = data.classes.filter(cls => {
+  const hasLecturer = cls.Kode_Dosen1 || cls.Kode_Dosen2 || 
+                      cls.Kode_Dosen_Prodi_Lain1 || cls.Kode_Dosen_Prodi_Lain2;
+  return hasLecturer;
+}).map(cls => ({
+  ...cls,
+  Prodi: cls.Prodi?.toUpperCase() || 'UNKNOWN'
+}));
+console.log(`   Filtered: ${validClasses.length}/${data.classes.length} classes have lecturers`);
+
+// Create filtered data object
+const filteredData = {
+  ...data,
+  classes: validClasses
+};
+
 // 2. Generate initial solution using greedy algorithm
 console.log("\n🏗️  Generating initial timetable (greedy algorithm)...");
-const initialState = generateInitialSolution(data, { randomize: true });
+const initialState = generateInitialSolution(filteredData, { randomize: true, seed: 12345 });
 console.log(`✅ Initial timetable generated!`);
 fs.writeFileSync(
   "initial-state.json",
@@ -162,7 +179,7 @@ console.log("=".repeat(70));
 
 const solver = new SimulatedAnnealing(initialState, constraints, moveGenerators, config);
 
-const solution = solver.solve();
+const solution = await solver.solve();
 
 console.log("=".repeat(70));
 console.log("\n✨ OPTIMIZATION COMPLETE!\n");

@@ -3,12 +3,63 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue, Job } from 'bullmq';
 import { prisma } from '@sijaku/database';
 import { AlgorithmType, OptimizationStatus } from '@prisma/client';
+import Redis from 'ioredis';
 import {
   RunOptimizationDto,
   OptimizationFiltersDto,
   ApplyOptimizationDto,
   OptimizationProgressDto,
 } from './dto/optimization.dto';
+
+// Redis client for real-time progress access
+const redisClient = new Redis({
+  host: process.env.REDIS_HOST || 'localhost',
+  port: parseInt(process.env.REDIS_PORT || '6379', 10),
+});
+
+/**
+ * Helper function to convert slot number to time
+ * Slot 1 = 07:30, each slot = 50 minutes
+ */
+function slotToTime(slot: number): string {
+  const firstSlotMinutes = 7 * 60 + 30; // 07:30 in minutes
+  const slotDuration = 50; // 50 minutes per slot
+  const totalMinutes = firstSlotMinutes + (slot - 1) * slotDuration;
+
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Helper function to add time (in format HH:MM) with duration in minutes
+ */
+function addTime(startTime: string, durationMinutes: number): string {
+  const [hours, minutes] = startTime.split(':').map(Number);
+  const totalMinutes = hours * 60 + minutes + durationMinutes;
+
+  const endHours = Math.floor(totalMinutes / 60);
+  const endMinutes = totalMinutes % 60;
+
+  return `${endHours.toString().padStart(2, '0')}:${endMinutes.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Convert DayOfWeek enum to readable day name
+ */
+function dayToReadable(day: string): string {
+  const dayMap: Record<string, string> = {
+    'MONDAY': 'Senin',
+    'TUESDAY': 'Selasa',
+    'WEDNESDAY': 'Rabu',
+    'THURSDAY': 'Kamis',
+    'FRIDAY': 'Jumat',
+    'SATURDAY': 'Sabtu',
+    'SUNDAY': 'Minggu',
+  };
+  return dayMap[day] || day;
+}
 
 @Injectable()
 export class OptimizationService {
@@ -17,7 +68,7 @@ export class OptimizationService {
   ) {}
 
   /**
-   * Get all optimization results with optional filters
+   * Get all optimization results with optional filters and pagination
    */
   async findAll(filters?: OptimizationFiltersDto) {
     const where: any = {};
@@ -32,7 +83,18 @@ export class OptimizationService {
       where.appliedToSchedule = filters.appliedToSchedule;
     }
 
-    return prisma.optimizationResult.findMany({
+    // Pagination settings
+    const page = filters?.page || 1;
+    const pageSize = filters?.pageSize || 10;
+    const skip = (page - 1) * pageSize;
+    const take = pageSize;
+
+    // Get total count for pagination metadata
+    const totalItems = await prisma.optimizationResult.count({ where });
+    const totalPages = Math.ceil(totalItems / pageSize);
+
+    // Get paginated data
+    const data = await prisma.optimizationResult.findMany({
       where,
       include: {
         user: {
@@ -50,7 +112,22 @@ export class OptimizationService {
         },
       },
       orderBy: { createdAt: 'desc' },
+      skip,
+      take,
     });
+
+    // Return paginated response
+    return {
+      data,
+      meta: {
+        page,
+        pageSize,
+        totalItems,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
   }
 
   /**
@@ -70,14 +147,28 @@ export class OptimizationService {
         iterationsData: {
           orderBy: { iteration: 'asc' },
         },
+        operatorStats: {
+          orderBy: { attempts: 'desc' },
+        },
+        violations: {
+          orderBy: [{ constraintType: 'asc' }, { penalty: 'desc' }],
+        },
         scheduleEntries: {
           include: {
             course: {
-              select: {
-                id: true,
-                code: true,
-                name: true,
-                kelas: true,
+              include: {
+                prodi: true,
+                lecturers: {
+                  include: {
+                    lecturer: {
+                      select: {
+                        id: true,
+                        code: true,
+                        name: true,
+                      },
+                    },
+                  },
+                },
               },
             },
             lecturer: {
@@ -158,32 +249,56 @@ export class OptimizationService {
 
   /**
    * Get optimization progress
+   * Uses Redis for real-time data during execution, fallback to database
    */
   async getProgress(optimizationId: string): Promise<OptimizationProgressDto> {
     const result = await this.findOne(optimizationId);
 
-    // Get latest iteration data
+    // Get job from queue for state
+    const job = await this.optimizationQueue.getJob(optimizationId);
+    const jobState = job ? await job.getState() : 'unknown';
+
+    // Try to get real-time progress from Redis (set by worker every 10 iterations)
+    let redisProgress: any = null;
+    try {
+      const redisData = await redisClient.get(`optimization:progress:${optimizationId}`);
+      if (redisData) {
+        redisProgress = JSON.parse(redisData);
+      }
+    } catch (error) {
+      console.error('Failed to read progress from Redis:', error);
+    }
+
+    // Get latest iteration data from database (for completed jobs or fallback)
     const latestIteration = await prisma.optimizationIteration.findFirst({
       where: { optimizationId },
       orderBy: { iteration: 'desc' },
     });
 
-    // Get job state from queue
-    const job = await this.optimizationQueue.getJob(optimizationId);
-    const jobState = job ? await job.getState() : 'unknown';
-
     // Calculate progress
     const totalIterations = (result.parameters as any)?.maxIterations || 20000;
-    const currentIteration = latestIteration?.iteration || 0;
+
+    // Use Redis progress for real-time data during execution, fallback to database
+    const currentIteration = redisProgress?.iteration ?? latestIteration?.iteration ?? 0;
+    const currentCost = redisProgress?.cost ?? latestIteration?.cost ?? result.initialCost ?? 0;
+    const bestCost = redisProgress?.bestCost ?? latestIteration?.bestCost ?? undefined;
+    const temperature = redisProgress?.temperature ?? latestIteration?.temperature ?? undefined;
+    const hardViolations = redisProgress?.hardViolations ?? latestIteration?.hardViolations ?? result.hardViolations ?? 0;
+    const softViolations = redisProgress?.softViolations ?? latestIteration?.softViolations ?? result.softViolations ?? 0;
+    // v2.4.0: tabuHits is count of rejections, tabuSize is current list size
+    const tabuHits = redisProgress?.tabuHits ?? latestIteration?.tabuHits ?? 0;
+    const tabuSize = redisProgress?.tabuSize ?? latestIteration?.tabuSize ?? latestIteration?.tabuListSize ?? 0;
+
     const progress = Math.min((currentIteration / totalIterations) * 100, 100);
 
     // Calculate elapsed time
     const elapsedTime =
       result.executionTime ||
-      (latestIteration
-        ? new Date(latestIteration.createdAt).getTime() -
-          new Date(result.createdAt).getTime()
-        : 0);
+      (redisProgress?.timestamp
+        ? redisProgress.timestamp - new Date(result.createdAt).getTime()
+        : latestIteration
+          ? new Date(latestIteration.createdAt).getTime() - new Date(result.createdAt).getTime()
+          : Date.now() - new Date(result.createdAt).getTime());
 
     // Estimate time remaining
     const estimatedTimeRemaining =
@@ -191,33 +306,47 @@ export class OptimizationService {
         ? (elapsedTime / progress) * (100 - progress)
         : 0;
 
+    // v2.4.0: Calculate additional metrics
+    const bestCostValue = bestCost ? Number(bestCost) : Number(currentCost);
+    const initialCostValue = redisProgress?.initialCost ??
+      (result.initialCost ? Number(result.initialCost) :
+        (Number(currentCost) > bestCostValue ? Number(currentCost) : bestCostValue * 1.1));
+    const improvementValue = redisProgress?.improvement ??
+      ((Number(initialCostValue) > 0 && bestCostValue > 0) ?
+        ((Number(initialCostValue) - bestCostValue) / Number(initialCostValue)) * 100 : 0);
+
     return {
       iteration: currentIteration,
       totalIterations,
-      cost: latestIteration
-        ? Number(latestIteration.cost)
-        : Number(result.initialCost) || 0,
-      bestCost: latestIteration?.bestCost
-        ? Number(latestIteration.bestCost)
-        : undefined,
-      temperature: latestIteration?.temperature
-        ? Number(latestIteration.temperature)
-        : undefined,
-      hardViolations: latestIteration?.hardViolations || result.hardViolations,
-      softViolations: latestIteration?.softViolations || result.softViolations,
-      tabuHits: latestIteration?.tabuHits || undefined,
-      tabuListSize: latestIteration?.tabuListSize || undefined,
+      cost: Number(currentCost),
+      bestCost: bestCostValue,
+      temperature: temperature ? Number(temperature) : undefined,
+      hardViolations,
+      softViolations,
+      // v2.4.0: tabuHits counts rejections, tabuSize is current list size
+      tabuHits,
+      tabuSize,
+      tabuListSize: tabuSize, // For backward compatibility
       progress,
       status:
         jobState === 'completed'
           ? OptimizationStatus.COMPLETED
           : jobState === 'failed'
             ? OptimizationStatus.FAILED
-            : jobState === 'waiting'
+            : jobState === 'waiting' || jobState === 'active'
               ? OptimizationStatus.RUNNING
               : result.status,
       elapsedTime,
       estimatedTimeRemaining,
+      // v2.4.0: Additional real-time metrics
+      initialCost: Number(initialCostValue),
+      improvement: Number(improvementValue),
+      acceptedMoves: redisProgress?.acceptedMoves ?? result.acceptedMoves ?? undefined,
+      rejectedMoves: redisProgress?.rejectedMoves ?? result.rejectedMoves ?? undefined,
+      totalReheats: redisProgress?.totalReheats ?? result.totalReheats ?? 0,
+      convergenceIteration: redisProgress?.convergenceIteration ?? undefined,
+      stagnationCount: redisProgress?.stagnationCount ?? undefined,
+      phase: redisProgress?.phase ?? undefined,
     };
   }
 
@@ -234,17 +363,25 @@ export class OptimizationService {
       };
     }
 
-    // Remove job from queue
-    const job = await this.optimizationQueue.getJob(id);
-    if (job) {
-      await job.remove();
-    }
+    // Set cancellation flag in Redis for the worker to detect
+    await redisClient.set(`optimization:cancel:${id}`, '1', 'EX', 3600);
 
-    // Update status
+    // Update DB status to CANCELLED immediately
     const updated = await prisma.optimizationResult.update({
       where: { id },
       data: { status: OptimizationStatus.CANCELLED },
     });
+
+    // Try to remove the job from queue (non-critical — may fail if locked by worker)
+    try {
+      const job = await this.optimizationQueue.getJob(id);
+      if (job) {
+        await job.remove();
+      }
+    } catch {
+      // Job is locked by the worker — that's OK, the worker will detect the Redis cancel flag
+      console.log(`[Cancel] Job ${id} is locked by worker, cancellation flag set in Redis`);
+    }
 
     return {
       message: 'Optimization cancelled successfully',
@@ -310,14 +447,8 @@ export class OptimizationService {
    * Delete optimization result
    */
   async remove(id: string) {
-    const result = await this.findOne(id);
-
-    // Remove associated schedule entries if applied
-    if (result.appliedToSchedule) {
-      await prisma.scheduleEntry.deleteMany({
-        where: { optimizationId: id },
-      });
-    }
+    // Verify optimization exists (will throw NotFoundException if not)
+    await this.findOne(id);
 
     // Remove job from queue if exists
     const job = await this.optimizationQueue.getJob(id);
@@ -325,12 +456,13 @@ export class OptimizationService {
       await job.remove();
     }
 
-    // Delete optimization iterations
+    // Delete optimization iterations (handled by cascade, but explicit for clarity)
     await prisma.optimizationIteration.deleteMany({
       where: { optimizationId: id },
     });
 
     // Delete optimization result
+    // Schedule entries are automatically deleted via onDelete: Cascade
     return prisma.optimizationResult.delete({ where: { id } });
   }
 
@@ -412,7 +544,7 @@ export class OptimizationService {
   async getResultWithHistory(id: string) {
     const result = await this.findOne(id);
 
-    // Map iterations data to chart format
+    // Map iterations data to chart format with all v2.4.0 fields
     const history =
       result.iterationsData?.map((iteration) => ({
         iteration: iteration.iteration,
@@ -425,40 +557,96 @@ export class OptimizationService {
           : undefined,
         hardViolations: iteration.hardViolations,
         softViolations: iteration.softViolations,
-        tabuListSize: iteration.tabuListSize,
-        accepted: iteration.acceptedMove ?? true,
+        // v2.4.0: tabuHits is count of rejections, tabuSize/tabuListSize is current list size
+        tabuHits: iteration.tabuHits,
+        tabuListSize: iteration.tabuSize || iteration.tabuListSize,
+        // v2.4.0: Additional real-time metrics
+        acceptedMoves: iteration.acceptedMoves,
+        rejectedMoves: iteration.rejectedMoves,
+        totalReheats: iteration.totalReheats,
+        stagnationCount: iteration.stagnationCount,
+        phase: iteration.phase,
+        improvement: iteration.improvement
+          ? Number(iteration.improvement)
+          : undefined,
       })) || [];
 
-    // Calculate metrics
-    const totalIterations = result.iterations || history.length || 0;
-    const acceptedMoves = history.filter((h) => h.accepted).length;
-    const rejectedMoves = totalIterations - acceptedMoves;
-    const totalReheats = Math.floor(acceptedMoves / 1000); // Estimate based on accepted moves
+    // Calculate duration from executionTime
+    const duration = result.executionTime
+      ? this.formatDuration(result.executionTime)
+      : 'N/A';
 
+    // v2.4.0: Metrics dihapus, frontend menghitung dari history
     return {
       id: result.id,
       name: result.name,
       status: result.status,
       algorithmType: result.algorithmType,
       config: result.parameters as any,
-      metrics: {
-        finalCost: result.finalCost ? Number(result.finalCost) : 0,
-        initialCost: result.initialCost ? Number(result.initialCost) : 0,
-        improvement: result.improvement ? Number(result.improvement) : 0,
-        hardViolations: result.hardViolations,
-        softViolations: result.softViolations,
-        totalIterations,
-        totalReheats,
-        tabuHits: history.reduce(
-          (sum, h) => sum + (h.tabuListSize > 0 ? 1 : 0),
-          0,
-        ),
-        acceptedMoves,
-        rejectedMoves,
-        duration: this.formatDuration(result.executionTime || 0),
-        convergenceIteration: 0, // Would need to calculate based on when bestCost stopped improving
+      // Metrics dihapus - frontend menghitung dari history
+      operatorStats: result.operatorStats?.map((stat) => ({
+        operatorName: stat.operatorName,
+        attempts: stat.attempts,
+        improvements: stat.improvements,
+        accepted: stat.accepted,
+        successRate: Number(stat.successRate),
+      })) || [],
+      violations: {
+        hard: result.violations
+          ?.filter((v) => v.constraintType === 'hard')
+          .map((v) => ({
+            constraintName: v.constraintName,
+            description: v.description,
+            penalty: Number(v.penalty),
+          })) || [],
+        soft: result.violations
+          ?.filter((v) => v.constraintType === 'soft')
+          .map((v) => ({
+            constraintName: v.constraintName,
+            description: v.description,
+            penalty: Number(v.penalty),
+          })) || [],
       },
       history,
+      duration, // v2.4.0: Added duration field
+      scheduleEntries:
+        result.scheduleEntries?.map((entry) => {
+          const startTime = slotToTime(entry.startSlot);
+          const endTime = addTime(startTime, entry.duration * 50);
+
+          return {
+            id: entry.id,
+            course: entry.course
+              ? {
+                  id: entry.course.id,
+                  code: entry.course.code,
+                  name: entry.course.name,
+                  kelas: entry.course.kelas,
+                  prodi: entry.course.prodi,
+                  lecturers: entry.course.lecturers?.map((cl: { lecturer: { id: string; code: string; name: string } }) => ({
+                    id: cl.lecturer.id,
+                    code: cl.lecturer.code,
+                    name: cl.lecturer.name,
+                  })),
+                }
+              : null,
+            lecturer: entry.lecturer,
+            room: entry.room,
+            day: entry.day,
+            startSlot: entry.startSlot,
+            duration: entry.duration,
+            startTime: entry.startTime,
+            endTime: entry.endTime,
+            isOptimized: entry.isOptimized,
+            isManualEdit: entry.isManualEdit,
+            timeSlot: {
+              period: entry.startSlot,
+              day: dayToReadable(entry.day),
+              startTime: entry.startTime || startTime,
+              endTime: entry.endTime || endTime,
+            },
+          };
+        }) || [],
       createdAt: result.createdAt,
     };
   }
@@ -498,23 +686,42 @@ export class OptimizationService {
       'Duration',
     ];
 
-    const rows = results.map((r) => [
-      r.id,
-      r.name,
-      r.createdAt,
-      r.status,
-      r.algorithmType,
-      r.metrics.finalCost,
-      r.metrics.initialCost,
-      r.metrics.improvement,
-      r.metrics.hardViolations,
-      r.metrics.softViolations,
-      r.metrics.totalIterations,
-      r.metrics.totalReheats,
-      r.metrics.acceptedMoves,
-      r.metrics.rejectedMoves,
-      r.metrics.duration,
-    ]);
+    // v2.4.0: Calculate metrics from history
+    const rows = results.map((r) => {
+      const history = r.history || [];
+      const firstPoint = history[0];
+      const lastPoint = history[history.length - 1];
+
+      const finalCost = lastPoint?.bestCost ?? lastPoint?.currentCost ?? 0;
+      const initialCost = firstPoint?.bestCost ?? firstPoint?.currentCost ?? 0;
+      const improvement = initialCost > 0 ? ((initialCost - finalCost) / initialCost) * 100 : 0;
+      const hardViolations = lastPoint?.hardViolations ?? 0;
+      const softViolations = lastPoint?.softViolations ?? 0;
+      const totalIterations = lastPoint?.iteration ?? 0;
+      const acceptedMoves = history.filter((h: any) => h.accepted === true).length;
+      const rejectedMoves = history.filter((h: any) => h.accepted === false).length;
+      // v2.4.0: Duration and totalReheats are not stored in DB, calculated from history if possible
+      const duration = 'N/A'; // Duration not available without metrics field
+      const totalReheats = 0; // Not available in history data
+
+      return [
+        r.id,
+        r.name,
+        r.createdAt,
+        r.status,
+        r.algorithmType,
+        finalCost,
+        initialCost,
+        improvement,
+        hardViolations,
+        softViolations,
+        totalIterations,
+        totalReheats,
+        acceptedMoves,
+        rejectedMoves,
+        duration,
+      ];
+    });
 
     const csv = [headers, ...rows].map((row) => row.join(',')).join('\n');
 

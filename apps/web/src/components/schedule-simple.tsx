@@ -37,6 +37,10 @@ const scheduleData = scheduleDataRaw as ScheduleData
 
 type ViewMode = 'grid' | 'list'
 
+interface ScheduleSimpleProps {
+  data?: ScheduleData
+}
+
 const fullDayLabels: Record<string, string> = {
   Monday: 'Senin',
   Tuesday: 'Selasa',
@@ -94,16 +98,23 @@ const calculateRowSpan = (startTime: string, endTime: string) => {
   return Math.max(1, Math.ceil(durationMinutes / 50))
 }
 
-export function ScheduleSimple() {
+export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
   const [selectedClass, setSelectedClass] = useState<string>('')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const timetableRef = useRef<HTMLDivElement>(null)
-  const [scheduleState, setScheduleState] = useState<ScheduleData>(scheduleData)
+  const [scheduleState, setScheduleState] = useState<ScheduleData>(data ?? scheduleData)
   const [editingEntry, setEditingEntry] = useState<ScheduleEntry | null>(null)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [activeEntry, setActiveEntry] = useState<ScheduleEntry | null>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
+
+  // Sync state when external data changes
+  useEffect(() => {
+    if (data) {
+      setScheduleState(data)
+    }
+  }, [data])
 
   // Track fullscreen state
   useEffect(() => {

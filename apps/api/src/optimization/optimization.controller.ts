@@ -27,6 +27,7 @@ import {
   ApplyOptimizationDto,
   OptimizationProgressDto,
   OptimizationResultDetailDto,
+  PaginatedOptimizationResponseDto,
 } from './dto/optimization.dto';
 
 @ApiTags('Optimization')
@@ -36,8 +37,12 @@ export class OptimizationController {
   constructor(private readonly optimizationService: OptimizationService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get all optimization results' })
-  @ApiResponse({ status: 200, description: 'List of optimization results' })
+  @ApiOperation({ summary: 'Get all optimization results with pagination' })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated list of optimization results',
+    type: PaginatedOptimizationResponseDto,
+  })
   findAll(@Query() filters?: OptimizationFiltersDto) {
     return this.optimizationService.findAll(filters);
   }

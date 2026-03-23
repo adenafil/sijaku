@@ -1,30 +1,91 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { Link } from '@tanstack/react-router'
 import {
   Play,
   Pause,
-  RotateCcw,
+  Trash2,
+  Eye,
+  Calendar,
+  BarChart3,
+  FileText,
+  MoreHorizontal,
+  CheckCircle2,
+  XCircle,
+  Loader2,
+  Clock,
+  AlertCircle,
+  Edit3,
+  Sparkles,
   Settings2,
+  ChevronDown,
+  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Flame,
   ListX,
   Zap,
-  ChevronDown,
-  ChevronUp,
-  Sparkles,
-  BarChart3,
+  Activity,
 } from 'lucide-react'
-
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Progress } from '@/components/ui/progress'
+import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+  SheetFooter,
+  SheetClose,
+} from '@/components/ui/sheet'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { toast } from 'sonner'
 import {
   Select,
   SelectContent,
@@ -33,39 +94,107 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { SACostChart } from '@/components/optimization/sa-cost-chart'
-import { TemperatureChart } from '@/components/optimization/temperature-chart'
-import { ViolationsChart } from '@/components/optimization/violations-chart'
-import { TabuChart } from '@/components/optimization/tabu-chart'
-import { ResultsTable } from '@/components/optimization/results-table'
-import {
   DEFAULT_SA_CONFIG,
   type SAConfig,
-  type OptimizationResult,
 } from '@/lib/optimization-types'
-import { mockOptimizationResults } from '@/lib/mock-optimization-data'
+import { OptimizationStatus } from '@/integrations/api/optimization/optimization.types'
+import {
+  useOptimizationsWS,
+  useOptimizationWS,
+  useOptimizationProgressWS,
+  useRunOptimizationWS,
+  useDeleteOptimizationWS,
+  useOptimizationWebSocket,
+} from '@/integrations/api/optimization/optimization-websocket.hooks'
+import { ActiveOptimizationCard } from '@/components/optimization/active-optimization-card'
+
+interface OptimizationListItem {
+  id: string
+  name: string
+  createdAt: string
+  status: OptimizationStatus
+  progress?: number
+  currentCost?: number
+  bestCost?: number
+  iteration?: number
+  maxIterations?: number
+  hardViolations?: number
+  softViolations?: number
+}
 
 export default function OptimizationPage() {
-  const [isRunning, setIsRunning] = useState(false)
   const [config, setConfig] = useState<SAConfig>(DEFAULT_SA_CONFIG)
-  const [results, setResults] = useState<OptimizationResult[]>(mockOptimizationResults)
-  const [selectedResult, setSelectedResult] = useState<OptimizationResult | null>(
-    mockOptimizationResults[0]
-  )
   const [expandedSections, setExpandedSections] = useState({
     core: true,
     reheating: false,
     tabu: true,
     intensification: false,
   })
+  const [isStartSheetOpen, setIsStartSheetOpen] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [itemToDelete, setItemToDelete] = useState<string | null>(null)
+  const [renameDialogOpen, setRenameDialogOpen] = useState(false)
+  const [itemToRename, setItemToRename] = useState<{ id: string; name: string } | null>(null)
+  const [newName, setNewName] = useState('')
+  const [activeOptimizationId, setActiveOptimizationId] = useState<string | null>(null)
+  
+  // Pagination state
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  
+  // Track which optimization IDs have already shown completion toast
+  const shownToastsRef = useRef<Set<string>>(new Set())
 
-  const currentIteration = 0
-  const progress = (currentIteration / config.maxIterations) * 100
+  // WebSocket hooks for real-time updates
+  const { data: paginatedOptimizations, isLoading: isLoadingOptimizations } = useOptimizationsWS({ page, pageSize })
+  const { runOptimization, cancelOptimization } = useRunOptimizationWS()
+  const deleteOptimizationMutation = useDeleteOptimizationWS()
+  
+  // Initialize WebSocket connection
+  useOptimizationWebSocket()
+
+  const { data: activeOptimizationData } = useOptimizationWS(activeOptimizationId || '')
+  const { data: progressData } = useOptimizationProgressWS(
+    activeOptimizationId || '',
+    !!activeOptimizationId
+  )
+
+  // Auto-detect active optimization from the list
+  useEffect(() => {
+    const optimizations = paginatedOptimizations?.data
+    if (!optimizations || optimizations.length === 0) return
+    
+    // Find the most recent running optimization
+    const runningOptimization = optimizations
+      .filter((opt: OptimizationListItem) => opt.status === OptimizationStatus.RUNNING || opt.status === OptimizationStatus.PENDING)
+      .sort((a: OptimizationListItem, b: OptimizationListItem) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
+    
+    if (runningOptimization && runningOptimization.id !== activeOptimizationId) {
+      console.log('[Optimization] Auto-detected active optimization:', runningOptimization.id)
+      
+      setActiveOptimizationId(runningOptimization.id)
+    }
+    
+  }, [paginatedOptimizations, activeOptimizationId])
+
+  // Stop polling when optimization reaches terminal state
+  useEffect(() => {
+    if (activeOptimizationData && activeOptimizationId) {
+      const terminalStatuses = [OptimizationStatus.COMPLETED, OptimizationStatus.FAILED, OptimizationStatus.CANCELLED]
+      if (terminalStatuses.includes(activeOptimizationData.status)) {
+        console.log(`[Optimization] Terminal status detected: ${activeOptimizationData.status}, clearing active ID`)
+        setActiveOptimizationId(null)
+        
+        // Only show toast if we haven't shown it for this optimization ID yet
+        if (!shownToastsRef.current.has(activeOptimizationId)) {
+          shownToastsRef.current.add(activeOptimizationId)
+          toast.success(`Optimization ${activeOptimizationData.status.toLowerCase()}`)
+        }
+      }
+    }
+  }, [activeOptimizationData, activeOptimizationId])
+
+  const isRunning = !!activeOptimizationId
 
   const updateConfig = <K extends keyof SAConfig>(key: K, value: SAConfig[K]) => {
     setConfig((prev) => ({ ...prev, [key]: value }))
@@ -75,574 +204,645 @@ export default function OptimizationPage() {
     setExpandedSections((prev) => ({ ...prev, [section]: !prev[section] }))
   }
 
-  const handleDelete = (ids: string[]) => {
-    setResults((prev) => prev.filter((r) => !ids.includes(r.id)))
-    if (selectedResult && ids.includes(selectedResult.id)) {
-      setSelectedResult(null)
+  const handleStartOptimization = async () => {
+    try {
+      await runOptimization({
+        name: `Optimization ${new Date().toLocaleDateString('id-ID')} - ${paginatedOptimizations?.meta?.totalItems ? paginatedOptimizations.meta.totalItems + 1 : 1}`,
+        algorithmType: 'HYBRID',
+        parameters: config,
+        clearExisting: true,
+      })
+
+      setIsStartSheetOpen(false)
+      toast.success('Optimization started successfully!')
+      
+      // The active optimization will be detected from the list updates via WebSocket
+    } catch (error) {
+      console.error('Failed to start optimization:', error)
+      toast.error('Failed to start optimization. Please try again.')
     }
   }
 
-  const handleRerun = (result: OptimizationResult) => {
-    if (result.config) {
-      setConfig((prev) => ({ ...prev, ...result.config }))
-    }
-    setIsRunning(true)
-  }
-
-  const handleExport = (toExport: OptimizationResult[], format: 'csv' | 'json') => {
-    if (format === 'json') {
-      const data = JSON.stringify(toExport, null, 2)
-      const blob = new Blob([data], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `optimization-results-${new Date().toISOString().split('T')[0]}.json`
-      a.click()
-      URL.revokeObjectURL(url)
-    } else {
-      const headers = [
-        'ID', 'Name', 'Created At', 'Status', 'Final Cost', 'Initial Cost',
-        'Improvement %', 'Hard Violations', 'Soft Violations', 'Total Iterations', 'Duration',
-      ]
-      const rows = toExport.map((r) => [
-        r.id, r.name, r.createdAt, r.status, r.metrics.finalCost, r.metrics.initialCost,
-        r.metrics.improvement, r.metrics.hardViolations, r.metrics.softViolations,
-        r.metrics.totalIterations, r.metrics.duration,
-      ])
-      const csv = [headers, ...rows].map((row) => row.join(',')).join('\n')
-      const blob = new Blob([csv], { type: 'text/csv' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `optimization-results-${new Date().toISOString().split('T')[0]}.csv`
-      a.click()
-      URL.revokeObjectURL(url)
+  const handleStopOptimization = async (id: string) => {
+    try {
+      await cancelOptimization(id)
+      if (activeOptimizationId === id) {
+        setActiveOptimizationId(null)
+      }
+      toast.info('Optimization stopped')
+    } catch (error) {
+      toast.error('Failed to stop optimization')
     }
   }
 
+  const handleDelete = async () => {
+    if (!itemToDelete) return
+    try {
+      await deleteOptimizationMutation.mutateAsync(itemToDelete)
+      if (activeOptimizationId === itemToDelete) {
+        setActiveOptimizationId(null)
+      }
+      toast.success('Optimization deleted successfully')
+    } catch (error) {
+      toast.error('Failed to delete optimization')
+    } finally {
+      setDeleteDialogOpen(false)
+      setItemToDelete(null)
+    }
+  }
+
+  const handleRename = async () => {
+    if (!itemToRename || !newName.trim()) return
+    // TODO: Implement rename API call
+    toast.success(`Renamed to "${newName}"`)
+    setRenameDialogOpen(false)
+    setItemToRename(null)
+    setNewName('')
+  }
+
+  const openRenameDialog = (id: string, name: string) => {
+    setItemToRename({ id, name })
+    setNewName(name)
+    setRenameDialogOpen(true)
+  }
+
+  const getStatusBadge = (status: OptimizationStatus) => {
+    switch (status) {
+      case OptimizationStatus.COMPLETED:
+        return (
+          <Badge variant="outline" className="border-green-500/50 bg-green-500/10 text-green-600 dark:text-green-400">
+            <CheckCircle2 className="mr-1 size-3" />
+            Completed
+          </Badge>
+        )
+      case OptimizationStatus.RUNNING:
+        return (
+          <Badge variant="outline" className="border-blue-500/50 bg-blue-500/10 text-blue-600 dark:text-blue-400 animate-pulse">
+            <Loader2 className="mr-1 size-3 animate-spin" />
+            Running
+          </Badge>
+        )
+      case OptimizationStatus.PENDING:
+        return (
+          <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <Clock className="mr-1 size-3" />
+            Pending
+          </Badge>
+        )
+      case OptimizationStatus.FAILED:
+        return (
+          <Badge variant="outline" className="border-red-500/50 bg-red-500/10 text-red-600 dark:text-red-400">
+            <XCircle className="mr-1 size-3" />
+            Failed
+          </Badge>
+        )
+      case OptimizationStatus.CANCELLED:
+        return (
+          <Badge variant="outline" className="border-gray-500/50 bg-gray-500/10 text-gray-600 dark:text-gray-400">
+            <AlertCircle className="mr-1 size-3" />
+            Cancelled
+          </Badge>
+        )
+      default:
+        return (
+          <Badge variant="outline">
+            {status}
+          </Badge>
+        )
+    }
+  }
+
+  const formatDate = (dateString: string | Date) => {
+    const date = new Date(dateString)
+    return date.toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  }
+
+  const transformToListItems = (opts: OptimizationListItem[]): OptimizationListItem[] => {
+    return opts.map((opt) => ({
+      id: opt.id,
+      name: opt.name,
+      createdAt: opt.createdAt,
+      status: opt.status,
+      progress: opt.iteration && opt.maxIterations
+        ? Math.min((opt.iteration / opt.maxIterations) * 100, 100)
+        : 0,
+      currentCost: opt.currentCost,
+      bestCost: opt.bestCost,
+      iteration: opt.iteration,
+      maxIterations: opt.maxIterations,
+      hardViolations: opt.hardViolations,
+      softViolations: opt.softViolations,
+    }))
+  }
+
+  const listItems = paginatedOptimizations?.data ? transformToListItems(paginatedOptimizations.data) : []
+  
   return (
     <>
-        <DashboardHeader
-          title="Optimization"
-          description="Simulated Annealing + Tabu Search configuration and execution"
-        />
-        <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl space-y-6">
-            {/* Page Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-primary/10 border border-primary/20">
-                  <Sparkles className="h-5 w-5 text-primary" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-semibold text-foreground">Algorithm Optimization</h2>
-                  <p className="text-sm text-muted-foreground">Configure and run SA + Tabu Search</p>
-                </div>
+      <DashboardHeader title="Optimization" description="Manage and monitor SA + Tabu Search optimization jobs" />
+      <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
+        <div className="mx-auto max-w-7xl space-y-6">
+          {/* Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-primary/10 border border-primary/20">
+                <Sparkles className="h-5 w-5 text-primary" />
               </div>
-              
-              <div className="flex items-center gap-2">
-                {isRunning && (
-                  <Badge variant="outline" className="animate-pulse bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30">
-                    <div className="w-1.5 h-1.5 rounded-full bg-amber-500 mr-1.5 animate-pulse" />
-                    Running
-                  </Badge>
-                )}
+              <div>
+                <h2 className="text-xl font-semibold text-foreground">Optimization Jobs</h2>
+                <p className="text-sm text-muted-foreground">
+                  {paginatedOptimizations?.meta?.totalItems || 0} job{paginatedOptimizations?.meta?.totalItems !== 1 ? "s" : ""} total
+                </p>
               </div>
             </div>
 
-            {/* Control Panel */}
-            <Card className="border-border/60 shadow-sm overflow-hidden">
-              <CardHeader className="pb-4 bg-muted/30">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-primary/10 border border-primary/20">
-                      <BarChart3 className="size-5 text-primary" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-lg">Optimization Control</CardTitle>
-                      <p className="text-sm text-muted-foreground">Monitor and control the optimization process</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant={isRunning ? 'destructive' : 'default'}
-                      onClick={() => setIsRunning(!isRunning)}
-                      className={isRunning ? '' : 'bg-gradient-to-r from-primary to-primary/90 shadow-lg shadow-primary/20'}
-                    >
-                      {isRunning ? (
-                        <>
-                          <Pause className="mr-2 size-4" />
-                          Stop
-                        </>
-                      ) : (
-                        <>
-                          <Play className="mr-2 size-4" />
-                          Start Optimization
-                        </>
-                      )}
-                    </Button>
-                    <Button variant="outline" disabled={isRunning} className="border-border/60">
-                      <RotateCcw className="mr-2 size-4" />
-                      Reset
-                    </Button>
-                  </div>
-                </div>
-              </CardHeader>
-              
-              <CardContent className="pt-6">
-                <div className="space-y-6">
-                  {/* Progress */}
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground font-medium">Optimization Progress</span>
-                      <span className="text-foreground font-semibold">
-                        Iteration {currentIteration.toLocaleString()} / {config.maxIterations.toLocaleString()}
+            <Sheet open={isStartSheetOpen} onOpenChange={setIsStartSheetOpen}>
+              <SheetTrigger asChild>
+                <Button className="bg-gradient-to-r from-primary to-primary/90 shadow-lg shadow-primary/20">
+                  <Play className="mr-2 size-4" />
+                  Start Optimization
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto">
+                <SheetHeader className="pb-4">
+                  <SheetTitle className="flex items-center gap-2">
+                    <Settings2 className="size-5" />
+                    SA + Tabu Search Configuration
+                  </SheetTitle>
+                  <SheetDescription>Configure parameters for the hybrid optimization algorithm</SheetDescription>
+                </SheetHeader>
+
+                <div className="space-y-6 py-4">
+                  {/* Core SA Parameters */}
+                  <Collapsible open={expandedSections.core} onOpenChange={() => toggleSection("core")}>
+                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium hover:bg-muted transition-colors">
+                      <span className="flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-chart-4/10">
+                          <Flame className="size-4 text-chart-4" />
+                        </div>
+                        Core SA Parameters
                       </span>
-                    </div>                    
-                    <Progress value={progress} className="h-3" />
-                  </div>
+                      {expandedSections.core ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                    </CollapsibleTrigger>
 
-                  {/* Stats Grid */}
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                    {[
-                      { label: 'Best Cost', value: '0', color: 'text-chart-1', bgColor: 'bg-chart-1/10', borderColor: 'border-chart-1/20' },
-                      { label: 'Current Cost', value: '0', color: 'text-chart-2', bgColor: 'bg-chart-2/10', borderColor: 'border-chart-2/20' },
-                      { label: 'Temperature', value: config.initialTemperature.toExponential(0), color: 'text-chart-4', bgColor: 'bg-chart-4/10', borderColor: 'border-chart-4/20' },
-                      { label: 'Hard Violations', value: '0', color: 'text-destructive', bgColor: 'bg-destructive/10', borderColor: 'border-destructive/20' },
-                      { label: 'Soft Violations', value: '0', color: 'text-chart-3', bgColor: 'bg-chart-3/10', borderColor: 'border-chart-3/20' },
-                      { label: 'Tabu Hits', value: '0', color: 'text-chart-5', bgColor: 'bg-chart-5/10', borderColor: 'border-chart-5/20' },
-                    ].map((stat) => (
-                      <div 
-                        key={stat.label}
-                        className={`p-4 rounded-xl border ${stat.borderColor} ${stat.bgColor} transition-all duration-200 hover:scale-[1.02]`}
-                      >
-                        <div className="text-xs text-muted-foreground font-medium mb-1">{stat.label}</div>
-                        <div className={`text-2xl font-bold ${stat.color}`}>{stat.value}</div>
+                    <CollapsibleContent className="space-y-4 pt-4">
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs font-medium">Initial Temperature</Label>
+                            <Input type="number" value={config.initialTemperature} onChange={(e) => updateConfig("initialTemperature", Number(e.target.value))} className="h-8 w-28 text-xs bg-secondary/50 border-border/60" />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs font-medium">Min Temperature</Label>
+                            <Input type="number" value={config.minTemperature} onChange={(e) => updateConfig("minTemperature", Number(e.target.value))} className="h-8 w-28 text-xs bg-secondary/50 border-border/60" step="0.0000001" />
+                          </div>
+                        </div>
+
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs font-medium">Cooling Rate</Label>
+                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.coolingRate}</span>
+                          </div>
+                          <Slider value={[config.coolingRate * 10000]} onValueChange={([v]) => updateConfig("coolingRate", v / 10000)} min={9900} max={9999} step={1} />
+                        </div>
+
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs font-medium">Max Iterations</Label>
+                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxIterations}</span>
+                          </div>
+                          <Slider value={[config.maxIterations]} onValueChange={([v]) => updateConfig("maxIterations", v)} min={1000} max={50000} step={1000} />
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs font-medium">Hard Constraint Weight</Label>
+                            <Input type="number" value={config.hardConstraintWeight} onChange={(e) => updateConfig("hardConstraintWeight", Number(e.target.value))} className="h-8 w-28 text-xs bg-secondary/50 border-border/60" />
+                          </div>
+                        </div>
                       </div>
-                    ))}
-                  </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+
+                  <Separator />
+
+                  {/* Reheating Configuration */}
+                  <Collapsible open={expandedSections.reheating} onOpenChange={() => toggleSection("reheating")}>
+                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium hover:bg-muted transition-colors">
+                      <span className="flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-amber-500/10">
+                          <Zap className="size-4 text-amber-600 dark:text-amber-400" />
+                        </div>
+                        Reheating
+                      </span>
+                      {expandedSections.reheating ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                    </CollapsibleTrigger>
+
+                    <CollapsibleContent className="space-y-4 pt-4">
+                      <div className="space-y-4">
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs font-medium">Reheating Threshold</Label>
+                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.reheatingThreshold}</span>
+                          </div>
+                          <Slider value={[config.reheatingThreshold]} onValueChange={([v]) => updateConfig("reheatingThreshold", v)} min={100} max={2000} step={50} />
+                        </div>
+
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs font-medium">Reheating Factor</Label>
+                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.reheatingFactor}</span>
+                          </div>
+                          <Slider value={[config.reheatingFactor]} onValueChange={([v]) => updateConfig("reheatingFactor", v)} min={10} max={500} step={10} />
+                        </div>
+
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs font-medium">Max Reheats</Label>
+                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxReheats}</span>
+                          </div>
+                          <Slider value={[config.maxReheats]} onValueChange={([v]) => updateConfig("maxReheats", v)} min={1} max={20} step={1} />
+                        </div>
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+
+                  <Separator />
+
+                  {/* Tabu Search Configuration */}
+                  <Collapsible open={expandedSections.tabu} onOpenChange={() => toggleSection("tabu")}>
+                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium hover:bg-muted transition-colors">
+                      <span className="flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-chart-5/10">
+                          <ListX className="size-4 text-chart-5" />
+                        </div>
+                        Tabu Search
+                      </span>
+                      {expandedSections.tabu ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                    </CollapsibleTrigger>
+
+                    <CollapsibleContent className="space-y-4 pt-4">
+                      <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
+                        <Label className="text-sm font-medium">Enable Tabu Search</Label>
+                        <Switch checked={config.tabuSearchEnabled} onCheckedChange={(v) => updateConfig("tabuSearchEnabled", v)} className="data-[state=checked]:bg-primary" />
+                      </div>
+
+                      {config.tabuSearchEnabled && (
+                        <div className="space-y-4">
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-xs font-medium">Tabu Tenure</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.tabuTenure}</span>
+                            </div>
+                            <Slider value={[config.tabuTenure]} onValueChange={([v]) => updateConfig("tabuTenure", v)} min={10} max={200} step={5} />
+                          </div>
+
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-xs font-medium">Max Tabu List Size</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxTabuListSize.toLocaleString()}</span>
+                            </div>
+                            <Slider value={[config.maxTabuListSize]} onValueChange={([v]) => updateConfig("maxTabuListSize", v)} min={100} max={5000} step={100} />
+                          </div>
+
+                          <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
+                            <Label className="text-sm font-medium">Aspiration Enabled</Label>
+                            <Switch checked={config.aspirationEnabled} onCheckedChange={(v) => updateConfig("aspirationEnabled", v)} className="data-[state=checked]:bg-primary" />
+                          </div>
+                        </div>
+                      )}
+                    </CollapsibleContent>
+                  </Collapsible>
+
+                  <Separator />
+
+                  {/* Intensification Configuration */}
+                  <Collapsible open={expandedSections.intensification} onOpenChange={() => toggleSection("intensification")}>
+                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium hover:bg-muted transition-colors">
+                      <span className="flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-chart-1/10">
+                          <Zap className="size-4 text-chart-1" />
+                        </div>
+                        Intensification
+                      </span>
+                      {expandedSections.intensification ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                    </CollapsibleTrigger>
+
+                    <CollapsibleContent className="space-y-4 pt-4">
+                      <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
+                        <Label className="text-sm font-medium">Enable Intensification</Label>
+                        <Switch checked={config.enableIntensification} onCheckedChange={(v) => updateConfig("enableIntensification", v)} className="data-[state=checked]:bg-primary" />
+                      </div>
+
+                      {config.enableIntensification && (
+                        <div className="space-y-4">
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-xs font-medium">Intensification Iterations</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.intensificationIterations.toLocaleString()}</span>
+                            </div>
+                            <Slider value={[config.intensificationIterations]} onValueChange={([v]) => updateConfig("intensificationIterations", v)} min={500} max={10000} step={500} />
+                          </div>
+
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-xs font-medium">Max Attempts</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxIntensificationAttempts}</span>
+                            </div>
+                            <Slider value={[config.maxIntensificationAttempts]} onValueChange={([v]) => updateConfig("maxIntensificationAttempts", v)} min={1} max={10} step={1} />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label className="text-xs font-medium">Operator Selection Mode</Label>
+                            <Select value={config.operatorSelectionMode} onValueChange={(v) => updateConfig("operatorSelectionMode", v as SAConfig["operatorSelectionMode"])}>
+                              <SelectTrigger className="h-9 text-sm bg-secondary/50 border-border/60">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="adaptive">Adaptive</SelectItem>
+                                <SelectItem value="random">Random</SelectItem>
+                                <SelectItem value="hybrid">Hybrid</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                      )}
+                    </CollapsibleContent>
+                  </Collapsible>
                 </div>
-              </CardContent>
-            </Card>
 
-            <div className="grid gap-6 xl:grid-cols-3">
-              {/* Parameters Panel */}
-              <div className="space-y-4 xl:col-span-1">
-                <Card className="border-border/60 shadow-sm">
-                  <CardHeader className="pb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-chart-1/10 border border-chart-1/20">
-                        <Settings2 className="size-4 text-chart-1" />
-                      </div>
-                      <CardTitle className="text-base">Algorithm Parameters</CardTitle>
-                    </div>
-                  </CardHeader>
-                  
-                  <CardContent className="space-y-4">
-                    {/* Core SA Parameters */}
-                    <Collapsible open={expandedSections.core} onOpenChange={() => toggleSection('core')}>
-                      <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium hover:bg-muted transition-colors">
-                        <span className="flex items-center gap-2">
-                          <div className="p-1.5 rounded-lg bg-chart-4/10">
-                            <Flame className="size-4 text-chart-4" />
-                          </div>
-                          Core SA Parameters
-                        </span>
-                        {expandedSections.core ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-                      </CollapsibleTrigger>
-                      
-                      <CollapsibleContent className="space-y-4 pt-4">
-                        <div className="space-y-4">
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Initial Temperature</Label>
-                              <Input
-                                type="number"
-                                value={config.initialTemperature}
-                                onChange={(e) => updateConfig('initialTemperature', Number(e.target.value))}
-                                className="h-8 w-28 text-xs bg-secondary/50 border-border/60"
-                                disabled={isRunning}
-                              />
-                            </div>
-                          </div>
+                <SheetFooter className="pt-4">
+                  <SheetClose asChild>
+                    <Button variant="outline">Cancel</Button>
+                  </SheetClose>
+                  <Button onClick={handleStartOptimization} className="bg-gradient-to-r from-primary to-primary/90">
+                    <Sparkles className="mr-2 size-4" />
+                    Start Optimization
+                  </Button>
+                </SheetFooter>
+              </SheetContent>
+            </Sheet>
+          </div>
 
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Min Temperature</Label>
-                              <Input
-                                type="number"
-                                value={config.minTemperature}
-                                onChange={(e) => updateConfig('minTemperature', Number(e.target.value))}
-                                className="h-8 w-28 text-xs bg-secondary/50 border-border/60"
-                                disabled={isRunning}
-                                step="0.0000001"
-                              />
-                            </div>
-                          </div>
+          {/* Active Optimization Indicator */}
+          {isRunning && activeOptimizationData && progressData && (
+            <ActiveOptimizationCard
+              data={{
+                optimizationId: activeOptimizationId!,
+                iteration: progressData.iteration || 0,
+                currentCost: progressData.currentCost || 0,
+                bestCost: progressData.bestCost || 0,
+                temperature: progressData.temperature || 0,
+                hardViolations: progressData.hardViolations || 0,
+                softViolations: progressData.softViolations || 0,
+                tabuHits: progressData.tabuHits || 0,
+                tabuSize: progressData.tabuSize || 0,
+                progress: progressData.progress || 0,
+                initialCost: progressData.initialCost || 0,
+                improvement: progressData.improvement || 0,
+                timestamp: Date.now(),
+                acceptedMoves: progressData.acceptedMoves || 0,
+                rejectedMoves: progressData.rejectedMoves || 0,
+                totalReheats: progressData.totalReheats || 0,
+                convergenceIteration: progressData.convergenceIteration || 0,
+                stagnationCount: progressData.stagnationCount || 0,
+                phase: progressData.phase || 'phase1',
+              }}
+              maxIterations={activeOptimizationData.parameters?.maxIterations || activeOptimizationData.config?.maxIterations || 20000}
+              onStop={() => handleStopOptimization(activeOptimizationId!)}
+              isStopping={false}
+            />
+          )}
 
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Cooling Rate</Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.coolingRate}</span>
-                            </div>                            
-                            <Slider
-                              value={[config.coolingRate * 10000]}
-                              onValueChange={([v]) => updateConfig('coolingRate', v / 10000)}
-                              min={9900}
-                              max={9999}
-                              step={1}
-                              disabled={isRunning}
-                            />
-                          </div>
-
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Max Iterations</Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxIterations.toLocaleString()}</span>
-                            </div>                            
-                            <Slider
-                              value={[config.maxIterations]}
-                              onValueChange={([v]) => updateConfig('maxIterations', v)}
-                              min={1000}
-                              max={50000}
-                              step={1000}
-                              disabled={isRunning}
-                            />
-                          </div>
-
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Hard Constraint Weight</Label>
-                              <Input
-                                type="number"
-                                value={config.hardConstraintWeight}
-                                onChange={(e) => updateConfig('hardConstraintWeight', Number(e.target.value))}
-                                className="h-8 w-28 text-xs bg-secondary/50 border-border/60"
-                                disabled={isRunning}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      </CollapsibleContent>
-                    </Collapsible>
-
-                    <Separator />
-
-                    {/* Reheating Configuration */}
-                    
-                    <Collapsible open={expandedSections.reheating} onOpenChange={() => toggleSection('reheating')}>
-                      <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium hover:bg-muted transition-colors">
-                        <span className="flex items-center gap-2">
-                          <div className="p-1.5 rounded-lg bg-amber-500/10">
-                            <Zap className="size-4 text-amber-600 dark:text-amber-400" />
-                          </div>
-                          Reheating
-                        </span>
-                        {expandedSections.reheating ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-                      </CollapsibleTrigger>
-                      
-                      <CollapsibleContent className="space-y-4 pt-4">
-                        <div className="space-y-4">
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Reheating Threshold</Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.reheatingThreshold}</span>
-                            </div>                            
-                            <Slider
-                              value={[config.reheatingThreshold]}
-                              onValueChange={([v]) => updateConfig('reheatingThreshold', v)}
-                              min={100}
-                              max={2000}
-                              step={50}
-                              disabled={isRunning}
-                            />
-                          </div>
-
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Reheating Factor</Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.reheatingFactor}</span>
-                            </div>                            
-                            <Slider
-                              value={[config.reheatingFactor]}
-                              onValueChange={([v]) => updateConfig('reheatingFactor', v)}
-                              min={10}
-                              max={500}
-                              step={10}
-                              disabled={isRunning}
-                            />
-                          </div>
-
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Max Reheats</Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxReheats}</span>
-                            </div>                            
-                            <Slider
-                              value={[config.maxReheats]}
-                              onValueChange={([v]) => updateConfig('maxReheats', v)}
-                              min={1}
-                              max={20}
-                              step={1}
-                              disabled={isRunning}
-                            />
-                          </div>
-                        </div>
-                      </CollapsibleContent>
-                    </Collapsible>
-
-                    <Separator />
-
-                    {/* Tabu Search Configuration */}
-                    
-                    <Collapsible open={expandedSections.tabu} onOpenChange={() => toggleSection('tabu')}>
-                      <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium hover:bg-muted transition-colors">
-                        <span className="flex items-center gap-2">
-                          <div className="p-1.5 rounded-lg bg-chart-5/10">
-                            <ListX className="size-4 text-chart-5" />
-                          </div>
-                          Tabu Search
-                        </span>
-                        {expandedSections.tabu ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-                      </CollapsibleTrigger>
-                      
-                      <CollapsibleContent className="space-y-4 pt-4">
-                        <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                          <Label className="text-sm font-medium">Enable Tabu Search</Label>
-                          <Switch
-                            checked={config.tabuSearchEnabled}
-                            onCheckedChange={(v) => updateConfig('tabuSearchEnabled', v)}
-                            disabled={isRunning}
-                            className="data-[state=checked]:bg-primary"
-                          />
-                        </div>
-                        
-                        {config.tabuSearchEnabled && (
-                          <div className="space-y-4">
-                            <div className="space-y-3">
-                              <div className="flex items-center justify-between">
-                                <Label className="text-xs font-medium">Tabu Tenure</Label>
-                                <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.tabuTenure}</span>
-                              </div>                              
-                              <Slider
-                                value={[config.tabuTenure]}
-                                onValueChange={([v]) => updateConfig('tabuTenure', v)}
-                                min={10}
-                                max={200}
-                                step={5}
-                                disabled={isRunning}
-                              />
-                            </div>
-
-                            <div className="space-y-3">
-                              <div className="flex items-center justify-between">
-                                <Label className="text-xs font-medium">Max Tabu List Size</Label>
-                                <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxTabuListSize.toLocaleString()}</span>
-                              </div>                              
-                              <Slider
-                                value={[config.maxTabuListSize]}
-                                onValueChange={([v]) => updateConfig('maxTabuListSize', v)}
-                                min={100}
-                                max={5000}
-                                step={100}
-                                disabled={isRunning}
-                              />
-                            </div>
-
-                            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                              <Label className="text-sm font-medium">Aspiration Enabled</Label>
-                              <Switch
-                                checked={config.aspirationEnabled}
-                                onCheckedChange={(v) => updateConfig('aspirationEnabled', v)}
-                                disabled={isRunning}
-                                className="data-[state=checked]:bg-primary"
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </CollapsibleContent>
-                    </Collapsible>
-
-                    <Separator />
-
-                    {/* Intensification Configuration */}
-                    
-                    <Collapsible open={expandedSections.intensification} onOpenChange={() => toggleSection('intensification')}>
-                      <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium hover:bg-muted transition-colors">
-                        <span className="flex items-center gap-2">
-                          <div className="p-1.5 rounded-lg bg-chart-1/10">
-                            <Zap className="size-4 text-chart-1" />
-                          </div>
-                          Intensification
-                        </span>
-                        {expandedSections.intensification ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-                      </CollapsibleTrigger>
-                      
-                      <CollapsibleContent className="space-y-4 pt-4">
-                        <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                          <Label className="text-sm font-medium">Enable Intensification</Label>
-                          <Switch
-                            checked={config.enableIntensification}
-                            onCheckedChange={(v) => updateConfig('enableIntensification', v)}
-                            disabled={isRunning}
-                            className="data-[state=checked]:bg-primary"
-                          />
-                        </div>
-                        
-                        {config.enableIntensification && (
-                          <div className="space-y-4">
-                            <div className="space-y-3">
-                              <div className="flex items-center justify-between">
-                                <Label className="text-xs font-medium">Intensification Iterations</Label>
-                                <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.intensificationIterations.toLocaleString()}</span>
-                              </div>                              
-                              <Slider
-                                value={[config.intensificationIterations]}
-                                onValueChange={([v]) => updateConfig('intensificationIterations', v)}
-                                min={500}
-                                max={10000}
-                                step={500}
-                                disabled={isRunning}
-                              />
-                            </div>
-
-                            <div className="space-y-3">
-                              <div className="flex items-center justify-between">
-                                <Label className="text-xs font-medium">Max Attempts</Label>
-                                <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxIntensificationAttempts}</span>
-                              </div>                              
-                              <Slider
-                                value={[config.maxIntensificationAttempts]}
-                                onValueChange={([v]) => updateConfig('maxIntensificationAttempts', v)}
-                                min={1}
-                                max={10}
-                                step={1}
-                                disabled={isRunning}
-                              />
-                            </div>
-
-                            <div className="space-y-2">
-                              <Label className="text-xs font-medium">Operator Selection Mode</Label>                              
-                              <Select
-                                value={config.operatorSelectionMode}
-                                onValueChange={(v) => updateConfig('operatorSelectionMode', v as SAConfig['operatorSelectionMode'])}
-                                disabled={isRunning}
-                              >
-                                <SelectTrigger className="h-9 text-sm bg-secondary/50 border-border/60">
-                                  <SelectValue />
-                                </SelectTrigger>                                
-                                <SelectContent>
-                                  <SelectItem value="adaptive">Adaptive</SelectItem>
-                                  <SelectItem value="random">Random</SelectItem>
-                                  <SelectItem value="hybrid">Hybrid</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          </div>
-                        )}
-                      </CollapsibleContent>
-                    </Collapsible>
-                  </CardContent>
-                </Card>
+          {/* Results Table */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle>Optimization Results</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>Name</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-center">Hard V.</TableHead>
+                      <TableHead className="text-center">Soft V.</TableHead>
+                      <TableHead className="text-right">Best Cost</TableHead>
+                      <TableHead className="text-right">Created</TableHead>
+                      <TableHead className="w-[50px]" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {isLoadingOptimizations ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                          <Loader2 className="mx-auto size-6 animate-spin" />
+                          <p className="mt-2">Loading optimizations...</p>
+                        </TableCell>
+                      </TableRow>
+                    ) : listItems.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                          No optimization results yet. Start your first optimization!
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      listItems.map((item) => (
+                        <TableRow key={item.id} className="hover:bg-muted/50">
+                          <TableCell>
+                            <div className="font-medium">{item.name}</div>
+                            {item.iteration !== undefined && item.maxIterations !== undefined && (
+                              <div className="text-xs text-muted-foreground">
+                                Iteration {item.iteration.toLocaleString()} / {item.maxIterations}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell>{getStatusBadge(item.status)}</TableCell>
+                          <TableCell className="text-center">
+                            {item.hardViolations !== undefined ? (
+                              <span className={`font-mono text-sm ${item.hardViolations === 0 ? "text-green-600" : "text-red-600"}`}>{item.hardViolations}</span>
+                            ) : (
+                              <span className="text-muted-foreground">-</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            {item.softViolations !== undefined ? <span className="font-mono text-sm text-yellow-600">{item.softViolations}</span> : <span className="text-muted-foreground">-</span>}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-sm">{item.bestCost !== undefined ? item.bestCost : "-"}</TableCell>
+                          <TableCell className="text-right text-sm text-muted-foreground">{formatDate(item.createdAt)}</TableCell>
+                          <TableCell>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="size-8">
+                                  <MoreHorizontal className="size-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <Link to="/optimization/detail/$id" params={{ id: item.id }}>
+                                  <DropdownMenuItem>
+                                    <Eye className="mr-2 size-4" />
+                                    View Details
+                                  </DropdownMenuItem>
+                                </Link>
+                                {item.status === OptimizationStatus.RUNNING && (
+                                  <Link to="/optimization/monitor/$id" params={{ id: item.id }}>
+                                    <DropdownMenuItem>
+                                      <Activity className="mr-2 size-4" />
+                                      Monitor
+                                    </DropdownMenuItem>
+                                  </Link>
+                                )}
+                                <DropdownMenuSeparator />
+                                <Link to="/optimization/$id/view-simple" params={{ id: item.id }}>
+                                  <DropdownMenuItem>
+                                    <Calendar className="mr-2 size-4" />
+                                    Sample Schedule
+                                  </DropdownMenuItem>
+                                </Link>
+                                <Link to="/optimization/$id/view-complex" params={{ id: item.id }}>
+                                  <DropdownMenuItem>
+                                    <BarChart3 className="mr-2 size-4" />
+                                    Complex View
+                                  </DropdownMenuItem>
+                                </Link>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem disabled>
+                                  <FileText className="mr-2 size-4" />
+                                  View Logs
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => openRenameDialog(item.id, item.name)}>
+                                  <Edit3 className="mr-2 size-4" />
+                                  Rename
+                                </DropdownMenuItem>
+                                {item.status === OptimizationStatus.RUNNING && (
+                                  <DropdownMenuItem onClick={() => handleStopOptimization(item.id)}>
+                                    <Pause className="mr-2 size-4" />
+                                    Stop
+                                  </DropdownMenuItem>
+                                )}
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    setItemToDelete(item.id);
+                                    setDeleteDialogOpen(true);
+                                  }}
+                                  className="text-destructive focus:text-destructive"
+                                >
+                                  <Trash2 className="mr-2 size-4" />
+                                  Delete
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
               </div>
-
-              {/* Charts Panel */}
-              
-              <div className="space-y-4 xl:col-span-2">
-                <Tabs defaultValue="cost" className="w-full">
-                  <TabsList className="grid w-full grid-cols-4 bg-muted/50 p-1">
-                    <TabsTrigger value="cost" className="data-[state=active]:bg-card">Cost</TabsTrigger>
-                    <TabsTrigger value="temperature" className="data-[state=active]:bg-card">Temperature</TabsTrigger>
-                    <TabsTrigger value="violations" className="data-[state=active]:bg-card">Violations</TabsTrigger>
-                    <TabsTrigger value="tabu" className="data-[state=active]:bg-card">Tabu</TabsTrigger>
-                  </TabsList>
-                  
-                  <TabsContent value="cost" className="mt-4">
-                    {selectedResult ? (
-                      <SACostChart data={selectedResult.history} />
-                    ) : (
-                      <Card className="flex h-[350px] items-center justify-center border-border/60">
-                        <p className="text-muted-foreground">Select a result to view charts</p>
-                      </Card>
-                    )}
-                  </TabsContent>
-                  
-                  <TabsContent value="temperature" className="mt-4">
-                    {selectedResult ? (
-                      <TemperatureChart data={selectedResult.history} />
-                    ) : (
-                      <Card className="flex h-[350px] items-center justify-center border-border/60">
-                        <p className="text-muted-foreground">Select a result to view charts</p>
-                      </Card>
-                    )}
-                  </TabsContent>
-                  
-                  <TabsContent value="violations" className="mt-4">
-                    {selectedResult ? (
-                      <ViolationsChart data={selectedResult.history} />
-                    ) : (
-                      <Card className="flex h-[350px] items-center justify-center border-border/60">
-                        <p className="text-muted-foreground">Select a result to view charts</p>
-                      </Card>
-                    )}
-                  </TabsContent>
-                  
-                  <TabsContent value="tabu" className="mt-4">
-                    {selectedResult ? (
-                      <TabuChart data={selectedResult.history} />
-                    ) : (
-                      <Card className="flex h-[350px] items-center justify-center border-border/60">
-                        <p className="text-muted-foreground">Select a result to view charts</p>
-                      </Card>
-                    )}
-                  </TabsContent>
-                </Tabs>
-
-                {/* Selected Result Summary */}
-                
-                {selectedResult && (
-                  <Card className="border-border/60 shadow-sm">
-                    <CardHeader className="pb-3">
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="text-base">{selectedResult.name}</CardTitle>                        
-                        <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
-                          {selectedResult.status}
-                        </Badge>
-                      </div>
-                    </CardHeader>                    
-                    <CardContent>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        {[
-                          { label: 'Accepted Moves', value: selectedResult.metrics.acceptedMoves.toLocaleString() },
-                          { label: 'Rejected Moves', value: selectedResult.metrics.rejectedMoves.toLocaleString() },
-                          { label: 'Total Reheats', value: selectedResult.metrics.totalReheats },
-                          { label: 'Convergence At', value: selectedResult.metrics.convergenceIteration > 0 ? selectedResult.metrics.convergenceIteration.toLocaleString() : 'N/A' },
-                        ].map((metric) => (
-                          <div key={metric.label} className="p-3 rounded-xl bg-muted/30">
-                            <div className="text-xs text-muted-foreground mb-1">{metric.label}</div>                            
-                            <div className="text-lg font-semibold text-foreground">{metric.value}</div>
+              {/* Pagination Controls */}
+              {paginatedOptimizations?.meta && paginatedOptimizations.meta.totalPages > 1 && (
+                <div className="flex items-center justify-between px-2 pt-4 border-t">
+                  <div className="text-sm text-muted-foreground">
+                    Showing {(paginatedOptimizations.meta.page - 1) * paginatedOptimizations.meta.pageSize + 1} - {Math.min(paginatedOptimizations.meta.page * paginatedOptimizations.meta.pageSize, paginatedOptimizations.meta.totalItems)} of{" "}
+                    {paginatedOptimizations.meta.totalItems} results
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={!paginatedOptimizations.meta.hasPreviousPage || isLoadingOptimizations}>
+                      <ChevronLeft className="h-4 w-4 mr-1" />
+                      Previous
+                    </Button>
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: paginatedOptimizations.meta.totalPages }, (_, i) => i + 1)
+                        .filter((p) => {
+                          // Show first page, last page, current page, and pages around current
+                          const current = paginatedOptimizations.meta.page;
+                          return p === 1 || p === paginatedOptimizations.meta.totalPages || (p >= current - 1 && p <= current + 1);
+                        })
+                        .map((p, idx, arr) => (
+                          <div key={p} className="flex items-center">
+                            {idx > 0 && arr[idx - 1] !== p - 1 && <span className="px-2 text-muted-foreground">...</span>}
+                            <Button variant={p === paginatedOptimizations.meta.page ? "default" : "outline"} size="sm" className="w-8 h-8 p-0" onClick={() => setPage(p)} disabled={isLoadingOptimizations}>
+                              {p}
+                            </Button>
                           </div>
                         ))}
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-              </div>
-            </div>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.min(paginatedOptimizations.meta.totalPages, p + 1))} disabled={!paginatedOptimizations.meta.hasNextPage || isLoadingOptimizations}>
+                      Next
+                      <ChevronRight className="h-4 w-4 ml-1" />
+                    </Button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">Page size:</span>
+                    <select
+                      value={pageSize}
+                      onChange={(e) => {
+                        setPageSize(Number(e.target.value));
+                        setPage(1);
+                      }}
+                      className="h-8 w-20 rounded-md border border-input bg-background px-2 text-sm"
+                      disabled={isLoadingOptimizations}
+                    >
+                      <option value={5}>5</option>
+                      <option value={10}>10</option>
+                      <option value={20}>20</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </main>
 
-            {/* Results Table */}
-            
-            <ResultsTable
-              results={results}
-              selectedId={selectedResult?.id}
-              onSelect={setSelectedResult}
-              onDelete={handleDelete}
-              onRerun={handleRerun}
-              onExport={handleExport}
-            />
+      {/* Delete Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
+            <AlertDialogDescription>Are you sure you want to delete this optimization result? This action cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setItemToDelete(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Rename Dialog */}
+      <Dialog open={renameDialogOpen} onOpenChange={setRenameDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rename Optimization</DialogTitle>
+            <DialogDescription>Enter a new name for this optimization result.</DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Optimization name" className="w-full" />
           </div>
-        </main>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRenameDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleRename} disabled={!newName.trim()}>
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
-  )
+  );
 }

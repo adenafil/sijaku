@@ -167,6 +167,9 @@ async function waitForCompletion(jobId: string): Promise<any> {
     const iter = progress.iteration || 0;
     const total = progress.totalIterations || 20000;
     const temp = progress.temperature ? Math.round(progress.temperature) : 0;
+    const hardVio = progress.hardViolations ?? 0;
+    const softVio = progress.softViolations ?? 0;
+    const cost = progress.cost ? Math.round(progress.cost) : 0;
     
     // Progress bar
     const barWidth = 30;
@@ -177,7 +180,10 @@ async function waitForCompletion(jobId: string): Promise<any> {
       `\r${c.cyan}[${bar}]${c.reset} ${percent}% | ` +
       `${c.yellow}${status}${c.reset} | ` +
       `Iter: ${iter}/${total} | ` +
-      `Temp: ${temp}`
+      `Temp: ${temp} | ` +
+      `Cost: ${cost} | ` +
+      `Hard: ${c.red}${hardVio}${c.reset} | ` +
+      `Soft: ${c.yellow}${softVio}${c.reset}`
     );
     
     if (status === 'COMPLETED') {
@@ -216,6 +222,10 @@ async function getFinalResult(jobId: string) {
 
   const result = await res.json();
   
+  // Data structure from getResultWithHistory endpoint
+  const metrics = result.metrics || {};
+  const totalIterations = metrics.totalIterations || result.iterations || 0;
+  
   console.log(`${c.cyan}┌────────────────────────────────────────────┐${c.reset}`);
   console.log(`${c.cyan}│${c.reset}  OPTIMIZATION SUMMARY                      ${c.cyan}│${c.reset}`);
   console.log(`${c.cyan}├────────────────────────────────────────────┤${c.reset}`);
@@ -224,18 +234,26 @@ async function getFinalResult(jobId: string) {
   console.log(`${c.cyan}│${c.reset}  Status:      ${result.status}                    ${c.cyan}│${c.reset}`);
   console.log(`${c.cyan}│${c.reset}  Algorithm:   ${result.algorithmType}                    ${c.cyan}│${c.reset}`);
   console.log(`${c.cyan}├────────────────────────────────────────────┤${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Final Cost:        ${result.finalCost || 'N/A'}        ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Hard Violations:   ${result.hardViolations}                    ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Soft Violations:   ${result.softViolations}                    ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Iterations:        ${result.iterations || 'N/A'}                    ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Execution Time:    ${result.executionTime}ms                    ${c.cyan}│${c.reset}`);
+  console.log(`${c.cyan}│${c.reset}  Final Cost:        ${metrics.finalCost ?? 'N/A'}        ${c.cyan}│${c.reset}`);
+  console.log(`${c.cyan}│${c.reset}  Hard Violations:   ${metrics.hardViolations ?? 'N/A'}                    ${c.cyan}│${c.reset}`);
+  console.log(`${c.cyan}│${c.reset}  Soft Violations:   ${metrics.softViolations ?? 'N/A'}                    ${c.cyan}│${c.reset}`);
+  console.log(`${c.cyan}│${c.reset}  Iterations:        ${totalIterations}                    ${c.cyan}│${c.reset}`);
+  console.log(`${c.cyan}│${c.reset}  Duration:          ${metrics.duration ?? 'N/A'}                    ${c.cyan}│${c.reset}`);
   console.log(`${c.cyan}├────────────────────────────────────────────┤${c.reset}`);
   console.log(`${c.cyan}│${c.reset}  Applied to Schedule: ${result.appliedToSchedule ? 'Yes ✓' : 'No ✗'}              ${c.cyan}│${c.reset}`);
   console.log(`${c.cyan}└────────────────────────────────────────────┘${c.reset}`);
   
-  if (result.iterations === 0) {
+  if (totalIterations === 0) {
     console.log(`\n${c.yellow}⚠️  NOTE: 0 iterations means worker might not be running!${c.reset}`);
     console.log(`${c.yellow}   Make sure worker is running: bun run dev:worker${c.reset}`);
+  }
+  
+  // Show history summary if available
+  if (result.history && result.history.length > 0) {
+    console.log(`\n${c.blue}ℹ️  History data available: ${result.history.length} iterations${c.reset}`);
+    const first = result.history[0];
+    const last = result.history[result.history.length - 1];
+    console.log(`${c.blue}   Initial cost: ${first?.currentCost ?? 'N/A'} → Final cost: ${last?.currentCost ?? 'N/A'}${c.reset}`);
   }
 }
 
