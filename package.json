@@ -16,7 +16,7 @@
     "format": "turbo run format"
   },
   "devDependencies": {
-    "turbo": "^2.8.17"
+    "turbo": "^2.8.20"
   },
   "packageManager": "bun@1.2.4",
   "dependencies": {
