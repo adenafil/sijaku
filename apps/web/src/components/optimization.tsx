@@ -32,7 +32,6 @@ import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Progress } from '@/components/ui/progress'
 import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
@@ -107,6 +106,7 @@ import {
   useDeleteOptimizationWS,
   useOptimizationWebSocket,
 } from '@/integrations/api/optimization/optimization-websocket.hooks'
+import { ActiveOptimizationCard } from '@/components/optimization/active-optimization-card'
 
 interface OptimizationListItem {
   id: string
@@ -154,8 +154,8 @@ export default function OptimizationPage() {
   useOptimizationWebSocket()
 
   const { data: activeOptimizationData } = useOptimizationWS(activeOptimizationId || '')
-  const { data: progressData, isConnected: isWSConnected } = useOptimizationProgressWS(
-    activeOptimizationId || '', 
+  const { data: progressData } = useOptimizationProgressWS(
+    activeOptimizationId || '',
     !!activeOptimizationId
   )
 
@@ -166,8 +166,8 @@ export default function OptimizationPage() {
     
     // Find the most recent running optimization
     const runningOptimization = optimizations
-      .filter(opt => opt.status === OptimizationStatus.RUNNING || opt.status === OptimizationStatus.PENDING)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
+      .filter((opt: OptimizationListItem) => opt.status === OptimizationStatus.RUNNING || opt.status === OptimizationStatus.PENDING)
+      .sort((a: OptimizationListItem, b: OptimizationListItem) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
     
     if (runningOptimization && runningOptimization.id !== activeOptimizationId) {
       console.log('[Optimization] Auto-detected active optimization:', runningOptimization.id)
@@ -323,23 +323,21 @@ export default function OptimizationPage() {
     })
   }
 
-  const transformToListItems = (opts: any[]): OptimizationListItem[] => {
-    console.log(opts[opts.length - 1]);
-    
+  const transformToListItems = (opts: OptimizationListItem[]): OptimizationListItem[] => {
     return opts.map((opt) => ({
       id: opt.id,
       name: opt.name,
       createdAt: opt.createdAt,
       status: opt.status,
-      progress: opt.metrics?.totalIterations && (opt.config?.maxIterations || opt.parameters?.maxIterations)
-        ? Math.min((opt.metrics.totalIterations / (opt.config?.maxIterations || opt.parameters?.maxIterations)) * 100, 100)
+      progress: opt.iteration && opt.maxIterations
+        ? Math.min((opt.iteration / opt.maxIterations) * 100, 100)
         : 0,
-      currentCost: opt.metrics?.finalCost || opt.finalCost || opt.currentCost,
-      bestCost: opt.metrics?.finalCost || opt.finalCost,
-      iteration: opt.metrics?.totalIterations || opt.totalIterations,
-      maxIterations: opt.config?.maxIterations || opt.parameters?.maxIterations,
-      hardViolations: opt.metrics?.hardViolations ?? opt.hardViolations,
-      softViolations: opt.metrics?.softViolations ?? opt.softViolations,
+      currentCost: opt.currentCost,
+      bestCost: opt.bestCost,
+      iteration: opt.iteration,
+      maxIterations: opt.maxIterations,
+      hardViolations: opt.hardViolations,
+      softViolations: opt.softViolations,
     }))
   }
 
@@ -596,69 +594,33 @@ export default function OptimizationPage() {
           </div>
 
           {/* Active Optimization Indicator */}
-          {isRunning && activeOptimizationData && (
-            <Card className="border-blue-500/30 bg-blue-500/5">
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-blue-500/10">
-                      <Activity className="size-5 text-blue-600 animate-pulse" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold">Active Optimization</h3>
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm text-muted-foreground">ID: {activeOptimizationData.id}</p>
-                        <div className="flex items-center gap-1">
-                          <div className={`size-2 rounded-full ${isWSConnected ? "bg-green-500" : "bg-red-500"}`} />
-                          <span className="text-xs text-muted-foreground">{isWSConnected ? "Real-time" : "Offline"}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {activeOptimizationData.status === OptimizationStatus.RUNNING && (
-                      <Link to="/optimization/monitor/$id" params={{ id: activeOptimizationId! }}>
-                        <Button variant="outline" size="sm">
-                          <Activity className="mr-2 size-4" />
-                          Monitor
-                        </Button>
-                      </Link>
-                    )}
-                    <Button variant="destructive" size="sm" onClick={() => handleStopOptimization(activeOptimizationId!)}>
-                      <Pause className="mr-2 size-4" />
-                      Stop
-                    </Button>
-                  </div>
-                </div>
-
-                {progressData && (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">
-                        {JSON.stringify(progressData, null, 2)}
-                        Iteration {progressData.iteration?.toLocaleString() || 0} / {activeOptimizationData.parameters?.maxIterations || activeOptimizationData.config.maxIterations}
-                      </span>
-                      <span className="font-medium">{Math.min(parseInt(progressData.progress.toFixed(2)))}%</span>
-                    </div>
-                    <Progress value={Math.min(parseInt(progressData.progress.toFixed(2)))} className="h-2" />
-                    <div className="grid grid-cols-3 gap-4 text-sm">
-                      <div>
-                        <span className="text-muted-foreground">Best Cost</span>
-                        <p className="font-mono font-medium">{progressData.bestCost?.toLocaleString() || 0}</p>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Current Cost</span>
-                        <p className="font-mono font-medium">{progressData.currentCost?.toLocaleString() || 0}</p>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Temperature</span>
-                        <p className="font-mono font-medium">{progressData.temperature?.toExponential(2) || 0}</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+          {isRunning && activeOptimizationData && progressData && (
+            <ActiveOptimizationCard
+              data={{
+                optimizationId: activeOptimizationId!,
+                iteration: progressData.iteration || 0,
+                currentCost: progressData.currentCost || 0,
+                bestCost: progressData.bestCost || 0,
+                temperature: progressData.temperature || 0,
+                hardViolations: progressData.hardViolations || 0,
+                softViolations: progressData.softViolations || 0,
+                tabuHits: progressData.tabuHits || 0,
+                tabuSize: progressData.tabuSize || 0,
+                progress: progressData.progress || 0,
+                initialCost: progressData.initialCost || 0,
+                improvement: progressData.improvement || 0,
+                timestamp: Date.now(),
+                acceptedMoves: progressData.acceptedMoves || 0,
+                rejectedMoves: progressData.rejectedMoves || 0,
+                totalReheats: progressData.totalReheats || 0,
+                convergenceIteration: progressData.convergenceIteration || 0,
+                stagnationCount: progressData.stagnationCount || 0,
+                phase: progressData.phase || 'phase1',
+              }}
+              maxIterations={activeOptimizationData.parameters?.maxIterations || activeOptimizationData.config?.maxIterations || 20000}
+              onStop={() => handleStopOptimization(activeOptimizationId!)}
+              isStopping={false}
+            />
           )}
 
           {/* Results Table */}

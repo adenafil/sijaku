@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Pause,
   RotateCcw,
-  Calendar,
   BarChart3,
   Settings2,
   ChevronRight,
@@ -34,6 +33,7 @@ import { CostConvergenceChart } from '@/components/optimization/charts/cost-conv
 import type { OptimizationHistoryItem, OperatorStat, ViolationsData } from '@/integrations/api/optimization/optimization.types'
 import { toast } from 'sonner'
 import { AuthenticatedLayout } from '@/components/authenticated-layout'
+import { ActiveOptimizationCard } from '@/components/optimization/active-optimization-card'
 
 export const Route = createFileRoute('/optimization/detail/$id')({
   component: OptimizationDetailPage,
@@ -233,6 +233,38 @@ function OptimizationDetailPage() {
             </TabsList>
 
             <TabsContent value="overview" className="space-y-6">
+              {/* Active Optimization Card - shown only when running */}
+              {optimization.status === OptimizationStatus.RUNNING && history.length > 0 && (
+                <ActiveOptimizationCard
+                  data={{
+                    optimizationId: id,
+                    iteration: history[history.length - 1].iteration,
+                    currentCost: history[history.length - 1].currentCost,
+                    bestCost: history[history.length - 1].bestCost,
+                    temperature: history[history.length - 1].temperature,
+                    hardViolations: history[history.length - 1].hardViolations,
+                    softViolations: history[history.length - 1].softViolations,
+                    tabuHits: history[history.length - 1].tabuHits ?? 0,
+                    tabuSize: history[history.length - 1].tabuListSize ?? history[history.length - 1].tabuSize ?? 0,
+                    progress: config?.maxIterations
+                      ? ((history[history.length - 1].iteration / (config.maxIterations as number)) * 100)
+                      : 0,
+                    initialCost: history[0]?.bestCost ?? history[0]?.currentCost ?? 0,
+                    improvement: history[history.length - 1].improvement ?? 0,
+                    timestamp: Date.now(),
+                    acceptedMoves: history[history.length - 1].acceptedMoves ?? 0,
+                    rejectedMoves: history[history.length - 1].rejectedMoves ?? 0,
+                    totalReheats: history[history.length - 1].totalReheats ?? 0,
+                    convergenceIteration: history[history.length - 1].convergenceIteration ?? 0,
+                    stagnationCount: history[history.length - 1].stagnationCount ?? 0,
+                    phase: history[history.length - 1].phase ?? 'phase1',
+                  }}
+                  maxIterations={(config?.maxIterations as number) ?? 20000}
+                  onStop={handleCancel}
+                  isStopping={isCancelling}
+                />
+              )}
+
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <MetricCard
                   title="Best Cost"
@@ -285,41 +317,6 @@ function OptimizationDetailPage() {
                 <ViolationsPanel violations={violations} />
               )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Link to="/optimization/$id/view-simple" params={{ id }}>
-                  <Card className="hover:border-primary/50 transition-colors cursor-pointer group">
-                    <CardContent className="p-6">
-                      <div className="flex items-center gap-4">
-                        <div className="p-3 rounded-xl bg-chart-4/10 border border-chart-4/20 group-hover:bg-chart-4/20 transition-colors">
-                          <Calendar className="h-6 w-6 text-chart-4" />
-                        </div>
-                        <div className="flex-1">
-                          <h3 className="font-semibold text-foreground">Simple Schedule View</h3>
-                          <p className="text-sm text-muted-foreground">Class-based schedule with drag and drop</p>
-                        </div>
-                        <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                      </div>
-                    </CardContent>
-                  </Card>
-                </Link>
-
-                <Link to="/optimization/$id/view-complex" params={{ id }}>
-                  <Card className="hover:border-primary/50 transition-colors cursor-pointer group">
-                    <CardContent className="p-6">
-                      <div className="flex items-center gap-4">
-                        <div className="p-3 rounded-xl bg-chart-1/10 border border-chart-1/20 group-hover:bg-chart-1/20 transition-colors">
-                          <BarChart3 className="h-6 w-6 text-chart-1" />
-                        </div>
-                        <div className="flex-1">
-                          <h3 className="font-semibold text-foreground">Complex Schedule View</h3>
-                          <p className="text-sm text-muted-foreground">Full timetable with all courses and rooms</p>
-                        </div>
-                        <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                      </div>
-                    </CardContent>
-                  </Card>
-                </Link>
-              </div>
             </TabsContent>
 
             <TabsContent value="config">
