@@ -116,6 +116,17 @@ export interface WorkerViolation {
   type: 'hard' | 'soft';
   constraintName: string;
   description: string;
+  count?: number;
+}
+
+export interface WorkerValidationDiff {
+  hardViolationDelta: number;
+  softViolationDelta: number;
+  scoreDelta: number;
+  addedHardViolations: WorkerViolation[];
+  addedSoftViolations: WorkerViolation[];
+  removedHardViolations: WorkerViolation[];
+  removedSoftViolations: WorkerViolation[];
 }
 
 export interface ValidateScheduleChangeData {
@@ -138,13 +149,25 @@ export interface ValidateWithWorkerDto {
   changes: ValidateScheduleChange[];
 }
 
+export interface BulkSaveWithWorkerResult {
+  message: string;
+  validation: WorkerConstraintValidationResult;
+  schedules: Schedule[];
+}
+
 export interface WorkerConstraintValidationResult {
   canSave: boolean;
+  baselineSummary?: {
+    hardViolationCount: number;
+    softViolationCount: number;
+    score: number;
+  };
   summary: {
     hardViolationCount: number;
     softViolationCount: number;
     score: number;
   };
+  diff?: WorkerValidationDiff;
   isValid: boolean;
   hardViolations: WorkerViolation[];
   softViolations: WorkerViolation[];

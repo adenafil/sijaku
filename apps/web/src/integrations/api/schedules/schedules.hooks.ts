@@ -7,6 +7,7 @@ import {
   deleteSchedule,
   bulkCreateSchedules,
   validateWithWorker,
+  bulkSaveWithWorker,
   clearOptimizedSchedules,
   exportSchedules,
 } from './schedules.api';
@@ -85,6 +86,18 @@ export function useValidateWithWorker() {
   return useMutation({
     mutationFn: (dto: ValidateWithWorkerDto) =>
       validateWithWorker({ data: { data: dto } }),
+  });
+}
+
+export function useBulkSaveWithWorker() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (dto: ValidateWithWorkerDto) =>
+      bulkSaveWithWorker({ data: { data: dto } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
+    },
   });
 }
 

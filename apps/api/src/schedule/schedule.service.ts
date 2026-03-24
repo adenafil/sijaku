@@ -79,6 +79,75 @@ function hasPrayerOverlap(startTime: string, endTime: string): boolean {
   return startTime < '12:30' && endTime > '11:40';
 }
 
+type FlattenedViolation = {
+  type: 'hard' | 'soft';
+  constraintName: string;
+  description: string;
+};
+
+function flattenViolations(result: {
+  hardViolations: Array<{ constraintName: string; description: string }>;
+  softViolations: Array<{ constraintName: string; description: string }>;
+}): FlattenedViolation[] {
+  return [
+    ...result.hardViolations.map((v) => ({
+      type: 'hard' as const,
+      constraintName: v.constraintName,
+      description: v.description,
+    })),
+    ...result.softViolations.map((v) => ({
+      type: 'soft' as const,
+      constraintName: v.constraintName,
+      description: v.description,
+    })),
+  ];
+}
+
+function buildCountMap(items: FlattenedViolation[]) {
+  const map = new Map<string, number>();
+  for (const item of items) {
+    const key = `${item.type}|${item.constraintName}|${item.description}`;
+    map.set(key, (map.get(key) ?? 0) + 1);
+  }
+  return map;
+}
+
+function diffCountMap(source: Map<string, number>, target: Map<string, number>) {
+  const result: Array<{ key: string; count: number }> = [];
+  for (const [key, count] of source.entries()) {
+    const diff = count - (target.get(key) ?? 0);
+    if (diff > 0) {
+      result.push({ key, count: diff });
+    }
+  }
+  return result.sort((a, b) => b.count - a.count);
+}
+
+function mapViolationDiff(
+  items: Array<{ key: string; count: number }>,
+  type: 'hard' | 'soft',
+) {
+  const mapped: Array<{
+    type: 'hard' | 'soft';
+    constraintName: string;
+    description: string;
+    count: number;
+  }> = [];
+
+  for (const item of items) {
+    const [itemType, constraintName, description] = item.key.split('|');
+    if (itemType !== type) continue;
+    mapped.push({
+      type,
+      constraintName,
+      description,
+      count: item.count,
+    });
+  }
+
+  return mapped;
+}
+
 @Injectable()
 export class ScheduleService {
   /**
@@ -427,10 +496,17 @@ export class ScheduleService {
       }
     }
 
+    const nextStartSlot = data.startSlot ?? existing.startSlot;
+    const nextDuration = data.duration ?? existing.duration;
+    const nextStartTime = slotToTime(nextStartSlot);
+    const nextEndTime = addTime(nextStartTime, nextDuration * 50);
+
     return prisma.scheduleEntry.update({
       where: { id },
       data: {
         ...data,
+        startTime: nextStartTime,
+        endTime: nextEndTime,
         isManualEdit: true,
       },
       include: {
@@ -632,10 +708,21 @@ export class ScheduleService {
     const roomMap = new Map(rooms.map((room) => [room.id, room]));
     const lecturerMap = new Map(lecturers.map((lecturer) => [lecturer.id, lecturer]));
 
-    const workerSchedule = Array.from(simulated.values()).map((entry) => {
-      const course = courseMap.get(entry.courseId);
-      const room = roomMap.get(entry.roomId);
-      const selectedLecturer = lecturerMap.get(entry.lecturerId);
+    const mapToWorkerSchedule = (
+      entries: Array<{
+        id: string;
+        courseId: string;
+        lecturerId: string;
+        roomId: string;
+        day: DayOfWeek;
+        startSlot: number;
+        duration: number;
+      }>,
+    ) =>
+      entries.map((entry) => {
+        const course = courseMap.get(entry.courseId);
+        const room = roomMap.get(entry.roomId);
+        const selectedLecturer = lecturerMap.get(entry.lecturerId);
 
       if (!course) {
         throw new NotFoundException(`Course ${entry.courseId} not found`);
@@ -654,30 +741,29 @@ export class ScheduleService {
           ? course.lecturers.map((it) => it.lecturer.code)
           : [selectedLecturer.code];
 
-      return {
-        classId: course.code,
-        className: course.name,
-        class: course.kelas,
-        prodi: course.prodi.name,
-        lecturers: lecturersForClass,
-        room: room.code,
-        timeSlot: {
-          day: dayEnumToEnglish(entry.day),
-          startTime,
-          endTime,
-          period: entry.startSlot,
-        },
-        sks: course.sks,
-        needsLab: course.shouldOnTheLab,
-        participants: course.peserta,
-        classType: course.classType === 'SORE' ? 'sore' : 'pagi',
-        prayerTimeAdded: hasPrayerOverlap(startTime, endTime) ? 1 : 0,
-        isOverflowToLab: false,
-      };
-    });
+        return {
+          classId: course.code,
+          className: course.name,
+          class: course.kelas,
+          prodi: course.prodi.name,
+          lecturers: lecturersForClass,
+          room: room.code,
+          timeSlot: {
+            day: dayEnumToEnglish(entry.day),
+            startTime,
+            endTime,
+            period: entry.startSlot,
+          },
+          sks: course.sks,
+          needsLab: course.shouldOnTheLab,
+          participants: course.peserta,
+          classType: course.classType === 'SORE' ? 'sore' : 'pagi',
+          prayerTimeAdded: hasPrayerOverlap(startTime, endTime) ? 1 : 0,
+          isOverflowToLab: false,
+        };
+      });
 
-    const workerState = {
-      schedule: workerSchedule,
+    const commonState = {
       availableTimeSlots: this.generateWorkerTimeSlots(),
       rooms: rooms.map((room) => ({
         Code: room.code,
@@ -697,17 +783,205 @@ export class ScheduleService {
       })),
     };
 
+    const baselineState = {
+      schedule: mapToWorkerSchedule(
+        baselineEntries as Array<{
+          id: string;
+          courseId: string;
+          lecturerId: string;
+          roomId: string;
+          day: DayOfWeek;
+          startSlot: number;
+          duration: number;
+        }>,
+      ),
+      ...commonState,
+    };
+
+    const workerState = {
+      schedule: mapToWorkerSchedule(
+        Array.from(simulated.values()) as Array<{
+          id: string;
+          courseId: string;
+          lecturerId: string;
+          roomId: string;
+          day: DayOfWeek;
+          startSlot: number;
+          duration: number;
+        }>,
+      ),
+      ...commonState,
+    };
+
     const checker = new ConstraintChecker();
+    const baselineResult = checker.check(baselineState as any);
     const result = checker.check(workerState as any);
 
+    const baselineViolations = flattenViolations(baselineResult);
+    const simulatedViolations = flattenViolations(result);
+    const baselineMap = buildCountMap(baselineViolations);
+    const simulatedMap = buildCountMap(simulatedViolations);
+    const addedViolations = diffCountMap(simulatedMap, baselineMap);
+    const removedViolations = diffCountMap(baselineMap, simulatedMap);
+
+    const addedHardViolations = mapViolationDiff(addedViolations, 'hard');
+    const addedSoftViolations = mapViolationDiff(addedViolations, 'soft');
+    const removedHardViolations = mapViolationDiff(removedViolations, 'hard');
+    const removedSoftViolations = mapViolationDiff(removedViolations, 'soft');
+
     return {
-      canSave: result.hardViolations.length === 0,
+      canSave: addedHardViolations.length === 0,
+      baselineSummary: {
+        hardViolationCount: baselineResult.hardViolations.length,
+        softViolationCount: baselineResult.softViolations.length,
+        score: baselineResult.score,
+      },
       summary: {
         hardViolationCount: result.hardViolations.length,
         softViolationCount: result.softViolations.length,
         score: result.score,
       },
+      diff: {
+        hardViolationDelta:
+          result.hardViolations.length - baselineResult.hardViolations.length,
+        softViolationDelta:
+          result.softViolations.length - baselineResult.softViolations.length,
+        scoreDelta: result.score - baselineResult.score,
+        addedHardViolations,
+        addedSoftViolations,
+        removedHardViolations,
+        removedSoftViolations,
+      },
       ...result,
+    };
+  }
+
+  async bulkSaveWithWorker(dto: ValidateScheduleWithWorkerDto) {
+    const validation = await this.validateWithWorker(dto);
+
+    if (!validation.canSave) {
+      throw new ConflictException({
+        message:
+          'Hard constraint violations detected. Resolve conflicts before saving.',
+        validation,
+      });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      for (const change of dto.changes) {
+        if (change.action === 'delete') {
+          if (!change.scheduleId) {
+            throw new BadRequestException(
+              'scheduleId is required for delete action',
+            );
+          }
+
+          const existing = await tx.scheduleEntry.findFirst({
+            where: {
+              id: change.scheduleId,
+              optimizationId: dto.optimizationId,
+            },
+            select: { id: true },
+          });
+
+          if (!existing) {
+            throw new NotFoundException(
+              `Schedule entry ${change.scheduleId} not found in optimization scope`,
+            );
+          }
+
+          await tx.scheduleEntry.delete({ where: { id: change.scheduleId } });
+          continue;
+        }
+
+        if (change.action === 'update') {
+          if (!change.scheduleId || !change.data) {
+            throw new BadRequestException(
+              'scheduleId and data are required for update action',
+            );
+          }
+
+          const existing = await tx.scheduleEntry.findFirst({
+            where: {
+              id: change.scheduleId,
+              optimizationId: dto.optimizationId,
+            },
+          });
+
+          if (!existing) {
+            throw new NotFoundException(
+              `Schedule entry ${change.scheduleId} not found in optimization scope`,
+            );
+          }
+
+          const patch = this.pickChangeData(change.data);
+          if (Object.keys(patch).length === 0) {
+            continue;
+          }
+
+          const nextStartSlot = patch.startSlot ?? existing.startSlot;
+          const nextDuration = patch.duration ?? existing.duration;
+          const nextStartTime = slotToTime(nextStartSlot);
+          const nextEndTime = addTime(nextStartTime, nextDuration * 50);
+
+          await tx.scheduleEntry.update({
+            where: { id: change.scheduleId },
+            data: {
+              ...patch,
+              startTime: nextStartTime,
+              endTime: nextEndTime,
+              isManualEdit: true,
+            },
+          });
+          continue;
+        }
+
+        if (!change.data) {
+          throw new BadRequestException('data is required for create action');
+        }
+
+        const requiredFields: Array<keyof ValidateScheduleChangeDataDto> = [
+          'courseId',
+          'lecturerId',
+          'roomId',
+          'day',
+          'startSlot',
+          'duration',
+        ];
+
+        for (const field of requiredFields) {
+          if (change.data[field] === undefined || change.data[field] === null) {
+            throw new BadRequestException(
+              `${field} is required for create action`,
+            );
+          }
+        }
+
+        await tx.scheduleEntry.create({
+          data: {
+            courseId: change.data.courseId as string,
+            lecturerId: change.data.lecturerId as string,
+            roomId: change.data.roomId as string,
+            day: change.data.day as DayOfWeek,
+            startSlot: change.data.startSlot as number,
+            duration: change.data.duration as number,
+            startTime: slotToTime(change.data.startSlot as number),
+            endTime: addTime(
+              slotToTime(change.data.startSlot as number),
+              (change.data.duration as number) * 50,
+            ),
+            optimizationId: dto.optimizationId,
+            isOptimized: true,
+            isManualEdit: true,
+          },
+        });
+      }
+    });
+
+    return {
+      message: 'Draft changes saved successfully',
+      validation,
+      schedules: await this.findAll({ optimizationId: dto.optimizationId }),
     };
   }
 

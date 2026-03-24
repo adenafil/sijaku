@@ -5,6 +5,7 @@ import type {
   ScheduleFilters,
   ValidateWithWorkerDto,
   WorkerConstraintValidationResult,
+  BulkSaveWithWorkerResult,
 } from './schedules.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
@@ -123,6 +124,23 @@ export const validateWithWorker = createServerFn({ method: 'POST' })
     if (!response.ok) {
       const error = await response.json().catch(() => ({ message: 'Failed to validate constraints' }));
       throw new Error(error.message || 'Failed to validate constraints');
+    }
+    return response.json();
+  });
+
+export const bulkSaveWithWorker = createServerFn({ method: 'POST' })
+  .inputValidator((data: { data: ValidateWithWorkerDto }) => data)
+  .handler(async ({ data }): Promise<BulkSaveWithWorkerResult> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/bulk-save-with-worker`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data.data),
+    });
+    if (!response.ok) {
+      const error = await response
+        .json()
+        .catch(() => ({ message: 'Failed to save schedule draft' }));
+      throw new Error(error.message || 'Failed to save schedule draft');
     }
     return response.json();
   });

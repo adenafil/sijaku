@@ -128,6 +128,23 @@ export class ScheduleController {
     return this.scheduleService.validateWithWorker(dto);
   }
 
+  @Post('bulk-save-with-worker')
+  @ApiOperation({
+    summary:
+      'Persist draft schedule changes after worker re-validation (server final guard)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Draft changes saved and schedule refreshed',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Hard constraint violations detected during final guard',
+  })
+  bulkSaveWithWorker(@Body() dto: ValidateScheduleWithWorkerDto) {
+    return this.scheduleService.bulkSaveWithWorker(dto);
+  }
+
   @Post('bulk-create')
   @ApiOperation({
     summary: 'Bulk create schedule entries (for optimization results)',

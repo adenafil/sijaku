@@ -62,12 +62,12 @@ function transformScheduleToEntry(schedule: Schedule): ScheduleEntry | null {
   const prayerTimeAdded = hasOverlapWithPrayerTime(startTime, endTime) ? 1 : 0
 
   return {
-    classId: schedule.courseCode ?? course.id,  // Use original course code if available
+    classId: course.code ?? schedule.courseCode ?? course.id,
     className: course.name,
     class: course.kelas,
     prodi: prodiName,
-    lecturers: schedule.lecturerCode ? [schedule.lecturerCode] : lecturers,  // Use original lecturer code if available
-    room: schedule.roomCode ?? schedule.room?.code ?? schedule.room?.name ?? '',  // Use original room code if available
+    lecturers: lecturers.length > 0 ? lecturers : (schedule.lecturerCode ? [schedule.lecturerCode] : []),
+    room: schedule.room?.code ?? schedule.roomCode ?? schedule.room?.name ?? '',
     timeSlot: {
       period,
       day: dayEn,
@@ -80,6 +80,13 @@ function transformScheduleToEntry(schedule: Schedule): ScheduleEntry | null {
     classType: (course.classType?.toLowerCase() === 'sore' ? 'sore' : 'pagi') as 'pagi' | 'sore',
     prayerTimeAdded,
     isOverflowToLab: false,
+    _meta: {
+      scheduleId: schedule.id,
+      courseId: schedule.courseId,
+      lecturerId: schedule.lecturerId,
+      roomId: schedule.roomId,
+      optimizationId: schedule.optimizationId,
+    },
   }
 }
 

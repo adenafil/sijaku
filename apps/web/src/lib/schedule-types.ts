@@ -19,6 +19,13 @@ export interface ScheduleEntry {
   classType: 'pagi' | 'sore'
   prayerTimeAdded: number
   isOverflowToLab: boolean
+  _meta?: {
+    scheduleId: string
+    courseId: string
+    lecturerId: string
+    roomId: string
+    optimizationId: string | null
+  }
 }
 
 export interface ScheduleData {
