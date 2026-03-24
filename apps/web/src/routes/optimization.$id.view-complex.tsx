@@ -66,7 +66,7 @@ function ViewComplexPage() {
 
   return (
     <AuthenticatedLayout>
-      <SchedulePage data={scheduleData} />
+      <SchedulePage data={scheduleData} optimizationId={id} />
     </AuthenticatedLayout>
   )
 }
