@@ -14,6 +14,7 @@ import { useTheme } from './theme-provider'
 import { CommandPalette, CommandPaletteTrigger, useCommandPalette } from './command-palette'
 import { RecentActivity } from './recent-activity'
 import { Badge } from '@/components/ui/badge'
+import { useRecentActivity } from '@/integrations/api/dashboard/dashboard.hooks'
 
 interface DashboardHeaderProps {
   title: string
@@ -24,6 +25,47 @@ export function DashboardHeader({ title, description }: DashboardHeaderProps) {
   // @ts-ignore
   const { setTheme, theme } = useTheme()
   const { open, setOpen } = useCommandPalette()
+  const { data: recentActivityData } = useRecentActivity(1, 10)
+
+  const recentActivities =
+    recentActivityData?.activities?.map((activity) => {
+      const rawType = activity.type?.toLowerCase() ?? ''
+
+      let type: 'schedule' | 'optimization' | 'conflict' | 'add' | 'update' | 'error' =
+        'update'
+
+      if (rawType.includes('optimization')) {
+        type = 'optimization'
+      } else if (rawType.includes('conflict')) {
+        type = 'conflict'
+      } else if (rawType.includes('schedule')) {
+        type = 'schedule'
+      } else if (rawType.includes('created') || rawType.includes('import')) {
+        type = 'add'
+      } else if (
+        rawType.includes('deleted') ||
+        rawType.includes('updated') ||
+        rawType.includes('export')
+      ) {
+        type = 'update'
+      } else if (rawType.includes('error')) {
+        type = 'error'
+      }
+
+      return {
+        id: activity.id,
+        type,
+        message: activity.description,
+        timestamp: new Date(activity.timestamp).toLocaleString('id-ID', {
+          day: '2-digit',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      }
+    }) ?? []
+
+  const badgeCount = Math.min(recentActivityData?.pagination.total ?? 0, 99)
 
   return (
     <header className="sticky top-0 z-50 flex min-h-14 shrink-0 items-center gap-2 border-b border-border bg-background/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -45,7 +87,7 @@ export function DashboardHeader({ title, description }: DashboardHeaderProps) {
             <Button variant="ghost" size="icon" className="relative size-9">
               <Bell className="size-4" />
               <Badge variant="destructive" className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center p-0 text-[10px]">
-                6
+                {badgeCount}
               </Badge>
               <span className="sr-only">Notifications</span>
             </Button>
@@ -54,7 +96,7 @@ export function DashboardHeader({ title, description }: DashboardHeaderProps) {
             <div className="border-b px-3 py-2">
               <p className="text-sm font-semibold">Recent Activity</p>
             </div>
-            <RecentActivity variant="dropdown" maxItems={5} />
+            <RecentActivity variant="dropdown" maxItems={5} activities={recentActivities} />
           </DropdownMenuContent>
         </DropdownMenu>
         <DropdownMenu>
