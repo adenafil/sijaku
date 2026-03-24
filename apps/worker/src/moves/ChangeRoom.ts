@@ -13,6 +13,11 @@ import { isRoomAvailable, canUseExclusiveRoom } from '../utils/index.js';
 export class ChangeRoom implements MoveGenerator<TimetableState> {
   name = 'Change Room';
 
+  private isLabRoom(state: TimetableState, roomCode: string): boolean {
+    const room = state.rooms.find((r) => r.Code === roomCode);
+    return room ? room.Type.toLowerCase().includes('lab') : false;
+  }
+
   canApply(state: TimetableState): boolean {
     return state.schedule.length > 0 && state.rooms.length > 0;
   }
@@ -88,6 +93,7 @@ export class ChangeRoom implements MoveGenerator<TimetableState> {
 
     // Update room
     entry.room = selectedRoom.Code;
+    entry.isOverflowToLab = !entry.needsLab && this.isLabRoom(state, entry.room);
 
     return state;
   }

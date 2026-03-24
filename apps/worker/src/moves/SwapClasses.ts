@@ -13,6 +13,11 @@ import { calculateEndTime } from '../utils/index.js';
 export class SwapClasses implements MoveGenerator<TimetableState> {
   name = 'Swap Classes';
 
+  private isLabRoom(state: TimetableState, roomCode: string): boolean {
+    const room = state.rooms.find((r) => r.Code === roomCode);
+    return room ? room.Type.toLowerCase().includes('lab') : false;
+  }
+
   canApply(state: TimetableState): boolean {
     return state.schedule.length >= 2;
   }
@@ -91,6 +96,9 @@ export class SwapClasses implements MoveGenerator<TimetableState> {
       const tempRoom = entry1.room;
       entry1.room = entry2.room;
       entry2.room = tempRoom;
+
+      entry1.isOverflowToLab = !entry1.needsLab && this.isLabRoom(state, entry1.room);
+      entry2.isOverflowToLab = !entry2.needsLab && this.isLabRoom(state, entry2.room);
     }
 
     return state;

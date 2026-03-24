@@ -7,6 +7,7 @@ export type {
   Lecturer,
   ClassRequirement,
   TimeSlot,
+  TimeSlotGenerationConfig,
   PrayerTime,
   ExclusiveRoomConfig,
   TimetableInput,

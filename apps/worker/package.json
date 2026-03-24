@@ -1,13 +1,21 @@
 {
   "name": "@sijaku/worker",
-  "module": "index.ts",
+  "main": "dist/index.cjs",
+  "types": "index.ts",
+  "exports": {
+    ".": {
+      "types": "./index.ts",
+      "require": "./dist/index.cjs",
+      "default": "./dist/index.cjs"
+    }
+  },
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "bun --hot src/worker.ts",
     "dev:example": "bun --hot src/index.ts",
-    "build": "bun build src/index.ts --outdir=dist",
-    "start": "bun dist/index.js",
+    "build": "bun build index.ts --format cjs --target node --outfile dist/index.cjs",
+    "start": "bun dist/index.cjs",
     "start:worker": "bun src/worker.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",

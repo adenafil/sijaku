@@ -75,3 +75,9 @@ export {
   type TimeRange,
   type ScheduleIndexes,
 } from './index-builders.js';
+
+export {
+  ConstraintChecker,
+  type Violation,
+  type ConstraintCheckResult,
+} from './constraint-checker.js';

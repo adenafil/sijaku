@@ -18,6 +18,11 @@ import { calculateEndTime, isValidFridayStartTime, canUseExclusiveRoom, isRoomAv
 export class SwapFridayWithNonFriday implements MoveGenerator<TimetableState> {
   name = 'Swap Friday with Non-Friday';
 
+  private isLabRoom(state: TimetableState, roomCode: string): boolean {
+    const room = state.rooms.find((r) => r.Code === roomCode);
+    return room ? room.Type.toLowerCase().includes('lab') : false;
+  }
+
   // Friday prayer time window: 11:40 - 13:10
   private readonly PRAYER_START = 11 * 60 + 40;
   private readonly PRAYER_END = 13 * 60 + 10;
@@ -264,10 +269,14 @@ export class SwapFridayWithNonFriday implements MoveGenerator<TimetableState> {
       fridayClass.timeSlot = { ...nonFridayClass.timeSlot };
       fridayClass.room = nonFridayClass.room;
       fridayClass.prayerTimeAdded = nonFridayClass.prayerTimeAdded;
+      fridayClass.isOverflowToLab =
+        !fridayClass.needsLab && this.isLabRoom(state, fridayClass.room);
 
       nonFridayClass.timeSlot = tempTimeSlot;
       nonFridayClass.room = tempRoom;
       nonFridayClass.prayerTimeAdded = tempPrayerTime;
+      nonFridayClass.isOverflowToLab =
+        !nonFridayClass.needsLab && this.isLabRoom(state, nonFridayClass.room);
 
       return true;
     }
@@ -285,6 +294,10 @@ export class SwapFridayWithNonFriday implements MoveGenerator<TimetableState> {
     if (fridayClassNewRoom && nonFridayClassNewRoom) {
       fridayClass.room = fridayClassNewRoom;
       nonFridayClass.room = nonFridayClassNewRoom;
+      fridayClass.isOverflowToLab =
+        !fridayClass.needsLab && this.isLabRoom(state, fridayClass.room);
+      nonFridayClass.isOverflowToLab =
+        !nonFridayClass.needsLab && this.isLabRoom(state, nonFridayClass.room);
 
       // Recalculate prayer times
       const calc1 = calculateEndTime(fridayClass.timeSlot.startTime, fridayClass.sks, fridayClass.timeSlot.day);

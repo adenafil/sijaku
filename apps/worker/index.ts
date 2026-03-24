@@ -1,1 +1,49 @@
-console.log("Hello via Bun!");
+/**
+ * @sijaku/worker - Worker package for schedule optimization
+ *
+ * Exports types, constraints, and utilities for timetable management.
+ */
+
+// Export types
+export type {
+  ScheduleEntry,
+  TimetableState,
+  Room,
+  Lecturer,
+  TimeSlot,
+} from "./src/types/index.js";
+
+// Export constraints
+export {
+  // Hard constraints
+  NoLecturerConflict,
+  NoRoomConflict,
+  RoomCapacity,
+  NoProdiConflict,
+  NoFridayPrayConflict,
+  MaxDailyPeriods,
+  ClassTypeTime,
+  SaturdayRestriction,
+  FridayTimeRestriction,
+  PrayerTimeStart,
+  ExclusiveRoom,
+} from "./src/constraints/hard/index.js";
+
+export {
+  // Soft constraints
+  PreferredTime,
+  PreferredRoom,
+  TransitTime,
+  Compactness,
+  PrayerTimeOverlap,
+  EveningClassPriority,
+  ResearchDay,
+  OverflowPenalty,
+} from "./src/constraints/soft/index.js";
+
+// Export utilities
+export {
+  ConstraintChecker,
+  type Violation,
+  type ConstraintCheckResult,
+} from "./src/utils/constraint-checker.js";

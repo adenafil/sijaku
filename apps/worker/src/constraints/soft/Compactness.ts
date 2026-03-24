@@ -3,7 +3,7 @@
  * Penalizes large gaps between classes on the same day
  */
 
-import type { Constraint } from '../../../../src/index.js';
+import type { Constraint } from 'timetable-sa';
 import type { TimetableState } from '../../types/index.js';
 import { timeToMinutes, calculateEndTime } from '../../utils/index.js';
 

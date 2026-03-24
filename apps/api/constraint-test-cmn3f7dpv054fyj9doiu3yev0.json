@@ -1,0 +1,232 @@
+{
+  "entryId": "cmn3f7dpv054fyj9doiu3yev0",
+  "apiData": {
+    "id": "cmn3f7dpv054fyj9doiu3yev0",
+    "courseId": "cmn36n21i00msku9dhg4d7f6e",
+    "courseCode": "MM23OS03",
+    "lecturerId": "cmn36n0qe00ceku9dcuyf5uou",
+    "lecturerCode": "LKT",
+    "roomId": "cmn36mz8g000vku9d3dwbf41r",
+    "roomCode": "G5-Lab2",
+    "day": "MONDAY",
+    "startSlot": 1,
+    "duration": 3,
+    "startTime": "07:30",
+    "endTime": "10:00",
+    "isOptimized": true,
+    "isManualEdit": false,
+    "optimizationId": "cmn3f651200072w9d1w8i1oli",
+    "conflictInfo": null,
+    "createdAt": "2026-03-23T16:49:01.000Z",
+    "updatedAt": "2026-03-23T16:49:01.000Z",
+    "createdBy": null,
+    "updatedBy": null,
+    "course": {
+      "id": "cmn36n21i00msku9dhg4d7f6e",
+      "prodiId": "cmn36mz91000xku9d702hih6y",
+      "kelas": "MM-1A",
+      "code": "MM23OS03",
+      "name": "Operation and Supply Chain Management",
+      "sks": 3,
+      "jenis": "WAJIB",
+      "peserta": 15,
+      "classType": "PAGI",
+      "shouldOnTheLab": false,
+      "createdAt": "2026-03-23T12:49:16.000Z",
+      "updatedAt": "2026-03-23T12:49:16.000Z",
+      "createdBy": null,
+      "updatedBy": null,
+      "prodi": {
+        "id": "cmn36mz91000xku9d702hih6y",
+        "code": "MM",
+        "name": "Magister Manajemen",
+        "createdAt": "2026-03-23T12:49:12.000Z",
+        "updatedAt": "2026-03-23T12:49:12.000Z",
+        "createdBy": null,
+        "updatedBy": null
+      },
+      "lecturers": [
+        {
+          "id": "cmn36n22200mvku9d797w9cn8",
+          "courseId": "cmn36n21i00msku9dhg4d7f6e",
+          "lecturerId": "cmn36n0hj00a9ku9d0gfj1y53",
+          "lecturerType": "PRIMARY_2",
+          "createdAt": "2026-03-23T12:49:16.000Z",
+          "lecturer": {
+            "id": "cmn36n0hj00a9ku9d0gfj1y53",
+            "code": "PTA",
+            "name": "Dr. Putri Amelia, S.T., M.T., M.Eng., MOS",
+            "prodiId": "cmn36mza70013ku9d0jitohdq",
+            "transitTime": 0,
+            "maxDailyPeriods": 9,
+            "preferredRoom": null,
+            "createdAt": "2026-03-23T12:49:14.000Z",
+            "updatedAt": "2026-03-23T12:49:14.000Z",
+            "createdBy": null,
+            "updatedBy": null
+          }
+        },
+        {
+          "id": "cmn36n21w00muku9dp7jeqih6",
+          "courseId": "cmn36n21i00msku9dhg4d7f6e",
+          "lecturerId": "cmn36n0qe00ceku9dcuyf5uou",
+          "lecturerType": "PRIMARY_1",
+          "createdAt": "2026-03-23T12:49:16.000Z",
+          "lecturer": {
+            "id": "cmn36n0qe00ceku9dcuyf5uou",
+            "code": "LKT",
+            "name": "Luki Trihardani, S.T., M.T., Ph.D",
+            "prodiId": "cmn36mzaj0015ku9dl3gqu1ox",
+            "transitTime": 0,
+            "maxDailyPeriods": 9,
+            "preferredRoom": null,
+            "createdAt": "2026-03-23T12:49:14.000Z",
+            "updatedAt": "2026-03-23T12:49:14.000Z",
+            "createdBy": null,
+            "updatedBy": null
+          }
+        }
+      ]
+    },
+    "lecturer": {
+      "id": "cmn36n0qe00ceku9dcuyf5uou",
+      "code": "LKT",
+      "name": "Luki Trihardani, S.T., M.T., Ph.D",
+      "prodiId": "cmn36mzaj0015ku9dl3gqu1ox",
+      "transitTime": 0,
+      "maxDailyPeriods": 9,
+      "preferredRoom": null,
+      "createdAt": "2026-03-23T12:49:14.000Z",
+      "updatedAt": "2026-03-23T12:49:14.000Z",
+      "createdBy": null,
+      "updatedBy": null
+    },
+    "room": {
+      "id": "cmn36mz8g000vku9d3dwbf41r",
+      "code": "G5-Lab2",
+      "name": "Kampus A Gedung 5 Ruang 2",
+      "type": "LAB_MULTIMEDIA",
+      "capacity": 30,
+      "isActive": true,
+      "createdAt": "2026-03-23T12:49:12.000Z",
+      "updatedAt": "2026-03-23T12:49:12.000Z",
+      "createdBy": null,
+      "updatedBy": null
+    },
+    "optimization": {
+      "id": "cmn3f651200072w9d1w8i1oli",
+      "userId": "PwTs3DKtzKhNcvXLEKdxGSSkSLhHN1Sw",
+      "name": "Optimization 23/3/2026 - 2",
+      "algorithmType": "HYBRID",
+      "parameters": {
+        "logging": {
+          "level": "info",
+          "enabled": true,
+          "logInterval": 500
+        },
+        "maxReheats": 10,
+        "tabuTenure": 50,
+        "coolingRate": 0.9995,
+        "maxIterations": 20000,
+        "minTemperature": 1e-7,
+        "maxTabuListSize": 1000,
+        "reheatingFactor": 150,
+        "aspirationEnabled": true,
+        "tabuSearchEnabled": true,
+        "initialTemperature": 100000,
+        "reheatingThreshold": 500,
+        "hardConstraintWeight": 100000,
+        "enableIntensification": false,
+        "operatorSelectionMode": "hybrid",
+        "intensificationIterations": 2000,
+        "maxIntensificationAttempts": 3
+      },
+      "initialCost": "173357.9593",
+      "finalCost": "26.0026",
+      "improvement": "99.99",
+      "hardViolations": 0,
+      "softViolations": 364,
+      "executionTime": 57603,
+      "iterations": 20000,
+      "status": "COMPLETED",
+      "errorMessage": null,
+      "appliedToSchedule": false,
+      "appliedAt": null,
+      "createdAt": "2026-03-23T16:48:03.000Z",
+      "updatedAt": "2026-03-23T16:49:01.000Z",
+      "convergenceIteration": 11353,
+      "totalReheats": 1,
+      "acceptedMoves": 6987,
+      "rejectedMoves": 5134,
+      "avgIterationTime": null,
+      "peakMemoryUsage": null,
+      "finalTemperature": null,
+      "canceledAt": null,
+      "canceledBy": null,
+      "jobId": null
+    },
+    "timeSlot": {
+      "period": 1,
+      "day": "Senin",
+      "startTime": "07:30",
+      "endTime": "10:00"
+    }
+  },
+  "mappedEntry": {
+    "classId": "MM23OS03",
+    "className": "Operation and Supply Chain Management",
+    "class": "MM-1A",
+    "prodi": "Magister Manajemen",
+    "lecturers": [
+      "PTA",
+      "LKT"
+    ],
+    "room": "G5-Lab2",
+    "timeSlot": {
+      "period": 1,
+      "day": "Monday",
+      "startTime": "07:30",
+      "endTime": "10:00"
+    },
+    "sks": 3,
+    "needsLab": false,
+    "participants": 15,
+    "classType": "pagi",
+    "prayerTimeAdded": 0,
+    "isOverflowToLab": false
+  },
+  "result": {
+    "isValid": true,
+    "hardViolations": [],
+    "softViolations": [
+      {
+        "type": "soft",
+        "constraintName": "Overflow Penalty",
+        "description": "Non-lab class MM23OS03 is using lab room G5-Lab2 unnecessarily"
+      }
+    ],
+    "score": 0.98875,
+    "scores": {
+      "No Lecturer Conflict": 1,
+      "No Room Conflict": 1,
+      "Room Capacity": 1,
+      "No Prodi Conflict": 1,
+      "No Friday Pray Conflict": 1,
+      "Max Daily Periods": 1,
+      "Class Type Time Match": 1,
+      "Saturday Restriction": 1,
+      "Friday Time Restriction": 1,
+      "No Prayer Time Start": 1,
+      "Exclusive Room": 1,
+      "Preferred Time": 1,
+      "Preferred Room": 1,
+      "Transit Time": 1,
+      "Compactness": 1,
+      "Prayer Time Overlap": 1,
+      "Evening Class Priority": 1,
+      "Research Day": 1,
+      "Overflow Penalty": 0.7
+    }
+  },
+  "timestamp": "2026-03-24T13:13:21.600Z"
+}
