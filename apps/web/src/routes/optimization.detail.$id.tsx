@@ -34,6 +34,8 @@ import type { OptimizationHistoryItem, OperatorStat, ViolationsData } from '@/in
 import { toast } from 'sonner'
 import { AuthenticatedLayout } from '@/components/authenticated-layout'
 import { ActiveOptimizationCard } from '@/components/optimization/active-optimization-card'
+import { useValidateWithWorker } from '@/integrations/api/schedules'
+import type { WorkerConstraintValidationResult } from '@/integrations/api/schedules'
 
 export const Route = createFileRoute('/optimization/detail/$id')({
   component: OptimizationDetailPage,
@@ -102,6 +104,9 @@ function OptimizationDetailPage() {
   const { data: optimization, isLoading } = useOptimizationWS(id)
   const { cancelOptimization } = useRunOptimizationWS()
   const [isCancelling, setIsCancelling] = useState(false)
+  const [currentValidation, setCurrentValidation] = useState<WorkerConstraintValidationResult | null>(null)
+  const [checkedAt, setCheckedAt] = useState<string | null>(null)
+  const validateMutation = useValidateWithWorker()
 
   // Initialize WebSocket connection for real-time updates
   useOptimizationWebSocket()
@@ -162,6 +167,20 @@ function OptimizationDetailPage() {
       toast.error(error instanceof Error ? error.message : 'Failed to cancel optimization')
     } finally {
       setIsCancelling(false)
+    }
+  }
+
+  const handleRefreshCurrentConstraints = async () => {
+    try {
+      const result = await validateMutation.mutateAsync({
+        optimizationId: id,
+        changes: [],
+      })
+      setCurrentValidation(result)
+      setCheckedAt(new Date().toISOString())
+      toast.success('Current schedule constraints refreshed')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to refresh current constraints')
     }
   }
 
@@ -226,8 +245,9 @@ function OptimizationDetailPage() {
 
           {/* Main Content Tabs */}
           <Tabs defaultValue="overview" className="w-full">
-            <TabsList className="grid w-full grid-cols-3 lg:w-fit">
+            <TabsList className="grid w-full grid-cols-4 lg:w-fit">
               <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="violations">Violations</TabsTrigger>
               <TabsTrigger value="config">Configuration</TabsTrigger>
               <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
@@ -288,10 +308,23 @@ function OptimizationDetailPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4" />
-                    Constraint Violations
-                  </CardTitle>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4" />
+                      Constraint Violations
+                    </CardTitle>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleRefreshCurrentConstraints}
+                      disabled={validateMutation.isPending}
+                    >
+                      {validateMutation.isPending ? 'Checking...' : 'Refresh Current State'}
+                    </Button>
+                  </div>
+                  <CardDescription>
+                    Overview data is historical snapshot from optimization run. Use refresh to check current schedule state.
+                  </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-3 gap-4">
@@ -299,6 +332,20 @@ function OptimizationDetailPage() {
                     <ViolationCard title="Soft Violations" value={metrics?.softViolations ?? 0} type="soft" />
                     <ViolationCard title="Total Violations" value={(metrics?.hardViolations ?? 0) + (metrics?.softViolations ?? 0)} type="total" />
                   </div>
+
+                  {currentValidation && (
+                    <div className="mt-4 rounded-lg border border-border/60 bg-muted/20 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-medium">Current Schedule Check</p>
+                        <p className="text-xs text-muted-foreground">
+                          {checkedAt ? `Checked at ${new Date(checkedAt).toLocaleString()}` : ''}
+                        </p>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Hard: {currentValidation.summary.hardViolationCount} • Soft: {currentValidation.summary.softViolationCount} • Score: {(currentValidation.summary.score * 100).toFixed(1)}%
+                      </p>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 
@@ -312,11 +359,25 @@ function OptimizationDetailPage() {
                 <OperatorStatsPanel operatorStats={operatorStats} />
               )}
 
-              {/* Constraint Violations Detail */}
-              {violations && (violations.hard.length > 0 || violations.soft.length > 0) && (
-                <ViolationsPanel violations={violations} />
-              )}
+            </TabsContent>
 
+            <TabsContent value="violations" className="space-y-6">
+              {violations && (violations.hard.length > 0 || violations.soft.length > 0) ? (
+                <ViolationsPanel
+                  violations={violations}
+                  onRefreshCurrentState={handleRefreshCurrentConstraints}
+                  isRefreshing={validateMutation.isPending}
+                  currentValidation={currentValidation}
+                  checkedAt={checkedAt}
+                />
+              ) : (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Constraint Violations Detail</CardTitle>
+                    <CardDescription>No violation data available for this optimization run.</CardDescription>
+                  </CardHeader>
+                </Card>
+              )}
             </TabsContent>
 
             <TabsContent value="config">
@@ -493,22 +554,60 @@ function OperatorStatsPanel({ operatorStats }: { operatorStats: OperatorStat[] }
   )
 }
 
-function ViolationsPanel({ violations }: { violations: ViolationsData }) {
+function ViolationsPanel({
+  violations,
+  onRefreshCurrentState,
+  isRefreshing,
+  currentValidation,
+  checkedAt,
+}: {
+  violations: ViolationsData
+  onRefreshCurrentState: () => Promise<void>
+  isRefreshing: boolean
+  currentValidation: WorkerConstraintValidationResult | null
+  checkedAt: string | null
+}) {
   const totalHard = violations.hard.length
   const totalSoft = violations.soft.length
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4" />
-          Constraint Violations Detail
-        </CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-base flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4" />
+            Constraint Violations Detail
+          </CardTitle>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void onRefreshCurrentState()
+            }}
+            disabled={isRefreshing}
+          >
+            {isRefreshing ? 'Checking...' : 'Refresh Current State'}
+          </Button>
+        </div>
         <CardDescription>
-          {totalHard} hard violation{totalHard !== 1 ? 's' : ''} and {totalSoft} soft violation{totalSoft !== 1 ? 's' : ''}
+          Historical snapshot: {totalHard} hard violation{totalHard !== 1 ? 's' : ''} and {totalSoft} soft violation{totalSoft !== 1 ? 's' : ''}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {currentValidation && (
+          <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium">Current Schedule Check</p>
+              <p className="text-xs text-muted-foreground">
+                {checkedAt ? `Checked at ${new Date(checkedAt).toLocaleString()}` : ''}
+              </p>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Hard: {currentValidation.summary.hardViolationCount} • Soft: {currentValidation.summary.softViolationCount} • Score: {(currentValidation.summary.score * 100).toFixed(1)}%
+            </p>
+          </div>
+        )}
+
         {/* Hard Violations */}
         {violations.hard.length > 0 && (
           <div>

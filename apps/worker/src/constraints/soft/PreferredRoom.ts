@@ -2,7 +2,7 @@
  * SC2: Prefer lecturer's preferred room
  */
 
-import type { Constraint } from '../../../../src/index.js';
+import type { Constraint } from 'timetable-sa';
 import type { TimetableState } from '../../types/index.js';
 
 export class PreferredRoom implements Constraint<TimetableState> {

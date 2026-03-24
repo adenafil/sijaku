@@ -22,6 +22,14 @@ import { Separator } from '@/components/ui/separator'
 import type { ScheduleEntry } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS, getProdiColor } from '@/lib/schedule-types'
 
+function addMinutesToTime(time: string, minutesToAdd: number): string {
+  const [hours, minutes] = time.split(':').map(Number)
+  const totalMinutes = hours * 60 + minutes + minutesToAdd
+  const nextHours = Math.floor(totalMinutes / 60)
+  const nextMinutes = totalMinutes % 60
+  return `${String(nextHours).padStart(2, '0')}:${String(nextMinutes).padStart(2, '0')}`
+}
+
 interface ScheduleEditSheetProps {
   entry: ScheduleEntry | null
   open: boolean
@@ -44,6 +52,26 @@ export function ScheduleEditSheet({
       setFormData({ ...entry })
     }
   }, [entry])
+
+  useEffect(() => {
+    if (!formData) return
+
+    const durationMinutes = Math.max(1, formData.sks) * 50
+    const computedEndTime = addMinutesToTime(formData.timeSlot.startTime, durationMinutes)
+
+    if (formData.timeSlot.endTime === computedEndTime) return
+
+    setFormData((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        timeSlot: {
+          ...prev.timeSlot,
+          endTime: computedEndTime,
+        },
+      }
+    })
+  }, [formData?.sks, formData?.timeSlot.startTime])
 
   if (!formData) return null
 
@@ -83,88 +111,49 @@ export function ScheduleEditSheet({
               <Badge className={`${colors.bg} ${colors.text} border-0`}>
                 {formData.prodi}
               </Badge>
-              {formData.needsLab && (
-                <Badge variant="outline">Lab Required</Badge>
-              )}
+                {formData.needsLab && (
+                  <Badge variant="outline">Lab Required</Badge>
+                )}
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="className">Nama Mata Kuliah</Label>
-              <Input
-                id="className"
-                value={formData.className}
-                onChange={(e) =>
-                  setFormData({ ...formData, className: e.target.value })
-                }
-              />
-            </div>
+            <p className="text-xs text-muted-foreground">
+              Data master mata kuliah (read-only). Ubah di halaman master data.
+            </p>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="classId">Kode MK</Label>
-                <Input
-                  id="classId"
-                  value={formData.classId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, classId: e.target.value })
-                  }
-                />
+            <div className="grid grid-cols-1 gap-3 rounded-md border bg-muted/20 p-3 text-sm">
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">Nama Mata Kuliah</p>
+                <p className="font-medium text-foreground">{formData.className}</p>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="class">Kelas</Label>
-                <Input
-                  id="class"
-                  value={formData.class}
-                  onChange={(e) =>
-                    setFormData({ ...formData, class: e.target.value })
-                  }
-                />
-              </div>
-            </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="sks">SKS</Label>
-                <Input
-                  id="sks"
-                  type="number"
-                  min={1}
-                  max={6}
-                  value={formData.sks}
-                  onChange={(e) =>
-                    setFormData({ ...formData, sks: parseInt(e.target.value) || 1 })
-                  }
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">Kode MK</p>
+                  <p className="font-medium text-foreground">{formData.classId}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">Kelas</p>
+                  <p className="font-medium text-foreground">{formData.class}</p>
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="participants">Peserta</Label>
-                <Input
-                  id="participants"
-                  type="number"
-                  min={1}
-                  value={formData.participants}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      participants: parseInt(e.target.value) || 1,
-                    })
-                  }
-                />
-              </div>
-            </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="lecturers">Dosen (pisahkan dengan koma)</Label>
-              <Input
-                id="lecturers"
-                value={formData.lecturers.join(', ')}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    lecturers: e.target.value.split(',').map((l) => l.trim()),
-                  })
-                }
-              />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">SKS</p>
+                  <p className="font-medium text-foreground">{formData.sks}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">Peserta</p>
+                  <p className="font-medium text-foreground">{formData.participants}</p>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">Dosen</p>
+                <p className="font-medium text-foreground">
+                  {formData.lecturers.length > 0 ? formData.lecturers.join(', ') : '-'}
+                </p>
+              </div>
             </div>
           </div>
 
@@ -214,21 +203,15 @@ export function ScheduleEditSheet({
               </div>
               <div className="space-y-2">
                 <Label htmlFor="endTime">Jam Selesai</Label>
-                <Select
+                <Input
+                  id="endTime"
                   value={formData.timeSlot.endTime}
-                  onValueChange={(value) => updateTimeSlot('endTime', value)}
-                >
-                  <SelectTrigger className='w-full'>
-                    <SelectValue placeholder="Pilih jam selesai" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TIME_SLOTS.map((slot) => (
-                      <SelectItem key={slot.end} value={slot.end}>
-                        {slot.end}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  readOnly
+                  disabled
+                />
+                <p className="text-xs text-muted-foreground">
+                  Otomatis dari jam mulai + durasi mata kuliah (SKS x 50 menit)
+                </p>
               </div>
             </div>
 

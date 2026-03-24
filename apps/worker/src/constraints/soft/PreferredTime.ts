@@ -5,7 +5,7 @@
  * This reduces the ~1.1ms per call to much faster evaluation.
  */
 
-import type { Constraint } from '../../../../src/index.js';
+import type { Constraint } from 'timetable-sa';
 import type { TimetableState, Lecturer } from '../../types/index.js';
 
 // Cached parsed preferred time ranges

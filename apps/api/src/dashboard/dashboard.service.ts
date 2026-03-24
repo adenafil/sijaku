@@ -3,6 +3,7 @@ import { prisma } from '@sijaku/database';
 import { ActivityType, OptimizationStatus } from '@prisma/client';
 import {
   DashboardStatsDto,
+  DashboardOptimizationProgressDto,
   RoomUtilizationDto,
   WeeklyDistributionDto,
   RecentActivityDto,
@@ -10,6 +11,11 @@ import {
 
 @Injectable()
 export class DashboardService {
+  private readonly activityLogMaxRows = Number.parseInt(
+    process.env.ACTIVITY_LOG_MAX_ROWS ?? '1000',
+    10,
+  );
+
   /**
    * Get aggregated dashboard statistics
    */
@@ -203,6 +209,68 @@ export class DashboardService {
   }
 
   /**
+   * Get progress history from the latest completed optimization
+   */
+  async getLatestOptimizationProgress(): Promise<DashboardOptimizationProgressDto> {
+    const latestOptimization = await prisma.optimizationResult.findFirst({
+      where: { status: OptimizationStatus.COMPLETED },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        name: true,
+        iterationsData: {
+          orderBy: { iteration: 'asc' },
+          select: {
+            iteration: true,
+            cost: true,
+            bestCost: true,
+            temperature: true,
+            hardViolations: true,
+            softViolations: true,
+            tabuHits: true,
+            tabuListSize: true,
+            acceptedMoves: true,
+            rejectedMoves: true,
+            totalReheats: true,
+            stagnationCount: true,
+            phase: true,
+            improvement: true,
+          },
+        },
+      },
+    });
+
+    if (!latestOptimization) {
+      return {
+        optimizationId: null,
+        optimizationName: undefined,
+        history: [],
+      };
+    }
+
+    return {
+      optimizationId: latestOptimization.id,
+      optimizationName: latestOptimization.name,
+      history: latestOptimization.iterationsData.map((item) => ({
+        iteration: item.iteration,
+        currentCost: Number(item.cost),
+        bestCost: Number(item.bestCost ?? item.cost),
+        temperature: item.temperature ? Number(item.temperature) : undefined,
+        hardViolations: item.hardViolations,
+        softViolations: item.softViolations,
+        tabuHits: item.tabuHits,
+        tabuListSize: item.tabuListSize,
+        acceptedMoves: item.acceptedMoves ?? 0,
+        rejectedMoves: item.rejectedMoves ?? 0,
+        totalReheats: item.totalReheats ?? 0,
+        stagnationCount: item.stagnationCount ?? 0,
+        phase: item.phase ?? undefined,
+        improvement: item.improvement ? Number(item.improvement) : 0,
+      })),
+    };
+  }
+
+  /**
    * Get recent activity log
    */
   async getRecentActivity(
@@ -253,13 +321,38 @@ export class DashboardService {
     description: string,
     metadata?: Record<string, any>,
   ) {
-    return prisma.activityLog.create({
-      data: {
-        userId,
-        type,
-        description,
-        metadata: metadata || {},
-      },
+    const maxRows = Number.isFinite(this.activityLogMaxRows)
+      ? Math.max(10, this.activityLogMaxRows)
+      : 1000;
+
+    return prisma.$transaction(async (tx) => {
+      const created = await tx.activityLog.create({
+        data: {
+          userId,
+          type,
+          description,
+          metadata: metadata || {},
+        },
+      });
+
+      const total = await tx.activityLog.count();
+      const overflow = total - maxRows;
+
+      if (overflow > 0) {
+        const oldestRows = await tx.activityLog.findMany({
+          orderBy: { createdAt: 'asc' },
+          take: overflow,
+          select: { id: true },
+        });
+
+        if (oldestRows.length > 0) {
+          await tx.activityLog.deleteMany({
+            where: { id: { in: oldestRows.map((row) => row.id) } },
+          });
+        }
+      }
+
+      return created;
     });
   }
 }

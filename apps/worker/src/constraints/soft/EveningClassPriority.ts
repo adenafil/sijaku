@@ -5,7 +5,7 @@
  * Penalize very late starts (>= 19:30)
  */
 
-import type { Constraint } from '../../../../src/index.js';
+import type { Constraint } from 'timetable-sa';
 import type { TimetableState } from '../../types/index.js';
 import { timeToMinutes } from '../../utils/index.js';
 

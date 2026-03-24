@@ -1,6 +1,12 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
-import type { Schedule, ScheduleFilters, ConflictResult } from './schedules.types';
+import type {
+  Schedule,
+  ScheduleFilters,
+  ValidateWithWorkerDto,
+  WorkerConstraintValidationResult,
+  BulkSaveWithWorkerResult,
+} from './schedules.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/schedules';
@@ -107,17 +113,34 @@ export const bulkCreateSchedules = createServerFn({ method: 'POST' })
     return response.json();
   });
 
-export const checkConflicts = createServerFn({ method: 'POST' })
-  .inputValidator((data: { data: any }) => data)
-  .handler(async ({ data }): Promise<ConflictResult> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/check-conflicts`, {
+export const validateWithWorker = createServerFn({ method: 'POST' })
+  .inputValidator((data: { data: ValidateWithWorkerDto }) => data)
+  .handler(async ({ data }): Promise<WorkerConstraintValidationResult> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/validate-with-worker`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify(data.data),
     });
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to check conflicts' }));
-      throw new Error(error.message || 'Failed to check conflicts');
+      const error = await response.json().catch(() => ({ message: 'Failed to validate constraints' }));
+      throw new Error(error.message || 'Failed to validate constraints');
+    }
+    return response.json();
+  });
+
+export const bulkSaveWithWorker = createServerFn({ method: 'POST' })
+  .inputValidator((data: { data: ValidateWithWorkerDto }) => data)
+  .handler(async ({ data }): Promise<BulkSaveWithWorkerResult> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/bulk-save-with-worker`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data.data),
+    });
+    if (!response.ok) {
+      const error = await response
+        .json()
+        .catch(() => ({ message: 'Failed to save schedule draft' }));
+      throw new Error(error.message || 'Failed to save schedule draft');
     }
     return response.json();
   });

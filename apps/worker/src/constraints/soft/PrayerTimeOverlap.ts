@@ -3,7 +3,7 @@
  * Penalizes classes that overlap with prayer times
  */
 
-import type { Constraint } from '../../../../src/index.js';
+import type { Constraint } from 'timetable-sa';
 import type { TimetableState } from '../../types/index.js';
 import { getPrayerTimeOverlap, timeToMinutes, calculateEndTime } from '../../utils/index.js';
 

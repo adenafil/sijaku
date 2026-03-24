@@ -21,6 +21,11 @@ import {
 export class FixRoomConflict implements MoveGenerator<TimetableState> {
   name = 'Fix Room Conflict';
 
+  private isLabRoom(state: TimetableState, roomCode: string): boolean {
+    const room = state.rooms.find((r) => r.Code === roomCode);
+    return room ? room.Type.toLowerCase().includes('lab') : false;
+  }
+
   /**
    * Check if two schedule entries have time overlap
    */
@@ -134,6 +139,7 @@ export class FixRoomConflict implements MoveGenerator<TimetableState> {
 
     // Update room
     entry.room = newRoom.Code;
+    entry.isOverflowToLab = !entry.needsLab && this.isLabRoom(state, entry.room);
 
     return state;
   }

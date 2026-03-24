@@ -3,7 +3,7 @@
  * Also checks if lab classes are in lab rooms (bonus for correct placement)
  */
 
-import type { Constraint } from '../../../../src/index.js';
+import type { Constraint } from 'timetable-sa';
 import type { TimetableState } from '../../types/index.js';
 import { LAB_ROOMS } from '../../utils/index.js';
 

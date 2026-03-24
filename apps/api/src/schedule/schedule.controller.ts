@@ -21,9 +21,8 @@ import { ScheduleService } from './schedule.service';
 import {
   CreateScheduleDto,
   UpdateScheduleDto,
-  CheckConflictDto,
   ScheduleFiltersDto,
-  ConflictResultDto,
+  ValidateScheduleWithWorkerDto,
 } from './dto/schedule.dto';
 
 @ApiTags('Schedules')
@@ -119,16 +118,31 @@ export class ScheduleController {
     await this.scheduleService.remove(id);
   }
 
-  @Post('check-conflicts')
-  @ApiOperation({ summary: 'Check for schedule conflicts' })
+  @Post('validate-with-worker')
+  @ApiOperation({ summary: 'Validate schedule draft using worker constraints' })
   @ApiResponse({
     status: 200,
-    description: 'Conflict check result',
-    type: ConflictResultDto,
+    description: 'Full hard/soft validation result',
   })
-  @ApiResponse({ status: 404, description: 'Course not found' })
-  checkConflicts(@Body() checkConflictDto: CheckConflictDto) {
-    return this.scheduleService.checkConflicts(checkConflictDto);
+  validateWithWorker(@Body() dto: ValidateScheduleWithWorkerDto) {
+    return this.scheduleService.validateWithWorker(dto);
+  }
+
+  @Post('bulk-save-with-worker')
+  @ApiOperation({
+    summary:
+      'Persist draft schedule changes after worker re-validation (server final guard)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Draft changes saved and schedule refreshed',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Hard constraint violations detected during final guard',
+  })
+  bulkSaveWithWorker(@Body() dto: ValidateScheduleWithWorkerDto) {
+    return this.scheduleService.bulkSaveWithWorker(dto);
   }
 
   @Post('bulk-create')

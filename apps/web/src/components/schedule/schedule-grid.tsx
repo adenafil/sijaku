@@ -22,12 +22,24 @@ import type { ScheduleEntry, ScheduleData } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS, getProdiColor } from '@/lib/schedule-types'
 
 interface ScheduleGridProps {
-  initialData: ScheduleData
+  data: ScheduleData
+  onDataChange: (next: ScheduleData) => void
   zoomLevel?: number
 }
 
-export function ScheduleGrid({ initialData, zoomLevel = 1 }: ScheduleGridProps) {
-  const [scheduleData, setScheduleData] = useState<ScheduleData>(initialData)
+function getEntryIdentity(entry: ScheduleEntry): string {
+  return (
+    entry._meta?.scheduleId ??
+    `${entry.classId}-${entry.class}-${entry.timeSlot.day}-${entry.timeSlot.startTime}-${entry.room}`
+  )
+}
+
+function startTimeToSlot(startTime: string): number {
+  const slot = TIME_SLOTS.find((it) => it.start === startTime)
+  return slot ? TIME_SLOTS.indexOf(slot) + 1 : 1
+}
+
+export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGridProps) {
   const [currentDayIndex, setCurrentDayIndex] = useState(0)
   const [editingEntry, setEditingEntry] = useState<ScheduleEntry | null>(null)
   const [isEditOpen, setIsEditOpen] = useState(false)
@@ -37,11 +49,11 @@ export function ScheduleGrid({ initialData, zoomLevel = 1 }: ScheduleGridProps) 
 
   // Get unique rooms from schedule
   const rooms = Array.from(
-    new Set(scheduleData.schedule.map((entry) => entry.room))
+    new Set(data.schedule.map((entry) => entry.room))
   ).sort()
 
   // Filter entries for current day
-  const dayEntries = scheduleData.schedule.filter(
+  const dayEntries = data.schedule.filter(
     (entry) => entry.timeSlot.day === currentDay
   )
 
@@ -89,8 +101,8 @@ export function ScheduleGrid({ initialData, zoomLevel = 1 }: ScheduleGridProps) 
 
   const handleDragStart = (event: DragStartEvent) => {
     const { active } = event
-    const entry = scheduleData.schedule.find(
-      (e) => `${e.classId}-${e.room}-${e.timeSlot.startTime}` === active.id
+    const entry = data.schedule.find(
+      (e) => getEntryIdentity(e) === active.id
     )
     setActiveEntry(entry || null)
   }
@@ -110,12 +122,16 @@ export function ScheduleGrid({ initialData, zoomLevel = 1 }: ScheduleGridProps) 
       if (!targetRoom || !targetTime) return
 
       // Find the dragged entry
-      const entryIndex = scheduleData.schedule.findIndex(
-        (e) => `${e.classId}-${e.room}-${e.timeSlot.startTime}` === activeId
+      const entryIndex = data.schedule.findIndex(
+        (e) => getEntryIdentity(e) === activeId
       )
       if (entryIndex === -1) return
 
-      const entry = scheduleData.schedule[entryIndex]
+      const entry = data.schedule[entryIndex]
+
+      if (entry.room === targetRoom && entry.timeSlot.startTime === targetTime) {
+        return
+      }
 
       // Calculate duration of the original entry in minutes
       const originalStartMinutes = timeToMinutes(entry.timeSlot.startTime)
@@ -132,23 +148,24 @@ export function ScheduleGrid({ initialData, zoomLevel = 1 }: ScheduleGridProps) 
       const newEndTime = `${String(endHours).padStart(2, '0')}:${String(endMins).padStart(2, '0')}`
 
       // Update the schedule
-      const updatedSchedule = [...scheduleData.schedule]
+      const updatedSchedule = [...data.schedule]
       updatedSchedule[entryIndex] = {
         ...entry,
         room: targetRoom,
         timeSlot: {
           ...entry.timeSlot,
+          period: startTimeToSlot(targetTime),
           startTime: targetTime,
           endTime: newEndTime,
         },
       }
 
-      setScheduleData({
-        ...scheduleData,
+      onDataChange({
+        ...data,
         schedule: updatedSchedule,
       })
     },
-    [scheduleData]
+    [data, onDataChange]
   )
 
   const handleEdit = (entry: ScheduleEntry) => {
@@ -157,32 +174,38 @@ export function ScheduleGrid({ initialData, zoomLevel = 1 }: ScheduleGridProps) 
   }
 
   const handleDelete = (entry: ScheduleEntry) => {
-    setScheduleData({
-      ...scheduleData,
-      schedule: scheduleData.schedule.filter(
-        (e) =>
-          !(
-            e.classId === entry.classId &&
-            e.room === entry.room &&
-            e.timeSlot.startTime === entry.timeSlot.startTime
-          )
-      ),
+    const identity = getEntryIdentity(entry)
+
+    onDataChange({
+      ...data,
+      schedule: data.schedule.filter((e) => getEntryIdentity(e) !== identity),
     })
   }
 
   const handleSave = (updatedEntry: ScheduleEntry) => {
     if (!editingEntry) return
 
-    const updatedSchedule = scheduleData.schedule.map((e) =>
-      e.classId === editingEntry.classId &&
-      e.room === editingEntry.room &&
-      e.timeSlot.startTime === editingEntry.timeSlot.startTime
+    const isNoopUpdate =
+      editingEntry.timeSlot.day === updatedEntry.timeSlot.day &&
+      editingEntry.timeSlot.startTime === updatedEntry.timeSlot.startTime &&
+      editingEntry.timeSlot.endTime === updatedEntry.timeSlot.endTime &&
+      editingEntry.room === updatedEntry.room
+
+    if (isNoopUpdate) {
+      setEditingEntry(null)
+      return
+    }
+
+    const editingIdentity = getEntryIdentity(editingEntry)
+
+    const updatedSchedule = data.schedule.map((e) =>
+      getEntryIdentity(e) === editingIdentity
         ? updatedEntry
         : e
     )
 
-    setScheduleData({
-      ...scheduleData,
+    onDataChange({
+      ...data,
       schedule: updatedSchedule,
     })
     setEditingEntry(null)
@@ -293,22 +316,21 @@ export function ScheduleGrid({ initialData, zoomLevel = 1 }: ScheduleGridProps) 
                         >
                           {entry && (
                             <DraggableCard
-                              id={`${entry.classId}-${entry.room}-${entry.timeSlot.startTime}`}
+                              id={getEntryIdentity(entry)}
                               entry={entry}
                               style={{
                                 height: `calc(${rowSpan * 70}px - 8px)`,
                               }}
                             >
-                              <ScheduleCard
-                                entry={entry}
-                                onEdit={handleEdit}
-                                onDelete={handleDelete}
-                                isDragging={
-                                  activeEntry?.classId === entry.classId &&
-                                  activeEntry?.room === entry.room
-                                }
-                              />
-                            </DraggableCard>
+                                <ScheduleCard
+                                  entry={entry}
+                                  onEdit={handleEdit}
+                                  onDelete={handleDelete}
+                                  isDragging={
+                                    activeEntry ? getEntryIdentity(activeEntry) === getEntryIdentity(entry) : false
+                                  }
+                                />
+                              </DraggableCard>
                           )}
                         </DroppableCell>
                       )

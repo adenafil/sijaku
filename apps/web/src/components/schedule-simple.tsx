@@ -11,12 +11,21 @@ import {
   useSensors,
   closestCenter,
 } from '@dnd-kit/core'
-import { Calendar, Grid3X3, Info, List, MapPin, Maximize, Minimize, Users } from 'lucide-react'
+import { AlertTriangle, Calendar, Grid3X3, Info, List, MapPin, Maximize, Minimize, Users } from 'lucide-react'
+import { toast } from 'sonner'
 
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   Select,
   SelectContent,
@@ -31,6 +40,12 @@ import { DroppableCell } from '@/components/schedule/droppable-cell'
 import { DraggableCard } from '@/components/schedule/draggable-card'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS, getProdiColor } from '@/lib/schedule-types'
+import { useBulkSaveWithWorker, useValidateWithWorker } from '@/integrations/api/schedules'
+import type {
+  ValidateScheduleChange,
+  WorkerConstraintValidationResult,
+  WorkerViolation,
+} from '@/integrations/api/schedules'
 import scheduleDataRaw from '../../data-contoh.json'
 
 const scheduleData = scheduleDataRaw as ScheduleData
@@ -39,6 +54,24 @@ type ViewMode = 'grid' | 'list'
 
 interface ScheduleSimpleProps {
   data?: ScheduleData
+  optimizationId?: string
+}
+
+type DraftCheckStatus = 'idle' | 'checking' | 'stale' | 'checked-valid' | 'checked-invalid'
+
+type GroupedViolation = {
+  name: string
+  count: number
+  descriptions: string[]
+}
+
+const DAY_TO_API_ENUM: Record<string, string> = {
+  Monday: 'MONDAY',
+  Tuesday: 'TUESDAY',
+  Wednesday: 'WEDNESDAY',
+  Thursday: 'THURSDAY',
+  Friday: 'FRIDAY',
+  Saturday: 'SATURDAY',
 }
 
 const fullDayLabels: Record<string, string> = {
@@ -48,6 +81,56 @@ const fullDayLabels: Record<string, string> = {
   Thursday: 'Kamis',
   Friday: 'Jumat',
   Saturday: 'Sabtu',
+}
+
+function getEntryIdentity(entry: ScheduleEntry): string {
+  return (
+    entry._meta?.scheduleId ??
+    `${entry.classId}-${entry.class}-${entry.timeSlot.day}-${entry.timeSlot.startTime}-${entry.room}`
+  )
+}
+
+function startTimeToSlot(startTime: string): number {
+  const slot = TIME_SLOTS.find((it) => it.start === startTime)
+  return slot ? TIME_SLOTS.indexOf(slot) + 1 : 1
+}
+
+function computeDurationSlots(entry: ScheduleEntry): number {
+  return Math.max(1, Math.round((timeToMinutes(entry.timeSlot.endTime) - timeToMinutes(entry.timeSlot.startTime)) / 50))
+}
+
+function groupViolations(items: WorkerViolation[]): GroupedViolation[] {
+  const grouped = new Map<string, { count: number; descriptions: Set<string> }>()
+
+  for (const item of items) {
+    const increment = item.count ?? 1
+    const bucket = grouped.get(item.constraintName)
+    if (bucket) {
+      bucket.count += increment
+      if (bucket.descriptions.size < 3 && item.description) {
+        bucket.descriptions.add(item.description)
+      }
+    } else {
+      const descriptions = new Set<string>()
+      if (item.description) descriptions.add(item.description)
+      grouped.set(item.constraintName, {
+        count: increment,
+        descriptions,
+      })
+    }
+  }
+
+  return Array.from(grouped.entries())
+    .map(([name, value]) => ({
+      name,
+      count: value.count,
+      descriptions: Array.from(value.descriptions),
+    }))
+    .sort((a, b) => b.count - a.count)
+}
+
+function sumViolationCount(items: WorkerViolation[]): number {
+  return items.reduce((total, item) => total + (item.count ?? 1), 0)
 }
 
 // Extract unique class names from schedule
@@ -98,21 +181,31 @@ const calculateRowSpan = (startTime: string, endTime: string) => {
   return Math.max(1, Math.ceil(durationMinutes / 50))
 }
 
-export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
+export function ScheduleSimple({ data, optimizationId }: ScheduleSimpleProps = {}) {
   const [selectedClass, setSelectedClass] = useState<string>('')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const timetableRef = useRef<HTMLDivElement>(null)
   const [scheduleState, setScheduleState] = useState<ScheduleData>(data ?? scheduleData)
+  const [baseScheduleState, setBaseScheduleState] = useState<ScheduleData>(data ?? scheduleData)
   const [editingEntry, setEditingEntry] = useState<ScheduleEntry | null>(null)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [activeEntry, setActiveEntry] = useState<ScheduleEntry | null>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
+  const [isConstraintDialogOpen, setIsConstraintDialogOpen] = useState(false)
+  const [validationResult, setValidationResult] = useState<WorkerConstraintValidationResult | null>(null)
+  const [lastCheckedSignature, setLastCheckedSignature] = useState<string | null>(null)
+
+  const validateMutation = useValidateWithWorker()
+  const bulkSaveMutation = useBulkSaveWithWorker()
 
   // Sync state when external data changes
   useEffect(() => {
     if (data) {
       setScheduleState(data)
+      setBaseScheduleState(data)
+      setValidationResult(null)
+      setLastCheckedSignature(null)
     }
   }, [data])
 
@@ -160,6 +253,105 @@ export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
     return Array.from(new Set(scheduleState.schedule.map((entry) => entry.room))).sort()
   }, [scheduleState.schedule])
 
+  const roomCodeToIdMap = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const entry of baseScheduleState.schedule) {
+      if (entry.room && entry._meta?.roomId) {
+        map.set(entry.room, entry._meta.roomId)
+      }
+    }
+    return map
+  }, [baseScheduleState.schedule])
+
+  const effectiveOptimizationId =
+    optimizationId ||
+    scheduleState.schedule.find((entry) => entry._meta?.optimizationId)?._meta?.optimizationId ||
+    null
+
+  const draftChanges = useMemo<ValidateScheduleChange[]>(() => {
+    const changes: ValidateScheduleChange[] = []
+    const baseById = new Map(baseScheduleState.schedule.map((entry) => [getEntryIdentity(entry), entry]))
+    const currentById = new Map(scheduleState.schedule.map((entry) => [getEntryIdentity(entry), entry]))
+
+    for (const [id, baseEntry] of baseById.entries()) {
+      const currentEntry = currentById.get(id)
+      if (!currentEntry) {
+        if (baseEntry._meta?.scheduleId) {
+          changes.push({ action: 'delete', scheduleId: baseEntry._meta.scheduleId })
+        }
+        continue
+      }
+
+      const nextDay = DAY_TO_API_ENUM[currentEntry.timeSlot.day]
+      const nextStartSlot = startTimeToSlot(currentEntry.timeSlot.startTime)
+      const nextDuration = computeDurationSlots(currentEntry)
+      const nextRoomId = roomCodeToIdMap.get(currentEntry.room) ?? currentEntry._meta?.roomId
+
+      const baseDay = DAY_TO_API_ENUM[baseEntry.timeSlot.day]
+      const baseStartSlot = startTimeToSlot(baseEntry.timeSlot.startTime)
+      const baseDuration = computeDurationSlots(baseEntry)
+      const baseRoomId = baseEntry._meta?.roomId
+
+      const data: ValidateScheduleChange['data'] = {}
+      if (nextDay && nextDay !== baseDay) data.day = nextDay as any
+      if (nextStartSlot !== baseStartSlot) data.startSlot = nextStartSlot
+      if (nextDuration !== baseDuration) data.duration = nextDuration
+      if (nextRoomId && nextRoomId !== baseRoomId) data.roomId = nextRoomId
+
+      if (Object.keys(data).length > 0 && baseEntry._meta?.scheduleId) {
+        changes.push({
+          action: 'update',
+          scheduleId: baseEntry._meta.scheduleId,
+          data,
+        })
+      }
+    }
+
+    return changes
+  }, [baseScheduleState.schedule, roomCodeToIdMap, scheduleState.schedule])
+
+  const hasPendingChanges = draftChanges.length > 0
+  const draftSignature = useMemo(() => JSON.stringify(draftChanges), [draftChanges])
+  const isCheckedForCurrentDraft = hasPendingChanges && lastCheckedSignature === draftSignature
+  const hardViolationCount =
+    validationResult?.diff
+      ? sumViolationCount(validationResult.diff.addedHardViolations)
+      : validationResult?.summary.hardViolationCount ?? 0
+
+  let draftCheckStatus: DraftCheckStatus = 'idle'
+  if (validateMutation.isPending) {
+    draftCheckStatus = 'checking'
+  } else if (hasPendingChanges && !isCheckedForCurrentDraft) {
+    draftCheckStatus = 'stale'
+  } else if (isCheckedForCurrentDraft && validationResult) {
+    draftCheckStatus = validationResult.canSave ? 'checked-valid' : 'checked-invalid'
+  }
+
+  const canSaveChanges =
+    !!effectiveOptimizationId &&
+    hasPendingChanges &&
+    isCheckedForCurrentDraft &&
+    !!validationResult?.canSave &&
+    !bulkSaveMutation.isPending
+
+  const groupedHardViolations = useMemo(() => {
+    if (!validationResult) return []
+    const source =
+      validationResult.diff && validationResult.diff.addedHardViolations.length >= 0
+        ? validationResult.diff.addedHardViolations
+        : validationResult.hardViolations
+    return groupViolations(source)
+  }, [validationResult])
+
+  const groupedSoftViolations = useMemo(() => {
+    if (!validationResult) return []
+    const source =
+      validationResult.diff && validationResult.diff.addedSoftViolations.length >= 0
+        ? validationResult.diff.addedSoftViolations
+        : validationResult.softViolations
+    return groupViolations(source)
+  }, [validationResult])
+
   // Drag and drop sensors
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -172,7 +364,7 @@ export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
   const handleDragStart = (event: DragStartEvent) => {
     const { active } = event
     const entry = filteredSchedule.find(
-      (e) => `${e.classId}-${e.timeSlot.day}-${e.timeSlot.startTime}` === active.id
+      (e) => getEntryIdentity(e) === active.id
     )
     setActiveEntry(entry || null)
   }
@@ -193,11 +385,15 @@ export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
 
       // Find the dragged entry
       const entryIndex = scheduleState.schedule.findIndex(
-        (e) => `${e.classId}-${e.timeSlot.day}-${e.timeSlot.startTime}` === activeId
+        (e) => getEntryIdentity(e) === activeId
       )
       if (entryIndex === -1) return
 
       const entry = scheduleState.schedule[entryIndex]
+
+      if (entry.timeSlot.day === targetDay && entry.timeSlot.startTime === targetTime) {
+        return
+      }
 
       // Calculate duration of the original entry in minutes
       const originalStartMinutes = timeToMinutes(entry.timeSlot.startTime)
@@ -220,6 +416,7 @@ export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
         timeSlot: {
           ...entry.timeSlot,
           day: targetDay,
+          period: startTimeToSlot(targetTime),
           startTime: targetTime,
           endTime: newEndTime,
         },
@@ -230,7 +427,7 @@ export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
         schedule: updatedSchedule,
       })
     },
-    [scheduleState, filteredSchedule]
+    [scheduleState]
   )
 
   const handleEdit = (entry: ScheduleEntry) => {
@@ -239,15 +436,11 @@ export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
   }
 
   const handleDelete = (entry: ScheduleEntry) => {
+    const identity = getEntryIdentity(entry)
     setScheduleState({
       ...scheduleState,
       schedule: scheduleState.schedule.filter(
-        (e) =>
-          !(
-            e.classId === entry.classId &&
-            e.room === entry.room &&
-            e.timeSlot.startTime === entry.timeSlot.startTime
-          )
+        (e) => getEntryIdentity(e) !== identity
       ),
     })
   }
@@ -255,10 +448,21 @@ export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
   const handleSave = (updatedEntry: ScheduleEntry) => {
     if (!editingEntry) return
 
+    const isNoopUpdate =
+      editingEntry.timeSlot.day === updatedEntry.timeSlot.day &&
+      editingEntry.timeSlot.startTime === updatedEntry.timeSlot.startTime &&
+      editingEntry.timeSlot.endTime === updatedEntry.timeSlot.endTime &&
+      editingEntry.room === updatedEntry.room
+
+    if (isNoopUpdate) {
+      setEditingEntry(null)
+      return
+    }
+
+    const editingIdentity = getEntryIdentity(editingEntry)
+
     const updatedSchedule = scheduleState.schedule.map((e) =>
-      e.classId === editingEntry.classId &&
-      e.room === editingEntry.room &&
-      e.timeSlot.startTime === editingEntry.timeSlot.startTime
+      getEntryIdentity(e) === editingIdentity
         ? updatedEntry
         : e
     )
@@ -268,6 +472,71 @@ export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
       schedule: updatedSchedule,
     })
     setEditingEntry(null)
+  }
+
+  const handleCheckConstraints = async () => {
+    if (!effectiveOptimizationId) {
+      toast.error('Optimization ID tidak ditemukan untuk validasi')
+      return
+    }
+
+    if (!hasPendingChanges) {
+      toast.info('Belum ada perubahan untuk divalidasi')
+      return
+    }
+
+    try {
+      const result = await validateMutation.mutateAsync({
+        optimizationId: effectiveOptimizationId,
+        changes: draftChanges,
+      })
+
+      setValidationResult(result)
+      setLastCheckedSignature(draftSignature)
+
+      if (result.canSave) {
+        toast.success('Validasi selesai. Tidak ada hard constraint violation.')
+      } else {
+        toast.error(
+          `Validasi gagal: ${result.summary.hardViolationCount} hard violation ditemukan.`,
+        )
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Gagal validasi constraints')
+    }
+  }
+
+  const handleDiscardChanges = () => {
+    setScheduleState(baseScheduleState)
+    setValidationResult(null)
+    setLastCheckedSignature(null)
+    toast.success('Perubahan draft dibatalkan')
+  }
+
+  const handleSaveChanges = async () => {
+    if (!effectiveOptimizationId) {
+      toast.error('Optimization ID tidak ditemukan untuk menyimpan perubahan')
+      return
+    }
+
+    if (!canSaveChanges) {
+      toast.error('Periksa constraint terlebih dahulu dan pastikan tidak ada hard violation')
+      return
+    }
+
+    try {
+      await bulkSaveMutation.mutateAsync({
+        optimizationId: effectiveOptimizationId,
+        changes: draftChanges,
+      })
+
+      setBaseScheduleState(scheduleState)
+      setValidationResult(null)
+      setLastCheckedSignature(null)
+      toast.success('Perubahan jadwal berhasil disimpan')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Gagal menyimpan perubahan jadwal')
+    }
   }
 
   const toggleFullscreen = async () => {
@@ -365,6 +634,64 @@ export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
                     </div>
 
                     <div className="flex items-center gap-2">
+                      <Badge
+                        variant="outline"
+                        className={
+                          draftCheckStatus === 'checked-valid'
+                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                            : draftCheckStatus === 'checked-invalid'
+                              ? 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400'
+                              : draftCheckStatus === 'checking'
+                                ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
+                                : hasPendingChanges
+                                  ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
+                                  : 'bg-muted/50'
+                        }
+                      >
+                        {draftCheckStatus === 'checking' && 'Checking...'}
+                        {draftCheckStatus === 'checked-valid' && 'Checked: Valid'}
+                        {draftCheckStatus === 'checked-invalid' && `Checked: ${hardViolationCount} Hard Violation`}
+                        {draftCheckStatus === 'stale' && 'Draft Changed (Stale)'}
+                        {draftCheckStatus === 'idle' && 'No Pending Changes'}
+                      </Badge>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleCheckConstraints}
+                        disabled={!effectiveOptimizationId || !hasPendingChanges || validateMutation.isPending}
+                      >
+                        Check Constraints
+                      </Button>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsConstraintDialogOpen(true)}
+                        disabled={!validationResult}
+                        className="gap-2"
+                      >
+                        <AlertTriangle className="h-4 w-4" />
+                        Show Constraints
+                      </Button>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleDiscardChanges}
+                        disabled={!hasPendingChanges || bulkSaveMutation.isPending}
+                      >
+                        Discard
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        onClick={handleSaveChanges}
+                        disabled={!canSaveChanges}
+                      >
+                        {bulkSaveMutation.isPending ? 'Saving...' : 'Save Changes'}
+                      </Button>
+
                       {/* Fullscreen Toggle */}
                       <Button
                         variant="outline"
@@ -519,7 +846,7 @@ export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
                                   >
                                     {entry && (
                                       <DraggableCard
-                                        id={`${entry.classId}-${entry.timeSlot.day}-${entry.timeSlot.startTime}`}
+                                        id={getEntryIdentity(entry)}
                                         entry={entry}
                                         style={{
                                           height: `calc(${rowSpan * 60}px - 4px)`,
@@ -561,7 +888,7 @@ export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
                                 const colors = getProdiColor(entry.prodi)
                                 return (
                                   <div
-                                    key={entry.classId}
+                                    key={getEntryIdentity(entry)}
                                     className={`flex items-start gap-3 rounded-lg border p-3 border-l-4 ${colors.bg} ${colors.border}`}
                                   >
                                     <div className="flex flex-col items-center min-w-[70px] text-center">
@@ -663,6 +990,136 @@ export function ScheduleSimple({ data }: ScheduleSimpleProps = {}) {
             </div>
           </main>
       </>
+
+      <Dialog open={isConstraintDialogOpen} onOpenChange={setIsConstraintDialogOpen}>
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle>Constraint Validation Result</DialogTitle>
+            <DialogDescription>
+              {lastCheckedSignature === draftSignature
+                ? 'Menampilkan violation yang ditambahkan oleh draft perubahan saat ini.'
+                : 'Hasil validasi ini mungkin stale. Klik Check Constraints untuk memperbarui.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          {validationResult ? (
+            <div className="space-y-4 overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Card className="border-border/60">
+                  <CardContent className="py-3">
+                    <p className="text-xs text-muted-foreground">Added Hard Violations</p>
+                    <p className="text-xl font-semibold text-red-600 dark:text-red-400">
+                      {validationResult.diff
+                        ? sumViolationCount(validationResult.diff.addedHardViolations)
+                        : validationResult.summary.hardViolationCount}
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card className="border-border/60">
+                  <CardContent className="py-3">
+                    <p className="text-xs text-muted-foreground">Added Soft Violations</p>
+                    <p className="text-xl font-semibold text-amber-600 dark:text-amber-400">
+                      {validationResult.diff
+                        ? sumViolationCount(validationResult.diff.addedSoftViolations)
+                        : validationResult.summary.softViolationCount}
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card className="border-border/60">
+                  <CardContent className="py-3">
+                    <p className="text-xs text-muted-foreground">Score Delta</p>
+                    <p className="text-xl font-semibold">
+                      {validationResult.diff
+                        ? `${(validationResult.diff.scoreDelta * 100).toFixed(1)}%`
+                        : `${(validationResult.summary.score * 100).toFixed(1)}%`}
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <Card className="border-red-500/20">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm text-red-600 dark:text-red-400">Added Hard Constraints</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2 max-h-[300px] overflow-y-auto">
+                    {groupedHardViolations.length > 0 ? (
+                      groupedHardViolations.map((item) => (
+                        <div key={item.name} className="space-y-2 rounded-md border border-red-500/20 px-3 py-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-medium">{item.name}</span>
+                            <Badge variant="destructive">{item.count}</Badge>
+                          </div>
+                          {item.descriptions.length > 0 && (
+                            <div className="space-y-1">
+                              {item.descriptions.map((description, index) => (
+                                <p key={`${item.name}-hard-desc-${index}`} className="text-xs text-muted-foreground">
+                                  - {description}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Tidak ada hard violation baru dari perubahan ini.</p>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="border-amber-500/20">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm text-amber-600 dark:text-amber-400">Added Soft Constraints</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2 max-h-[300px] overflow-y-auto">
+                    {groupedSoftViolations.length > 0 ? (
+                      groupedSoftViolations.map((item) => (
+                        <div key={item.name} className="space-y-2 rounded-md border border-amber-500/20 px-3 py-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-medium">{item.name}</span>
+                            <Badge variant="secondary">{item.count}</Badge>
+                          </div>
+                          {item.descriptions.length > 0 && (
+                            <div className="space-y-1">
+                              {item.descriptions.map((description, index) => (
+                                <p key={`${item.name}-soft-desc-${index}`} className="text-xs text-muted-foreground">
+                                  - {description}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Tidak ada soft violation baru dari perubahan ini.</p>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+
+              {validationResult.diff && (
+                <Card className="border-border/60">
+                  <CardContent className="py-3 text-xs text-muted-foreground">
+                    Baseline hard/soft: {validationResult.baselineSummary?.hardViolationCount ?? 0}/
+                    {validationResult.baselineSummary?.softViolationCount ?? 0} | Simulated hard/soft: {validationResult.summary.hardViolationCount}/
+                    {validationResult.summary.softViolationCount}
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          ) : (
+            <div className="py-10 text-center text-sm text-muted-foreground">
+              Belum ada hasil validasi. Jalankan Check Constraints dulu.
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsConstraintDialogOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Drag overlay */}
       <DragOverlay>

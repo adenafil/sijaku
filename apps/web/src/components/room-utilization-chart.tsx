@@ -12,7 +12,8 @@ interface RoomUtilizationChartProps {
   data: Array<{
     name: string
     utilization: number
-    capacity: number
+    scheduledHours: number
+    totalHours: number
   }>
 }
 
@@ -24,7 +25,10 @@ const chartConfig = {
 }
 
 export function RoomUtilizationChart({ data }: RoomUtilizationChartProps) {
-  const avgUtilization = Math.round(data.reduce((a, b) => a + b.utilization, 0) / data.length)
+  const avgUtilization =
+    data.length > 0
+      ? Math.round(data.reduce((a, b) => a + b.utilization, 0) / data.length)
+      : 0
   
   return (
     <Card className="bg-card overflow-hidden">
@@ -65,10 +69,9 @@ export function RoomUtilizationChart({ data }: RoomUtilizationChartProps) {
               <ChartTooltip
                 content={
                   <ChartTooltipContent
-                  // @ts-ignore
                     formatter={(value, name, props) => [
-                      `${Math.round(Number(value))}%`,
-                      `Utilization (Capacity: ${props.payload.capacity})`,
+                      `Used: ${props.payload.scheduledHours}/${props.payload.totalHours} hours (${Math.round(Number(value))}%)`,
+                      'Room utilization',
                     ]}
                   />
                 }

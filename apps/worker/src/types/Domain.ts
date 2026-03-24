@@ -59,6 +59,12 @@ export interface TimeSlot {
   period: number;     // Period number
 }
 
+export interface TimeSlotGenerationConfig {
+  startTime?: string;
+  endTime?: string;
+  slotDuration?: number;
+}
+
 /**
  * Prayer time configuration
  */

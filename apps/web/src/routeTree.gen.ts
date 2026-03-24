@@ -11,8 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TimetableRouteImport } from './routes/timetable'
 import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as ScheduleSimpleRouteImport } from './routes/schedule-simple'
-import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as RoomsRouteImport } from './routes/rooms'
 import { Route as MonitorRouteImport } from './routes/monitor'
 import { Route as LoginRouteImport } from './routes/login'
@@ -34,16 +32,6 @@ const TimetableRoute = TimetableRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ScheduleSimpleRoute = ScheduleSimpleRouteImport.update({
-  id: '/schedule-simple',
-  path: '/schedule-simple',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ScheduleRoute = ScheduleRouteImport.update({
-  id: '/schedule',
-  path: '/schedule',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RoomsRoute = RoomsRouteImport.update({
@@ -117,8 +105,6 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/monitor': typeof MonitorRoute
   '/rooms': typeof RoomsRoute
-  '/schedule': typeof ScheduleRoute
-  '/schedule-simple': typeof ScheduleSimpleRoute
   '/settings': typeof SettingsRoute
   '/timetable': typeof TimetableRoute
   '/optimization/': typeof OptimizationIndexRoute
@@ -135,8 +121,6 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/monitor': typeof MonitorRoute
   '/rooms': typeof RoomsRoute
-  '/schedule': typeof ScheduleRoute
-  '/schedule-simple': typeof ScheduleSimpleRoute
   '/settings': typeof SettingsRoute
   '/timetable': typeof TimetableRoute
   '/optimization': typeof OptimizationIndexRoute
@@ -154,8 +138,6 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/monitor': typeof MonitorRoute
   '/rooms': typeof RoomsRoute
-  '/schedule': typeof ScheduleRoute
-  '/schedule-simple': typeof ScheduleSimpleRoute
   '/settings': typeof SettingsRoute
   '/timetable': typeof TimetableRoute
   '/optimization/': typeof OptimizationIndexRoute
@@ -174,8 +156,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/monitor'
     | '/rooms'
-    | '/schedule'
-    | '/schedule-simple'
     | '/settings'
     | '/timetable'
     | '/optimization/'
@@ -192,8 +172,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/monitor'
     | '/rooms'
-    | '/schedule'
-    | '/schedule-simple'
     | '/settings'
     | '/timetable'
     | '/optimization'
@@ -210,8 +188,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/monitor'
     | '/rooms'
-    | '/schedule'
-    | '/schedule-simple'
     | '/settings'
     | '/timetable'
     | '/optimization/'
@@ -229,8 +205,6 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MonitorRoute: typeof MonitorRoute
   RoomsRoute: typeof RoomsRoute
-  ScheduleRoute: typeof ScheduleRoute
-  ScheduleSimpleRoute: typeof ScheduleSimpleRoute
   SettingsRoute: typeof SettingsRoute
   TimetableRoute: typeof TimetableRoute
   OptimizationIndexRoute: typeof OptimizationIndexRoute
@@ -254,20 +228,6 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/schedule-simple': {
-      id: '/schedule-simple'
-      path: '/schedule-simple'
-      fullPath: '/schedule-simple'
-      preLoaderRoute: typeof ScheduleSimpleRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/schedule': {
-      id: '/schedule'
-      path: '/schedule'
-      fullPath: '/schedule'
-      preLoaderRoute: typeof ScheduleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/rooms': {
@@ -365,8 +325,6 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MonitorRoute: MonitorRoute,
   RoomsRoute: RoomsRoute,
-  ScheduleRoute: ScheduleRoute,
-  ScheduleSimpleRoute: ScheduleSimpleRoute,
   SettingsRoute: SettingsRoute,
   TimetableRoute: TimetableRoute,
   OptimizationIndexRoute: OptimizationIndexRoute,

@@ -9,6 +9,7 @@ import {
 import { DashboardService } from './dashboard.service';
 import {
   DashboardStatsDto,
+  DashboardOptimizationProgressDto,
   RoomUtilizationDto,
   WeeklyDistributionDto,
   RecentActivityDto,
@@ -51,6 +52,17 @@ export class DashboardController {
   })
   async getWeeklyDistribution(): Promise<WeeklyDistributionDto> {
     return this.dashboardService.getWeeklyDistribution();
+  }
+
+  @Get('optimization-progress')
+  @ApiOperation({ summary: 'Get latest optimization progress history' })
+  @ApiResponse({
+    status: 200,
+    description: 'Latest optimization progress history',
+    type: DashboardOptimizationProgressDto,
+  })
+  async getLatestOptimizationProgress(): Promise<DashboardOptimizationProgressDto> {
+    return this.dashboardService.getLatestOptimizationProgress();
   }
 
   @Get('recent-activity')

@@ -7,7 +7,6 @@ import {
   BookOpen,
   Users,
   Building2,
-  Calendar,
   Settings,
   Activity,
   Sparkles,
@@ -40,8 +39,6 @@ const navigationGroups: NavGroup[] = [
     heading: 'Main Navigation',
     items: [
       { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-      { title: 'Schedule', href: '/schedule', icon: Calendar },
-      { title: 'Schedule Simple', href: '/schedule-simple', icon: Calendar },
       { title: 'Optimization', href: '/optimization', icon: Sparkles },
     ],
   },

@@ -1,21 +1,129 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { toast } from 'sonner'
+import { AlertTriangle, Calendar, Info, Maximize, Minimize } from 'lucide-react'
+
 import { DashboardHeader } from '@/components/dashboard-header'
 import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Calendar, Info, Maximize, Minimize } from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
+import { TIME_SLOTS } from '@/lib/schedule-types'
+import { transformSchedulesToScheduleData } from '@/lib/schedule-transformer'
+import { useBulkSaveWithWorker, useValidateWithWorker } from '@/integrations/api/schedules'
+import type {
+  ValidateScheduleChange,
+  WorkerConstraintValidationResult,
+  WorkerViolation,
+} from '@/integrations/api/schedules'
 
 interface SchedulePageProps {
-  data?: import('@/lib/schedule-types').ScheduleData
+  data?: ScheduleData
+  optimizationId?: string
 }
 
-export default function SchedulePage({ data }: SchedulePageProps = {}) {
+type DraftCheckStatus = 'idle' | 'checking' | 'stale' | 'checked-valid' | 'checked-invalid'
+
+type GroupedViolation = {
+  name: string
+  count: number
+  descriptions: string[]
+}
+
+const DAY_TO_API_ENUM: Record<string, string> = {
+  Monday: 'MONDAY',
+  Tuesday: 'TUESDAY',
+  Wednesday: 'WEDNESDAY',
+  Thursday: 'THURSDAY',
+  Friday: 'FRIDAY',
+  Saturday: 'SATURDAY',
+}
+
+function getEntryIdentity(entry: ScheduleEntry): string {
+  return (
+    entry._meta?.scheduleId ??
+    `${entry.classId}-${entry.class}-${entry.timeSlot.day}-${entry.timeSlot.startTime}-${entry.room}`
+  )
+}
+
+function timeToMinutes(time: string): number {
+  const [hours, minutes] = time.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+function startTimeToSlot(startTime: string): number {
+  const slot = TIME_SLOTS.find((it) => it.start === startTime)
+  return slot ? TIME_SLOTS.indexOf(slot) + 1 : 1
+}
+
+function computeDurationSlots(entry: ScheduleEntry): number {
+  return Math.max(1, Math.round((timeToMinutes(entry.timeSlot.endTime) - timeToMinutes(entry.timeSlot.startTime)) / 50))
+}
+
+function groupViolations(items: WorkerViolation[]): GroupedViolation[] {
+  const grouped = new Map<string, { count: number; descriptions: Set<string> }>()
+
+  for (const item of items) {
+    const increment = item.count ?? 1
+    const bucket = grouped.get(item.constraintName)
+    if (bucket) {
+      bucket.count += increment
+      if (bucket.descriptions.size < 3 && item.description) {
+        bucket.descriptions.add(item.description)
+      }
+    } else {
+      const descriptions = new Set<string>()
+      if (item.description) descriptions.add(item.description)
+      grouped.set(item.constraintName, { count: increment, descriptions })
+    }
+  }
+
+  return Array.from(grouped.entries())
+    .map(([name, value]) => ({
+      name,
+      count: value.count,
+      descriptions: Array.from(value.descriptions),
+    }))
+    .sort((a, b) => b.count - a.count)
+}
+
+function sumViolationCount(items: WorkerViolation[]): number {
+  return items.reduce((total, item) => total + (item.count ?? 1), 0)
+}
+
+export default function SchedulePage({ data, optimizationId }: SchedulePageProps = {}) {
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
+  const [scheduleState, setScheduleState] = useState<ScheduleData | undefined>(data)
+  const [baseScheduleState, setBaseScheduleState] = useState<ScheduleData | undefined>(data)
+  const [isConstraintDialogOpen, setIsConstraintDialogOpen] = useState(false)
+  const [validationResult, setValidationResult] = useState<WorkerConstraintValidationResult | null>(null)
+  const [baselineValidationResult, setBaselineValidationResult] = useState<WorkerConstraintValidationResult | null>(null)
+  const [isCheckingBaseline, setIsCheckingBaseline] = useState(false)
+  const [lastCheckedSignature, setLastCheckedSignature] = useState<string | null>(null)
   const timetableRef = useRef<HTMLDivElement>(null)
 
-  // Handle fullscreen change events
+  const validateMutation = useValidateWithWorker()
+  const bulkSaveMutation = useBulkSaveWithWorker()
+
+  useEffect(() => {
+    if (data) {
+      setScheduleState(data)
+      setBaseScheduleState(data)
+      setValidationResult(null)
+      setBaselineValidationResult(null)
+      setLastCheckedSignature(null)
+    }
+  }, [data])
+
   useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(!!document.fullscreenElement)
@@ -26,6 +134,147 @@ export default function SchedulePage({ data }: SchedulePageProps = {}) {
       document.removeEventListener('fullscreenchange', handleFullscreenChange)
     }
   }, [])
+
+  const effectiveOptimizationId =
+    optimizationId ||
+    scheduleState?.schedule.find((entry) => entry._meta?.optimizationId)?._meta?.optimizationId ||
+    null
+
+  const roomCodeToIdMap = useMemo(() => {
+    const map = new Map<string, string>()
+    if (!baseScheduleState) return map
+    for (const entry of baseScheduleState.schedule) {
+      if (entry.room && entry._meta?.roomId) {
+        map.set(entry.room, entry._meta.roomId)
+      }
+    }
+    return map
+  }, [baseScheduleState])
+
+  const draftChanges = useMemo<ValidateScheduleChange[]>(() => {
+    if (!scheduleState || !baseScheduleState) return []
+
+    const changes: ValidateScheduleChange[] = []
+    const baseById = new Map(baseScheduleState.schedule.map((entry) => [getEntryIdentity(entry), entry]))
+    const currentById = new Map(scheduleState.schedule.map((entry) => [getEntryIdentity(entry), entry]))
+
+    for (const [id, baseEntry] of baseById.entries()) {
+      const currentEntry = currentById.get(id)
+
+      if (!currentEntry) {
+        if (baseEntry._meta?.scheduleId) {
+          changes.push({ action: 'delete', scheduleId: baseEntry._meta.scheduleId })
+        }
+        continue
+      }
+
+      const nextDay = DAY_TO_API_ENUM[currentEntry.timeSlot.day]
+      const nextStartSlot = startTimeToSlot(currentEntry.timeSlot.startTime)
+      const nextDuration = computeDurationSlots(currentEntry)
+      const nextRoomId = roomCodeToIdMap.get(currentEntry.room) ?? currentEntry._meta?.roomId
+
+      const baseDay = DAY_TO_API_ENUM[baseEntry.timeSlot.day]
+      const baseStartSlot = startTimeToSlot(baseEntry.timeSlot.startTime)
+      const baseDuration = computeDurationSlots(baseEntry)
+      const baseRoomId = baseEntry._meta?.roomId
+
+      const payload: ValidateScheduleChange['data'] = {}
+      if (nextDay && nextDay !== baseDay) payload.day = nextDay as any
+      if (nextStartSlot !== baseStartSlot) payload.startSlot = nextStartSlot
+      if (nextDuration !== baseDuration) payload.duration = nextDuration
+      if (nextRoomId && nextRoomId !== baseRoomId) payload.roomId = nextRoomId
+
+      if (Object.keys(payload).length > 0 && baseEntry._meta?.scheduleId) {
+        changes.push({ action: 'update', scheduleId: baseEntry._meta.scheduleId, data: payload })
+      }
+    }
+
+    return changes
+  }, [baseScheduleState, roomCodeToIdMap, scheduleState])
+
+  const hasPendingChanges = draftChanges.length > 0
+  const draftSignature = useMemo(() => JSON.stringify(draftChanges), [draftChanges])
+  const isCheckedForCurrentDraft = hasPendingChanges && lastCheckedSignature === draftSignature
+  const hardViolationCount =
+    validationResult?.diff
+      ? sumViolationCount(validationResult.diff.addedHardViolations)
+      : validationResult?.summary.hardViolationCount ?? 0
+
+  let draftCheckStatus: DraftCheckStatus = 'idle'
+  if (validateMutation.isPending) {
+    draftCheckStatus = 'checking'
+  } else if (hasPendingChanges && !isCheckedForCurrentDraft) {
+    draftCheckStatus = 'stale'
+  } else if (isCheckedForCurrentDraft && validationResult) {
+    draftCheckStatus = validationResult.canSave ? 'checked-valid' : 'checked-invalid'
+  }
+
+  const canSaveChanges =
+    !!effectiveOptimizationId &&
+    hasPendingChanges &&
+    isCheckedForCurrentDraft &&
+    !!validationResult?.canSave &&
+    !bulkSaveMutation.isPending
+
+  const modalResult =
+    hasPendingChanges && validationResult
+      ? validationResult
+      : baselineValidationResult ?? validationResult
+
+  const isDraftViolationView = hasPendingChanges && validationResult === modalResult
+
+  const groupedHardViolations = useMemo(() => {
+    if (!modalResult) return []
+    const source =
+      isDraftViolationView
+        ? modalResult.diff?.addedHardViolations ?? modalResult.hardViolations
+        : modalResult.hardViolations
+    return groupViolations(source)
+  }, [isDraftViolationView, modalResult])
+
+  const groupedSoftViolations = useMemo(() => {
+    if (!modalResult) return []
+    const source =
+      isDraftViolationView
+        ? modalResult.diff?.addedSoftViolations ?? modalResult.softViolations
+        : modalResult.softViolations
+    return groupViolations(source)
+  }, [isDraftViolationView, modalResult])
+
+  const runBaselineCheck = async (silent = false) => {
+    if (!effectiveOptimizationId) {
+      if (!silent) {
+        toast.error('Optimization ID tidak ditemukan untuk baseline validation')
+      }
+      return
+    }
+
+    setIsCheckingBaseline(true)
+    try {
+      const result = await validateMutation.mutateAsync({
+        optimizationId: effectiveOptimizationId,
+        changes: [],
+      })
+      setBaselineValidationResult(result)
+      if (!silent) {
+        toast.success(
+          `Baseline checked: ${result.summary.hardViolationCount} hard, ${result.summary.softViolationCount} soft violation.`,
+        )
+      }
+    } catch (error) {
+      if (!silent) {
+        toast.error(error instanceof Error ? error.message : 'Gagal memeriksa baseline constraints')
+      }
+    } finally {
+      setIsCheckingBaseline(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!effectiveOptimizationId || baselineValidationResult || isCheckingBaseline) return
+    runBaselineCheck(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveOptimizationId, baselineValidationResult, isCheckingBaseline])
 
   const toggleFullscreen = async () => {
     try {
@@ -51,122 +300,393 @@ export default function SchedulePage({ data }: SchedulePageProps = {}) {
     setZoomLevel(1)
   }
 
+  const handleCheckConstraints = async () => {
+    if (!effectiveOptimizationId) {
+      toast.error('Optimization ID tidak ditemukan untuk validasi')
+      return
+    }
+    if (!hasPendingChanges) {
+      await runBaselineCheck()
+      return
+    }
+
+    try {
+      const result = await validateMutation.mutateAsync({
+        optimizationId: effectiveOptimizationId,
+        changes: draftChanges,
+      })
+
+      setValidationResult(result)
+      setLastCheckedSignature(draftSignature)
+
+      if (result.canSave) {
+        toast.success('Validasi selesai. Tidak ada hard constraint violation.')
+      } else {
+        const addedHard = result.diff
+          ? sumViolationCount(result.diff.addedHardViolations)
+          : result.summary.hardViolationCount
+        toast.error(`Validasi gagal: ${addedHard} hard violation baru ditemukan.`)
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Gagal validasi constraints')
+    }
+  }
+
+  const handleDiscardChanges = () => {
+    if (!baseScheduleState) return
+
+    setScheduleState(baseScheduleState)
+    setValidationResult(null)
+    setLastCheckedSignature(null)
+    toast.success('Perubahan draft dibatalkan')
+  }
+
+  const handleSaveChanges = async () => {
+    if (!effectiveOptimizationId) {
+      toast.error('Optimization ID tidak ditemukan untuk menyimpan perubahan')
+      return
+    }
+    if (!canSaveChanges) {
+      toast.error('Periksa constraint terlebih dahulu dan pastikan tidak ada hard violation')
+      return
+    }
+
+    try {
+      const result = await bulkSaveMutation.mutateAsync({
+        optimizationId: effectiveOptimizationId,
+        changes: draftChanges,
+      })
+
+      const refreshedState = transformSchedulesToScheduleData(result.schedules)
+      setScheduleState(refreshedState)
+      setBaseScheduleState(refreshedState)
+      setValidationResult(null)
+      setBaselineValidationResult(null)
+      setLastCheckedSignature(null)
+      toast.success('Perubahan jadwal berhasil disimpan')
+      await runBaselineCheck(true)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Gagal menyimpan perubahan jadwal')
+    }
+  }
+
   return (
     <>
-      <DashboardHeader
-        title="Schedule"
-        description="Drag and drop to reschedule courses"
-      />
+      <DashboardHeader title="Schedule" description="Drag and drop to reschedule courses" />
       <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8 min-w-0">
-          <div className="mx-auto w-full max-w-full space-y-6">
-            {/* Page Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-chart-4/10 border border-chart-4/20">
-                  <Calendar className="h-5 w-5 text-chart-4" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-semibold text-foreground">Weekly Schedule</h2>
-                  <p className="text-sm text-muted-foreground">Semester Genap 2025/2026</p>
-                </div>
+        <div className="mx-auto w-full max-w-full space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-chart-4/10 border border-chart-4/20">
+                <Calendar className="h-5 w-5 text-chart-4" />
               </div>
-              
-              <div className="flex items-center gap-3">
-                <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5" />
-                  Validated
-                </Badge>
+              <div>
+                <h2 className="text-xl font-semibold text-foreground">Weekly Schedule</h2>
+                <p className="text-sm text-muted-foreground">Semester Genap 2025/2026</p>
               </div>
             </div>
 
-            {/* Info Banner */}
-            <Card className="border-border/60 bg-muted/30">
-              <CardContent className="py-4">
-                <div className="flex items-start gap-3">
-                  <div className="p-1.5 rounded-lg bg-primary/10 mt-0.5">
-                    <Info className="h-4 w-4 text-primary" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm text-muted-foreground">
-                      <span className="font-medium text-foreground">Tip:</span> Drag and drop course cards to reschedule. 
-                      Click on any card to edit details. The system will automatically check for conflicts.
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Schedule Grid */}
-            <div
-              ref={timetableRef}
-              className={`relative isolate w-full ${isFullscreen ? 'h-screen overflow-auto bg-background p-6' : ''}`}
-            >
-              <Card className={`border-border/60 shadow-sm ${isFullscreen ? 'min-h-full' : ''}`}>
-                <CardHeader className="pb-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <CardTitle className="text-lg">Timetable View</CardTitle>
-                      {isFullscreen && (
-                        <div className="flex items-center gap-1">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleZoomOut}
-                            className="h-7 px-2 text-xs"
-                          >
-                            −
-                          </Button>
-                          <span className="text-xs text-muted-foreground min-w-[50px] text-center">
-                            {Math.round(zoomLevel * 100)}%
-                          </span>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleZoomIn}
-                            className="h-7 px-2 text-xs"
-                          >
-                            +
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleResetZoom}
-                            className="h-7 px-2 text-xs"
-                          >
-                            Reset
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={toggleFullscreen}
-                        className="gap-2"
-                      >
-                        {isFullscreen ? (
-                          <>
-                            <Minimize className="h-4 w-4" />
-                            Exit Full Screen
-                          </>
-                        ) : (
-                          <>
-                            <Maximize className="h-4 w-4" />
-                            Full Screen
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <ScheduleGridWrapper zoomLevel={zoomLevel} data={data} />
-                </CardContent>
-              </Card>
+            <div className="flex items-center gap-3">
+              <Badge
+                variant="outline"
+                className={
+                  draftCheckStatus === 'checked-valid'
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                    : draftCheckStatus === 'checked-invalid'
+                      ? 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400'
+                      : draftCheckStatus === 'checking'
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
+                        : hasPendingChanges
+                          ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
+                          : 'bg-muted/50'
+                }
+              >
+                {draftCheckStatus === 'checking' && 'Checking...'}
+                {draftCheckStatus === 'checked-valid' && 'Checked: Valid'}
+                {draftCheckStatus === 'checked-invalid' && `Checked: ${hardViolationCount} Hard Violation`}
+                {draftCheckStatus === 'stale' && 'Draft Changed (Stale)'}
+                {draftCheckStatus === 'idle' && 'No Pending Changes'}
+              </Badge>
+              {baselineValidationResult && !hasPendingChanges && (
+                <Badge
+                  variant="outline"
+                  className={
+                    baselineValidationResult.summary.hardViolationCount > 0
+                      ? 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400'
+                      : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                  }
+                >
+                  Baseline: {baselineValidationResult.summary.hardViolationCount} hard
+                </Badge>
+              )}
             </div>
           </div>
-        </main>
+
+          <Card className="border-border/60">
+            <CardContent className="py-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCheckConstraints}
+                  disabled={!effectiveOptimizationId || validateMutation.isPending || isCheckingBaseline}
+                >
+                  {hasPendingChanges ? 'Check Constraints' : 'Check Baseline'}
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsConstraintDialogOpen(true)}
+                  disabled={!modalResult}
+                  className="gap-2"
+                >
+                  <AlertTriangle className="h-4 w-4" />
+                  Show Constraints
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDiscardChanges}
+                  disabled={!hasPendingChanges || bulkSaveMutation.isPending}
+                >
+                  Discard
+                </Button>
+
+                <Button size="sm" onClick={handleSaveChanges} disabled={!canSaveChanges}>
+                  {bulkSaveMutation.isPending ? 'Saving...' : 'Save Changes'}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-border/60 bg-muted/30">
+            <CardContent className="py-4">
+              <div className="flex items-start gap-3">
+                <div className="p-1.5 rounded-lg bg-primary/10 mt-0.5">
+                  <Info className="h-4 w-4 text-primary" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm text-muted-foreground">
+                    <span className="font-medium text-foreground">Tip:</span> Drag and drop course cards to reschedule.
+                    Click on any card to edit time and room, then run Check Constraints before Save Changes.
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <div
+            ref={timetableRef}
+            className={`relative isolate w-full ${isFullscreen ? 'h-screen overflow-auto bg-background p-6' : ''}`}
+          >
+            <Card className={`border-border/60 shadow-sm ${isFullscreen ? 'min-h-full' : ''}`}>
+              <CardHeader className="pb-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <CardTitle className="text-lg">Timetable View</CardTitle>
+                    {isFullscreen && (
+                      <div className="flex items-center gap-1">
+                        <Button variant="outline" size="sm" onClick={handleZoomOut} className="h-7 px-2 text-xs">
+                          -
+                        </Button>
+                        <span className="text-xs text-muted-foreground min-w-[50px] text-center">
+                          {Math.round(zoomLevel * 100)}%
+                        </span>
+                        <Button variant="outline" size="sm" onClick={handleZoomIn} className="h-7 px-2 text-xs">
+                          +
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={handleResetZoom} className="h-7 px-2 text-xs">
+                          Reset
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <Button variant="outline" size="sm" onClick={toggleFullscreen} className="gap-2">
+                      {isFullscreen ? (
+                        <>
+                          <Minimize className="h-4 w-4" />
+                          Exit Full Screen
+                        </>
+                      ) : (
+                        <>
+                          <Maximize className="h-4 w-4" />
+                          Full Screen
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <ScheduleGridWrapper
+                  zoomLevel={zoomLevel}
+                  data={scheduleState}
+                  onDataChange={setScheduleState}
+                />
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </main>
+
+      <Dialog open={isConstraintDialogOpen} onOpenChange={setIsConstraintDialogOpen}>
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle>Constraint Validation Result</DialogTitle>
+            <DialogDescription>
+              {isDraftViolationView
+                ? lastCheckedSignature === draftSignature
+                  ? 'Menampilkan violation yang ditambahkan oleh draft perubahan saat ini.'
+                  : 'Hasil validasi draft ini mungkin stale. Klik Check Constraints untuk memperbarui.'
+                : 'Menampilkan baseline violation pada state schedule saat ini.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          {modalResult ? (
+            <div className="space-y-4 overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Card className="border-border/60">
+                  <CardContent className="py-3">
+                    <p className="text-xs text-muted-foreground">
+                      {isDraftViolationView ? 'Added Hard Violations' : 'Current Hard Violations'}
+                    </p>
+                    <p className="text-xl font-semibold text-red-600 dark:text-red-400">
+                      {isDraftViolationView
+                        ? modalResult.diff
+                          ? sumViolationCount(modalResult.diff.addedHardViolations)
+                          : modalResult.summary.hardViolationCount
+                        : modalResult.summary.hardViolationCount}
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card className="border-border/60">
+                  <CardContent className="py-3">
+                    <p className="text-xs text-muted-foreground">
+                      {isDraftViolationView ? 'Added Soft Violations' : 'Current Soft Violations'}
+                    </p>
+                    <p className="text-xl font-semibold text-amber-600 dark:text-amber-400">
+                      {isDraftViolationView
+                        ? modalResult.diff
+                          ? sumViolationCount(modalResult.diff.addedSoftViolations)
+                          : modalResult.summary.softViolationCount
+                        : modalResult.summary.softViolationCount}
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card className="border-border/60">
+                  <CardContent className="py-3">
+                    <p className="text-xs text-muted-foreground">
+                      {isDraftViolationView ? 'Score Delta' : 'Current Score'}
+                    </p>
+                    <p className="text-xl font-semibold">
+                      {isDraftViolationView
+                        ? modalResult.diff
+                          ? `${(modalResult.diff.scoreDelta * 100).toFixed(1)}%`
+                          : `${(modalResult.summary.score * 100).toFixed(1)}%`
+                        : `${(modalResult.summary.score * 100).toFixed(1)}%`}
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <Card className="border-red-500/20">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm text-red-600 dark:text-red-400">
+                      {isDraftViolationView ? 'Added Hard Constraints' : 'Current Hard Constraints'}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2 max-h-[300px] overflow-y-auto">
+                    {groupedHardViolations.length > 0 ? (
+                      groupedHardViolations.map((item) => (
+                        <div key={item.name} className="space-y-2 rounded-md border border-red-500/20 px-3 py-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-medium">{item.name}</span>
+                            <Badge variant="destructive">{item.count}</Badge>
+                          </div>
+                          {item.descriptions.length > 0 && (
+                            <div className="space-y-1">
+                              {item.descriptions.map((description, index) => (
+                                <p key={`${item.name}-hard-desc-${index}`} className="text-xs text-muted-foreground">
+                                  - {description}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {isDraftViolationView
+                          ? 'Tidak ada hard violation baru dari perubahan ini.'
+                          : 'Tidak ada hard violation pada state saat ini.'}
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="border-amber-500/20">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm text-amber-600 dark:text-amber-400">
+                      {isDraftViolationView ? 'Added Soft Constraints' : 'Current Soft Constraints'}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2 max-h-[300px] overflow-y-auto">
+                    {groupedSoftViolations.length > 0 ? (
+                      groupedSoftViolations.map((item) => (
+                        <div key={item.name} className="space-y-2 rounded-md border border-amber-500/20 px-3 py-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-medium">{item.name}</span>
+                            <Badge variant="secondary">{item.count}</Badge>
+                          </div>
+                          {item.descriptions.length > 0 && (
+                            <div className="space-y-1">
+                              {item.descriptions.map((description, index) => (
+                                <p key={`${item.name}-soft-desc-${index}`} className="text-xs text-muted-foreground">
+                                  - {description}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {isDraftViolationView
+                          ? 'Tidak ada soft violation baru dari perubahan ini.'
+                          : 'Tidak ada soft violation pada state saat ini.'}
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+
+              {isDraftViolationView && modalResult.diff && (
+                <Card className="border-border/60">
+                  <CardContent className="py-3 text-xs text-muted-foreground">
+                    Baseline hard/soft: {modalResult.baselineSummary?.hardViolationCount ?? 0}/
+                    {modalResult.baselineSummary?.softViolationCount ?? 0} | Simulated hard/soft: {modalResult.summary.hardViolationCount}/
+                    {modalResult.summary.softViolationCount}
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          ) : (
+            <div className="py-10 text-center text-sm text-muted-foreground">
+              Belum ada hasil validasi. Jalankan Check Constraints dulu.
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsConstraintDialogOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

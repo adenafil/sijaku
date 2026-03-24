@@ -22,12 +22,17 @@ jest.mock('@sijaku/database', () => ({
       findFirst: jest.fn(),
       findMany: jest.fn(),
     },
+    optimizationIteration: {
+      findMany: jest.fn(),
+    },
     activityLog: {
       findMany: jest.fn(),
       count: jest.fn(),
       create: jest.fn(),
+      deleteMany: jest.fn(),
     },
     $queryRaw: jest.fn(),
+    $transaction: jest.fn(),
   },
 }));
 
@@ -44,6 +49,10 @@ describe('DashboardService', () => {
 
     service = module.get<DashboardService>(DashboardService);
     jest.clearAllMocks();
+
+    (prisma.$transaction as jest.Mock).mockImplementation(async (callback: any) =>
+      callback(prisma),
+    );
   });
 
   it('should be defined', () => {
@@ -222,6 +231,82 @@ describe('DashboardService', () => {
     });
   });
 
+  describe('getLatestOptimizationProgress', () => {
+    it('should return mapped progress history from latest completed optimization', async () => {
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue({
+        id: 'opt-1',
+        name: 'Latest run',
+        iterationsData: [
+          {
+            iteration: 0,
+            cost: '173357.9593',
+            bestCost: '173357.9593',
+            temperature: '100000',
+            hardViolations: 14,
+            softViolations: 303,
+            tabuHits: 0,
+            tabuListSize: 0,
+            acceptedMoves: 0,
+            rejectedMoves: 0,
+            totalReheats: 0,
+            stagnationCount: 0,
+            phase: 'phase1',
+            improvement: '0',
+          },
+          {
+            iteration: 200,
+            cost: '80025.4846',
+            bestCost: '80025.4846',
+            temperature: '92633.5192',
+            hardViolations: 4,
+            softViolations: 344,
+            tabuHits: 47,
+            tabuListSize: 70,
+            acceptedMoves: 102,
+            rejectedMoves: 51,
+            totalReheats: 0,
+            stagnationCount: 9,
+            phase: 'phase1',
+            improvement: '53.84',
+          },
+        ],
+      });
+
+      const result = await service.getLatestOptimizationProgress();
+
+      expect(result.optimizationId).toBe('opt-1');
+      expect(result.history).toHaveLength(2);
+      expect(result.history[0]).toEqual({
+        iteration: 0,
+        currentCost: 173357.9593,
+        bestCost: 173357.9593,
+        temperature: 100000,
+        hardViolations: 14,
+        softViolations: 303,
+        tabuHits: 0,
+        tabuListSize: 0,
+        acceptedMoves: 0,
+        rejectedMoves: 0,
+        totalReheats: 0,
+        stagnationCount: 0,
+        phase: 'phase1',
+        improvement: 0,
+      });
+    });
+
+    it('should return empty history when no optimization is found', async () => {
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue(null);
+
+      const result = await service.getLatestOptimizationProgress();
+
+      expect(result).toEqual({
+        optimizationId: null,
+        optimizationName: undefined,
+        history: [],
+      });
+    });
+  });
+
   describe('logActivity', () => {
     it('should create a new activity log entry', async () => {
       const mockActivity = {
@@ -233,6 +318,7 @@ describe('DashboardService', () => {
       };
 
       (prisma.activityLog.create as jest.Mock).mockResolvedValue(mockActivity);
+      (prisma.activityLog.count as jest.Mock).mockResolvedValue(1);
 
       const result = await service.logActivity(
         'user1',
@@ -250,6 +336,7 @@ describe('DashboardService', () => {
           metadata: { courseId: '123' },
         },
       });
+      expect(prisma.activityLog.deleteMany).not.toHaveBeenCalled();
     });
 
     it('should handle null userId', async () => {
@@ -262,6 +349,7 @@ describe('DashboardService', () => {
       };
 
       (prisma.activityLog.create as jest.Mock).mockResolvedValue(mockActivity);
+      (prisma.activityLog.count as jest.Mock).mockResolvedValue(1);
 
       const result = await service.logActivity(
         null,
@@ -270,6 +358,36 @@ describe('DashboardService', () => {
       );
 
       expect(result.userId).toBeNull();
+    });
+
+    it('should delete oldest rows when retention limit is exceeded', async () => {
+      const mockActivity = {
+        id: 'new-id',
+        userId: 'user1',
+        type: ActivityType.COURSE_UPDATED,
+        description: 'Updated course',
+        metadata: {},
+      };
+
+      (prisma.activityLog.create as jest.Mock).mockResolvedValue(mockActivity);
+      (prisma.activityLog.count as jest.Mock).mockResolvedValue(1011);
+      (prisma.activityLog.findMany as jest.Mock).mockResolvedValue(
+        Array.from({ length: 11 }, (_, idx) => ({ id: `old-${idx}` })),
+      );
+
+      await service.logActivity(
+        'user1',
+        ActivityType.COURSE_UPDATED,
+        'Updated course',
+      );
+
+      expect(prisma.activityLog.deleteMany).toHaveBeenCalledWith({
+        where: {
+          id: {
+            in: Array.from({ length: 11 }, (_, idx) => `old-${idx}`),
+          },
+        },
+      });
     });
   });
 });

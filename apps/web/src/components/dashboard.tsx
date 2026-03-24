@@ -4,15 +4,91 @@ import { FitnessChart } from '@/components/fitness-chart'
 import { RoomUtilizationChart } from '@/components/room-utilization-chart'
 import { WeeklyDistributionChart } from '@/components/weekly-distribution-chart'
 import { RecentActivity } from '@/components/recent-activity'
-import { SchedulePreview } from '@/components/schedule-preview'
 import {
-  mockDashboardStats,
-  mockFitnessHistory,
-  mockRoomUtilization,
-  mockWeeklyDistribution,
-} from '@/lib/mock-data'
+  useDashboardStats,
+  useLatestOptimizationProgress,
+  useRecentActivity,
+  useRoomUtilization,
+  useWeeklyDistribution,
+} from '@/integrations/api/dashboard/dashboard.hooks'
 
 export default function DashboardPage() {
+  const { data: statsData } = useDashboardStats()
+  const { data: roomData } = useRoomUtilization()
+  const { data: weeklyData } = useWeeklyDistribution()
+  const { data: optimizationProgressData } = useLatestOptimizationProgress()
+  const { data: recentActivityData } = useRecentActivity(1, 10)
+
+  const statCardsData = {
+    totalCourses: statsData?.totalCourses ?? 0,
+    totalLecturers: statsData?.totalLecturers ?? 0,
+    totalRooms: statsData?.totalRooms ?? 0,
+    scheduledSessions: statsData?.scheduledSessions ?? 0,
+    conflictCount: statsData?.conflictsCount ?? 0,
+    utilizationRate: (roomData?.averageUtilization ?? 0) / 100,
+    lastOptimizationFitness: (statsData?.latestFitnessScore ?? 0) / 100,
+  }
+
+  const roomChartData =
+    roomData?.rooms
+      ?.map((room) => ({
+        name: room.code,
+        utilization: room.utilizationPercentage,
+        scheduledHours: room.scheduledHours,
+        totalHours: room.totalHours,
+      }))
+      .sort((a, b) => b.utilization - a.utilization) ?? []
+
+  const weeklyChartData =
+    weeklyData?.days?.map((day) => ({
+      day: day.day,
+      sessions: day.sessionsCount,
+      hours: day.totalHours,
+    })) ?? []
+
+  const fitnessChartData =
+    optimizationProgressData?.history && optimizationProgressData.history.length > 0
+      ? optimizationProgressData.history.map((point) => ({
+          iteration: Number(point.iteration ?? 0),
+          currentCost: Number(point.currentCost ?? 0),
+          bestCost: Number(point.bestCost ?? 0),
+        }))
+      : []
+
+  const recentActivities =
+    recentActivityData?.activities?.map((activity) => {
+      const rawType = activity.type?.toLowerCase() ?? ''
+
+      let type: 'schedule' | 'optimization' | 'conflict' | 'add' | 'update' | 'error' =
+        'update'
+
+      if (rawType.includes('optimization')) {
+        type = 'optimization'
+      } else if (rawType.includes('conflict')) {
+        type = 'conflict'
+      } else if (rawType.includes('schedule')) {
+        type = 'schedule'
+      } else if (rawType.includes('created') || rawType.includes('import')) {
+        type = 'add'
+      } else if (rawType.includes('deleted') || rawType.includes('updated') || rawType.includes('export')) {
+        type = 'update'
+      } else if (rawType.includes('error')) {
+        type = 'error'
+      }
+
+      return {
+        id: activity.id,
+        type,
+        message: activity.description,
+        timestamp: new Date(activity.timestamp).toLocaleString('id-ID', {
+          day: '2-digit',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      }
+    }) ?? []
+
   return (
     <>
       <DashboardHeader
@@ -42,26 +118,21 @@ export default function DashboardPage() {
             <section>
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-semibold text-foreground">Ringkasan Sistem</h3>
-                <span className="text-sm text-muted-foreground">Semester Genap 2025/2026</span>
+                <span className="text-sm text-muted-foreground">{statsData?.semester ?? 'Semester Aktif'}</span>
               </div>
-              <StatCards stats={mockDashboardStats} />
+              <StatCards stats={statCardsData} />
             </section>
 
             {/* Charts Row */}
             <section className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-2">
-              <FitnessChart data={mockFitnessHistory} />
-              <RoomUtilizationChart data={mockRoomUtilization} />
-            </section>
-
-            {/* Schedule Preview */}
-            <section>
-              <SchedulePreview />
+              <FitnessChart data={fitnessChartData} />
+              <RoomUtilizationChart data={roomChartData} />
             </section>
 
             {/* Bottom Row */}
             <section className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-2">
-              <WeeklyDistributionChart data={mockWeeklyDistribution} />
-              <RecentActivity />
+              <WeeklyDistributionChart data={weeklyChartData} />
+              <RecentActivity activities={recentActivities} />
             </section>
           </div>
         </main>

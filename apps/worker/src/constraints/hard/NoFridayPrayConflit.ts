@@ -1,5 +1,5 @@
 import type { Constraint } from "timetable-sa";
-import type { TimetableState } from "../../types";
+import type { TimetableState } from "../../types/index.js";
 
 /**
  * NoFridayPrayConflict: Classes cannot overlap with Friday prayer time (11:40 - 13:10)

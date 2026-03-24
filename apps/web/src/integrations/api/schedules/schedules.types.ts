@@ -112,14 +112,65 @@ export interface ScheduleFilters {
   optimizationId?: string;
 }
 
-export interface ConflictResult {
-  hasConflict: boolean;
-  conflicts: Array<{
-    type: string;
-    message: string;
-    scheduleId?: string;
-    courseName?: string;
-    lecturerName?: string;
-    roomName?: string;
-  }>;
+export interface WorkerViolation {
+  type: 'hard' | 'soft';
+  constraintName: string;
+  description: string;
+  count?: number;
+}
+
+export interface WorkerValidationDiff {
+  hardViolationDelta: number;
+  softViolationDelta: number;
+  scoreDelta: number;
+  addedHardViolations: WorkerViolation[];
+  addedSoftViolations: WorkerViolation[];
+  removedHardViolations: WorkerViolation[];
+  removedSoftViolations: WorkerViolation[];
+}
+
+export interface ValidateScheduleChangeData {
+  courseId?: string;
+  lecturerId?: string;
+  roomId?: string;
+  day?: DayOfWeek;
+  startSlot?: number;
+  duration?: number;
+}
+
+export interface ValidateScheduleChange {
+  action: 'create' | 'update' | 'delete';
+  scheduleId?: string;
+  data?: ValidateScheduleChangeData;
+}
+
+export interface ValidateWithWorkerDto {
+  optimizationId: string;
+  changes: ValidateScheduleChange[];
+}
+
+export interface BulkSaveWithWorkerResult {
+  message: string;
+  validation: WorkerConstraintValidationResult;
+  schedules: Schedule[];
+}
+
+export interface WorkerConstraintValidationResult {
+  canSave: boolean;
+  baselineSummary?: {
+    hardViolationCount: number;
+    softViolationCount: number;
+    score: number;
+  };
+  summary: {
+    hardViolationCount: number;
+    softViolationCount: number;
+    score: number;
+  };
+  diff?: WorkerValidationDiff;
+  isValid: boolean;
+  hardViolations: WorkerViolation[];
+  softViolations: WorkerViolation[];
+  score: number;
+  scores: Record<string, number>;
 }

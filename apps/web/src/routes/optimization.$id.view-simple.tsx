@@ -66,7 +66,7 @@ function ViewSimplePage() {
 
   return (
     <AuthenticatedLayout>
-      <ScheduleSimple data={scheduleData} />
+      <ScheduleSimple data={scheduleData} optimizationId={id} />
     </AuthenticatedLayout>
   )
 }
