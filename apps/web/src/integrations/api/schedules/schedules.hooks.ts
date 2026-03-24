@@ -6,11 +6,16 @@ import {
   updateSchedule,
   deleteSchedule,
   bulkCreateSchedules,
-  checkConflicts,
+  validateWithWorker,
   clearOptimizedSchedules,
   exportSchedules,
 } from './schedules.api';
-import type { CreateScheduleDto, UpdateScheduleDto, ScheduleFilters } from './schedules.types';
+import type {
+  CreateScheduleDto,
+  UpdateScheduleDto,
+  ScheduleFilters,
+  ValidateWithWorkerDto,
+} from './schedules.types';
 
 const SCHEDULES_KEY = 'schedules';
 
@@ -76,9 +81,10 @@ export function useBulkCreateSchedules() {
   });
 }
 
-export function useCheckConflicts() {
+export function useValidateWithWorker() {
   return useMutation({
-    mutationFn: (dto: CreateScheduleDto) => checkConflicts({ data: { data: dto } }),
+    mutationFn: (dto: ValidateWithWorkerDto) =>
+      validateWithWorker({ data: { data: dto } }),
   });
 }
 

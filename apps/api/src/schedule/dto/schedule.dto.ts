@@ -6,9 +6,13 @@ import {
   IsInt,
   IsEnum,
   IsBoolean,
+  IsArray,
+  ValidateNested,
+  IsIn,
   Min,
   Max,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class CreateScheduleDto {
   @ApiProperty({
@@ -295,4 +299,70 @@ export class ScheduleFiltersDto {
   @IsOptional()
   @IsBoolean()
   isOptimized?: boolean;
+}
+
+export class ValidateScheduleChangeDataDto {
+  @ApiPropertyOptional({ description: 'Course ID' })
+  @IsOptional()
+  @IsString()
+  courseId?: string;
+
+  @ApiPropertyOptional({ description: 'Lecturer ID' })
+  @IsOptional()
+  @IsString()
+  lecturerId?: string;
+
+  @ApiPropertyOptional({ description: 'Room ID' })
+  @IsOptional()
+  @IsString()
+  roomId?: string;
+
+  @ApiPropertyOptional({ description: 'Day of week', enum: DayOfWeek })
+  @IsOptional()
+  @IsEnum(DayOfWeek)
+  day?: DayOfWeek;
+
+  @ApiPropertyOptional({ description: 'Start slot (1-17)', minimum: 1, maximum: 17 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(17)
+  startSlot?: number;
+
+  @ApiPropertyOptional({ description: 'Duration in slots (1-4)', minimum: 1, maximum: 4 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(4)
+  duration?: number;
+}
+
+export class ValidateScheduleChangeDto {
+  @ApiProperty({ enum: ['create', 'update', 'delete'] })
+  @IsString()
+  @IsIn(['create', 'update', 'delete'])
+  action: 'create' | 'update' | 'delete';
+
+  @ApiPropertyOptional({ description: 'Schedule entry id for update/delete' })
+  @IsOptional()
+  @IsString()
+  scheduleId?: string;
+
+  @ApiPropertyOptional({ type: ValidateScheduleChangeDataDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ValidateScheduleChangeDataDto)
+  data?: ValidateScheduleChangeDataDto;
+}
+
+export class ValidateScheduleWithWorkerDto {
+  @ApiProperty({ description: 'Optimization ID owning the schedule set' })
+  @IsString()
+  optimizationId: string;
+
+  @ApiProperty({ type: [ValidateScheduleChangeDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ValidateScheduleChangeDto)
+  changes: ValidateScheduleChangeDto[];
 }

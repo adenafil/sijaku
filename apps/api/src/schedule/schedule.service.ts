@@ -2,9 +2,11 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import { Prisma } from '@prisma/client';
+import { Prisma, DayOfWeek } from '@prisma/client';
+import { ConstraintChecker } from '@sijaku/worker';
 import {
   CreateScheduleDto,
   UpdateScheduleDto,
@@ -12,6 +14,8 @@ import {
   ConflictResultDto,
   ConflictDetail,
   ScheduleFiltersDto,
+  ValidateScheduleWithWorkerDto,
+  ValidateScheduleChangeDataDto,
 } from './dto/schedule.dto';
 
 /**
@@ -56,6 +60,23 @@ function dayToReadable(day: string): string {
     'SUNDAY': 'Minggu',
   };
   return dayMap[day] || day;
+}
+
+function dayEnumToEnglish(day: string): string {
+  const dayMap: Record<string, string> = {
+    MONDAY: 'Monday',
+    TUESDAY: 'Tuesday',
+    WEDNESDAY: 'Wednesday',
+    THURSDAY: 'Thursday',
+    FRIDAY: 'Friday',
+    SATURDAY: 'Saturday',
+    SUNDAY: 'Sunday',
+  };
+  return dayMap[day] || day;
+}
+
+function hasPrayerOverlap(startTime: string, endTime: string): boolean {
+  return startTime < '12:30' && endTime > '11:40';
 }
 
 @Injectable()
@@ -502,6 +523,194 @@ export class ScheduleService {
     return prisma.scheduleEntry.deleteMany({ where });
   }
 
+  async validateWithWorker(dto: ValidateScheduleWithWorkerDto) {
+    const [baselineEntries, courses, rooms, lecturers] = await Promise.all([
+      prisma.scheduleEntry.findMany({
+        where: { optimizationId: dto.optimizationId },
+        select: {
+          id: true,
+          courseId: true,
+          lecturerId: true,
+          roomId: true,
+          day: true,
+          startSlot: true,
+          duration: true,
+        },
+      }),
+      prisma.course.findMany({
+        include: {
+          prodi: { select: { name: true } },
+          lecturers: {
+            include: {
+              lecturer: { select: { code: true } },
+            },
+          },
+        },
+      }),
+      prisma.room.findMany({
+        select: { id: true, code: true, name: true, type: true, capacity: true },
+      }),
+      prisma.lecturer.findMany({
+        include: {
+          prodi: { select: { code: true } },
+          researchDays: { select: { day: true } },
+          preferredTimes: { select: { day: true, startSlot: true, endSlot: true } },
+        },
+      }),
+    ]);
+
+    const simulated = new Map(
+      baselineEntries.map((entry) => [entry.id, { ...entry }]),
+    );
+
+    let createCounter = 0;
+    for (const change of dto.changes) {
+      if (change.action === 'delete') {
+        if (!change.scheduleId) {
+          throw new BadRequestException('scheduleId is required for delete action');
+        }
+        if (!simulated.delete(change.scheduleId)) {
+          throw new NotFoundException(
+            `Schedule entry ${change.scheduleId} not found in optimization scope`,
+          );
+        }
+        continue;
+      }
+
+      if (change.action === 'update') {
+        if (!change.scheduleId || !change.data) {
+          throw new BadRequestException(
+            'scheduleId and data are required for update action',
+          );
+        }
+        const existing = simulated.get(change.scheduleId);
+        if (!existing) {
+          throw new NotFoundException(
+            `Schedule entry ${change.scheduleId} not found in optimization scope`,
+          );
+        }
+        simulated.set(change.scheduleId, {
+          ...existing,
+          ...this.pickChangeData(change.data),
+        });
+        continue;
+      }
+
+      if (!change.data) {
+        throw new BadRequestException('data is required for create action');
+      }
+
+      const requiredFields: Array<keyof ValidateScheduleChangeDataDto> = [
+        'courseId',
+        'lecturerId',
+        'roomId',
+        'day',
+        'startSlot',
+        'duration',
+      ];
+      for (const field of requiredFields) {
+        if (change.data[field] === undefined || change.data[field] === null) {
+          throw new BadRequestException(
+            `${field} is required for create action`,
+          );
+        }
+      }
+
+      const syntheticId = `draft-create-${createCounter++}`;
+      simulated.set(syntheticId, {
+        id: syntheticId,
+        courseId: change.data.courseId as string,
+        lecturerId: change.data.lecturerId as string,
+        roomId: change.data.roomId as string,
+        day: change.data.day as DayOfWeek,
+        startSlot: change.data.startSlot as number,
+        duration: change.data.duration as number,
+      });
+    }
+
+    const courseMap = new Map(courses.map((course) => [course.id, course]));
+    const roomMap = new Map(rooms.map((room) => [room.id, room]));
+    const lecturerMap = new Map(lecturers.map((lecturer) => [lecturer.id, lecturer]));
+
+    const workerSchedule = Array.from(simulated.values()).map((entry) => {
+      const course = courseMap.get(entry.courseId);
+      const room = roomMap.get(entry.roomId);
+      const selectedLecturer = lecturerMap.get(entry.lecturerId);
+
+      if (!course) {
+        throw new NotFoundException(`Course ${entry.courseId} not found`);
+      }
+      if (!room) {
+        throw new NotFoundException(`Room ${entry.roomId} not found`);
+      }
+      if (!selectedLecturer) {
+        throw new NotFoundException(`Lecturer ${entry.lecturerId} not found`);
+      }
+
+      const startTime = slotToTime(entry.startSlot);
+      const endTime = addTime(startTime, entry.duration * 50);
+      const lecturersForClass =
+        course.lecturers.length > 0
+          ? course.lecturers.map((it) => it.lecturer.code)
+          : [selectedLecturer.code];
+
+      return {
+        classId: course.code,
+        className: course.name,
+        class: course.kelas,
+        prodi: course.prodi.name,
+        lecturers: lecturersForClass,
+        room: room.code,
+        timeSlot: {
+          day: dayEnumToEnglish(entry.day),
+          startTime,
+          endTime,
+          period: entry.startSlot,
+        },
+        sks: course.sks,
+        needsLab: course.shouldOnTheLab,
+        participants: course.peserta,
+        classType: course.classType === 'SORE' ? 'sore' : 'pagi',
+        prayerTimeAdded: hasPrayerOverlap(startTime, endTime) ? 1 : 0,
+        isOverflowToLab: false,
+      };
+    });
+
+    const workerState = {
+      schedule: workerSchedule,
+      availableTimeSlots: this.generateWorkerTimeSlots(),
+      rooms: rooms.map((room) => ({
+        Code: room.code,
+        Name: room.name,
+        Type: room.type,
+        Capacity: room.capacity,
+      })),
+      lecturers: lecturers.map((lecturer) => ({
+        'Prodi Code': lecturer.prodi?.code || '',
+        Code: lecturer.code,
+        Name: lecturer.name,
+        Prefered_Time: this.buildPreferredTimeFromRanges(lecturer.preferredTimes),
+        Research_Day: this.buildResearchDayFromList(lecturer.researchDays),
+        Transit_Time: lecturer.transitTime ?? 10,
+        Max_Daily_Periods: lecturer.maxDailyPeriods ?? 6,
+        Prefered_Room: lecturer.preferredRoom ?? '',
+      })),
+    };
+
+    const checker = new ConstraintChecker();
+    const result = checker.check(workerState as any);
+
+    return {
+      canSave: result.hardViolations.length === 0,
+      summary: {
+        hardViolationCount: result.hardViolations.length,
+        softViolationCount: result.softViolations.length,
+        score: result.score,
+      },
+      ...result,
+    };
+  }
+
   /**
    * Check for schedule conflicts
    */
@@ -684,6 +893,76 @@ export class ScheduleService {
       hasConflict: conflicts.length > 0,
       conflicts,
     };
+  }
+
+  private pickChangeData(data: ValidateScheduleChangeDataDto) {
+    const patch: Partial<{
+      courseId: string;
+      lecturerId: string;
+      roomId: string;
+      day: DayOfWeek;
+      startSlot: number;
+      duration: number;
+    }> = {};
+
+    if (data.courseId !== undefined) patch.courseId = data.courseId;
+    if (data.lecturerId !== undefined) patch.lecturerId = data.lecturerId;
+    if (data.roomId !== undefined) patch.roomId = data.roomId;
+    if (data.day !== undefined) patch.day = data.day;
+    if (data.startSlot !== undefined) patch.startSlot = data.startSlot;
+    if (data.duration !== undefined) patch.duration = data.duration;
+
+    return patch;
+  }
+
+  private generateWorkerTimeSlots() {
+    const slots: Array<{
+      day: string;
+      startTime: string;
+      endTime: string;
+      period: number;
+    }> = [];
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    for (const day of days) {
+      for (let period = 1; period <= 17; period++) {
+        const startTime = slotToTime(period);
+        const endTime = addTime(startTime, 50);
+        slots.push({ day, startTime, endTime, period });
+      }
+    }
+
+    return slots;
+  }
+
+  private buildResearchDayFromList(days: Array<{ day: DayOfWeek }>) {
+    if (days.length === 0) return '';
+    return dayEnumToEnglish(days[0].day);
+  }
+
+  private buildPreferredTimeFromRanges(
+    preferredTimes: Array<{ day: DayOfWeek; startSlot: number; endSlot: number }>,
+  ) {
+    if (preferredTimes.length === 0) return '';
+
+    return preferredTimes
+      .map((item) => {
+        const start = this.slotStartToDotTime(item.startSlot);
+        const end = this.slotEndToDotTime(item.endSlot);
+        const day = dayEnumToEnglish(item.day).toLowerCase();
+        return `${start} - ${end} ${day}`;
+      })
+      .join(', ');
+  }
+
+  private slotStartToDotTime(slot: number) {
+    const hhmm = slotToTime(slot);
+    return hhmm.replace(':', '.');
+  }
+
+  private slotEndToDotTime(slot: number) {
+    const end = addTime(slotToTime(slot), 50);
+    return end.replace(':', '.');
   }
 
   /**
