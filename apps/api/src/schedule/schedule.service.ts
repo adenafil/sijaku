@@ -611,6 +611,8 @@ export class ScheduleService {
           day: true,
           startSlot: true,
           duration: true,
+          startTime: true,
+          endTime: true,
         },
       }),
       prisma.course.findMany({
@@ -668,6 +670,15 @@ export class ScheduleService {
         simulated.set(change.scheduleId, {
           ...existing,
           ...this.pickChangeData(change.data),
+          ...(change.data.startSlot !== undefined || change.data.duration !== undefined
+            ? {
+                startTime: slotToTime(change.data.startSlot ?? existing.startSlot),
+                endTime: addTime(
+                  slotToTime(change.data.startSlot ?? existing.startSlot),
+                  (change.data.duration ?? existing.duration) * 50,
+                ),
+              }
+            : {}),
         });
         continue;
       }
@@ -701,6 +712,11 @@ export class ScheduleService {
         day: change.data.day as DayOfWeek,
         startSlot: change.data.startSlot as number,
         duration: change.data.duration as number,
+        startTime: slotToTime(change.data.startSlot as number),
+        endTime: addTime(
+          slotToTime(change.data.startSlot as number),
+          (change.data.duration as number) * 50,
+        ),
       });
     }
 
@@ -717,6 +733,8 @@ export class ScheduleService {
         day: DayOfWeek;
         startSlot: number;
         duration: number;
+        startTime?: string | null;
+        endTime?: string | null;
       }>,
     ) =>
       entries.map((entry) => {
@@ -734,8 +752,8 @@ export class ScheduleService {
         throw new NotFoundException(`Lecturer ${entry.lecturerId} not found`);
       }
 
-      const startTime = slotToTime(entry.startSlot);
-      const endTime = addTime(startTime, entry.duration * 50);
+      const startTime = entry.startTime || slotToTime(entry.startSlot);
+      const endTime = entry.endTime || addTime(startTime, entry.duration * 50);
       const lecturersForClass =
         course.lecturers.length > 0
           ? course.lecturers.map((it) => it.lecturer.code)
@@ -793,6 +811,8 @@ export class ScheduleService {
           day: DayOfWeek;
           startSlot: number;
           duration: number;
+          startTime?: string | null;
+          endTime?: string | null;
         }>,
       ),
       ...commonState,
@@ -808,6 +828,8 @@ export class ScheduleService {
           day: DayOfWeek;
           startSlot: number;
           duration: number;
+          startTime?: string | null;
+          endTime?: string | null;
         }>,
       ),
       ...commonState,

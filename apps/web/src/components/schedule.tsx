@@ -106,6 +106,8 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
   const [baseScheduleState, setBaseScheduleState] = useState<ScheduleData | undefined>(data)
   const [isConstraintDialogOpen, setIsConstraintDialogOpen] = useState(false)
   const [validationResult, setValidationResult] = useState<WorkerConstraintValidationResult | null>(null)
+  const [baselineValidationResult, setBaselineValidationResult] = useState<WorkerConstraintValidationResult | null>(null)
+  const [isCheckingBaseline, setIsCheckingBaseline] = useState(false)
   const [lastCheckedSignature, setLastCheckedSignature] = useState<string | null>(null)
   const timetableRef = useRef<HTMLDivElement>(null)
 
@@ -117,6 +119,7 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
       setScheduleState(data)
       setBaseScheduleState(data)
       setValidationResult(null)
+      setBaselineValidationResult(null)
       setLastCheckedSignature(null)
     }
   }, [data])
@@ -213,17 +216,65 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
     !!validationResult?.canSave &&
     !bulkSaveMutation.isPending
 
+  const modalResult =
+    hasPendingChanges && validationResult
+      ? validationResult
+      : baselineValidationResult ?? validationResult
+
+  const isDraftViolationView = hasPendingChanges && validationResult === modalResult
+
   const groupedHardViolations = useMemo(() => {
-    if (!validationResult) return []
-    const source = validationResult.diff?.addedHardViolations ?? validationResult.hardViolations
+    if (!modalResult) return []
+    const source =
+      isDraftViolationView
+        ? modalResult.diff?.addedHardViolations ?? modalResult.hardViolations
+        : modalResult.hardViolations
     return groupViolations(source)
-  }, [validationResult])
+  }, [isDraftViolationView, modalResult])
 
   const groupedSoftViolations = useMemo(() => {
-    if (!validationResult) return []
-    const source = validationResult.diff?.addedSoftViolations ?? validationResult.softViolations
+    if (!modalResult) return []
+    const source =
+      isDraftViolationView
+        ? modalResult.diff?.addedSoftViolations ?? modalResult.softViolations
+        : modalResult.softViolations
     return groupViolations(source)
-  }, [validationResult])
+  }, [isDraftViolationView, modalResult])
+
+  const runBaselineCheck = async (silent = false) => {
+    if (!effectiveOptimizationId) {
+      if (!silent) {
+        toast.error('Optimization ID tidak ditemukan untuk baseline validation')
+      }
+      return
+    }
+
+    setIsCheckingBaseline(true)
+    try {
+      const result = await validateMutation.mutateAsync({
+        optimizationId: effectiveOptimizationId,
+        changes: [],
+      })
+      setBaselineValidationResult(result)
+      if (!silent) {
+        toast.success(
+          `Baseline checked: ${result.summary.hardViolationCount} hard, ${result.summary.softViolationCount} soft violation.`,
+        )
+      }
+    } catch (error) {
+      if (!silent) {
+        toast.error(error instanceof Error ? error.message : 'Gagal memeriksa baseline constraints')
+      }
+    } finally {
+      setIsCheckingBaseline(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!effectiveOptimizationId || baselineValidationResult || isCheckingBaseline) return
+    runBaselineCheck(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveOptimizationId, baselineValidationResult, isCheckingBaseline])
 
   const toggleFullscreen = async () => {
     try {
@@ -255,7 +306,7 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
       return
     }
     if (!hasPendingChanges) {
-      toast.info('Belum ada perubahan untuk divalidasi')
+      await runBaselineCheck()
       return
     }
 
@@ -310,8 +361,10 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
       setScheduleState(refreshedState)
       setBaseScheduleState(refreshedState)
       setValidationResult(null)
+      setBaselineValidationResult(null)
       setLastCheckedSignature(null)
       toast.success('Perubahan jadwal berhasil disimpan')
+      await runBaselineCheck(true)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Gagal menyimpan perubahan jadwal')
     }
@@ -354,6 +407,18 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
                 {draftCheckStatus === 'stale' && 'Draft Changed (Stale)'}
                 {draftCheckStatus === 'idle' && 'No Pending Changes'}
               </Badge>
+              {baselineValidationResult && !hasPendingChanges && (
+                <Badge
+                  variant="outline"
+                  className={
+                    baselineValidationResult.summary.hardViolationCount > 0
+                      ? 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400'
+                      : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                  }
+                >
+                  Baseline: {baselineValidationResult.summary.hardViolationCount} hard
+                </Badge>
+              )}
             </div>
           </div>
 
@@ -364,16 +429,16 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
                   variant="outline"
                   size="sm"
                   onClick={handleCheckConstraints}
-                  disabled={!effectiveOptimizationId || !hasPendingChanges || validateMutation.isPending}
+                  disabled={!effectiveOptimizationId || validateMutation.isPending || isCheckingBaseline}
                 >
-                  Check Constraints
+                  {hasPendingChanges ? 'Check Constraints' : 'Check Baseline'}
                 </Button>
 
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setIsConstraintDialogOpen(true)}
-                  disabled={!validationResult}
+                  disabled={!modalResult}
                   className="gap-2"
                 >
                   <AlertTriangle className="h-4 w-4" />
@@ -472,42 +537,56 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
           <DialogHeader>
             <DialogTitle>Constraint Validation Result</DialogTitle>
             <DialogDescription>
-              {lastCheckedSignature === draftSignature
-                ? 'Menampilkan violation yang ditambahkan oleh draft perubahan saat ini.'
-                : 'Hasil validasi ini mungkin stale. Klik Check Constraints untuk memperbarui.'}
+              {isDraftViolationView
+                ? lastCheckedSignature === draftSignature
+                  ? 'Menampilkan violation yang ditambahkan oleh draft perubahan saat ini.'
+                  : 'Hasil validasi draft ini mungkin stale. Klik Check Constraints untuk memperbarui.'
+                : 'Menampilkan baseline violation pada state schedule saat ini.'}
             </DialogDescription>
           </DialogHeader>
 
-          {validationResult ? (
+          {modalResult ? (
             <div className="space-y-4 overflow-y-auto pr-1">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Card className="border-border/60">
                   <CardContent className="py-3">
-                    <p className="text-xs text-muted-foreground">Added Hard Violations</p>
+                    <p className="text-xs text-muted-foreground">
+                      {isDraftViolationView ? 'Added Hard Violations' : 'Current Hard Violations'}
+                    </p>
                     <p className="text-xl font-semibold text-red-600 dark:text-red-400">
-                      {validationResult.diff
-                        ? sumViolationCount(validationResult.diff.addedHardViolations)
-                        : validationResult.summary.hardViolationCount}
+                      {isDraftViolationView
+                        ? modalResult.diff
+                          ? sumViolationCount(modalResult.diff.addedHardViolations)
+                          : modalResult.summary.hardViolationCount
+                        : modalResult.summary.hardViolationCount}
                     </p>
                   </CardContent>
                 </Card>
                 <Card className="border-border/60">
                   <CardContent className="py-3">
-                    <p className="text-xs text-muted-foreground">Added Soft Violations</p>
+                    <p className="text-xs text-muted-foreground">
+                      {isDraftViolationView ? 'Added Soft Violations' : 'Current Soft Violations'}
+                    </p>
                     <p className="text-xl font-semibold text-amber-600 dark:text-amber-400">
-                      {validationResult.diff
-                        ? sumViolationCount(validationResult.diff.addedSoftViolations)
-                        : validationResult.summary.softViolationCount}
+                      {isDraftViolationView
+                        ? modalResult.diff
+                          ? sumViolationCount(modalResult.diff.addedSoftViolations)
+                          : modalResult.summary.softViolationCount
+                        : modalResult.summary.softViolationCount}
                     </p>
                   </CardContent>
                 </Card>
                 <Card className="border-border/60">
                   <CardContent className="py-3">
-                    <p className="text-xs text-muted-foreground">Score Delta</p>
+                    <p className="text-xs text-muted-foreground">
+                      {isDraftViolationView ? 'Score Delta' : 'Current Score'}
+                    </p>
                     <p className="text-xl font-semibold">
-                      {validationResult.diff
-                        ? `${(validationResult.diff.scoreDelta * 100).toFixed(1)}%`
-                        : `${(validationResult.summary.score * 100).toFixed(1)}%`}
+                      {isDraftViolationView
+                        ? modalResult.diff
+                          ? `${(modalResult.diff.scoreDelta * 100).toFixed(1)}%`
+                          : `${(modalResult.summary.score * 100).toFixed(1)}%`
+                        : `${(modalResult.summary.score * 100).toFixed(1)}%`}
                     </p>
                   </CardContent>
                 </Card>
@@ -516,7 +595,9 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <Card className="border-red-500/20">
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm text-red-600 dark:text-red-400">Added Hard Constraints</CardTitle>
+                    <CardTitle className="text-sm text-red-600 dark:text-red-400">
+                      {isDraftViolationView ? 'Added Hard Constraints' : 'Current Hard Constraints'}
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2 max-h-[300px] overflow-y-auto">
                     {groupedHardViolations.length > 0 ? (
@@ -538,14 +619,20 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
                         </div>
                       ))
                     ) : (
-                      <p className="text-sm text-muted-foreground">Tidak ada hard violation baru dari perubahan ini.</p>
+                      <p className="text-sm text-muted-foreground">
+                        {isDraftViolationView
+                          ? 'Tidak ada hard violation baru dari perubahan ini.'
+                          : 'Tidak ada hard violation pada state saat ini.'}
+                      </p>
                     )}
                   </CardContent>
                 </Card>
 
                 <Card className="border-amber-500/20">
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm text-amber-600 dark:text-amber-400">Added Soft Constraints</CardTitle>
+                    <CardTitle className="text-sm text-amber-600 dark:text-amber-400">
+                      {isDraftViolationView ? 'Added Soft Constraints' : 'Current Soft Constraints'}
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2 max-h-[300px] overflow-y-auto">
                     {groupedSoftViolations.length > 0 ? (
@@ -567,18 +654,22 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
                         </div>
                       ))
                     ) : (
-                      <p className="text-sm text-muted-foreground">Tidak ada soft violation baru dari perubahan ini.</p>
+                      <p className="text-sm text-muted-foreground">
+                        {isDraftViolationView
+                          ? 'Tidak ada soft violation baru dari perubahan ini.'
+                          : 'Tidak ada soft violation pada state saat ini.'}
+                      </p>
                     )}
                   </CardContent>
                 </Card>
               </div>
 
-              {validationResult.diff && (
+              {isDraftViolationView && modalResult.diff && (
                 <Card className="border-border/60">
                   <CardContent className="py-3 text-xs text-muted-foreground">
-                    Baseline hard/soft: {validationResult.baselineSummary?.hardViolationCount ?? 0}/
-                    {validationResult.baselineSummary?.softViolationCount ?? 0} | Simulated hard/soft: {validationResult.summary.hardViolationCount}/
-                    {validationResult.summary.softViolationCount}
+                    Baseline hard/soft: {modalResult.baselineSummary?.hardViolationCount ?? 0}/
+                    {modalResult.baselineSummary?.softViolationCount ?? 0} | Simulated hard/soft: {modalResult.summary.hardViolationCount}/
+                    {modalResult.summary.softViolationCount}
                   </CardContent>
                 </Card>
               )}
