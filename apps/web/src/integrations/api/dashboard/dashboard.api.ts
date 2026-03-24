@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
 
 import type {
+  DashboardOptimizationProgress,
   DashboardStats,
   RecentActivity,
   RoomUtilization,
@@ -93,3 +94,20 @@ export const getRecentActivity = createServerFn({ method: 'GET' })
 
     return response.json();
   });
+
+export const getLatestOptimizationProgress = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<DashboardOptimizationProgress> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/optimization-progress`, {
+      headers: getAuthHeaders(),
+    });
+
+    if (!response.ok) {
+      const error = await response
+        .json()
+        .catch(() => ({ message: 'Failed to fetch optimization progress' }));
+      throw new Error(error.message || 'Failed to fetch optimization progress');
+    }
+
+    return response.json();
+  },
+);

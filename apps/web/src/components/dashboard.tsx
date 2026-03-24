@@ -4,20 +4,19 @@ import { FitnessChart } from '@/components/fitness-chart'
 import { RoomUtilizationChart } from '@/components/room-utilization-chart'
 import { WeeklyDistributionChart } from '@/components/weekly-distribution-chart'
 import { RecentActivity } from '@/components/recent-activity'
-import { Card, CardContent } from '@/components/ui/card'
 import {
   useDashboardStats,
+  useLatestOptimizationProgress,
   useRecentActivity,
   useRoomUtilization,
   useWeeklyDistribution,
 } from '@/integrations/api/dashboard/dashboard.hooks'
-import { useOptimizationHistory } from '@/integrations/api/monitor/monitor.hooks'
 
 export default function DashboardPage() {
   const { data: statsData } = useDashboardStats()
   const { data: roomData } = useRoomUtilization()
   const { data: weeklyData } = useWeeklyDistribution()
-  const { data: optimizationHistory } = useOptimizationHistory()
+  const { data: optimizationProgressData } = useLatestOptimizationProgress()
   const { data: recentActivityData } = useRecentActivity(1, 10)
 
   const statCardsData = {
@@ -35,7 +34,8 @@ export default function DashboardPage() {
       ?.map((room) => ({
         name: room.code,
         utilization: room.utilizationPercentage,
-        capacity: room.totalHours,
+        scheduledHours: room.scheduledHours,
+        totalHours: room.totalHours,
       }))
       .sort((a, b) => b.utilization - a.utilization) ?? []
 
@@ -47,22 +47,12 @@ export default function DashboardPage() {
     })) ?? []
 
   const fitnessChartData =
-    optimizationHistory?.runs && optimizationHistory.runs.length > 0
-      ? optimizationHistory.runs
-          .slice()
-          .reverse()
-          .map((run, index, arr) => {
-            const currentCost = Number(run.fitnessScore ?? 0)
-            const bestCost = Math.min(
-              ...arr.slice(0, index + 1).map((item) => Number(item.fitnessScore ?? 0)),
-            )
-
-            return {
-              iteration: (index + 1) * 1000,
-              currentCost,
-              bestCost,
-            }
-          })
+    optimizationProgressData?.history && optimizationProgressData.history.length > 0
+      ? optimizationProgressData.history.map((point) => ({
+          iteration: Number(point.iteration ?? 0),
+          currentCost: Number(point.currentCost ?? 0),
+          bestCost: Number(point.bestCost ?? 0),
+        }))
       : []
 
   const recentActivities =
@@ -138,13 +128,6 @@ export default function DashboardPage() {
               <FitnessChart data={fitnessChartData} />
               <RoomUtilizationChart data={roomChartData} />
             </section>
-
-            {/* Dashboard Note */}
-            <Card className="border-border/60 bg-muted/20">
-              <CardContent className="py-4 text-sm text-muted-foreground">
-                Preview jadwal dipindahkan ke halaman Optimization Detail (`view-simple` dan `view-complex`) agar data yang ditampilkan selalu sesuai optimization context.
-              </CardContent>
-            </Card>
 
             {/* Bottom Row */}
             <section className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-2">

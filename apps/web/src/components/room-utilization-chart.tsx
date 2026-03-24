@@ -12,7 +12,8 @@ interface RoomUtilizationChartProps {
   data: Array<{
     name: string
     utilization: number
-    capacity: number
+    scheduledHours: number
+    totalHours: number
   }>
 }
 
@@ -68,10 +69,9 @@ export function RoomUtilizationChart({ data }: RoomUtilizationChartProps) {
               <ChartTooltip
                 content={
                   <ChartTooltipContent
-                  // @ts-ignore
                     formatter={(value, name, props) => [
-                      `${Math.round(Number(value))}%`,
-                      `Utilization (Capacity: ${props.payload.capacity})`,
+                      `Used: ${props.payload.scheduledHours}/${props.payload.totalHours} hours (${Math.round(Number(value))}%)`,
+                      'Room utilization',
                     ]}
                   />
                 }

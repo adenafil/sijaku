@@ -22,6 +22,9 @@ jest.mock('@sijaku/database', () => ({
       findFirst: jest.fn(),
       findMany: jest.fn(),
     },
+    optimizationIteration: {
+      findMany: jest.fn(),
+    },
     activityLog: {
       findMany: jest.fn(),
       count: jest.fn(),
@@ -225,6 +228,82 @@ describe('DashboardService', () => {
 
       expect(result.activities).toEqual([]);
       expect(result.pagination.total).toBe(0);
+    });
+  });
+
+  describe('getLatestOptimizationProgress', () => {
+    it('should return mapped progress history from latest completed optimization', async () => {
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue({
+        id: 'opt-1',
+        name: 'Latest run',
+        iterationsData: [
+          {
+            iteration: 0,
+            cost: '173357.9593',
+            bestCost: '173357.9593',
+            temperature: '100000',
+            hardViolations: 14,
+            softViolations: 303,
+            tabuHits: 0,
+            tabuListSize: 0,
+            acceptedMoves: 0,
+            rejectedMoves: 0,
+            totalReheats: 0,
+            stagnationCount: 0,
+            phase: 'phase1',
+            improvement: '0',
+          },
+          {
+            iteration: 200,
+            cost: '80025.4846',
+            bestCost: '80025.4846',
+            temperature: '92633.5192',
+            hardViolations: 4,
+            softViolations: 344,
+            tabuHits: 47,
+            tabuListSize: 70,
+            acceptedMoves: 102,
+            rejectedMoves: 51,
+            totalReheats: 0,
+            stagnationCount: 9,
+            phase: 'phase1',
+            improvement: '53.84',
+          },
+        ],
+      });
+
+      const result = await service.getLatestOptimizationProgress();
+
+      expect(result.optimizationId).toBe('opt-1');
+      expect(result.history).toHaveLength(2);
+      expect(result.history[0]).toEqual({
+        iteration: 0,
+        currentCost: 173357.9593,
+        bestCost: 173357.9593,
+        temperature: 100000,
+        hardViolations: 14,
+        softViolations: 303,
+        tabuHits: 0,
+        tabuListSize: 0,
+        acceptedMoves: 0,
+        rejectedMoves: 0,
+        totalReheats: 0,
+        stagnationCount: 0,
+        phase: 'phase1',
+        improvement: 0,
+      });
+    });
+
+    it('should return empty history when no optimization is found', async () => {
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue(null);
+
+      const result = await service.getLatestOptimizationProgress();
+
+      expect(result).toEqual({
+        optimizationId: null,
+        optimizationName: undefined,
+        history: [],
+      });
     });
   });
 

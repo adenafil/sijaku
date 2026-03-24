@@ -92,7 +92,9 @@ export function FitnessChart({ data }: FitnessChartProps) {
                 axisLine={false}
                 tickMargin={8}
                 tick={{ fill: 'var(--color-muted-foreground)', fontSize: 12 }}
-                tickFormatter={(value) => `${(value / 1000).toFixed(0)}k`}
+                tickFormatter={(value) =>
+                  value >= 1000 ? `${(value / 1000).toFixed(0)}k` : `${value}`
+                }
               />
               <YAxis
                 tickLine={false}

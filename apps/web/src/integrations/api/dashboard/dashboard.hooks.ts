@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   getDashboardStats,
+  getLatestOptimizationProgress,
   getRoomUtilization,
   getWeeklyDistribution,
   getRecentActivity,
 } from './dashboard.api';
-import type { DashboardFilters } from './dashboard.types';
 
 const DASHBOARD_KEY = 'dashboard';
 
@@ -37,5 +37,13 @@ export function useRecentActivity(page = 1, limit = 10) {
   return useQuery({
     queryKey: [DASHBOARD_KEY, 'recent-activity', page, limit],
     queryFn: () => getRecentActivity({ data: { page, limit } }),
+  });
+}
+
+export function useLatestOptimizationProgress() {
+  return useQuery({
+    queryKey: [DASHBOARD_KEY, 'optimization-progress'],
+    queryFn: () => getLatestOptimizationProgress(),
+    staleTime: 1000 * 30,
   });
 }

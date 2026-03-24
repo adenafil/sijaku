@@ -3,6 +3,7 @@ import { prisma } from '@sijaku/database';
 import { ActivityType, OptimizationStatus } from '@prisma/client';
 import {
   DashboardStatsDto,
+  DashboardOptimizationProgressDto,
   RoomUtilizationDto,
   WeeklyDistributionDto,
   RecentActivityDto,
@@ -203,6 +204,68 @@ export class DashboardService {
         day: dayNames[day] || day,
         sessionsCount: stats.sessionsCount,
         totalHours: stats.totalHours,
+      })),
+    };
+  }
+
+  /**
+   * Get progress history from the latest completed optimization
+   */
+  async getLatestOptimizationProgress(): Promise<DashboardOptimizationProgressDto> {
+    const latestOptimization = await prisma.optimizationResult.findFirst({
+      where: { status: OptimizationStatus.COMPLETED },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        name: true,
+        iterationsData: {
+          orderBy: { iteration: 'asc' },
+          select: {
+            iteration: true,
+            cost: true,
+            bestCost: true,
+            temperature: true,
+            hardViolations: true,
+            softViolations: true,
+            tabuHits: true,
+            tabuListSize: true,
+            acceptedMoves: true,
+            rejectedMoves: true,
+            totalReheats: true,
+            stagnationCount: true,
+            phase: true,
+            improvement: true,
+          },
+        },
+      },
+    });
+
+    if (!latestOptimization) {
+      return {
+        optimizationId: null,
+        optimizationName: undefined,
+        history: [],
+      };
+    }
+
+    return {
+      optimizationId: latestOptimization.id,
+      optimizationName: latestOptimization.name,
+      history: latestOptimization.iterationsData.map((item) => ({
+        iteration: item.iteration,
+        currentCost: Number(item.cost),
+        bestCost: Number(item.bestCost ?? item.cost),
+        temperature: item.temperature ? Number(item.temperature) : undefined,
+        hardViolations: item.hardViolations,
+        softViolations: item.softViolations,
+        tabuHits: item.tabuHits,
+        tabuListSize: item.tabuListSize,
+        acceptedMoves: item.acceptedMoves ?? 0,
+        rejectedMoves: item.rejectedMoves ?? 0,
+        totalReheats: item.totalReheats ?? 0,
+        stagnationCount: item.stagnationCount ?? 0,
+        phase: item.phase ?? undefined,
+        improvement: item.improvement ? Number(item.improvement) : 0,
       })),
     };
   }

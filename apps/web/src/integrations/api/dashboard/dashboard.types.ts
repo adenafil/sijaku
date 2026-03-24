@@ -49,6 +49,29 @@ export interface RecentActivity {
   };
 }
 
+export interface OptimizationProgressPoint {
+  iteration: number;
+  currentCost: number;
+  bestCost: number;
+  temperature?: number;
+  hardViolations?: number;
+  softViolations?: number;
+  tabuHits?: number;
+  tabuListSize?: number;
+  acceptedMoves?: number;
+  rejectedMoves?: number;
+  totalReheats?: number;
+  stagnationCount?: number;
+  phase?: string;
+  improvement?: number;
+}
+
+export interface DashboardOptimizationProgress {
+  optimizationId: string | null;
+  optimizationName?: string;
+  history: OptimizationProgressPoint[];
+}
+
 export interface DashboardFilters {
   page?: number;
   limit?: number;

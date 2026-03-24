@@ -115,3 +115,61 @@ export class RecentActivityDto {
     total: number;
   };
 }
+
+export class OptimizationProgressPointDto {
+  @ApiProperty({ description: 'Iteration number' })
+  iteration: number;
+
+  @ApiProperty({ description: 'Current solution cost at iteration' })
+  currentCost: number;
+
+  @ApiProperty({ description: 'Best cost found up to iteration' })
+  bestCost: number;
+
+  @ApiProperty({ description: 'Current temperature', required: false })
+  temperature?: number;
+
+  @ApiProperty({ description: 'Hard violations count', required: false })
+  hardViolations?: number;
+
+  @ApiProperty({ description: 'Soft violations count', required: false })
+  softViolations?: number;
+
+  @ApiProperty({ description: 'Tabu hits count', required: false })
+  tabuHits?: number;
+
+  @ApiProperty({ description: 'Current tabu list size', required: false })
+  tabuListSize?: number;
+
+  @ApiProperty({ description: 'Accepted moves count', required: false })
+  acceptedMoves?: number;
+
+  @ApiProperty({ description: 'Rejected moves count', required: false })
+  rejectedMoves?: number;
+
+  @ApiProperty({ description: 'Total reheats count', required: false })
+  totalReheats?: number;
+
+  @ApiProperty({ description: 'Current stagnation count', required: false })
+  stagnationCount?: number;
+
+  @ApiProperty({ description: 'Optimization phase', required: false })
+  phase?: string;
+
+  @ApiProperty({ description: 'Improvement percentage', required: false })
+  improvement?: number;
+}
+
+export class DashboardOptimizationProgressDto {
+  @ApiProperty({ description: 'Optimization ID', required: false })
+  optimizationId: string | null;
+
+  @ApiProperty({ description: 'Optimization name', required: false })
+  optimizationName?: string;
+
+  @ApiProperty({
+    description: 'Latest optimization progress points',
+    type: [OptimizationProgressPointDto],
+  })
+  history: OptimizationProgressPointDto[];
+}
