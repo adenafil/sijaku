@@ -22,6 +22,14 @@ import { Separator } from '@/components/ui/separator'
 import type { ScheduleEntry } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS, getProdiColor } from '@/lib/schedule-types'
 
+function addMinutesToTime(time: string, minutesToAdd: number): string {
+  const [hours, minutes] = time.split(':').map(Number)
+  const totalMinutes = hours * 60 + minutes + minutesToAdd
+  const nextHours = Math.floor(totalMinutes / 60)
+  const nextMinutes = totalMinutes % 60
+  return `${String(nextHours).padStart(2, '0')}:${String(nextMinutes).padStart(2, '0')}`
+}
+
 interface ScheduleEditSheetProps {
   entry: ScheduleEntry | null
   open: boolean
@@ -44,6 +52,26 @@ export function ScheduleEditSheet({
       setFormData({ ...entry })
     }
   }, [entry])
+
+  useEffect(() => {
+    if (!formData) return
+
+    const durationMinutes = Math.max(1, formData.sks) * 50
+    const computedEndTime = addMinutesToTime(formData.timeSlot.startTime, durationMinutes)
+
+    if (formData.timeSlot.endTime === computedEndTime) return
+
+    setFormData((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        timeSlot: {
+          ...prev.timeSlot,
+          endTime: computedEndTime,
+        },
+      }
+    })
+  }, [formData?.sks, formData?.timeSlot.startTime])
 
   if (!formData) return null
 
@@ -214,21 +242,15 @@ export function ScheduleEditSheet({
               </div>
               <div className="space-y-2">
                 <Label htmlFor="endTime">Jam Selesai</Label>
-                <Select
+                <Input
+                  id="endTime"
                   value={formData.timeSlot.endTime}
-                  onValueChange={(value) => updateTimeSlot('endTime', value)}
-                >
-                  <SelectTrigger className='w-full'>
-                    <SelectValue placeholder="Pilih jam selesai" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TIME_SLOTS.map((slot) => (
-                      <SelectItem key={slot.end} value={slot.end}>
-                        {slot.end}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  readOnly
+                  disabled
+                />
+                <p className="text-xs text-muted-foreground">
+                  Otomatis dari jam mulai + durasi mata kuliah (SKS x 50 menit)
+                </p>
               </div>
             </div>
 
