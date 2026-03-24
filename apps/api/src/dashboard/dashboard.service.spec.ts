@@ -26,8 +26,10 @@ jest.mock('@sijaku/database', () => ({
       findMany: jest.fn(),
       count: jest.fn(),
       create: jest.fn(),
+      deleteMany: jest.fn(),
     },
     $queryRaw: jest.fn(),
+    $transaction: jest.fn(),
   },
 }));
 
@@ -44,6 +46,10 @@ describe('DashboardService', () => {
 
     service = module.get<DashboardService>(DashboardService);
     jest.clearAllMocks();
+
+    (prisma.$transaction as jest.Mock).mockImplementation(async (callback: any) =>
+      callback(prisma),
+    );
   });
 
   it('should be defined', () => {
@@ -233,6 +239,7 @@ describe('DashboardService', () => {
       };
 
       (prisma.activityLog.create as jest.Mock).mockResolvedValue(mockActivity);
+      (prisma.activityLog.count as jest.Mock).mockResolvedValue(1);
 
       const result = await service.logActivity(
         'user1',
@@ -250,6 +257,7 @@ describe('DashboardService', () => {
           metadata: { courseId: '123' },
         },
       });
+      expect(prisma.activityLog.deleteMany).not.toHaveBeenCalled();
     });
 
     it('should handle null userId', async () => {
@@ -262,6 +270,7 @@ describe('DashboardService', () => {
       };
 
       (prisma.activityLog.create as jest.Mock).mockResolvedValue(mockActivity);
+      (prisma.activityLog.count as jest.Mock).mockResolvedValue(1);
 
       const result = await service.logActivity(
         null,
@@ -270,6 +279,36 @@ describe('DashboardService', () => {
       );
 
       expect(result.userId).toBeNull();
+    });
+
+    it('should delete oldest rows when retention limit is exceeded', async () => {
+      const mockActivity = {
+        id: 'new-id',
+        userId: 'user1',
+        type: ActivityType.COURSE_UPDATED,
+        description: 'Updated course',
+        metadata: {},
+      };
+
+      (prisma.activityLog.create as jest.Mock).mockResolvedValue(mockActivity);
+      (prisma.activityLog.count as jest.Mock).mockResolvedValue(1011);
+      (prisma.activityLog.findMany as jest.Mock).mockResolvedValue(
+        Array.from({ length: 11 }, (_, idx) => ({ id: `old-${idx}` })),
+      );
+
+      await service.logActivity(
+        'user1',
+        ActivityType.COURSE_UPDATED,
+        'Updated course',
+      );
+
+      expect(prisma.activityLog.deleteMany).toHaveBeenCalledWith({
+        where: {
+          id: {
+            in: Array.from({ length: 11 }, (_, idx) => `old-${idx}`),
+          },
+        },
+      });
     });
   });
 });

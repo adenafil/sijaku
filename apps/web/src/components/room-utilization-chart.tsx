@@ -24,7 +24,10 @@ const chartConfig = {
 }
 
 export function RoomUtilizationChart({ data }: RoomUtilizationChartProps) {
-  const avgUtilization = Math.round(data.reduce((a, b) => a + b.utilization, 0) / data.length)
+  const avgUtilization =
+    data.length > 0
+      ? Math.round(data.reduce((a, b) => a + b.utilization, 0) / data.length)
+      : 0
   
   return (
     <Card className="bg-card overflow-hidden">

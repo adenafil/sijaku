@@ -4,15 +4,101 @@ import { FitnessChart } from '@/components/fitness-chart'
 import { RoomUtilizationChart } from '@/components/room-utilization-chart'
 import { WeeklyDistributionChart } from '@/components/weekly-distribution-chart'
 import { RecentActivity } from '@/components/recent-activity'
-import { SchedulePreview } from '@/components/schedule-preview'
+import { Card, CardContent } from '@/components/ui/card'
 import {
-  mockDashboardStats,
-  mockFitnessHistory,
-  mockRoomUtilization,
-  mockWeeklyDistribution,
-} from '@/lib/mock-data'
+  useDashboardStats,
+  useRecentActivity,
+  useRoomUtilization,
+  useWeeklyDistribution,
+} from '@/integrations/api/dashboard/dashboard.hooks'
+import { useOptimizationHistory } from '@/integrations/api/monitor/monitor.hooks'
 
 export default function DashboardPage() {
+  const { data: statsData } = useDashboardStats()
+  const { data: roomData } = useRoomUtilization()
+  const { data: weeklyData } = useWeeklyDistribution()
+  const { data: optimizationHistory } = useOptimizationHistory()
+  const { data: recentActivityData } = useRecentActivity(1, 10)
+
+  const statCardsData = {
+    totalCourses: statsData?.totalCourses ?? 0,
+    totalLecturers: statsData?.totalLecturers ?? 0,
+    totalRooms: statsData?.totalRooms ?? 0,
+    scheduledSessions: statsData?.scheduledSessions ?? 0,
+    conflictCount: statsData?.conflictsCount ?? 0,
+    utilizationRate: (roomData?.averageUtilization ?? 0) / 100,
+    lastOptimizationFitness: (statsData?.latestFitnessScore ?? 0) / 100,
+  }
+
+  const roomChartData =
+    roomData?.rooms
+      ?.map((room) => ({
+        name: room.code,
+        utilization: room.utilizationPercentage,
+        capacity: room.totalHours,
+      }))
+      .sort((a, b) => b.utilization - a.utilization) ?? []
+
+  const weeklyChartData =
+    weeklyData?.days?.map((day) => ({
+      day: day.day,
+      sessions: day.sessionsCount,
+      hours: day.totalHours,
+    })) ?? []
+
+  const fitnessChartData =
+    optimizationHistory?.runs && optimizationHistory.runs.length > 0
+      ? optimizationHistory.runs
+          .slice()
+          .reverse()
+          .map((run, index, arr) => {
+            const currentCost = Number(run.fitnessScore ?? 0)
+            const bestCost = Math.min(
+              ...arr.slice(0, index + 1).map((item) => Number(item.fitnessScore ?? 0)),
+            )
+
+            return {
+              iteration: (index + 1) * 1000,
+              currentCost,
+              bestCost,
+            }
+          })
+      : []
+
+  const recentActivities =
+    recentActivityData?.activities?.map((activity) => {
+      const rawType = activity.type?.toLowerCase() ?? ''
+
+      let type: 'schedule' | 'optimization' | 'conflict' | 'add' | 'update' | 'error' =
+        'update'
+
+      if (rawType.includes('optimization')) {
+        type = 'optimization'
+      } else if (rawType.includes('conflict')) {
+        type = 'conflict'
+      } else if (rawType.includes('schedule')) {
+        type = 'schedule'
+      } else if (rawType.includes('created') || rawType.includes('import')) {
+        type = 'add'
+      } else if (rawType.includes('deleted') || rawType.includes('updated') || rawType.includes('export')) {
+        type = 'update'
+      } else if (rawType.includes('error')) {
+        type = 'error'
+      }
+
+      return {
+        id: activity.id,
+        type,
+        message: activity.description,
+        timestamp: new Date(activity.timestamp).toLocaleString('id-ID', {
+          day: '2-digit',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      }
+    }) ?? []
+
   return (
     <>
       <DashboardHeader
@@ -42,26 +128,28 @@ export default function DashboardPage() {
             <section>
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-semibold text-foreground">Ringkasan Sistem</h3>
-                <span className="text-sm text-muted-foreground">Semester Genap 2025/2026</span>
+                <span className="text-sm text-muted-foreground">{statsData?.semester ?? 'Semester Aktif'}</span>
               </div>
-              <StatCards stats={mockDashboardStats} />
+              <StatCards stats={statCardsData} />
             </section>
 
             {/* Charts Row */}
             <section className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-2">
-              <FitnessChart data={mockFitnessHistory} />
-              <RoomUtilizationChart data={mockRoomUtilization} />
+              <FitnessChart data={fitnessChartData} />
+              <RoomUtilizationChart data={roomChartData} />
             </section>
 
-            {/* Schedule Preview */}
-            <section>
-              <SchedulePreview />
-            </section>
+            {/* Dashboard Note */}
+            <Card className="border-border/60 bg-muted/20">
+              <CardContent className="py-4 text-sm text-muted-foreground">
+                Preview jadwal dipindahkan ke halaman Optimization Detail (`view-simple` dan `view-complex`) agar data yang ditampilkan selalu sesuai optimization context.
+              </CardContent>
+            </Card>
 
             {/* Bottom Row */}
             <section className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-2">
-              <WeeklyDistributionChart data={mockWeeklyDistribution} />
-              <RecentActivity />
+              <WeeklyDistributionChart data={weeklyChartData} />
+              <RecentActivity activities={recentActivities} />
             </section>
           </div>
         </main>

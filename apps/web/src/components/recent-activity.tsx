@@ -4,7 +4,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 
 export interface ActivityItem {
   id: string
-  type: 'schedule' | 'optimization' | 'conflict' | 'add' | 'update'
+  type: 'schedule' | 'optimization' | 'conflict' | 'add' | 'update' | 'error'
   message: string
   timestamp: string
 }
@@ -60,20 +60,24 @@ const getActivityIcon = (type: ActivityItem['type']) => {
       return <Plus className="size-4 text-success" />
     case 'update':
       return <Check className="size-4 text-chart-3" />
+    case 'error':
+      return <AlertTriangle className="size-4 text-destructive" />
   }
 }
 
 interface RecentActivityProps {
+  activities?: ActivityItem[]
   maxItems?: number
   variant?: 'card' | 'dropdown'
 }
 
-export function RecentActivity({ maxItems, variant = 'card' }: RecentActivityProps) {
-  const activities = maxItems ? mockActivities.slice(0, maxItems) : mockActivities
+export function RecentActivity({ activities, maxItems, variant = 'card' }: RecentActivityProps) {
+  const source = activities ?? mockActivities
+  const displayedActivities = maxItems ? source.slice(0, maxItems) : source
 
   const content = (
     <div className="space-y-3 sm:space-y-4">
-      {activities.map((activity) => (
+      {displayedActivities.map((activity) => (
         <div key={activity.id} className="flex items-start gap-2 sm:gap-3">
           <div className="mt-0.5 flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-full bg-muted">
             {getActivityIcon(activity.type)}

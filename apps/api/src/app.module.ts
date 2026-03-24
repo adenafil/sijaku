@@ -5,6 +5,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { AuthMiddleware } from './auth/middleware/auth.middleware';
 import { BodyParserMiddleware } from './common/middleware/body-parser.middleware';
+import { ActivityLogMiddleware } from './common/middleware/activity-log.middleware';
 import { ProgramStudiModule } from './program-studi/program-studi.module';
 import { LecturersModule } from './lecturers/lecturers.module';
 import { CoursesModule } from './courses/courses.module';
@@ -47,6 +48,11 @@ export class AppModule {
     // Then apply auth middleware
     consumer
       .apply(AuthMiddleware)
+      .forRoutes({ path: '*', method: RequestMethod.ALL });
+
+    // Finally apply activity logging middleware for successful mutations
+    consumer
+      .apply(ActivityLogMiddleware)
       .forRoutes({ path: '*', method: RequestMethod.ALL });
   }
 }
