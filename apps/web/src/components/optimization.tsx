@@ -27,6 +27,8 @@ import {
   ListX,
   Zap,
   Activity,
+  Users,
+  MapPin,
 } from 'lucide-react'
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -703,16 +705,28 @@ export default function OptimizationPage() {
                                   </Link>
                                 )}
                                 <DropdownMenuSeparator />
-                                <Link to="/optimization/$id/view-simple" params={{ id: item.id }}>
+                                <Link to="/optimization/$id/view-simple" params={{ id: item.id }} search={{ basis: 'class' }}>
                                   <DropdownMenuItem>
                                     <Calendar className="mr-2 size-4" />
-                                    Sample Schedule
+                                    View Schedules Based on Class
+                                  </DropdownMenuItem>
+                                </Link>
+                                <Link to="/optimization/$id/view-simple" params={{ id: item.id }} search={{ basis: 'lecturer' }}>
+                                  <DropdownMenuItem>
+                                    <Users className="mr-2 size-4" />
+                                    View Schedules Based on Lecturer
+                                  </DropdownMenuItem>
+                                </Link>
+                                <Link to="/optimization/$id/view-simple" params={{ id: item.id }} search={{ basis: 'room' }}>
+                                  <DropdownMenuItem>
+                                    <MapPin className="mr-2 size-4" />
+                                    View Schedules Based on Room
                                   </DropdownMenuItem>
                                 </Link>
                                 <Link to="/optimization/$id/view-complex" params={{ id: item.id }}>
                                   <DropdownMenuItem>
                                     <BarChart3 className="mr-2 size-4" />
-                                    Complex View
+                                    View Detailed Schedule
                                   </DropdownMenuItem>
                                 </Link>
                                 <DropdownMenuSeparator />

@@ -20,7 +20,7 @@ function ViewComplexPage() {
   if (isLoading) {
     return (
       <AuthenticatedLayout>
-        <DashboardHeader title="Complex Schedule View" description="Loading schedule data..." />
+        <DashboardHeader title="View Detailed Schedule" description="Loading schedule data..." />
         <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-full space-y-6">
             <Link to="/optimization/detail/$id" params={{ id }} className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
@@ -40,7 +40,7 @@ function ViewComplexPage() {
   if (error || !schedules) {
     return (
       <AuthenticatedLayout>
-        <DashboardHeader title="Complex Schedule View" description="Failed to load" />
+        <DashboardHeader title="View Detailed Schedule" description="Failed to load" />
         <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-full">
             <div className="flex flex-col items-center justify-center min-h-[400px]">

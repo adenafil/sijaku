@@ -51,10 +51,13 @@ import scheduleDataRaw from '../../data-contoh.json'
 const scheduleData = scheduleDataRaw as ScheduleData
 
 type ViewMode = 'grid' | 'list'
+type ScheduleViewBasis = 'class' | 'lecturer' | 'room'
 
 interface ScheduleSimpleProps {
   data?: ScheduleData
   optimizationId?: string
+  initialBasis?: ScheduleViewBasis
+  onBasisChange?: (basis: ScheduleViewBasis) => void
 }
 
 type DraftCheckStatus = 'idle' | 'checking' | 'stale' | 'checked-valid' | 'checked-invalid'
@@ -81,6 +84,12 @@ const fullDayLabels: Record<string, string> = {
   Thursday: 'Kamis',
   Friday: 'Jumat',
   Saturday: 'Sabtu',
+}
+
+const BASIS_LABELS: Record<ScheduleViewBasis, string> = {
+  class: 'Class',
+  lecturer: 'Lecturer',
+  room: 'Room',
 }
 
 function getEntryIdentity(entry: ScheduleEntry): string {
@@ -133,26 +142,60 @@ function sumViolationCount(items: WorkerViolation[]): number {
   return items.reduce((total, item) => total + (item.count ?? 1), 0)
 }
 
-// Extract unique class names from schedule
 function extractUniqueClasses(schedule: ScheduleEntry[]): string[] {
   const classSet = new Set<string>()
-  
+
   schedule.forEach((entry) => {
-    const classField = entry.class
-    const classes = classField.split(',').map(c => c.trim())
+    const classes = entry.class.split(',').map((item) => item.trim())
     classes.forEach((cls) => {
       if (cls) classSet.add(cls)
     })
   })
-  
+
   return Array.from(classSet).sort()
 }
 
-// Filter schedule for a specific class
-function filterScheduleByClass(schedule: ScheduleEntry[], selectedClass: string): ScheduleEntry[] {
+function extractUniqueLecturers(schedule: ScheduleEntry[]): string[] {
+  const lecturerSet = new Set<string>()
+
+  schedule.forEach((entry) => {
+    entry.lecturers
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .forEach((lecturer) => lecturerSet.add(lecturer))
+  })
+
+  return Array.from(lecturerSet).sort()
+}
+
+function extractUniqueRooms(schedule: ScheduleEntry[]): string[] {
+  return Array.from(
+    new Set(
+      schedule
+        .map((entry) => entry.room.trim())
+        .filter(Boolean),
+    ),
+  ).sort()
+}
+
+function filterScheduleByBasis(
+  schedule: ScheduleEntry[],
+  basis: ScheduleViewBasis,
+  selectedValue: string,
+): ScheduleEntry[] {
+  if (!selectedValue) return []
+
+  if (basis === 'lecturer') {
+    return schedule.filter((entry) => entry.lecturers.includes(selectedValue))
+  }
+
+  if (basis === 'room') {
+    return schedule.filter((entry) => entry.room === selectedValue)
+  }
+
   return schedule.filter((entry) => {
-    const classes = entry.class.split(',').map(c => c.trim())
-    return classes.includes(selectedClass)
+    const classes = entry.class.split(',').map((item) => item.trim())
+    return classes.includes(selectedValue)
   })
 }
 
@@ -181,8 +224,14 @@ const calculateRowSpan = (startTime: string, endTime: string) => {
   return Math.max(1, Math.ceil(durationMinutes / 50))
 }
 
-export function ScheduleSimple({ data, optimizationId }: ScheduleSimpleProps = {}) {
-  const [selectedClass, setSelectedClass] = useState<string>('')
+export function ScheduleSimple({
+  data,
+  optimizationId,
+  initialBasis = 'class',
+  onBasisChange,
+}: ScheduleSimpleProps = {}) {
+  const [viewBasis, setViewBasis] = useState<ScheduleViewBasis>(initialBasis)
+  const [selectedValue, setSelectedValue] = useState<string>('')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const timetableRef = useRef<HTMLDivElement>(null)
   const [scheduleState, setScheduleState] = useState<ScheduleData>(data ?? scheduleData)
@@ -218,24 +267,46 @@ export function ScheduleSimple({ data, optimizationId }: ScheduleSimpleProps = {
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange)
   }, [])
 
-  // Extract unique classes from schedule
-  const uniqueClasses = useMemo(() => {
+  const selectionOptions = useMemo(() => {
+    if (viewBasis === 'lecturer') return extractUniqueLecturers(scheduleState.schedule)
+    if (viewBasis === 'room') return extractUniqueRooms(scheduleState.schedule)
     return extractUniqueClasses(scheduleState.schedule)
-  }, [scheduleState.schedule])
+  }, [scheduleState.schedule, viewBasis])
 
-  // Set default class on first load
-  useMemo(() => {
-    if (!selectedClass && uniqueClasses.length > 0) {
-      const defaultClass = uniqueClasses.find(c => c.includes('IF-7A')) || uniqueClasses[0]
-      setSelectedClass(defaultClass)
+  useEffect(() => {
+    if (selectionOptions.length === 0) {
+      if (selectedValue) setSelectedValue('')
+      return
     }
-  }, [uniqueClasses, selectedClass])
 
-  // Filter schedule by selected class
+    if (!selectedValue || !selectionOptions.includes(selectedValue)) {
+      const defaultValue =
+        viewBasis === 'class'
+          ? selectionOptions.find((item) => item.includes('IF-7A')) ?? selectionOptions[0]
+          : selectionOptions[0]
+      setSelectedValue(defaultValue)
+    }
+  }, [selectionOptions, selectedValue, viewBasis])
+
+  // Sync basis when route search parameter changes
+  useEffect(() => {
+    setViewBasis(initialBasis)
+  }, [initialBasis])
+
+  // Filter schedule by selected selector value
   const filteredSchedule = useMemo(() => {
-    if (!selectedClass) return []
-    return filterScheduleByClass(scheduleState.schedule, selectedClass)
-  }, [selectedClass, scheduleState.schedule])
+    return filterScheduleByBasis(scheduleState.schedule, viewBasis, selectedValue)
+  }, [scheduleState.schedule, selectedValue, viewBasis])
+
+  const pageTitle = viewBasis === 'class'
+    ? 'View Schedules Based on Class'
+    : viewBasis === 'lecturer'
+      ? 'View Schedules Based on Lecturer'
+      : 'View Schedules Based on Room'
+
+  const viewDescription = selectedValue
+    ? `Viewing schedule for ${BASIS_LABELS[viewBasis].toLowerCase()} ${selectedValue}`
+    : `Select a ${BASIS_LABELS[viewBasis].toLowerCase()} to view schedule`
 
   // Group entries by day for list view
   const entriesByDay = useMemo(() => {
@@ -563,6 +634,12 @@ export function ScheduleSimple({ data, optimizationId }: ScheduleSimpleProps = {
     setZoomLevel(1)
   }
 
+  const handleBasisChange = (value: string) => {
+    const basis = value as ScheduleViewBasis
+    setViewBasis(basis)
+    onBasisChange?.(basis)
+  }
+
   return (
     <DndContext
       sensors={sensors}
@@ -572,8 +649,8 @@ export function ScheduleSimple({ data, optimizationId }: ScheduleSimpleProps = {
     >
       <>
           <DashboardHeader
-            title="Schedule Simple"
-            description="Class-based schedule view with drag and drop"
+            title={pageTitle}
+            description="Schedule view with drag and drop editing"
           />
           <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
             <div className="mx-auto max-w-full space-y-6">
@@ -584,9 +661,9 @@ export function ScheduleSimple({ data, optimizationId }: ScheduleSimpleProps = {
                     <Calendar className="h-5 w-5 text-chart-4" />
                   </div>
                   <div>
-                    <h2 className="text-xl font-semibold text-foreground">Class Schedule</h2>
+                    <h2 className="text-xl font-semibold text-foreground">{pageTitle}</h2>
                     <p className="text-sm text-muted-foreground">
-                      {selectedClass ? `Viewing schedule for ${selectedClass}` : 'Select a class to view schedule'}
+                      {viewDescription}
                     </p>
                   </div>
                 </div>
@@ -604,15 +681,27 @@ export function ScheduleSimple({ data, optimizationId }: ScheduleSimpleProps = {
                 <CardContent className="py-4">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div className="flex items-center gap-4">
-                      {/* Class Selector */}
-                      <Select value={selectedClass} onValueChange={setSelectedClass}>
-                        <SelectTrigger className="w-[200px]">
-                          <SelectValue placeholder="Pilih Kelas" />
+                      {/* Basis Selector */}
+                      <Select value={viewBasis} onValueChange={handleBasisChange}>
+                        <SelectTrigger className="w-[220px]">
+                          <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {uniqueClasses.map((cls) => (
-                            <SelectItem key={cls} value={cls}>
-                              {cls}
+                          <SelectItem value="class">Based on Class</SelectItem>
+                          <SelectItem value="lecturer">Based on Lecturer</SelectItem>
+                          <SelectItem value="room">Based on Room</SelectItem>
+                        </SelectContent>
+                      </Select>
+
+                      {/* Value Selector */}
+                      <Select value={selectedValue} onValueChange={setSelectedValue}>
+                        <SelectTrigger className="w-[200px]">
+                          <SelectValue placeholder={`Select ${BASIS_LABELS[viewBasis]}`} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {selectionOptions.map((option) => (
+                            <SelectItem key={option} value={option}>
+                              {option}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -745,7 +834,7 @@ export function ScheduleSimple({ data, optimizationId }: ScheduleSimpleProps = {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-4">
                         <CardTitle className="text-lg">
-                          {selectedClass ? `${selectedClass} Schedule` : 'Select a Class'}
+                          {selectedValue ? `${selectedValue} Schedule` : `Select ${BASIS_LABELS[viewBasis]}`}
                         </CardTitle>
                         {isFullscreen && viewMode === 'grid' && (
                           <div className="flex items-center gap-1">
@@ -780,7 +869,7 @@ export function ScheduleSimple({ data, optimizationId }: ScheduleSimpleProps = {
                         )}
                       </div>
                       <Badge variant="secondary">
-                        {filteredSchedule.length} Courses
+                        {filteredSchedule.length} Entries
                       </Badge>
                     </div>
                   </CardHeader>
@@ -952,8 +1041,8 @@ export function ScheduleSimple({ data, optimizationId }: ScheduleSimpleProps = {
                       {filteredSchedule.length === 0 && (
                         <div className="text-center py-12 text-muted-foreground">
                           <Calendar className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                          <p>Tidak ada jadwal untuk kelas {selectedClass}</p>
-                          <p className="text-sm mt-1">Pilih kelas lain atau tambahkan jadwal baru</p>
+                          <p>No schedule entries for {BASIS_LABELS[viewBasis].toLowerCase()} {selectedValue}</p>
+                          <p className="text-sm mt-1">Select another {BASIS_LABELS[viewBasis].toLowerCase()} or adjust draft entries</p>
                         </div>
                       )}
                     </div>
