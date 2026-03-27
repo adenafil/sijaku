@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import {
   Play,
   Pause,
@@ -139,6 +139,8 @@ export default function OptimizationPage() {
   const [itemToRename, setItemToRename] = useState<{ id: string; name: string } | null>(null)
   const [newName, setNewName] = useState('')
   const [activeOptimizationId, setActiveOptimizationId] = useState<string | null>(null)
+  const [isStartingOptimization, setIsStartingOptimization] = useState(false)
+  const navigate = useNavigate()
   
   // Pagination state
   const [page, setPage] = useState(1)
@@ -207,21 +209,35 @@ export default function OptimizationPage() {
   }
 
   const handleStartOptimization = async () => {
+    if (isStartingOptimization) return
+
+    setIsStartingOptimization(true)
+
     try {
-      await runOptimization({
+      const result = await runOptimization({
         name: `Optimization ${new Date().toLocaleDateString('id-ID')} - ${paginatedOptimizations?.meta?.totalItems ? paginatedOptimizations.meta.totalItems + 1 : 1}`,
         algorithmType: 'HYBRID',
         parameters: config,
         clearExisting: true,
       })
 
+      const optimizationId = result?.id ?? result?.optimization?.id
+
       setIsStartSheetOpen(false)
       toast.success('Optimization started successfully!')
-      
-      // The active optimization will be detected from the list updates via WebSocket
+
+      if (optimizationId) {
+        setActiveOptimizationId(optimizationId)
+        await navigate({
+          to: '/optimization/monitor/$id',
+          params: { id: optimizationId },
+        })
+      }
     } catch (error) {
       console.error('Failed to start optimization:', error)
       toast.error('Failed to start optimization. Please try again.')
+    } finally {
+      setIsStartingOptimization(false)
     }
   }
 
@@ -586,9 +602,13 @@ export default function OptimizationPage() {
                   <SheetClose asChild>
                     <Button variant="outline">Cancel</Button>
                   </SheetClose>
-                  <Button onClick={handleStartOptimization} className="bg-gradient-to-r from-primary to-primary/90">
-                    <Sparkles className="mr-2 size-4" />
-                    Start Optimization
+                  <Button onClick={handleStartOptimization} className="bg-gradient-to-r from-primary to-primary/90" disabled={isStartingOptimization}>
+                    {isStartingOptimization ? (
+                      <Loader2 className="mr-2 size-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="mr-2 size-4" />
+                    )}
+                    {isStartingOptimization ? 'Starting...' : 'Start Optimization'}
                   </Button>
                 </SheetFooter>
               </SheetContent>
