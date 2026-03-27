@@ -416,7 +416,7 @@ function MetricCard({
     blue: 'bg-chart-1/10 text-chart-1 border-chart-1/20',
     green: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
     amber: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
-    purple: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
+    purple: 'bg-chart-5/10 text-chart-5 border-chart-5/20',
     red: 'bg-destructive/10 text-destructive border-destructive/20',
   }
 

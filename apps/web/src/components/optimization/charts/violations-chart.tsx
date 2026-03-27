@@ -30,11 +30,11 @@ interface ViolationsChartProps {
 const chartConfig = {
   hardViolations: {
     label: "Hard Violations",
-    color: "#ef4444", // Red for hard violations
+    color: "var(--destructive)",
   },
   softViolations: {
     label: "Soft Violations",
-    color: "#f59e0b", // Amber for soft violations
+    color: "var(--color-chart-4)",
   },
 } satisfies ChartConfig
 
@@ -56,7 +56,7 @@ export function ViolationsChart({
   const hasViolations = latest && (latest.hardViolations > 0 || latest.softViolations > 0)
 
   return (
-    <Card className="w-full">
+    <Card className="w-full overflow-hidden border-border/70">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <div>
@@ -84,7 +84,7 @@ export function ViolationsChart({
                 </div>
                 <div className="text-muted-foreground">|</div>
                 <div>
-                  <div className="text-xl font-bold text-amber-600 dark:text-amber-400">
+                  <div className="text-xl font-bold text-chart-4">
                     {latest.softViolations}
                   </div>
                   <div className="text-xs text-muted-foreground">Soft</div>
@@ -132,8 +132,10 @@ export function ViolationsChart({
                   if (!active || !payload?.length) return null
 
                   const iteration = payload[0]?.payload?.iteration
-                  const hardValue = payload.find(p => p.dataKey === 'hardViolations')?.value as number || 0
-                  const softValue = payload.find(p => p.dataKey === 'softViolations')?.value as number || 0
+                  const hardPoint = payload.find((p) => p.dataKey === 'hardViolations')
+                  const softPoint = payload.find((p) => p.dataKey === 'softViolations')
+                  const hardValue = (hardPoint?.value as number) || 0
+                  const softValue = (softPoint?.value as number) || 0
                   const total = hardValue + softValue
 
                   return (
@@ -142,14 +144,14 @@ export function ViolationsChart({
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs">
                           <div className="flex items-center gap-2">
-                            <div className="h-2 w-2 rounded-full bg-[#ef4444]" />
+                            <div className="h-2 w-2 rounded-full" style={{ backgroundColor: String(hardPoint?.color ?? 'var(--destructive)') }} />
                             <span className="text-muted-foreground">Hard</span>
                           </div>
                           <span className="font-mono font-medium">{hardValue}</span>
                         </div>
                         <div className="flex items-center justify-between text-xs">
                           <div className="flex items-center gap-2">
-                            <div className="h-2 w-2 rounded-full bg-[#f59e0b]" />
+                            <div className="h-2 w-2 rounded-full" style={{ backgroundColor: String(softPoint?.color ?? 'var(--color-chart-4)') }} />
                             <span className="text-muted-foreground">Soft</span>
                           </div>
                           <span className="font-mono font-medium">{softValue}</span>
@@ -166,21 +168,21 @@ export function ViolationsChart({
                 }}
               />
               <ChartLegend content={<ChartLegendContent />} />
-              <Bar
-                dataKey="hardViolations"
-                stackId="violations"
-                fill="#ef4444"
-                radius={[0, 0, 4, 4]}
-                isAnimationActive={!isLive}
-                animationDuration={500}
-              />
-              <Bar
-                dataKey="softViolations"
-                stackId="violations"
-                fill="#f59e0b"
-                radius={[4, 4, 0, 0]}
-                isAnimationActive={!isLive}
-                animationDuration={500}
+                <Bar
+                  dataKey="hardViolations"
+                  stackId="violations"
+                  fill="var(--destructive)"
+                  radius={[0, 0, 4, 4]}
+                  isAnimationActive={!isLive}
+                  animationDuration={500}
+                />
+                <Bar
+                  dataKey="softViolations"
+                  stackId="violations"
+                  fill="var(--color-chart-4)"
+                  radius={[4, 4, 0, 0]}
+                  isAnimationActive={!isLive}
+                  animationDuration={500}
               />
             </BarChart>
           </ChartContainer>

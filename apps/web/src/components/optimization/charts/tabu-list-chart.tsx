@@ -7,12 +7,17 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
 } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '@/components/ui/chart'
 import { useChartData } from '@/hooks/useChartData'
 import { formatIteration } from '@/lib/charts/decimation'
 
@@ -28,6 +33,17 @@ interface TabuListChartProps {
   isLive?: boolean
 }
 
+const chartConfig = {
+  tabuHits: {
+    label: 'Tabu Rejections',
+    color: 'var(--color-chart-5)',
+  },
+  tabuListSize: {
+    label: 'Tabu List Size',
+    color: 'var(--color-chart-3)',
+  },
+} satisfies ChartConfig
+
 export function TabuListChart({
   data,
   maxPoints = 500,
@@ -42,10 +58,8 @@ export function TabuListChart({
 
   // Get latest values
   const latest = data[data.length - 1]
-  const totalHits = data.reduce((sum, d) => sum + d.tabuHits, 0)
-
   return (
-    <Card className="w-full">
+    <Card className="w-full overflow-hidden border-border/70">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <div>
@@ -64,7 +78,7 @@ export function TabuListChart({
             <div className="text-right">
               <div className="flex items-center gap-3">
                 <div>
-                  <div className="text-xl font-bold text-cyan-600 dark:text-cyan-400">
+                  <div className="text-xl font-bold text-chart-3">
                     {latest.tabuListSize}
                   </div>
                   <div className="text-xs text-muted-foreground">Tabu List Size</div>
@@ -75,13 +89,12 @@ export function TabuListChart({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="h-[300px]">
-          <ResponsiveContainer width="100%" height="100%">
+        <ChartContainer config={chartConfig} className="h-[300px] w-full">
             <ComposedChart
               data={decimatedData}
               margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
             >
-              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="iteration"
                 tickFormatter={formatIteration}
@@ -105,31 +118,20 @@ export function TabuListChart({
                 label={{ value: 'Tabu List Size', angle: 90, position: 'insideRight', fontSize: 12 }}
               />
               
-              <Tooltip
-                content={({ active, payload, label }) => {
-                  if (active && payload && payload.length) {
-                    return (
-                      <div className="bg-background border border-border rounded-lg p-3 shadow-lg">
-                        <p className="text-sm font-medium mb-1">Iteration {label}</p>
-                        {payload.map((entry, index) => (
-                          <p key={index} className="text-xs" style={{ color: entry.color }}>
-                            {entry.name}: {entry.value}
-                          </p>
-                        ))}
-                      </div>
-                    )
-                  }
-                  return null
-                }}
+              <ChartTooltip
+                content={
+                  <ChartTooltipContent
+                    labelFormatter={(label) => `Iteration ${label}`}
+                  />
+                }
               />
-              
-              <Legend wrapperStyle={{ fontSize: 12 }} />
+              <ChartLegend content={<ChartLegendContent />} />
               
               <Bar
                 yAxisId="left"
                 dataKey="tabuHits"
                 name="Tabu Rejections"
-                fill="#9333ea"
+                fill="var(--color-chart-5)"
                 radius={[2, 2, 0, 0]}
                 opacity={0.7}
                 isAnimationActive={!isLive}
@@ -141,21 +143,20 @@ export function TabuListChart({
                 type="monotone"
                 dataKey="tabuListSize"
                 name="Tabu List Size"
-                stroke="#06b6d4"
+                stroke="var(--color-chart-3)"
                 strokeWidth={2}
                 dot={false}
                 isAnimationActive={!isLive}
                 animationDuration={500}
               />
             </ComposedChart>
-          </ResponsiveContainer>
-        </div>
+        </ChartContainer>
         
         {/* Legend explanation - v2.4.0: clarified difference between hits (rejections) and list size */}
         <div className="mt-4 text-xs text-muted-foreground text-center">
-          <span className="text-purple-600 dark:text-purple-400">Bars</span> show tabu rejections
+          <span className="text-chart-5">Bars</span> show tabu rejections
           {' • '}
-          <span className="text-cyan-600 dark:text-cyan-400">Line</span> shows active list size
+          <span className="text-chart-3">Line</span> shows active list size
         </div>
       </CardContent>
     </Card>

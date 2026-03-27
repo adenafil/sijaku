@@ -175,6 +175,10 @@ function RouteComponent() {
               <span>Back to Details</span>
             </Link>
 
+            <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${connectionBg} ${connectionBorder}`}>
+              <ConnectionIcon className={`h-3.5 w-3.5 ${connectionColor}`} />
+              <span className={connectionColor}>{isConnected ? 'Live WebSocket' : 'Disconnected'}</span>
+            </div>
           </div>
 
           {/* Status Hero Section */}

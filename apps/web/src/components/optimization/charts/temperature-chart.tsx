@@ -6,12 +6,18 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
   ReferenceLine,
 } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '@/components/ui/chart'
 import { useChartData } from '@/hooks/useChartData'
 import { formatIteration } from '@/lib/charts/decimation'
 
@@ -26,6 +32,17 @@ interface TemperatureChartProps {
   maxPoints?: number
   isLive?: boolean
 }
+
+const chartConfig = {
+  temperature: {
+    label: 'Temperature',
+    color: 'var(--color-chart-4)',
+  },
+  reheating: {
+    label: 'Reheating Event',
+    color: 'var(--color-chart-5)',
+  },
+} satisfies ChartConfig
 
 export function TemperatureChart({
   data,
@@ -47,7 +64,7 @@ export function TemperatureChart({
   const latest = data[data.length - 1]
 
   return (
-    <Card className="w-full">
+    <Card className="w-full overflow-hidden border-border/70">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <div>
@@ -63,7 +80,7 @@ export function TemperatureChart({
           </div>
           {latest && (
             <div className="text-right">
-              <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">
+              <div className="text-2xl font-bold text-chart-4">
                 {latest.temperature.toExponential(2)}
               </div>
               <div className="text-xs text-muted-foreground">Current Temperature</div>
@@ -72,20 +89,19 @@ export function TemperatureChart({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="h-[300px]">
-          <ResponsiveContainer width="100%" height="100%">
+        <ChartContainer config={chartConfig} className="h-[300px] w-full">
             <AreaChart
               data={decimatedData}
               margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
             >
               <defs>
                 <linearGradient id="tempGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
+                  <stop offset="5%" stopColor="var(--color-chart-4)" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="var(--color-chart-4)" stopOpacity={0} />
                 </linearGradient>
               </defs>
               
-              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="iteration"
                 tickFormatter={formatIteration}
@@ -102,28 +118,21 @@ export function TemperatureChart({
                 label={{ value: 'Temperature', angle: -90, position: 'insideLeft', fontSize: 12 }}
               />
               
-              <Tooltip
-                content={({ active, payload, label }) => {
-                  if (active && payload && payload.length) {
-                    const temp = payload[0].value as number
-                    return (
-                      <div className="bg-background border border-border rounded-lg p-3 shadow-lg">
-                        <p className="text-sm font-medium mb-1">Iteration {label}</p>
-                        <p className="text-xs text-amber-600">
-                          Temperature: {temp.toExponential(2)}
-                        </p>
-                      </div>
-                    )
-                  }
-                  return null
-                }}
+              <ChartTooltip
+                content={
+                  <ChartTooltipContent
+                    labelFormatter={(label) => `Iteration ${label}`}
+                    formatter={(value, name) => [Number(value).toExponential(2), name]}
+                  />
+                }
               />
+              <ChartLegend content={<ChartLegendContent />} />
               
               <Area
                 type="monotone"
                 dataKey="temperature"
                 name="Temperature"
-                stroke="#f59e0b"
+                stroke="var(--color-chart-4)"
                 strokeWidth={2}
                 fill="url(#tempGradient)"
                 isAnimationActive={!isLive}
@@ -135,28 +144,20 @@ export function TemperatureChart({
                 <ReferenceLine
                   key={idx}
                   x={event.iteration}
-                  stroke="#ef4444"
+                  stroke="var(--color-chart-5)"
                   strokeDasharray="3 3"
-                  label={{ value: 'R', position: 'top', fontSize: 10, fill: '#ef4444' }}
+                  label={{ value: 'R', position: 'top', fontSize: 10, fill: 'var(--color-chart-5)' }}
                 />
               ))}
             </AreaChart>
-          </ResponsiveContainer>
-        </div>
+        </ChartContainer>
         
-        {/* Legend */}
-        <div className="flex items-center justify-center gap-6 mt-4">
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-amber-500" />
-            <span className="text-xs text-muted-foreground">Temperature</span>
+        {hasReheating && (
+          <div className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <div className="h-0.5 w-4 bg-chart-5" />
+            <span>R markers indicate reheating events</span>
           </div>
-          {hasReheating && (
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-0.5 bg-red-500" />
-              <span className="text-xs text-muted-foreground">Reheating Events</span>
-            </div>
-          )}
-        </div>
+        )}
       </CardContent>
     </Card>
   )

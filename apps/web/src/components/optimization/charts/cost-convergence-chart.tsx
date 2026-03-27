@@ -6,12 +6,18 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
   ReferenceLine,
 } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '@/components/ui/chart'
 import { useChartData } from '@/hooks/useChartData'
 import { formatIteration } from '@/lib/charts/decimation'
 
@@ -28,6 +34,21 @@ interface CostConvergenceChartProps {
   isLive?: boolean
   targetCost?: number
 }
+
+const chartConfig = {
+  currentCost: {
+    label: 'Current Cost',
+    color: 'var(--color-chart-2)',
+  },
+  bestCost: {
+    label: 'Best Cost',
+    color: 'var(--color-chart-1)',
+  },
+  targetCost: {
+    label: 'Target Cost',
+    color: 'var(--color-chart-5)',
+  },
+} satisfies ChartConfig
 
 export function CostConvergenceChart({
   data,
@@ -57,7 +78,7 @@ export function CostConvergenceChart({
     : '0'
 
   return (
-    <Card className="w-full">
+    <Card className="w-full overflow-hidden border-border/70">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <div>
@@ -73,7 +94,7 @@ export function CostConvergenceChart({
           </div>
           {hasValidBestCost && (
             <div className="text-right">
-              <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+              <div className="text-2xl font-bold text-chart-1">
                 {latestBestCost.toLocaleString()}
               </div>
               <div className="text-xs text-muted-foreground">
@@ -84,13 +105,12 @@ export function CostConvergenceChart({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="h-[300px]">
-          <ResponsiveContainer width="100%" height="100%">
+        <ChartContainer config={chartConfig} className="h-[300px] w-full">
             <LineChart
               data={decimatedData}
               margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
             >
-              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="iteration"
                 tickFormatter={formatIteration}
@@ -106,28 +126,20 @@ export function CostConvergenceChart({
                 tickFormatter={(value) => value.toExponential(1)}
                 label={{ value: 'Cost', angle: -90, position: 'insideLeft', fontSize: 12 }}
               />
-              <Tooltip
-                content={({ active, payload, label }) => {
-                  if (active && payload && payload.length) {
-                    return (
-                      <div className="bg-background border border-border rounded-lg p-3 shadow-lg">
-                        <p className="text-sm font-medium mb-1">Iteration {label}</p>
-                        {payload.map((entry, index) => (
-                          <p key={index} className="text-xs" style={{ color: entry.color }}>
-                            {entry.name}: {Number(entry.value).toLocaleString()}
-                          </p>
-                        ))}
-                      </div>
-                    )
-                  }
-                  return null
-                }}
+              <ChartTooltip
+                content={
+                  <ChartTooltipContent
+                    labelFormatter={(label) => `Iteration ${label}`}
+                    formatter={(value, name) => [Number(value).toLocaleString(), name]}
+                  />
+                }
               />
+              <ChartLegend content={<ChartLegendContent />} />
               <Line
                 type="monotone"
                 dataKey="currentCost"
                 name="Current Cost"
-                stroke="#3b82f6"
+                stroke="var(--color-chart-2)"
                 strokeWidth={1.5}
                 dot={false}
                 isAnimationActive={!isLive}
@@ -138,7 +150,7 @@ export function CostConvergenceChart({
                   type="monotone"
                   dataKey="bestCost"
                   name="Best Cost"
-                  stroke="#22c55e"
+                  stroke="var(--color-chart-1)"
                   strokeWidth={2}
                   dot={false}
                   isAnimationActive={!isLive}
@@ -148,32 +160,20 @@ export function CostConvergenceChart({
               {targetCost && (
                 <ReferenceLine
                   y={targetCost}
-                  stroke="#ef4444"
+                  stroke="var(--color-chart-5)"
                   strokeDasharray="5 5"
                   label={{ value: 'Target', position: 'right', fontSize: 10 }}
                 />
               )}
             </LineChart>
-          </ResponsiveContainer>
-        </div>
+        </ChartContainer>
 
-        {/* Legend */}
-        <div className="flex items-center justify-center gap-6 mt-4">
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-blue-500" />
-            <span className="text-xs text-muted-foreground">Current Cost</span>
+        {targetCost && (
+          <div className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <div className="h-0.5 w-4 bg-chart-5" />
+            <span>Target reference line</span>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-emerald-500" />
-            <span className="text-xs text-muted-foreground">Best Cost</span>
-          </div>
-          {targetCost && (
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-red-500" />
-              <span className="text-xs text-muted-foreground">Target</span>
-            </div>
-          )}
-        </div>
+        )}
       </CardContent>
     </Card>
   )
