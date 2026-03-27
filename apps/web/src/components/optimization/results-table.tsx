@@ -15,6 +15,8 @@ import {
   Calendar,
   BarChart3,
   Activity,
+  Users,
+  MapPin,
 } from 'lucide-react'
 import {
   Table,
@@ -276,16 +278,28 @@ export function ResultsTable({
                           </DropdownMenuItem>
                         </Link>
                         <DropdownMenuSeparator />
-                        <Link to="/optimization/$id/view-simple" params={{ id: result.id }}>
+                        <Link to="/optimization/$id/view-simple" params={{ id: result.id }} search={{ basis: 'class' }}>
                           <DropdownMenuItem>
                             <Calendar className="mr-2 size-4" />
-                            Simple Schedule View
+                            View Schedules Based on Class
+                          </DropdownMenuItem>
+                        </Link>
+                        <Link to="/optimization/$id/view-simple" params={{ id: result.id }} search={{ basis: 'lecturer' }}>
+                          <DropdownMenuItem>
+                            <Users className="mr-2 size-4" />
+                            View Schedules Based on Lecturer
+                          </DropdownMenuItem>
+                        </Link>
+                        <Link to="/optimization/$id/view-simple" params={{ id: result.id }} search={{ basis: 'room' }}>
+                          <DropdownMenuItem>
+                            <MapPin className="mr-2 size-4" />
+                            View Schedules Based on Room
                           </DropdownMenuItem>
                         </Link>
                         <Link to="/optimization/$id/view-complex" params={{ id: result.id }}>
                           <DropdownMenuItem>
                             <BarChart3 className="mr-2 size-4" />
-                            Complex Schedule View
+                            View Detailed Schedule
                           </DropdownMenuItem>
                         </Link>
                         {result.status === 'running' && (

@@ -9,18 +9,37 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useSchedules } from '@/integrations/api/schedules'
 import { transformSchedulesToScheduleData } from '@/lib/schedule-transformer'
 
+type ScheduleViewBasis = 'class' | 'lecturer' | 'room'
+
+const BASIS_TITLES: Record<ScheduleViewBasis, string> = {
+  class: 'View Schedules Based on Class',
+  lecturer: 'View Schedules Based on Lecturer',
+  room: 'View Schedules Based on Room',
+}
+
+function normalizeBasis(value: unknown): ScheduleViewBasis {
+  if (value === 'lecturer' || value === 'room') return value
+  return 'class'
+}
+
 export const Route = createFileRoute('/optimization/$id/view-simple')({
+  validateSearch: (search: Record<string, unknown>) => ({
+    basis: normalizeBasis(search.basis),
+  }),
   component: ViewSimplePage,
 })
 
 function ViewSimplePage() {
   const { id } = Route.useParams()
+  const { basis } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const headerTitle = BASIS_TITLES[basis]
   const { data: schedules, isLoading, error } = useSchedules({ optimizationId: id })
 
   if (isLoading) {
     return (
       <AuthenticatedLayout>
-        <DashboardHeader title="Simple Schedule View" description="Loading schedule data..." />
+        <DashboardHeader title={headerTitle} description="Loading schedule data..." />
         <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-full space-y-6">
             <Link to="/optimization/detail/$id" params={{ id }} className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
@@ -40,7 +59,7 @@ function ViewSimplePage() {
   if (error || !schedules) {
     return (
       <AuthenticatedLayout>
-        <DashboardHeader title="Simple Schedule View" description="Failed to load" />
+        <DashboardHeader title={headerTitle} description="Failed to load" />
         <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-full">
             <div className="flex flex-col items-center justify-center min-h-[400px]">
@@ -66,7 +85,19 @@ function ViewSimplePage() {
 
   return (
     <AuthenticatedLayout>
-      <ScheduleSimple data={scheduleData} optimizationId={id} />
+      <ScheduleSimple
+        data={scheduleData}
+        optimizationId={id}
+        initialBasis={basis}
+        onBasisChange={(nextBasis) => {
+          navigate({
+            search: (prev) => ({
+              ...prev,
+              basis: nextBasis,
+            }),
+          })
+        }}
+      />
     </AuthenticatedLayout>
   )
 }

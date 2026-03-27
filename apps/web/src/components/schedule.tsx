@@ -372,7 +372,7 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
 
   return (
     <>
-      <DashboardHeader title="Schedule" description="Drag and drop to reschedule courses" />
+      <DashboardHeader title="View Detailed Schedule" description="Drag and drop to reschedule courses" />
       <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8 min-w-0">
         <div className="mx-auto w-full max-w-full space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
