@@ -28,6 +28,7 @@ export function DraggableCard({ id, children, style }: DraggableCardProps) {
     <div
       ref={setNodeRef}
       style={dragStyle}
+      className="relative z-30 h-full w-full"
       {...listeners}
       {...attributes}
     >

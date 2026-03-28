@@ -19,7 +19,7 @@ import { ScheduleEditSheet } from './schedule-edit-sheet'
 import { DroppableCell } from './droppable-cell'
 import { DraggableCard } from './draggable-card'
 import type { ScheduleEntry, ScheduleData } from '@/lib/schedule-types'
-import { DAYS, TIME_SLOTS, getProdiColor } from '@/lib/schedule-types'
+import { DAYS, TIME_SLOTS } from '@/lib/schedule-types'
 
 interface ScheduleGridProps {
   data: ScheduleData
@@ -291,11 +291,10 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
 
                       // Skip cells that are part of a multi-row entry
                       if (cellOccupant && !entry) {
-                        const colors = getProdiColor(cellOccupant.prodi)
                         return (
                           <div
                             key={`${room}-${timeSlot.start}`}
-                            className={`relative min-h-[70px] border-l p-1 ${colors.bg}`}
+                            className="pointer-events-none relative h-[70px] border-l p-1"
                           />
                         )
                       }
@@ -311,14 +310,14 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
                         <DroppableCell
                           key={`${room}-${timeSlot.start}`}
                           id={`${room}|${timeSlot.start}`}
-                          className="relative min-h-[70px] border-l p-1"
+                          className="relative h-[70px] border-l p-1"
                         >
                           {entry && (
                             <DraggableCard
                               id={getEntryIdentity(entry)}
                               entry={entry}
                               style={{
-                                height: `calc(${rowSpan * 70}px - 8px)`,
+                                height: `calc(${rowSpan * 70}px + ${Math.max(0, rowSpan)}px - 8px)`,
                               }}
                             >
                                 <ScheduleCard
@@ -345,9 +344,9 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
       <DragOverlay>
         {activeEntry && (
           <div
-            className="w-[140px] opacity-80 bg-red-600"
+            className="w-[140px] opacity-80"
             style={{
-              height: `calc(${calculateRowSpan(activeEntry.timeSlot.startTime, activeEntry.timeSlot.endTime) * 70}px - 8px)`,
+              height: `calc(${calculateRowSpan(activeEntry.timeSlot.startTime, activeEntry.timeSlot.endTime) * 70}px + ${Math.max(0, calculateRowSpan(activeEntry.timeSlot.startTime, activeEntry.timeSlot.endTime))}px - 8px)`,
             }}
           >
             <ScheduleCard

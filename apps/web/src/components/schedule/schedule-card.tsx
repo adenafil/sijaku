@@ -1,6 +1,6 @@
 'use client'
 
-import { MoreVertical, Clock, Users, AlertTriangle } from 'lucide-react'
+import { MoreVertical, Clock, Users, AlertTriangle, DoorOpen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -28,6 +28,7 @@ export function ScheduleCard({ entry, onEdit, onDelete, isDragging }: ScheduleCa
     <div
       className={cn(
         `group relative flex h-full  flex-col rounded-md border border-l-4 shadow-sm z-10 overflow-hidden`,
+        'min-h-full',
         colors.border,
         colors.bg,
         isDragging && 'opacity-50 ring-2 ring-primary',
@@ -84,11 +85,12 @@ export function ScheduleCard({ entry, onEdit, onDelete, isDragging }: ScheduleCa
           <span>{entry.lecturers.join(', ')}</span>
         </div>
 
-        {/* Participants badge */}
-        <div className="mt-auto pt-2 overflow-hidden">
-          <Badge variant="secondary" className="text-xs">
-            {entry.participants} peserta
-          </Badge>
+        {/* Room */}
+        <div className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+          <DoorOpen className="h-3 w-3" />
+          <span className="truncate" title={entry.room}>
+            Room: {entry.room}
+          </span>
         </div>
 
         {/* Prayer time overlap warning */}
@@ -98,6 +100,13 @@ export function ScheduleCard({ entry, onEdit, onDelete, isDragging }: ScheduleCa
             <span className="truncate">Overlaps with dzuhur pray...</span>
           </div>
         )}
+
+        {/* Participants badge */}
+        <div className="mt-auto pt-2 overflow-hidden">
+          <Badge variant="secondary" className="text-xs">
+            {entry.participants} peserta
+          </Badge>
+        </div>
       </div>
     </div>
   )
