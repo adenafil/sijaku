@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { toast } from 'sonner'
-import { AlertTriangle, Calendar, Info, Maximize, Minimize, RefreshCw, RotateCcw, Save } from 'lucide-react'
+import { AlertTriangle, Calendar, Info, Maximize, Minimize, MoveHorizontal, RefreshCw, RotateCcw, Save } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
 import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper'
@@ -508,6 +508,7 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
                   <p className="text-sm text-muted-foreground">
                     <span className="font-medium text-foreground">Tip:</span> Drag and drop course cards to reschedule.
                     Click on any card to edit time and room, then run Check Constraints before Save Changes.
+                    If columns are cut off, scroll horizontally inside the timetable card.
                   </p>
                 </div>
               </div>
@@ -523,6 +524,10 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
                     <CardTitle className="text-lg">Timetable View</CardTitle>
+                    <Badge variant="outline" className="hidden md:inline-flex gap-1 bg-muted/40 border-border/60 text-muted-foreground">
+                      <MoveHorizontal className="h-3.5 w-3.5" />
+                      Scroll inside grid
+                    </Badge>
                     {isFullscreen && (
                       <div className="flex items-center gap-1">
                         <Button variant="outline" size="sm" onClick={handleZoomOut} className="h-7 px-2 text-xs">

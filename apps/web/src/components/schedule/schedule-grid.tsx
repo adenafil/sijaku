@@ -250,15 +250,15 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="max-h-[calc(100vh-140px)] overflow-auto p-0 overscroll-contain">
+          <CardContent className="relative max-h-[calc(100vh-140px)] overflow-auto p-0 overscroll-contain">
                 {/* Header row with rooms */}
                 <div
-                  className="grid border-b border-t "
+                  className="sticky top-0 z-30 grid border-b border-t bg-card/95 backdrop-blur"
                   style={{
                     gridTemplateColumns: `100px repeat(${rooms.length }, minmax(140px, 1fr))`,
                   }}
                 >
-                  <div className="sticky left-0 bg-card p-3 text-sm font-medium text-muted-foreground">
+                  <div className="sticky left-0 z-40 bg-card p-3 text-sm font-medium text-muted-foreground">
                     Time
                   </div>
                   {rooms.map((room) => (
@@ -282,7 +282,7 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
                     }}
                   >
                     {/* Time label */}
-                    <div className="sticky left-0 bg-card p-2 text-xs text-muted-foreground">
+                    <div className="sticky left-0 z-20 bg-card p-2 text-xs text-muted-foreground">
                       {timeSlot.label}
                     </div>
 
