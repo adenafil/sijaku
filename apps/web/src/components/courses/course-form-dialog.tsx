@@ -6,21 +6,29 @@ import {
   useUpdateCourse,
   useAssignLecturer,
   useRemoveLecturer,
+  useAssignRoom,
+  useRemoveRoom,
 } from '@/integrations/api/courses'
 import { useAllLecturers } from '@/integrations/api/lecturers'
+import { useRooms } from '@/integrations/api/rooms'
 import { useProgramStudi } from '@/integrations/api/program-studi'
 import { CourseJenis, ClassType } from '@/integrations/api/courses'
 import type { Course } from '@/integrations/api/courses/courses.types'
 
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetClose,
+} from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Select,
   SelectContent,
@@ -29,7 +37,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Loader2 } from 'lucide-react'
+import { Check, Loader2, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 interface CourseFormDialogProps {
@@ -52,6 +60,7 @@ interface FormData {
   lecturerId2: string
   externalLecturerId1: string
   externalLecturerId2: string
+  preferredRooms: string[]
 }
 
 type LecturerType = 'PRIMARY_1' | 'PRIMARY_2' | 'EXTERNAL_1' | 'EXTERNAL_2'
@@ -63,16 +72,30 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
   const isEditing = !!courseId
   const { data: course, isPending: isLoadingCourse, fetchStatus } = useCourse(courseId || '')
   const { data: lecturersList = [] } = useAllLecturers()
+  const {
+    data: roomsResponse,
+    isPending: isLoadingRooms,
+    isError: isRoomsError,
+    error: roomsError,
+  } = useRooms({ page: 1, limit: 100 })
   const { data: programStudiList, isPending: isLoadingProgramStudi } = useProgramStudi()
   
   const assignLecturer = useAssignLecturer()
   const removeLecturer = useRemoveLecturer()
+  const assignRoom = useAssignRoom()
+  const removeRoom = useRemoveRoom()
   
   // Only show loading state when query is actually fetching, not when disabled
   const isActuallyLoadingCourse = isEditing && isLoadingCourse && fetchStatus === 'fetching'
   
   const createCourse = useCreateCourse()
   const updateCourse = useUpdateCourse()
+  const roomsList = roomsResponse?.data ?? []
+  const selectedRoomCodeMap = new Map(
+    [...(course?.rooms ?? course?.preferredRooms ?? [])]
+      .map((assignment) => [assignment.room?.id, assignment.room?.code] as const)
+      .filter(([roomId, roomCode]): roomId is string => Boolean(roomId && roomCode))
+  )
   
   const [formData, setFormData] = useState<FormData>({
     prodiId: '',
@@ -88,7 +111,9 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
     lecturerId2: '',
     externalLecturerId1: '',
     externalLecturerId2: '',
+    preferredRooms: [],
   })
+  const [roomSearchQuery, setRoomSearchQuery] = useState('')
 
   const resetForm = () => {
     setFormData({
@@ -105,10 +130,12 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
       lecturerId2: '',
       externalLecturerId1: '',
       externalLecturerId2: '',
+      preferredRooms: [],
     })
+    setRoomSearchQuery('')
   }
 
-  const isSubmitting = createCourse.isPending || updateCourse.isPending || assignLecturer.isPending || removeLecturer.isPending || isActuallyLoadingCourse || isLoadingProgramStudi
+  const isSubmitting = createCourse.isPending || updateCourse.isPending || assignLecturer.isPending || removeLecturer.isPending || assignRoom.isPending || removeRoom.isPending || isActuallyLoadingCourse || isLoadingProgramStudi
 
   // Filter lecturers based on prodi code
   // Primary lecturers = non-LB (dosen dalam kampus)
@@ -188,6 +215,12 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
         }
       }
       
+      const courseRooms = course.rooms ?? course.preferredRooms ?? []
+      const preferredRooms = [...courseRooms]
+        .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))
+        .map((assignment) => assignment.room?.id?.trim())
+        .filter((roomId): roomId is string => Boolean(roomId))
+
       setFormData({
         prodiId: course.prodiId,
         kelas: course.kelas,
@@ -202,6 +235,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
         lecturerId2,
         externalLecturerId1,
         externalLecturerId2,
+        preferredRooms,
       })
     }
   }, [course, lecturersList])
@@ -279,6 +313,56 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
     await Promise.all(operations)
   }
 
+  async function syncRooms(
+    targetCourseId: string,
+    preferredRoomIds: string[],
+    currentCourse?: Course
+  ) {
+    const targetAssignments = preferredRoomIds.map((roomId, index) => ({
+      roomId,
+      priority: Math.min(index + 1, 5),
+    }))
+
+    const currentAssignments = ((currentCourse?.rooms ?? currentCourse?.preferredRooms ?? []) as Array<{
+      room?: { id?: string }
+      roomId?: string
+      priority?: number
+    }>)
+      .map((assignment) => ({
+        roomId: assignment.room?.id ?? assignment.roomId,
+        priority: assignment.priority ?? 1,
+      }))
+      .filter((assignment): assignment is { roomId: string; priority: number } => Boolean(assignment.roomId))
+
+    const currentByRoomId = new Map(currentAssignments.map((assignment) => [assignment.roomId, assignment]))
+    const targetByRoomId = new Map(targetAssignments.map((assignment) => [assignment.roomId, assignment]))
+
+    const removeOps: Promise<void>[] = []
+    const addOps: Promise<void>[] = []
+
+    for (const current of currentAssignments) {
+      const target = targetByRoomId.get(current.roomId)
+      if (!target || target.priority !== current.priority) {
+        removeOps.push(removeRoom.mutateAsync({ courseId: targetCourseId, roomId: current.roomId }))
+      }
+    }
+
+    for (const target of targetAssignments) {
+      const current = currentByRoomId.get(target.roomId)
+      if (!current || current.priority !== target.priority) {
+        addOps.push(
+          assignRoom.mutateAsync({
+            courseId: targetCourseId,
+            data: { roomId: target.roomId, priority: target.priority },
+          })
+        )
+      }
+    }
+
+    await Promise.all(removeOps)
+    await Promise.all(addOps)
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
@@ -288,6 +372,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
         lecturerId2, 
         externalLecturerId1, 
         externalLecturerId2, 
+        preferredRooms,
         ...courseData 
       } = formData
       
@@ -312,7 +397,10 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
         EXTERNAL_1: externalLecturerId1,
         EXTERNAL_2: externalLecturerId2,
       }, course || undefined)
-      
+
+      // Step 2b: Sync preferred rooms
+      await syncRooms(targetCourseId, preferredRooms, course || undefined)
+
       // Step 3: Invalidate queries to refresh data
       queryClient.invalidateQueries({ queryKey: [COURSES_KEY] })
       queryClient.invalidateQueries({ queryKey: [COURSES_KEY, targetCourseId] })
@@ -325,20 +413,23 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => {
+    <Sheet open={isOpen} onOpenChange={(open) => {
       if (!open) {
         onClose()
         resetForm()
       }
     }}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
-            {isEditing ? 'Edit Course' : 'Add New Course'}
-          </DialogTitle>
-        </DialogHeader>
-        
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <SheetContent className="sm:max-w-2xl overflow-y-auto">
+        <SheetHeader>
+          <SheetTitle>{isEditing ? 'Edit Course' : 'Add New Course'}</SheetTitle>
+          <SheetDescription>
+            {isEditing
+              ? 'Update the course details below.'
+              : 'Fill in the details to add a new course.'}
+          </SheetDescription>
+        </SheetHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4 py-4">
           {/* Program Studi Select */}
           <div className="space-y-2">
             <Label>Program Studi</Label>
@@ -471,6 +562,102 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
             <Label className="cursor-pointer">Should be in the lab</Label>
           </div>
 
+          {/* Preferred Rooms */}
+          <div className="space-y-2 border-t pt-4">
+            <Label htmlFor="preferredRooms">Preferred Rooms</Label>
+            <Input
+              id="preferredRooms"
+              value={roomSearchQuery}
+              onChange={(e) => setRoomSearchQuery(e.target.value)}
+              placeholder="Search rooms by code or name"
+              disabled={isSubmitting || isLoadingRooms}
+            />
+
+            {formData.preferredRooms.length > 0 && (
+              <div className="flex flex-wrap gap-2 rounded-md border border-border/60 bg-muted/20 p-2">
+                {formData.preferredRooms.map((roomId, index) => {
+                  const room = roomsList.find((item) => item.id === roomId)
+                  const label = room?.code ?? selectedRoomCodeMap.get(roomId) ?? roomId
+                  return (
+                    <Badge key={roomId} variant="secondary" className="gap-1.5 pr-1">
+                      <span>{index + 1}. {label}</span>
+                      <button
+                        type="button"
+                        className="rounded-sm p-0.5 hover:bg-muted"
+                        onClick={() => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            preferredRooms: prev.preferredRooms.filter((id) => id !== roomId),
+                          }))
+                        }}
+                        disabled={isSubmitting}
+                        aria-label={`Remove room ${label}`}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  )
+                })}
+              </div>
+            )}
+
+            <ScrollArea className="h-44 rounded-md border border-border/60">
+              <div className="p-1">
+                {roomsList
+                  .filter((room) => {
+                    if (!roomSearchQuery.trim()) return true
+                    const query = roomSearchQuery.toLowerCase()
+                    return room.code.toLowerCase().includes(query) || room.name.toLowerCase().includes(query)
+                  })
+                  .map((room) => {
+                    const selected = formData.preferredRooms.includes(room.id)
+                    return (
+                      <button
+                        key={room.id}
+                        type="button"
+                        className="flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm hover:bg-muted"
+                        onClick={() => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            preferredRooms: selected
+                              ? prev.preferredRooms.filter((id) => id !== room.id)
+                              : [...prev.preferredRooms, room.id],
+                          }))
+                        }}
+                        disabled={isSubmitting}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{room.code}</p>
+                          <p className="truncate text-xs text-muted-foreground">{room.name}</p>
+                        </div>
+                        {selected && <Check className="h-4 w-4 text-primary" />}
+                      </button>
+                    )
+                  })}
+
+                {roomsList.length === 0 && (
+                  <p className="px-3 py-6 text-center text-sm text-muted-foreground">No rooms available</p>
+                )}
+
+                {roomsList.length > 0 &&
+                  roomsList.filter((room) => {
+                    if (!roomSearchQuery.trim()) return true
+                    const query = roomSearchQuery.toLowerCase()
+                    return room.code.toLowerCase().includes(query) || room.name.toLowerCase().includes(query)
+                  }).length === 0 && (
+                    <p className="px-3 py-6 text-center text-sm text-muted-foreground">No rooms match your search</p>
+                  )}
+              </div>
+            </ScrollArea>
+
+            <p className="text-xs text-muted-foreground">Select one or more rooms. Selection order sets priority.</p>
+            {isRoomsError && (
+              <p className="text-xs text-destructive">
+                Failed to load rooms: {roomsError instanceof Error ? roomsError.message : 'Unknown error'}
+              </p>
+            )}
+          </div>
+
           {/* Primary Lecturers Section */}
           <div className="border-t pt-4 space-y-4">
             <Label className="text-base font-semibold">Primary Lecturers (Internal)</Label>
@@ -578,17 +765,19 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
           </div>
           
           {/* Submit Buttons */}
-          <div className="flex justify-end gap-2 pt-4">
-            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
-            </Button>
+          <SheetFooter className="pt-4">
+            <SheetClose asChild>
+              <Button type="button" variant="outline" disabled={isSubmitting}>
+                Cancel
+              </Button>
+            </SheetClose>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isEditing ? 'Update' : 'Create'}
             </Button>
-          </div>
+          </SheetFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }

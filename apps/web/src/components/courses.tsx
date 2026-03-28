@@ -52,6 +52,7 @@ const courseRequiredFields = [
   { name: 'peserta', description: 'Number of students', example: '35' },
   { name: 'classType', description: 'Class type (PAGI/SORE)', example: 'PAGI' },
   { name: 'shouldOnTheLab', description: 'Should be in lab (true/false)', example: 'false' },
+  { name: 'rooms', description: 'Preferred rooms (comma separated)', example: 'CM-101, CM-102' },
 ]
 
 interface CourseDisplay {

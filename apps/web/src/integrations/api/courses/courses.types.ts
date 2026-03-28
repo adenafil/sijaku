@@ -50,6 +50,16 @@ export interface Course {
     }
     lecturerType: 'PRIMARY_1' | 'PRIMARY_2' | 'EXTERNAL_1' | 'EXTERNAL_2'
   }>;
+  rooms?: Array<{
+    id: string;
+    room: {
+      id: string;
+      name: string;
+      code: string;
+      capacity?: number;
+    };
+    priority: number;
+  }>;
   preferredRooms?: Array<{
     id: string;
     room: {
