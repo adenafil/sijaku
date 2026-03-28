@@ -12,6 +12,7 @@ import {
   closestCenter,
 } from '@dnd-kit/core'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ScheduleCard } from './schedule-card'
@@ -37,6 +38,66 @@ function getEntryIdentity(entry: ScheduleEntry): string {
 function startTimeToSlot(startTime: string): number {
   const slot = TIME_SLOTS.find((it) => it.start === startTime)
   return slot ? TIME_SLOTS.indexOf(slot) + 1 : 1
+}
+
+function addMinutesToTime(time: string, minutesToAdd: number): string {
+  const [hours, minutes] = time.split(':').map(Number)
+  const total = hours * 60 + minutes + minutesToAdd
+  const h = Math.floor(total / 60)
+  const m = total % 60
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+function getDurationMinutes(entry: ScheduleEntry): number {
+  const [startHours, startMinutes] = entry.timeSlot.startTime.split(':').map(Number)
+  const [endHours, endMinutes] = entry.timeSlot.endTime.split(':').map(Number)
+  return endHours * 60 + endMinutes - (startHours * 60 + startMinutes)
+}
+
+function isTimeWithinEntry(entry: ScheduleEntry, time: string): boolean {
+  return time >= entry.timeSlot.startTime && time < entry.timeSlot.endTime
+}
+
+function toMinutes(time: string): number {
+  const [hours, minutes] = time.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+function hasOverlap(startA: string, endA: string, startB: string, endB: string): boolean {
+  return toMinutes(startA) < toMinutes(endB) && toMinutes(endA) > toMinutes(startB)
+}
+
+function isPlacementSafe(
+  schedule: ScheduleEntry[],
+  movingIdentity: string,
+  room: string,
+  day: string,
+  startTime: string,
+  endTime: string,
+  ignoredIdentities: Set<string>,
+): boolean {
+  const dayStart = TIME_SLOTS[0]?.start ?? '07:30'
+  const dayEnd = TIME_SLOTS[TIME_SLOTS.length - 1]?.end ?? '21:00'
+
+  if (
+    toMinutes(startTime) < toMinutes(dayStart) ||
+    toMinutes(endTime) > toMinutes(dayEnd) ||
+    toMinutes(endTime) <= toMinutes(startTime)
+  ) {
+    return false
+  }
+
+  for (const entry of schedule) {
+    const identity = getEntryIdentity(entry)
+    if (identity === movingIdentity || ignoredIdentities.has(identity)) continue
+    if (entry.timeSlot.day !== day || entry.room !== room) continue
+
+    if (hasOverlap(startTime, endTime, entry.timeSlot.startTime, entry.timeSlot.endTime)) {
+      return false
+    }
+  }
+
+  return true
 }
 
 export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGridProps) {
@@ -138,31 +199,101 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
         return
       }
 
-      // Calculate duration of the original entry in minutes
-      const originalStartMinutes = timeToMinutes(entry.timeSlot.startTime)
-      const originalEndMinutes = timeToMinutes(entry.timeSlot.endTime)
-      const durationMinutes = originalEndMinutes - originalStartMinutes
+      const sourceRoom = entry.room
+      const sourceStartTime = entry.timeSlot.startTime
 
-      // Calculate new end time based on original duration
-      const newStartMinutes = timeToMinutes(targetTime)
-      const newEndMinutes = newStartMinutes + durationMinutes
+      const targetEntryIndex = data.schedule.findIndex((candidate, idx) => {
+        if (idx === entryIndex) return false
+        if (candidate.timeSlot.day !== entry.timeSlot.day) return false
+        if (candidate.room !== targetRoom) return false
+        return isTimeWithinEntry(candidate, targetTime)
+      })
 
-      // Convert back to time string
-      const endHours = Math.floor(newEndMinutes / 60)
-      const endMins = newEndMinutes % 60
-      const newEndTime = `${String(endHours).padStart(2, '0')}:${String(endMins).padStart(2, '0')}`
+      const updatePlacement = (
+        scheduleEntry: ScheduleEntry,
+        room: string,
+        startTime: string,
+      ): ScheduleEntry => {
+        const durationMinutes = getDurationMinutes(scheduleEntry)
+        return {
+          ...scheduleEntry,
+          room,
+          timeSlot: {
+            ...scheduleEntry.timeSlot,
+            period: startTimeToSlot(startTime),
+            startTime,
+            endTime: addMinutesToTime(startTime, durationMinutes),
+          },
+        }
+      }
 
       // Update the schedule
       const updatedSchedule = [...data.schedule]
-      updatedSchedule[entryIndex] = {
-        ...entry,
-        room: targetRoom,
-        timeSlot: {
-          ...entry.timeSlot,
-          period: startTimeToSlot(targetTime),
-          startTime: targetTime,
-          endTime: newEndTime,
-        },
+      const draggedIdentity = getEntryIdentity(entry)
+
+      if (targetEntryIndex !== -1) {
+        const targetEntry = data.schedule[targetEntryIndex]
+        const targetIdentity = getEntryIdentity(targetEntry)
+
+        const nextDragged = updatePlacement(entry, targetRoom, targetTime)
+        const nextTarget = updatePlacement(targetEntry, sourceRoom, sourceStartTime)
+
+        const ignored = new Set<string>([draggedIdentity, targetIdentity])
+        const canPlaceDragged = isPlacementSafe(
+          data.schedule,
+          draggedIdentity,
+          nextDragged.room,
+          nextDragged.timeSlot.day,
+          nextDragged.timeSlot.startTime,
+          nextDragged.timeSlot.endTime,
+          ignored,
+        )
+
+        const canPlaceTarget = isPlacementSafe(
+          data.schedule,
+          targetIdentity,
+          nextTarget.room,
+          nextTarget.timeSlot.day,
+          nextTarget.timeSlot.startTime,
+          nextTarget.timeSlot.endTime,
+          ignored,
+        )
+
+        const hasPairConflict =
+          nextDragged.room === nextTarget.room &&
+          nextDragged.timeSlot.day === nextTarget.timeSlot.day &&
+          hasOverlap(
+            nextDragged.timeSlot.startTime,
+            nextDragged.timeSlot.endTime,
+            nextTarget.timeSlot.startTime,
+            nextTarget.timeSlot.endTime,
+          )
+
+        if (!canPlaceDragged || !canPlaceTarget || hasPairConflict) {
+          toast.error('Swap is not possible because one class does not fit in the target slot')
+          return
+        }
+
+        updatedSchedule[entryIndex] = nextDragged
+        updatedSchedule[targetEntryIndex] = nextTarget
+      } else {
+        const nextDragged = updatePlacement(entry, targetRoom, targetTime)
+        const canPlaceDragged = isPlacementSafe(
+          data.schedule,
+          draggedIdentity,
+          nextDragged.room,
+          nextDragged.timeSlot.day,
+          nextDragged.timeSlot.startTime,
+          nextDragged.timeSlot.endTime,
+          new Set<string>([draggedIdentity]),
+        )
+
+        if (!canPlaceDragged) {
+          toast.error('Move is not possible because the class does not fit in the target slot')
+          return
+        }
+
+        updatedSchedule[entryIndex] = nextDragged
       }
 
       onDataChange({
@@ -171,6 +302,95 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
       })
     },
     [data, onDataChange]
+  )
+
+  const getDropPreviewState = useCallback(
+    (targetRoom: string, targetTime: string): 'valid' | 'invalid' => {
+      if (!activeEntry) return 'invalid'
+
+      if (activeEntry.room === targetRoom && activeEntry.timeSlot.startTime === targetTime) {
+        return 'valid'
+      }
+
+      const draggedIdentity = getEntryIdentity(activeEntry)
+      const sourceRoom = activeEntry.room
+      const sourceStartTime = activeEntry.timeSlot.startTime
+
+      const targetEntry = data.schedule.find((candidate) => {
+        const candidateIdentity = getEntryIdentity(candidate)
+        if (candidateIdentity === draggedIdentity) return false
+        if (candidate.timeSlot.day !== activeEntry.timeSlot.day) return false
+        if (candidate.room !== targetRoom) return false
+        return isTimeWithinEntry(candidate, targetTime)
+      })
+
+      const updatePlacement = (scheduleEntry: ScheduleEntry, room: string, startTime: string): ScheduleEntry => {
+        const durationMinutes = getDurationMinutes(scheduleEntry)
+        return {
+          ...scheduleEntry,
+          room,
+          timeSlot: {
+            ...scheduleEntry.timeSlot,
+            period: startTimeToSlot(startTime),
+            startTime,
+            endTime: addMinutesToTime(startTime, durationMinutes),
+          },
+        }
+      }
+
+      if (targetEntry) {
+        const targetIdentity = getEntryIdentity(targetEntry)
+        const nextDragged = updatePlacement(activeEntry, targetRoom, targetTime)
+        const nextTarget = updatePlacement(targetEntry, sourceRoom, sourceStartTime)
+
+        const ignored = new Set<string>([draggedIdentity, targetIdentity])
+        const canPlaceDragged = isPlacementSafe(
+          data.schedule,
+          draggedIdentity,
+          nextDragged.room,
+          nextDragged.timeSlot.day,
+          nextDragged.timeSlot.startTime,
+          nextDragged.timeSlot.endTime,
+          ignored,
+        )
+
+        const canPlaceTarget = isPlacementSafe(
+          data.schedule,
+          targetIdentity,
+          nextTarget.room,
+          nextTarget.timeSlot.day,
+          nextTarget.timeSlot.startTime,
+          nextTarget.timeSlot.endTime,
+          ignored,
+        )
+
+        const hasPairConflict =
+          nextDragged.room === nextTarget.room &&
+          nextDragged.timeSlot.day === nextTarget.timeSlot.day &&
+          hasOverlap(
+            nextDragged.timeSlot.startTime,
+            nextDragged.timeSlot.endTime,
+            nextTarget.timeSlot.startTime,
+            nextTarget.timeSlot.endTime,
+          )
+
+        return canPlaceDragged && canPlaceTarget && !hasPairConflict ? 'valid' : 'invalid'
+      }
+
+      const nextDragged = updatePlacement(activeEntry, targetRoom, targetTime)
+      const canPlaceDragged = isPlacementSafe(
+        data.schedule,
+        draggedIdentity,
+        nextDragged.room,
+        nextDragged.timeSlot.day,
+        nextDragged.timeSlot.startTime,
+        nextDragged.timeSlot.endTime,
+        new Set<string>([draggedIdentity]),
+      )
+
+      return canPlaceDragged ? 'valid' : 'invalid'
+    },
+    [activeEntry, data.schedule],
   )
 
   const handleEdit = (entry: ScheduleEntry) => {
@@ -288,6 +508,7 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
                     {rooms.map((room) => {
                       const entry = getEntryAtPosition(room, timeSlot.start)
                       const cellOccupant = getCellOccupant(room, timeSlot.start)
+                      const dropPreview = activeEntry ? getDropPreviewState(room, timeSlot.start) : undefined
 
                       // Skip cells that are part of a multi-row entry
                       if (cellOccupant && !entry) {
@@ -311,6 +532,7 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
                           key={`${room}-${timeSlot.start}`}
                           id={`${room}|${timeSlot.start}`}
                           className="relative h-[70px] border-l p-1"
+                          dropPreview={dropPreview}
                         >
                           {entry && (
                             <DraggableCard
