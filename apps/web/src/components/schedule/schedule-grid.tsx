@@ -226,8 +226,9 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="overflow-x-auto">
-        <Card className="bg-card min-w-[1200px]" style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'top left' }}>
+      <div className="w-full max-w-full overflow-hidden rounded-lg">
+        <div className="min-w-[1200px]">
+        <Card className="w-full bg-card" style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'top left' }}>
           <CardHeader className="flex flex-row items-center justify-between ">
             <CardTitle className="text-xl">{currentDay}</CardTitle>
             <div className="flex items-center gap-2">
@@ -249,7 +250,7 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="p-0 overflow-auto max-h-[calc(100vh-140px)]">
+          <CardContent className="max-h-[calc(100vh-140px)] overflow-auto p-0 overscroll-contain">
                 {/* Header row with rooms */}
                 <div
                   className="grid border-b border-t "
@@ -339,6 +340,7 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
                 ))}
           </CardContent>
         </Card>
+        </div>
       </div>
 
       {/* Drag overlay */}

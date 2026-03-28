@@ -126,7 +126,11 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
 
   useEffect(() => {
     const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement)
+      const active = !!document.fullscreenElement
+      setIsFullscreen(active)
+      if (!active) {
+        setZoomLevel(1)
+      }
     }
 
     document.addEventListener('fullscreenchange', handleFullscreenChange)
@@ -266,7 +270,7 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
   const runBaselineCheck = async (silent = false) => {
     if (!effectiveOptimizationId) {
       if (!silent) {
-        toast.error('Optimization ID tidak ditemukan untuk baseline validation')
+        toast.error('Optimization ID not found for baseline validation')
       }
       return
     }
@@ -285,7 +289,7 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
       }
     } catch (error) {
       if (!silent) {
-        toast.error(error instanceof Error ? error.message : 'Gagal memeriksa baseline constraints')
+        toast.error(error instanceof Error ? error.message : 'Failed to validate baseline constraints')
       }
     } finally {
       setIsCheckingBaseline(false)
@@ -324,7 +328,7 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
 
   const handleCheckConstraints = async () => {
     if (!effectiveOptimizationId) {
-      toast.error('Optimization ID tidak ditemukan untuk validasi')
+      toast.error('Optimization ID not found for validation')
       return
     }
     if (!hasPendingChanges) {
@@ -342,15 +346,15 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
       setLastCheckedSignature(draftSignature)
 
       if (result.canSave) {
-        toast.success('Validasi selesai. Tidak ada hard constraint violation.')
+        toast.success('Validation completed. No hard constraint violations found.')
       } else {
         const addedHard = result.diff
           ? sumViolationCount(result.diff.addedHardViolations)
           : result.summary.hardViolationCount
-        toast.error(`Validasi gagal: ${addedHard} hard violation baru ditemukan.`)
+        toast.error(`Validation failed: ${addedHard} new hard violation(s) found.`)
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Gagal validasi constraints')
+      toast.error(error instanceof Error ? error.message : 'Failed to validate constraints')
     }
   }
 
@@ -360,16 +364,16 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
     setScheduleState(baseScheduleState)
     setValidationResult(null)
     setLastCheckedSignature(null)
-    toast.success('Perubahan draft dibatalkan')
+    toast.success('Draft changes discarded')
   }
 
   const handleSaveChanges = async () => {
     if (!effectiveOptimizationId) {
-      toast.error('Optimization ID tidak ditemukan untuk menyimpan perubahan')
+      toast.error('Optimization ID not found for saving changes')
       return
     }
     if (!canSaveChanges) {
-      toast.error('Periksa constraint terlebih dahulu dan pastikan tidak ada hard violation')
+      toast.error('Run constraint validation first and ensure there are no hard violations')
       return
     }
 
@@ -385,18 +389,18 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
       setValidationResult(null)
       setBaselineValidationResult(null)
       setLastCheckedSignature(null)
-      toast.success('Perubahan jadwal berhasil disimpan')
+      toast.success('Schedule changes saved successfully')
       await runBaselineCheck(true)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Gagal menyimpan perubahan jadwal')
+      toast.error(error instanceof Error ? error.message : 'Failed to save schedule changes')
     }
   }
 
   return (
     <>
       <DashboardHeader title="View Detailed Schedule" description="Drag and drop to reschedule courses" />
-      <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8 min-w-0">
-        <div className="mx-auto w-full max-w-full space-y-6">
+      <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6 lg:p-8 min-w-0">
+        <div className="mx-auto w-full max-w-full min-w-0 space-y-6 overflow-x-hidden">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-xl bg-chart-4/10 border border-chart-4/20">
@@ -512,7 +516,7 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
 
           <div
             ref={timetableRef}
-            className={`relative isolate w-full ${isFullscreen ? 'h-screen overflow-auto bg-background p-6' : ''}`}
+            className={`relative isolate w-full max-w-full min-w-0 ${isFullscreen ? 'h-screen overflow-auto bg-background p-6' : ''}`}
           >
             <Card className={`border-border/60 shadow-sm ${isFullscreen ? 'min-h-full' : ''}`}>
               <CardHeader className="pb-4">
@@ -553,9 +557,9 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="pt-0">
+              <CardContent className="pt-0 overflow-x-hidden">
                 <ScheduleGridWrapper
-                  zoomLevel={zoomLevel}
+                  zoomLevel={isFullscreen ? zoomLevel : 1}
                   data={scheduleState}
                   onDataChange={setScheduleState}
                 />
@@ -566,16 +570,29 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
       </main>
 
       <Dialog open={isConstraintDialogOpen} onOpenChange={setIsConstraintDialogOpen}>
-        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle>Constraint Validation Result</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-chart-4" />
+              Constraint Validation Result
+            </DialogTitle>
             <DialogDescription>
               {isDraftViolationView
                 ? lastCheckedSignature === draftSignature
-                  ? 'Menampilkan violation yang ditambahkan oleh draft perubahan saat ini.'
-                  : 'Hasil validasi draft ini mungkin stale. Klik Check Constraints untuk memperbarui.'
-                : 'Menampilkan baseline violation pada state schedule saat ini.'}
+                  ? 'Showing violations introduced by the current draft changes.'
+                  : 'Draft validation may be stale. Run Check Constraints to refresh.'
+                : 'Showing baseline violations for the current saved schedule state.'}
             </DialogDescription>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="bg-muted/40 border-border/60">
+                {isDraftViolationView ? 'Draft Diff View' : 'Baseline View'}
+              </Badge>
+              {isDraftViolationView && lastCheckedSignature !== draftSignature && (
+                <Badge variant="outline" className="bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400">
+                  Stale Result
+                </Badge>
+              )}
+            </div>
           </DialogHeader>
 
           {modalResult ? (
@@ -654,8 +671,8 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
                     ) : (
                       <p className="text-sm text-muted-foreground">
                         {isDraftViolationView
-                          ? 'Tidak ada hard violation baru dari perubahan ini.'
-                          : 'Tidak ada hard violation pada state saat ini.'}
+                          ? 'No new hard violations from this draft.'
+                          : 'No hard violations in the current state.'}
                       </p>
                     )}
                   </CardContent>
@@ -689,8 +706,8 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
                     ) : (
                       <p className="text-sm text-muted-foreground">
                         {isDraftViolationView
-                          ? 'Tidak ada soft violation baru dari perubahan ini.'
-                          : 'Tidak ada soft violation pada state saat ini.'}
+                          ? 'No new soft violations from this draft.'
+                          : 'No soft violations in the current state.'}
                       </p>
                     )}
                   </CardContent>
@@ -709,11 +726,11 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
             </div>
           ) : (
             <div className="py-10 text-center text-sm text-muted-foreground">
-              Belum ada hasil validasi. Jalankan Check Constraints dulu.
+              No validation result yet. Run Check Constraints first.
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="border-t pt-4">
             <Button variant="outline" onClick={() => setIsConstraintDialogOpen(false)}>
               Close
             </Button>

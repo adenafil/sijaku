@@ -27,7 +27,7 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
   return (
     <SidebarProvider>
       <AppSidebar user={user} />
-      <SidebarInset className="bg-background">
+      <SidebarInset className="bg-background min-w-0 overflow-x-hidden">
         {children}
       </SidebarInset>
     </SidebarProvider>
