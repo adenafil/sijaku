@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { toast } from 'sonner'
-import { AlertTriangle, Calendar, Info, Maximize, Minimize } from 'lucide-react'
+import { AlertTriangle, Calendar, Info, Maximize, Minimize, RefreshCw, RotateCcw, Save } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
 import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper'
@@ -216,6 +216,28 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
     !!validationResult?.canSave &&
     !bulkSaveMutation.isPending
 
+  const draftStatusLabel =
+    draftCheckStatus === 'checking'
+      ? 'Checking constraints...'
+      : draftCheckStatus === 'checked-valid'
+        ? 'Checked: Valid'
+        : draftCheckStatus === 'checked-invalid'
+          ? `Checked: ${hardViolationCount} Hard Violation`
+          : draftCheckStatus === 'stale'
+            ? 'Draft Changed (Needs Re-check)'
+            : 'No Pending Changes'
+
+  const draftStatusClass =
+    draftCheckStatus === 'checked-valid'
+      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+      : draftCheckStatus === 'checked-invalid'
+        ? 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400'
+        : draftCheckStatus === 'checking'
+          ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
+          : hasPendingChanges
+            ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
+            : 'bg-muted/50 border-border/60 text-muted-foreground'
+
   const modalResult =
     hasPendingChanges && validationResult
       ? validationResult
@@ -386,27 +408,15 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <Badge
-                variant="outline"
-                className={
-                  draftCheckStatus === 'checked-valid'
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
-                    : draftCheckStatus === 'checked-invalid'
-                      ? 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400'
-                      : draftCheckStatus === 'checking'
-                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
-                        : hasPendingChanges
-                          ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
-                          : 'bg-muted/50'
-                }
-              >
-                {draftCheckStatus === 'checking' && 'Checking...'}
-                {draftCheckStatus === 'checked-valid' && 'Checked: Valid'}
-                {draftCheckStatus === 'checked-invalid' && `Checked: ${hardViolationCount} Hard Violation`}
-                {draftCheckStatus === 'stale' && 'Draft Changed (Stale)'}
-                {draftCheckStatus === 'idle' && 'No Pending Changes'}
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className={draftStatusClass}>
+                {draftStatusLabel}
               </Badge>
+              {hasPendingChanges && (
+                <Badge variant="outline" className="bg-primary/10 border-primary/20 text-primary">
+                  {draftChanges.length} Draft Change{draftChanges.length > 1 ? 's' : ''}
+                </Badge>
+              )}
               {baselineValidationResult && !hasPendingChanges && (
                 <Badge
                   variant="outline"
@@ -422,15 +432,33 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
             </div>
           </div>
 
-          <Card className="border-border/60">
+          <Card className="sticky top-4 z-20 border-border/70 bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/90">
             <CardContent className="py-4">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-col gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Validation State</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">{draftStatusLabel}</p>
+                  </div>
+                  <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Hard Violations</p>
+                    <p className="mt-1 text-sm font-semibold text-red-600 dark:text-red-400">{hardViolationCount}</p>
+                  </div>
+                  <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Ready To Save</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">{canSaveChanges ? 'Yes' : 'Not yet'}</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={handleCheckConstraints}
                   disabled={!effectiveOptimizationId || validateMutation.isPending || isCheckingBaseline}
+                  className="gap-2"
                 >
+                  <RefreshCw className={`h-4 w-4 ${validateMutation.isPending || isCheckingBaseline ? 'animate-spin' : ''}`} />
                   {hasPendingChanges ? 'Check Constraints' : 'Check Baseline'}
                 </Button>
 
@@ -450,13 +478,18 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
                   size="sm"
                   onClick={handleDiscardChanges}
                   disabled={!hasPendingChanges || bulkSaveMutation.isPending}
+                  className="gap-2"
                 >
+                  <RotateCcw className="h-4 w-4" />
                   Discard
                 </Button>
 
-                <Button size="sm" onClick={handleSaveChanges} disabled={!canSaveChanges}>
+                <Button size="sm" onClick={handleSaveChanges} disabled={!canSaveChanges} className="gap-2">
+                  {bulkSaveMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                   {bulkSaveMutation.isPending ? 'Saving...' : 'Save Changes'}
                 </Button>
+
+                </div>
               </div>
             </CardContent>
           </Card>
