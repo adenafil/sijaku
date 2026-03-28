@@ -92,8 +92,8 @@ export function useRemoveResearchDay() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ lecturerId, dayId }: { lecturerId: string; dayId: string }) =>
-      removeResearchDay({ data: { lecturerId, dayId } }),
+    mutationFn: ({ lecturerId, day }: { lecturerId: string; day: string }) =>
+      removeResearchDay({ data: { lecturerId, day } }),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: [LECTURERS_KEY, variables.lecturerId] });
     },

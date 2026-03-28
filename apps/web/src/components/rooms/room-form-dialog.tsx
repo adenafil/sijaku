@@ -7,15 +7,17 @@ import {
 import { RoomType } from '@/integrations/api/rooms/rooms.types'
 
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import {
   Select,
   SelectContent,
@@ -37,7 +39,6 @@ interface FormData {
   name: string
   type: RoomType
   capacity: number
-  isActive: boolean
 }
 
 export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps) {
@@ -55,7 +56,6 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
     name: '',
     type: RoomType.THEORY,
     capacity: 40,
-    isActive: true,
   })
 
   const resetForm = () => {
@@ -64,7 +64,6 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
       name: '',
       type: RoomType.THEORY,
       capacity: 40,
-      isActive: true,
     })
   }
 
@@ -77,7 +76,6 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
         name: room.name,
         type: room.type,
         capacity: room.capacity,
-        isActive: room.isActive,
       })
     }
   }, [room])
@@ -101,20 +99,23 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => {
+    <Sheet open={isOpen} onOpenChange={(open) => {
       if (!open) {
         onClose()
         resetForm()
       }
     }}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
-            {isEditing ? 'Edit Room' : 'Add New Room'}
-          </DialogTitle>
-        </DialogHeader>
+      <SheetContent className="sm:max-w-2xl overflow-y-auto">
+        <SheetHeader>
+          <SheetTitle>{isEditing ? 'Edit Room' : 'Add New Room'}</SheetTitle>
+          <SheetDescription>
+            {isEditing
+              ? 'Update the room details below.'
+              : 'Fill in the details to add a new room.'}
+          </SheetDescription>
+        </SheetHeader>
         
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4 py-4">
           {/* Room Code and Name */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -169,34 +170,19 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
             </Select>
           </div>
           
-          {/* Active Status */}
-          <div className="flex items-center justify-between rounded-lg border p-4">
-            <div className="space-y-0.5">
-              <Label htmlFor="is-active" className="text-base">Active</Label>
-              <p className="text-sm text-muted-foreground">
-                Room is available for scheduling
-              </p>
-            </div>
-            <Switch
-              id="is-active"
-              checked={formData.isActive}
-              onCheckedChange={(checked) => setFormData({ ...formData, isActive: checked })}
-              disabled={isSubmitting}
-            />
-          </div>
-          
-          {/* Submit Buttons */}
-          <div className="flex justify-end gap-2 pt-4">
-            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
-            </Button>
+          <SheetFooter className="pt-4">
+            <SheetClose asChild>
+              <Button type="button" variant="outline" disabled={isSubmitting}>
+                Cancel
+              </Button>
+            </SheetClose>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isEditing ? 'Update' : 'Create'}
             </Button>
-          </div>
+          </SheetFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }

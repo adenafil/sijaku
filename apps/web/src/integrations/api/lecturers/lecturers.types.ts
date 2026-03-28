@@ -30,8 +30,8 @@ export interface Lecturer {
   preferredTimes?: Array<{
     id: string;
     day: string;
-    startTime: string;
-    endTime: string;
+    startSlot: number;
+    endSlot: number;
     priority: number;
   }>;
 }
@@ -60,8 +60,8 @@ export interface AddResearchDayDto {
 
 export interface AddPreferredTimeDto {
   day: string;
-  startTime: string;
-  endTime: string;
+  startSlot: number;
+  endSlot: number;
   priority?: number;
 }
 

@@ -44,12 +44,14 @@ const STATIC_PROGRAM_STUDI = [
 ]
 
 const lecturerRequiredFields = [
-  { name: 'prodiId', description: 'Program Studi ID', example: 'uuid-string' },
+  { name: 'prodi', description: 'Program Studi', example: 'INFORMATIKA' },
   { name: 'code', description: 'Lecturer code', example: 'NGT' },
   { name: 'name', description: 'Full name', example: 'Dr. Nama Lengkap' },
+  { name: 'preferredTime', description: 'Preferred time slots', example: '07.30 - 17.00 Monday, 07.30 - 17.00 Tuesday' },
+  { name: 'researchDay', description: 'Research day', example: 'Friday' },
   { name: 'transitTime', description: 'Transit time in minutes', example: '15' },
   { name: 'maxDailyPeriods', description: 'Max periods per day', example: '4' },
-  { name: 'preferredRoom', description: 'Preferred rooms (comma separated)', example: 'CM-206, CM-207' },
+  { name: 'preferredRoom', description: 'Preferred rooms (comma separated)', example: 'CM-206, CM-207, CM-Lab3' },
 ]
 
 interface LecturerDisplay {
@@ -68,8 +70,8 @@ interface LecturerDisplay {
   preferredTimes: Array<{
     id: string
     day: string
-    startTime: string
-    endTime: string
+    startSlot: number
+    endSlot: number
   }>
   courses: Array<{
     id: string

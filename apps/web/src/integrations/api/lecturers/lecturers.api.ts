@@ -154,9 +154,9 @@ export const addResearchDay = createServerFn({ method: 'POST' })
   });
 
 export const removeResearchDay = createServerFn({ method: 'POST' })
-  .inputValidator((data: { lecturerId: string; dayId: string }) => data)
+  .inputValidator((data: { lecturerId: string; day: string }) => data)
   .handler(async ({ data }): Promise<void> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.lecturerId}/research-days/${data.dayId}`, {
+    const response = await fetch(`${API_URL}${BASE_URL}/${data.lecturerId}/research-days/${data.day}`, {
       method: 'DELETE',
       headers: getAuthHeaders(),
     });
