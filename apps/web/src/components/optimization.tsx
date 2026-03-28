@@ -39,6 +39,7 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
+import { TableSkeleton } from '@/components/ui/table-skeleton'
 import {
   Table,
   TableBody,
@@ -668,9 +669,8 @@ export default function OptimizationPage() {
                   <TableBody>
                     {isLoadingOptimizations ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                          <Loader2 className="mx-auto size-6 animate-spin" />
-                          <p className="mt-2">Loading optimizations...</p>
+                        <TableCell colSpan={7} className="p-4">
+                          <TableSkeleton columns={7} rows={7} compact className="border-0 bg-transparent p-0" />
                         </TableCell>
                       </TableRow>
                     ) : listItems.length === 0 ? (

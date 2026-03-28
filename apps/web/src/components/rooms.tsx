@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
+import { TableSkeleton } from '@/components/ui/table-skeleton'
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
 import { ExcelImportDialog } from '@/components/excel-import-dialog'
 import { RoomFormDialog, RoomDeleteDialog } from '@/components/rooms/index'
@@ -346,10 +346,7 @@ export default function RoomsPage() {
             
             <CardContent className="pt-0">
               {isPending ? (
-                <div className="space-y-4">
-                  <Skeleton className="h-8 w-full" />
-                  <Skeleton className="h-[400px] w-full" />
-                </div>
+                <TableSkeleton columns={5} rows={8} />
               ) : (
                 <>
                   <DataTable
