@@ -25,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 interface RoomFormDialogProps {
@@ -115,9 +115,9 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
           </SheetDescription>
         </SheetHeader>
         
-        <form onSubmit={handleSubmit} className="space-y-4 py-4">
+        <form onSubmit={handleSubmit} className="mx-4 space-y-4 pb-24">
           {/* Room Code and Name */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <Label>Room Code</Label>
               <Input
@@ -160,7 +160,7 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
               onValueChange={(value: RoomType) => setFormData({ ...formData, type: value })}
               disabled={isSubmitting}
             >
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select room type" />
               </SelectTrigger>
               <SelectContent>
@@ -170,15 +170,17 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
             </Select>
           </div>
           
-          <SheetFooter className="pt-4">
+          <SheetFooter className="sticky bottom-0 z-10 -mx-4 flex-col gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:flex-row">
             <SheetClose asChild>
-              <Button type="button" variant="outline" disabled={isSubmitting}>
+              <Button type="button" variant="outline" disabled={isSubmitting} className="w-full sm:w-auto">
+                <X className="mr-2 h-4 w-4" />
                 Cancel
               </Button>
             </SheetClose>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isEditing ? 'Update' : 'Create'}
+              {!isSubmitting && <Plus className="mr-2 h-4 w-4" />}
+              {isEditing ? 'Update Room' : 'Add Room'}
             </Button>
           </SheetFooter>
         </form>

@@ -384,10 +384,10 @@ export default function OptimizationPage() {
               <SheetTrigger asChild>
                 <Button className="bg-gradient-to-r from-primary to-primary/90 shadow-lg shadow-primary/20">
                   <Play className="mr-2 size-4" />
-                  Start Optimization
+                  Create Optimization
                 </Button>
               </SheetTrigger>
-              <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto">
+              <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
                 <SheetHeader className="pb-4">
                   <SheetTitle className="flex items-center gap-2">
                     <Settings2 className="size-5" />
@@ -396,10 +396,17 @@ export default function OptimizationPage() {
                   <SheetDescription>Configure parameters for the hybrid optimization algorithm</SheetDescription>
                 </SheetHeader>
 
-                <div className="space-y-6 py-4">
+                <div className="mx-4 space-y-6 pb-24">
+                  <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
+                    <p className="text-sm font-medium">Quick Setup</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Core and Tabu sections are essential. Reheating and Intensification are optional tuning knobs.
+                    </p>
+                  </div>
+
                   {/* Core SA Parameters */}
                   <Collapsible open={expandedSections.core} onOpenChange={() => toggleSection("core")}>
-                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium hover:bg-muted transition-colors">
+                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm font-medium transition-colors hover:bg-muted">
                       <span className="flex items-center gap-2">
                         <div className="p-1.5 rounded-lg bg-chart-4/10">
                           <Flame className="size-4 text-chart-4" />
@@ -412,17 +419,13 @@ export default function OptimizationPage() {
                     <CollapsibleContent className="space-y-4 pt-4">
                       <div className="space-y-4">
                         <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-xs font-medium">Initial Temperature</Label>
-                            <Input type="number" value={config.initialTemperature} onChange={(e) => updateConfig("initialTemperature", Number(e.target.value))} className="h-8 w-28 text-xs bg-secondary/50 border-border/60" />
-                          </div>
+                          <Label className="text-xs font-medium">Initial Temperature</Label>
+                          <Input type="number" value={config.initialTemperature} onChange={(e) => updateConfig("initialTemperature", Number(e.target.value))} className="h-9 bg-secondary/30 border-border/60" />
                         </div>
 
                         <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-xs font-medium">Min Temperature</Label>
-                            <Input type="number" value={config.minTemperature} onChange={(e) => updateConfig("minTemperature", Number(e.target.value))} className="h-8 w-28 text-xs bg-secondary/50 border-border/60" step="0.0000001" />
-                          </div>
+                          <Label className="text-xs font-medium">Min Temperature</Label>
+                          <Input type="number" value={config.minTemperature} onChange={(e) => updateConfig("minTemperature", Number(e.target.value))} className="h-9 bg-secondary/30 border-border/60" step="0.0000001" />
                         </div>
 
                         <div className="space-y-3">
@@ -442,10 +445,8 @@ export default function OptimizationPage() {
                         </div>
 
                         <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-xs font-medium">Hard Constraint Weight</Label>
-                            <Input type="number" value={config.hardConstraintWeight} onChange={(e) => updateConfig("hardConstraintWeight", Number(e.target.value))} className="h-8 w-28 text-xs bg-secondary/50 border-border/60" />
-                          </div>
+                          <Label className="text-xs font-medium">Hard Constraint Weight</Label>
+                          <Input type="number" value={config.hardConstraintWeight} onChange={(e) => updateConfig("hardConstraintWeight", Number(e.target.value))} className="h-9 bg-secondary/30 border-border/60" />
                         </div>
                       </div>
                     </CollapsibleContent>
@@ -455,7 +456,7 @@ export default function OptimizationPage() {
 
                   {/* Reheating Configuration */}
                   <Collapsible open={expandedSections.reheating} onOpenChange={() => toggleSection("reheating")}>
-                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium hover:bg-muted transition-colors">
+                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm font-medium transition-colors hover:bg-muted">
                       <span className="flex items-center gap-2">
                         <div className="p-1.5 rounded-lg bg-amber-500/10">
                           <Zap className="size-4 text-amber-600 dark:text-amber-400" />
@@ -498,7 +499,7 @@ export default function OptimizationPage() {
 
                   {/* Tabu Search Configuration */}
                   <Collapsible open={expandedSections.tabu} onOpenChange={() => toggleSection("tabu")}>
-                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium hover:bg-muted transition-colors">
+                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm font-medium transition-colors hover:bg-muted">
                       <span className="flex items-center gap-2">
                         <div className="p-1.5 rounded-lg bg-chart-5/10">
                           <ListX className="size-4 text-chart-5" />
@@ -545,7 +546,7 @@ export default function OptimizationPage() {
 
                   {/* Intensification Configuration */}
                   <Collapsible open={expandedSections.intensification} onOpenChange={() => toggleSection("intensification")}>
-                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium hover:bg-muted transition-colors">
+                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm font-medium transition-colors hover:bg-muted">
                       <span className="flex items-center gap-2">
                         <div className="p-1.5 rounded-lg bg-chart-1/10">
                           <Zap className="size-4 text-chart-1" />
@@ -582,7 +583,7 @@ export default function OptimizationPage() {
                           <div className="space-y-2">
                             <Label className="text-xs font-medium">Operator Selection Mode</Label>
                             <Select value={config.operatorSelectionMode} onValueChange={(v) => updateConfig("operatorSelectionMode", v as SAConfig["operatorSelectionMode"])}>
-                              <SelectTrigger className="h-9 text-sm bg-secondary/50 border-border/60">
+                              <SelectTrigger className="h-9 w-full text-sm bg-secondary/30 border-border/60">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -598,11 +599,11 @@ export default function OptimizationPage() {
                   </Collapsible>
                 </div>
 
-                <SheetFooter className="pt-4">
+                <SheetFooter className="sticky bottom-0 z-10 mx-4 flex-col gap-2 rounded-t-lg bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:flex-row sm:justify-end">
                   <SheetClose asChild>
-                    <Button variant="outline">Cancel</Button>
+                    <Button variant="outline" className="w-full sm:w-auto">Cancel</Button>
                   </SheetClose>
-                  <Button onClick={handleStartOptimization} className="bg-gradient-to-r from-primary to-primary/90" disabled={isStartingOptimization}>
+                  <Button onClick={handleStartOptimization} className="w-full bg-gradient-to-r from-primary to-primary/90 sm:w-auto" disabled={isStartingOptimization}>
                     {isStartingOptimization ? (
                       <Loader2 className="mr-2 size-4 animate-spin" />
                     ) : (

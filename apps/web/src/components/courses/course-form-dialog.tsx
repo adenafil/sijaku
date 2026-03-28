@@ -37,7 +37,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Check, Loader2, X } from 'lucide-react'
+import { Check, Loader2, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 interface CourseFormDialogProps {
@@ -94,7 +94,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
   const selectedRoomCodeMap = new Map(
     [...(course?.rooms ?? course?.preferredRooms ?? [])]
       .map((assignment) => [assignment.room?.id, assignment.room?.code] as const)
-      .filter(([roomId, roomCode]): roomId is string => Boolean(roomId && roomCode))
+      .filter((entry): entry is [string, string] => Boolean(entry[0] && entry[1]))
   )
   
   const [formData, setFormData] = useState<FormData>({
@@ -429,7 +429,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
           </SheetDescription>
         </SheetHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-4">
+        <form onSubmit={handleSubmit} className="mx-4 space-y-4 pb-24">
           {/* Program Studi Select */}
           <div className="space-y-2">
             <Label>Program Studi</Label>
@@ -438,7 +438,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
               onValueChange={(value) => setFormData({ ...formData, prodiId: value })}
               disabled={isSubmitting}
             >
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select Program Studi" />
               </SelectTrigger>
               <SelectContent>
@@ -458,7 +458,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
           </div>
           
           {/* Code and Class */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <Label>Course Code</Label>
               <Input
@@ -492,7 +492,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
           </div>
           
           {/* SKS, Peserta, Class Type */}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div className="space-y-2">
               <Label>SKS</Label>
               <Input
@@ -523,9 +523,9 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
                 onValueChange={(value: ClassType) => setFormData({ ...formData, classType: value })}
                 disabled={isSubmitting}
               >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={ClassType.PAGI}>Morning (Pagi)</SelectItem>
                   <SelectItem value={ClassType.SORE}>Afternoon (Sore)</SelectItem>
@@ -542,7 +542,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
               onValueChange={(value: CourseJenis) => setFormData({ ...formData, jenis: value })}
               disabled={isSubmitting}
             >
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -662,7 +662,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
           <div className="border-t pt-4 space-y-4">
             <Label className="text-base font-semibold">Primary Lecturers (Internal)</Label>
             
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label>Primary Lecturer 1</Label>
                 <Select
@@ -670,16 +670,16 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
                   onValueChange={(value) => setFormData({ ...formData, lecturerId1: value === "__none__" ? "" : value })}
                   disabled={isSubmitting || !formData.prodiId}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder={formData.prodiId ? "Select lecturer" : "Select Program Studi first"} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">None</SelectItem>
                     {primaryLecturers?.map((l) => (
                       <SelectItem key={l.id} value={l.id}>
-                        <span className="truncate max-w-[250px] block" title={`${l.code} - ${l.name}`}>
-                          {l.code} - {l.name}
-                        </span>
+                          <span className="block truncate" title={`${l.code} - ${l.name}`}>
+                            {l.code} - {l.name}
+                          </span>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -693,16 +693,16 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
                   onValueChange={(value) => setFormData({ ...formData, lecturerId2: value === "__none__" ? "" : value })}
                   disabled={isSubmitting || !formData.prodiId}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder={formData.prodiId ? "Select lecturer" : "Select Program Studi first"} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">None</SelectItem>
                     {primaryLecturers?.map((l) => (
                       <SelectItem key={l.id} value={l.id}>
-                        <span className="truncate max-w-[250px] block" title={`${l.code} - ${l.name}`}>
-                          {l.code} - {l.name}
-                        </span>
+                          <span className="block truncate" title={`${l.code} - ${l.name}`}>
+                            {l.code} - {l.name}
+                          </span>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -715,7 +715,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
           <div className="border-t pt-4 space-y-4">
             <Label className="text-base font-semibold">External Lecturers (LB)</Label>
             
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label>External Lecturer 1</Label>
                 <Select
@@ -723,16 +723,16 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
                   onValueChange={(value) => setFormData({ ...formData, externalLecturerId1: value === "__none__" ? "" : value })}
                   disabled={isSubmitting || !formData.prodiId}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder={formData.prodiId ? "Select external lecturer" : "Select Program Studi first"} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">None</SelectItem>
                     {externalLecturers?.map((l) => (
                       <SelectItem key={l.id} value={l.id}>
-                        <span className="truncate max-w-[250px] block" title={`${l.code} - ${l.name}`}>
-                          {l.code} - {l.name}
-                        </span>
+                          <span className="block truncate" title={`${l.code} - ${l.name}`}>
+                            {l.code} - {l.name}
+                          </span>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -746,16 +746,16 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
                   onValueChange={(value) => setFormData({ ...formData, externalLecturerId2: value === "__none__" ? "" : value })}
                   disabled={isSubmitting || !formData.prodiId}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder={formData.prodiId ? "Select external lecturer" : "Select Program Studi first"} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">None</SelectItem>
                     {externalLecturers?.map((l) => (
                       <SelectItem key={l.id} value={l.id}>
-                        <span className="truncate max-w-[250px] block" title={`${l.code} - ${l.name}`}>
-                          {l.code} - {l.name}
-                        </span>
+                          <span className="block truncate" title={`${l.code} - ${l.name}`}>
+                            {l.code} - {l.name}
+                          </span>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -765,15 +765,17 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
           </div>
           
           {/* Submit Buttons */}
-          <SheetFooter className="pt-4">
+          <SheetFooter className="sticky bottom-0 z-10 -mx-4 flex-col gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:flex-row">
             <SheetClose asChild>
-              <Button type="button" variant="outline" disabled={isSubmitting}>
+              <Button type="button" variant="outline" disabled={isSubmitting} className="w-full sm:w-auto">
+                <X className="mr-2 h-4 w-4" />
                 Cancel
               </Button>
             </SheetClose>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isEditing ? 'Update' : 'Create'}
+              {!isSubmitting && <Plus className="mr-2 h-4 w-4" />}
+              {isEditing ? 'Update Course' : 'Add Course'}
             </Button>
           </SheetFooter>
         </form>

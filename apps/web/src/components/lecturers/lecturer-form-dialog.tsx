@@ -33,7 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Check, Loader2, X } from 'lucide-react'
+import { Check, Loader2, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 interface LecturerFormDialogProps {
@@ -317,7 +317,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
           </SheetDescription>
         </SheetHeader>
         
-        <form onSubmit={handleSubmit} className="space-y-4 py-4">
+        <form onSubmit={handleSubmit} className="mx-4 space-y-4 pb-24">
           <div className="space-y-2">
             <Label>Lecturer Code</Label>
             <Input
@@ -335,7 +335,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
               onValueChange={(value) => setFormData({ ...formData, prodiId: value })}
               disabled={isSubmitting}
             >
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select Program Studi" />
               </SelectTrigger>
               <SelectContent>
@@ -371,7 +371,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
               onValueChange={(value) => setFormData({ ...formData, researchDay: value === '__none__' ? '' : value })}
               disabled={isSubmitting}
             >
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select day" />
               </SelectTrigger>
               <SelectContent>
@@ -398,7 +398,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <Label>Transit Time (Minutes)</Label>
               <Input
@@ -503,15 +503,17 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
             )}
           </div>
 
-          <SheetFooter className="pt-4">
+          <SheetFooter className="sticky bottom-0 z-10 -mx-4 flex-col gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:flex-row">
             <SheetClose asChild>
-              <Button type="button" variant="outline" disabled={isSubmitting}>
+              <Button type="button" variant="outline" disabled={isSubmitting} className="w-full sm:w-auto">
+                <X className="mr-2 h-4 w-4" />
                 Cancel
               </Button>
             </SheetClose>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isEditing ? 'Update' : 'Create'}
+              {!isSubmitting && <Plus className="mr-2 h-4 w-4" />}
+              {isEditing ? 'Update Lecturer' : 'Add Lecturer'}
             </Button>
           </SheetFooter>
         </form>
