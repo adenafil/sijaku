@@ -46,11 +46,16 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
   const [activeEntry, setActiveEntry] = useState<ScheduleEntry | null>(null)
 
   const currentDay = DAYS[currentDayIndex]
+  const timeColumnWidth = 100
+  const roomColumnWidth = 140
 
   // Get unique rooms from schedule
   const rooms = Array.from(
     new Set(data.schedule.map((entry) => entry.room))
   ).sort()
+
+  const gridTemplateColumns = `${timeColumnWidth}px repeat(${rooms.length}, ${roomColumnWidth}px)`
+  const gridWidth = Math.max(1200, timeColumnWidth + rooms.length * roomColumnWidth)
 
   // Filter entries for current day
   const dayEntries = data.schedule.filter(
@@ -227,7 +232,6 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
       onDragEnd={handleDragEnd}
     >
       <div className="w-full max-w-full overflow-hidden rounded-lg">
-        <div className="min-w-[1200px]">
         <Card className="w-full bg-card" style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'top left' }}>
           <CardHeader className="flex flex-row items-center justify-between ">
             <CardTitle className="text-xl">{currentDay}</CardTitle>
@@ -251,20 +255,16 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
             </div>
           </CardHeader>
           <CardContent className="relative max-h-[calc(100vh-140px)] overflow-auto p-0 overscroll-contain">
+                <div className="min-w-max" style={{ width: gridWidth }}>
                 {/* Header row with rooms */}
-                <div
-                  className="sticky top-0 z-30 grid border-b border-t bg-card/95 backdrop-blur"
-                  style={{
-                    gridTemplateColumns: `100px repeat(${rooms.length }, minmax(140px, 1fr))`,
-                  }}
-                >
+                <div className="sticky top-0 z-30 grid border-y border-r bg-card" style={{ gridTemplateColumns }}>
                   <div className="sticky left-0 z-40 bg-card p-3 text-sm font-medium text-muted-foreground">
                     Time
                   </div>
                   {rooms.map((room) => (
-                    <div
-                      key={room}
-                      className="border-l p-3 text-center text-sm font-medium"
+                  <div
+                    key={room}
+                    className="border-l p-3 text-center text-sm font-medium"
                     >
                       {room}
                     </div>
@@ -276,10 +276,8 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
                 {TIME_SLOTS.map((timeSlot, timeIndex) => (
                   <div
                     key={timeSlot.label}
-                    className={`grid border-b ${timeIndex === 0 ? 'border-t' : ''}`}
-                    style={{
-                      gridTemplateColumns: `100px repeat(${rooms.length}, minmax(140px, 1fr))`,
-                    }}
+                    className={`grid border-b border-r ${timeIndex === 0 ? 'border-t' : ''}`}
+                    style={{ gridTemplateColumns }}
                   >
                     {/* Time label */}
                     <div className="sticky left-0 z-20 bg-card p-2 text-xs text-muted-foreground">
@@ -338,9 +336,9 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
                     })}
                   </div>
                 ))}
+                </div>
           </CardContent>
         </Card>
-        </div>
       </div>
 
       {/* Drag overlay */}
