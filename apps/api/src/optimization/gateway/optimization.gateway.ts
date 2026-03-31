@@ -11,8 +11,10 @@ import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
 import { QueueEvents } from 'bullmq';
 import { OptimizationService } from '../optimization.service';
-import { OptimizationFiltersDto } from '../dto/optimization.dto';
+import { OptimizationFiltersDto, RunOptimizationDto } from '../dto/optimization.dto';
 import { auth } from '../../auth/auth';
+import { plainToInstance } from 'class-transformer';
+import { validate, ValidationError } from 'class-validator';
 
 interface AuthenticatedUser {
   id: string;
@@ -121,6 +123,45 @@ export class OptimizationGateway
     return this.authenticatedUsers.get(client.id) || null;
   }
 
+  private async validateDto<T extends object>(
+    dtoClass: new () => T,
+    payload: unknown,
+  ): Promise<{ data?: T; error?: string }> {
+    const dto = plainToInstance(dtoClass, payload);
+    const errors = await validate(dto, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      forbidUnknownValues: true,
+    });
+
+    if (errors.length > 0) {
+      return { error: this.formatValidationErrors(errors) };
+    }
+
+    return { data: dto };
+  }
+
+  private formatValidationErrors(errors: ValidationError[]): string {
+    const messages: string[] = [];
+
+    const collect = (error: ValidationError, parentPath?: string) => {
+      const currentPath = parentPath
+        ? `${parentPath}.${error.property}`
+        : error.property;
+
+      if (error.constraints) {
+        messages.push(...Object.values(error.constraints).map((msg) => `${currentPath}: ${msg}`));
+      }
+
+      if (error.children?.length) {
+        error.children.forEach((child) => collect(child, currentPath));
+      }
+    };
+
+    errors.forEach((error) => collect(error));
+    return messages.length > 0 ? messages.join('; ') : 'Invalid payload';
+  }
+
   @SubscribeMessage('subscribe-optimization')
   handleSubscribe(
     @MessageBody() data: { optimizationId: string },
@@ -215,7 +256,7 @@ export class OptimizationGateway
 
   @SubscribeMessage('run-optimization')
   async handleRunOptimization(
-    @MessageBody() data: { name: string; algorithmType: string; parameters?: any; clearExisting?: boolean },
+    @MessageBody() data: unknown,
     @ConnectedSocket() client: Socket,
   ) {
     const user = this.getAuthenticatedUser(client);
@@ -228,12 +269,22 @@ export class OptimizationGateway
     }
 
     try {
-      const result = await this.optimizationService.runOptimization(user.id, data as any);
+      const validated = await this.validateDto(RunOptimizationDto, data);
+      if (!validated.data) {
+        client.emit('optimization-started', {
+          error: true,
+          message: validated.error || 'Invalid payload',
+        });
+        return;
+      }
+
+      const result = await this.optimizationService.runOptimization(user.id, validated.data);
       client.emit('optimization-started', result);
 
       // Broadcast to all clients that the list has changed
       this.server.emit('optimizations-list-updated');
     } catch (error) {
+      this.logger.error('run-optimization WS handler failed', error);
       client.emit('optimization-started', {
         error: true,
         message: error instanceof Error ? error.message : 'Failed to run optimization',

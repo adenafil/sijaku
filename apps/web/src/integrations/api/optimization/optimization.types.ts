@@ -7,9 +7,9 @@ export enum OptimizationStatus {
 }
 
 export enum AlgorithmType {
-  SIMULATED_ANNEALING = 'SIMULATED_ANNEALING',
-  GENETIC_ALGORITHM = 'GENETIC_ALGORITHM',
-  TABU_SEARCH = 'TABU_SEARCH',
+  SA = 'SA',
+  TS = 'TS',
+  HYBRID = 'HYBRID',
 }
 
 export interface OptimizationParams {
@@ -27,6 +27,17 @@ export interface OptimizationParams {
   aspirationEnabled?: boolean;
   enableIntensification?: boolean;
   intensificationIterations?: number;
+  maxIntensificationAttempts?: number;
+  intensificationStagnationLimit?: number;
+  intensificationStartTemperatureMode?: 'phase1-end' | 'initial-reset';
+  intensificationStartTempMultiplier?: number;
+  intensificationStartTempCapRatio?: number;
+  intensificationUseTabu?: boolean;
+  intensificationTargetedOperatorNames?: string[];
+  intensificationTargetedSelectionRate?: number;
+  intensificationEarlyStopNoBestImproveIterations?: number;
+  intensificationBudgetFractionOfMaxIterations?: number;
+  operatorSelectionMode?: 'hybrid' | 'roulette-wheel';
 }
 
 export interface OptimizationMetrics {
@@ -140,7 +151,7 @@ export interface QueueStatus {
 
 export interface RunOptimizationDto {
   name: string;
-  algorithmType: 'SA' | 'TS' | 'HYBRID';
+  algorithmType: AlgorithmType;
   parameters?: OptimizationParams;
   clearExisting?: boolean;
 }

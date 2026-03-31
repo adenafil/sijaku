@@ -10,7 +10,14 @@ import {
   Min,
   Max,
   IsInt,
+  ValidateNested,
+  IsArray,
+  ArrayUnique,
+  IsIn,
 } from 'class-validator';
+
+const CANONICAL_OPERATOR_SELECTION_MODES = ['hybrid', 'roulette-wheel'] as const;
+const LEGACY_OPERATOR_SELECTION_MODES = ['adaptive', 'random'] as const;
 
 export class OptimizationParamsDto {
   @ApiPropertyOptional({
@@ -151,6 +158,123 @@ export class OptimizationParamsDto {
   @IsInt()
   @Min(500)
   intensificationIterations?: number;
+
+  @ApiPropertyOptional({
+    description: 'Maximum number of intensification attempts',
+    example: 3,
+    minimum: 1,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  maxIntensificationAttempts?: number;
+
+  @ApiPropertyOptional({
+    description: 'Stagnation limit during intensification',
+    example: 300,
+    minimum: 1,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  intensificationStagnationLimit?: number;
+
+  @ApiPropertyOptional({
+    description: 'Intensification start temperature mode',
+    enum: ['phase1-end', 'initial-reset'],
+    example: 'phase1-end',
+  })
+  @IsOptional()
+  @IsIn(['phase1-end', 'initial-reset'])
+  intensificationStartTemperatureMode?: 'phase1-end' | 'initial-reset';
+
+  @ApiPropertyOptional({
+    description: 'Multiplier for intensification start temperature',
+    example: 1.0,
+    minimum: 0.000001,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0.000001)
+  intensificationStartTempMultiplier?: number;
+
+  @ApiPropertyOptional({
+    description: 'Cap ratio for intensification start temperature',
+    example: 1.0,
+    minimum: 0.000001,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0.000001)
+  intensificationStartTempCapRatio?: number;
+
+  @ApiPropertyOptional({
+    description: 'Use tabu gating during intensification',
+    default: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  intensificationUseTabu?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Targeted operator names for intensification',
+    type: [String],
+    example: ['Fix Room Conflict', 'Fix Lecturer Conflict'],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsString({ each: true })
+  intensificationTargetedOperatorNames?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Selection rate for targeted operators in intensification',
+    example: 0.7,
+    minimum: 0,
+    maximum: 1,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1)
+  intensificationTargetedSelectionRate?: number;
+
+  @ApiPropertyOptional({
+    description: 'Early stop threshold for no best-improve iterations in intensification',
+    example: 800,
+    minimum: 1,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  intensificationEarlyStopNoBestImproveIterations?: number;
+
+  @ApiPropertyOptional({
+    description: 'Global intensification budget as fraction of maxIterations',
+    example: 0.25,
+    minimum: 0.000001,
+    maximum: 1,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0.000001)
+  @Max(1)
+  intensificationBudgetFractionOfMaxIterations?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "Operator selection mode (canonical: 'hybrid' | 'roulette-wheel'). Legacy 'adaptive'/'random' are accepted and normalized.",
+    enum: CANONICAL_OPERATOR_SELECTION_MODES,
+    example: 'hybrid',
+  })
+  @IsOptional()
+  @IsIn([
+    ...CANONICAL_OPERATOR_SELECTION_MODES,
+    ...LEGACY_OPERATOR_SELECTION_MODES,
+  ])
+  operatorSelectionMode?:
+    | (typeof CANONICAL_OPERATOR_SELECTION_MODES)[number]
+    | (typeof LEGACY_OPERATOR_SELECTION_MODES)[number];
 }
 
 export class RunOptimizationDto {
@@ -174,6 +298,8 @@ export class RunOptimizationDto {
     type: OptimizationParamsDto,
   })
   @IsOptional()
+  @ValidateNested()
+  @Type(() => OptimizationParamsDto)
   parameters?: OptimizationParamsDto;
 
   @ApiPropertyOptional({

@@ -12,6 +12,23 @@ This example shows how to build a complete timetabling solver using the generic 
 - **Move Operators**: Strategies for generating neighbor solutions
 - **Utilities**: Time calculations, room availability, initial solution generation
 
+## Worker logging for `timetable-sa`
+
+The optimization worker writes `timetable-sa` logs to console and a daily file
+by default. The worker resolves dates in the `Asia/Jakarta` timezone, and it
+cleans up old log files on startup.
+
+- Default directory: `apps/worker/logs/timetable-sa`
+- Daily file name: `worker-YYYY-MM-DD.log`
+- Default retention: 14 days (files older than 14 days are deleted at startup)
+
+You can override log behavior with environment variables:
+
+- `SA_LOG_OUTPUT`: `console` | `file` | `both` (default: `both`)
+- `SA_LOG_LEVEL`: `debug` | `info` | `warn` | `error` | `none` (default: `info`)
+- `SA_LOG_DIR`: log directory path (default: `logs/timetable-sa` under worker root)
+- `SA_LOG_RETENTION_DAYS`: integer retention window in days (default: `14`)
+
 ## What This Example Teaches
 
 1. How to define domain-specific types for your problem

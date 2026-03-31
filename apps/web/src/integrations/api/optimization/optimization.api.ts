@@ -1,6 +1,13 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
-import type { OptimizationResult, OptimizationProgress, QueueStatus, PaginatedOptimizationResponse, OptimizationFilters } from './optimization.types';
+import type {
+  OptimizationResult,
+  OptimizationProgress,
+  QueueStatus,
+  PaginatedOptimizationResponse,
+  OptimizationFilters,
+  RunOptimizationDto,
+} from './optimization.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/optimization';
@@ -58,7 +65,7 @@ export const getOptimizationById = createServerFn({ method: 'GET' })
   });
 
 export const runOptimization = createServerFn({ method: 'POST' })
-  .inputValidator((data?: { data?: any }) => data)
+  .inputValidator((data?: { data?: RunOptimizationDto }) => data)
   .handler(async ({ data }): Promise<{ id: string }> => {
     const response = await fetch(`${API_URL}${BASE_URL}/run`, {
       method: 'POST',

@@ -712,6 +712,16 @@ function ConfigurationPanel({ config }: { config?: Record<string, unknown> }) {
         { key: 'enableIntensification', label: 'Intensification', format: 'boolean' },
         { key: 'intensificationIterations', label: 'Intensification Iterations', format: 'number' },
         { key: 'maxIntensificationAttempts', label: 'Max Attempts', format: 'number' },
+        { key: 'intensificationStagnationLimit', label: 'Stagnation Limit', format: 'number' },
+        { key: 'intensificationStartTemperatureMode', label: 'Start Temperature Mode', format: 'string' },
+        { key: 'intensificationStartTempMultiplier', label: 'Start Temp Multiplier', format: 'decimal' },
+        { key: 'intensificationStartTempCapRatio', label: 'Start Temp Cap Ratio', format: 'decimal' },
+        { key: 'intensificationUseTabu', label: 'Use Tabu', format: 'boolean' },
+        { key: 'intensificationTargetedSelectionRate', label: 'Targeted Selection Rate', format: 'percentage' },
+        { key: 'intensificationEarlyStopNoBestImproveIterations', label: 'Early Stop Iterations', format: 'number' },
+        { key: 'intensificationBudgetFractionOfMaxIterations', label: 'Budget Fraction', format: 'percentage' },
+        { key: 'operatorSelectionMode', label: 'Operator Selection Mode', format: 'string' },
+        { key: 'intensificationTargetedOperatorNames', label: 'Targeted Operators', format: 'list' },
       ]
     },
   ]
@@ -750,6 +760,14 @@ function ConfigurationPanel({ config }: { config?: Record<string, unknown> }) {
                         Number(value).toExponential(1)
                       ) : item.format === 'decimal' ? (
                         Number(value).toFixed(4)
+                      ) : item.format === 'percentage' ? (
+                        `${(Number(value) * 100).toFixed(2)}%`
+                      ) : item.format === 'string' ? (
+                        String(value)
+                      ) : item.format === 'list' ? (
+                        Array.isArray(value) && value.length > 0
+                          ? value.join(', ')
+                          : '-'
                       ) : (
                         Number(value).toLocaleString()
                       )}

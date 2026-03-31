@@ -1,5 +1,8 @@
 import { io, Socket } from 'socket.io-client';
-import type { OptimizationProgress } from '@/integrations/api/optimization/optimization.types';
+import type {
+  OptimizationProgress,
+  RunOptimizationDto,
+} from '@/integrations/api/optimization/optimization.types';
 import type { SystemMetrics, PerformanceMetrics } from '@/integrations/api/monitor/monitor.types';
 
 const WS_URL = import.meta.env.VITE_WS_URL || 'http://localhost:3000';
@@ -147,7 +150,7 @@ class SocketClient {
     return this.emitWithResponse('get-optimization', 'optimization-detail', { id });
   }
 
-  runOptimization(data: any): Promise<any> {
+  runOptimization(data: RunOptimizationDto): Promise<any> {
     return this.emitWithResponse('run-optimization', 'optimization-started', data);
   }
 

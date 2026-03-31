@@ -39,6 +39,7 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
+import { Checkbox } from '@/components/ui/checkbox'
 import { TableSkeleton } from '@/components/ui/table-skeleton'
 import {
   Table,
@@ -98,9 +99,14 @@ import {
 } from '@/components/ui/select'
 import {
   DEFAULT_SA_CONFIG,
+  DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES,
+  buildOptimizationParamsPayload,
   type SAConfig,
 } from '@/lib/optimization-types'
-import { OptimizationStatus } from '@/integrations/api/optimization/optimization.types'
+import {
+  AlgorithmType,
+  OptimizationStatus,
+} from '@/integrations/api/optimization/optimization.types'
 import {
   useOptimizationsWS,
   useOptimizationWS,
@@ -209,6 +215,22 @@ export default function OptimizationPage() {
     setExpandedSections((prev) => ({ ...prev, [section]: !prev[section] }))
   }
 
+  const toggleTargetedOperator = (operatorName: string, enabled: boolean) => {
+    setConfig((prev) => {
+      const nextOperators = new Set(prev.intensificationTargetedOperatorNames)
+      if (enabled) {
+        nextOperators.add(operatorName)
+      } else {
+        nextOperators.delete(operatorName)
+      }
+
+      return {
+        ...prev,
+        intensificationTargetedOperatorNames: Array.from(nextOperators),
+      }
+    })
+  }
+
   const handleStartOptimization = async () => {
     if (isStartingOptimization) return
 
@@ -217,8 +239,8 @@ export default function OptimizationPage() {
     try {
       const result = await runOptimization({
         name: `Optimization ${new Date().toLocaleDateString('id-ID')} - ${paginatedOptimizations?.meta?.totalItems ? paginatedOptimizations.meta.totalItems + 1 : 1}`,
-        algorithmType: 'HYBRID',
-        parameters: config,
+        algorithmType: AlgorithmType.HYBRID,
+        parameters: buildOptimizationParamsPayload(config),
         clearExisting: true,
       })
 
@@ -581,6 +603,108 @@ export default function OptimizationPage() {
                             <Slider value={[config.maxIntensificationAttempts]} onValueChange={([v]) => updateConfig("maxIntensificationAttempts", v)} min={1} max={10} step={1} />
                           </div>
 
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-xs font-medium">Stagnation Limit</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.intensificationStagnationLimit}</span>
+                            </div>
+                            <Slider value={[config.intensificationStagnationLimit]} onValueChange={([v]) => updateConfig("intensificationStagnationLimit", v)} min={50} max={2000} step={50} />
+                          </div>
+
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-xs font-medium">Early Stop (No Best Improve)</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.intensificationEarlyStopNoBestImproveIterations}</span>
+                            </div>
+                            <Slider value={[config.intensificationEarlyStopNoBestImproveIterations]} onValueChange={([v]) => updateConfig("intensificationEarlyStopNoBestImproveIterations", v)} min={50} max={5000} step={50} />
+                          </div>
+
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-xs font-medium">Budget Fraction of Max Iterations</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.intensificationBudgetFractionOfMaxIterations.toFixed(2)}</span>
+                            </div>
+                            <Slider
+                              value={[config.intensificationBudgetFractionOfMaxIterations]}
+                              onValueChange={([v]) => updateConfig("intensificationBudgetFractionOfMaxIterations", Number(v.toFixed(2)))}
+                              min={0.01}
+                              max={1}
+                              step={0.01}
+                            />
+                          </div>
+
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-xs font-medium">Targeted Selection Rate</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
+                                {(config.intensificationTargetedSelectionRate * 100).toFixed(0)}%
+                              </span>
+                            </div>
+                            <Slider
+                              value={[config.intensificationTargetedSelectionRate]}
+                              onValueChange={([v]) => updateConfig("intensificationTargetedSelectionRate", Number(v.toFixed(2)))}
+                              min={0}
+                              max={1}
+                              step={0.05}
+                            />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label className="text-xs font-medium">Start Temperature Mode</Label>
+                            <Select
+                              value={config.intensificationStartTemperatureMode}
+                              onValueChange={(v) => updateConfig("intensificationStartTemperatureMode", v as SAConfig["intensificationStartTemperatureMode"])}
+                            >
+                              <SelectTrigger className="h-9 w-full text-sm bg-secondary/30 border-border/60">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="phase1-end">Phase 1 End</SelectItem>
+                                <SelectItem value="initial-reset">Initial Reset</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-2">
+                              <Label className="text-xs font-medium">Start Temp Multiplier</Label>
+                              <Input
+                                type="number"
+                                min={0.01}
+                                step={0.01}
+                                value={config.intensificationStartTempMultiplier}
+                                onChange={(event) => {
+                                  const parsed = Number(event.target.value)
+                                  if (Number.isFinite(parsed)) {
+                                    updateConfig("intensificationStartTempMultiplier", parsed)
+                                  }
+                                }}
+                                className="h-9"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label className="text-xs font-medium">Start Temp Cap Ratio</Label>
+                              <Input
+                                type="number"
+                                min={0.01}
+                                step={0.01}
+                                value={config.intensificationStartTempCapRatio}
+                                onChange={(event) => {
+                                  const parsed = Number(event.target.value)
+                                  if (Number.isFinite(parsed)) {
+                                    updateConfig("intensificationStartTempCapRatio", parsed)
+                                  }
+                                }}
+                                className="h-9"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
+                            <Label className="text-sm font-medium">Use Tabu in Intensification</Label>
+                            <Switch checked={config.intensificationUseTabu} onCheckedChange={(v) => updateConfig("intensificationUseTabu", v)} className="data-[state=checked]:bg-primary" />
+                          </div>
+
                           <div className="space-y-2">
                             <Label className="text-xs font-medium">Operator Selection Mode</Label>
                             <Select value={config.operatorSelectionMode} onValueChange={(v) => updateConfig("operatorSelectionMode", v as SAConfig["operatorSelectionMode"])}>
@@ -588,11 +712,25 @@ export default function OptimizationPage() {
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="adaptive">Adaptive</SelectItem>
-                                <SelectItem value="random">Random</SelectItem>
                                 <SelectItem value="hybrid">Hybrid</SelectItem>
+                                <SelectItem value="roulette-wheel">Roulette Wheel</SelectItem>
                               </SelectContent>
                             </Select>
+                          </div>
+
+                          <div className="space-y-3 rounded-lg border border-border/60 bg-muted/20 p-3">
+                            <Label className="text-xs font-medium">Targeted Repair Operators</Label>
+                            <div className="space-y-2">
+                              {DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES.map((operatorName) => (
+                                <label key={operatorName} className="flex items-center gap-2 text-sm cursor-pointer">
+                                  <Checkbox
+                                    checked={config.intensificationTargetedOperatorNames.includes(operatorName)}
+                                    onCheckedChange={(checked) => toggleTargetedOperator(operatorName, checked === true)}
+                                  />
+                                  <span>{operatorName}</span>
+                                </label>
+                              ))}
+                            </div>
                           </div>
                         </div>
                       )}

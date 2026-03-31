@@ -1,7 +1,7 @@
 import { useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { socketClient } from '@/integrations/websocket/socket-client';
-import type { OptimizationProgress } from './optimization.types';
+import type { OptimizationProgress, RunOptimizationDto } from './optimization.types';
 
 const OPTIMIZATION_KEY = 'optimization';
 
@@ -199,7 +199,7 @@ export function useRunOptimizationWS() {
   const queryClient = useQueryClient();
 
   return {
-    runOptimization: useCallback(async (config: any) => {
+    runOptimization: useCallback(async (config: RunOptimizationDto) => {
       if (!socketClient.isConnected) {
         socketClient.connect();
       }

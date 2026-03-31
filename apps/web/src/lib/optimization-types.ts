@@ -21,13 +21,52 @@ export interface SAConfig {
   enableIntensification: boolean
   intensificationIterations: number
   maxIntensificationAttempts: number
-  operatorSelectionMode: 'adaptive' | 'random' | 'hybrid'
+  intensificationStagnationLimit: number
+  intensificationStartTemperatureMode: 'phase1-end' | 'initial-reset'
+  intensificationStartTempMultiplier: number
+  intensificationStartTempCapRatio: number
+  intensificationUseTabu: boolean
+  intensificationTargetedOperatorNames: string[]
+  intensificationTargetedSelectionRate: number
+  intensificationEarlyStopNoBestImproveIterations: number
+  intensificationBudgetFractionOfMaxIterations: number
+  operatorSelectionMode: 'hybrid' | 'roulette-wheel'
 
   // Logging
   logging: {
     enabled: boolean
     level: 'debug' | 'info' | 'warn' | 'error'
     logInterval: number
+  }
+}
+
+export type OptimizationApiParams = Omit<SAConfig, 'logging'>
+
+export const DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES = [
+  'Fix Friday Prayer Conflict',
+  'Swap Friday with Non-Friday',
+  'Fix Lecturer Conflict',
+  'Fix Room Conflict',
+  'Fix Max Daily Periods',
+  'Fix Room Capacity',
+] as const
+
+export function buildOptimizationParamsPayload(config: SAConfig): OptimizationApiParams {
+  const { logging: _logging, ...params } = config
+  const targetedOperatorNames = Array.from(
+    new Set(
+      params.intensificationTargetedOperatorNames
+        .map((name) => name.trim())
+        .filter((name) => name.length > 0)
+    )
+  )
+
+  return {
+    ...params,
+    intensificationTargetedOperatorNames:
+      targetedOperatorNames.length > 0
+        ? targetedOperatorNames
+        : [...DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES],
   }
 }
 
@@ -90,6 +129,15 @@ export const DEFAULT_SA_CONFIG: SAConfig = {
   enableIntensification: false,
   intensificationIterations: 2000,
   maxIntensificationAttempts: 3,
+  intensificationStagnationLimit: 300,
+  intensificationStartTemperatureMode: 'phase1-end',
+  intensificationStartTempMultiplier: 1.0,
+  intensificationStartTempCapRatio: 1.0,
+  intensificationUseTabu: true,
+  intensificationTargetedOperatorNames: [...DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES],
+  intensificationTargetedSelectionRate: 0.7,
+  intensificationEarlyStopNoBestImproveIterations: 800,
+  intensificationBudgetFractionOfMaxIterations: 0.25,
   operatorSelectionMode: 'hybrid',
   logging: {
     enabled: true,

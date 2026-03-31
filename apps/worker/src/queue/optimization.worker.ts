@@ -6,8 +6,13 @@
 console.log('[WORKER] Loading optimization.worker.ts - DEBUG VERSION');
 
 import { Worker, Job } from 'bullmq';
-import { SimulatedAnnealing } from 'timetable-sa';
-import type { SAConfig, Constraint, MoveGenerator, ProgressStats } from 'timetable-sa';
+import {
+  SimulatedAnnealing,
+  SAConfigError,
+  ConstraintValidationError,
+  SolveConcurrencyError,
+} from 'timetable-sa';
+import type { SAConfig, Constraint, MoveGenerator, ProgressStats, SolverDiagnostics } from 'timetable-sa';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
 import { generateInitialSolution } from '../utils/initial-solution.js';
 import {
@@ -63,6 +68,9 @@ import {
   type IterationData,
 } from '../utils/performance/index.js';
 import Redis from 'ioredis';
+import { readdirSync, unlinkSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Redis connection
 const connection = {
@@ -72,6 +80,492 @@ const connection = {
 
 // Redis client for real-time progress tracking
 const redisClient = new Redis(connection);
+
+const SUPPORTED_PROGRESS_PHASES = new Set<ProgressStats['phase']>([
+  'initial',
+  'phase1',
+  'phase15',
+  'phase2',
+]);
+
+const DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES: string[] = [
+  'Fix Friday Prayer Conflict',
+  'Swap Friday with Non-Friday',
+  'Fix Lecturer Conflict',
+  'Fix Room Conflict',
+  'Fix Max Daily Periods',
+  'Fix Room Capacity',
+];
+
+const DEFAULT_SOLVER_PARAMETERS = {
+  initialTemperature: 100000,
+  minTemperature: 0.0000001,
+  coolingRate: 0.9995,
+  maxIterations: 20000,
+  hardConstraintWeight: 100000,
+  reheatingThreshold: 500,
+  reheatingFactor: 150,
+  maxReheats: 10,
+  tabuSearchEnabled: true,
+  tabuTenure: 50,
+  maxTabuListSize: 1000,
+  aspirationEnabled: true,
+  enableIntensification: false,
+  intensificationIterations: 2000,
+  maxIntensificationAttempts: 3,
+  intensificationStagnationLimit: 300,
+  intensificationStartTemperatureMode: 'phase1-end' as const,
+  intensificationStartTempMultiplier: 1.0,
+  intensificationStartTempCapRatio: 1.0,
+  intensificationUseTabu: true,
+  intensificationTargetedOperatorNames: [
+    ...DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES,
+  ],
+  intensificationTargetedSelectionRate: 0.7,
+  intensificationEarlyStopNoBestImproveIterations: 800,
+  intensificationBudgetFractionOfMaxIterations: 0.25,
+  operatorSelectionMode: 'hybrid' as const,
+};
+
+type SolverOperatorSelectionMode = 'hybrid' | 'roulette-wheel';
+
+interface SolverParameterInput {
+  initialTemperature?: unknown;
+  minTemperature?: unknown;
+  coolingRate?: unknown;
+  maxIterations?: unknown;
+  hardConstraintWeight?: unknown;
+  reheatingThreshold?: unknown;
+  reheatingFactor?: unknown;
+  maxReheats?: unknown;
+  tabuSearchEnabled?: unknown;
+  tabuTenure?: unknown;
+  maxTabuListSize?: unknown;
+  aspirationEnabled?: unknown;
+  enableIntensification?: unknown;
+  intensificationIterations?: unknown;
+  maxIntensificationAttempts?: unknown;
+  intensificationStagnationLimit?: unknown;
+  intensificationStartTemperatureMode?: unknown;
+  intensificationStartTempMultiplier?: unknown;
+  intensificationStartTempCapRatio?: unknown;
+  intensificationUseTabu?: unknown;
+  intensificationTargetedOperatorNames?: unknown;
+  intensificationTargetedSelectionRate?: unknown;
+  intensificationEarlyStopNoBestImproveIterations?: unknown;
+  intensificationBudgetFractionOfMaxIterations?: unknown;
+  operatorSelectionMode?: unknown;
+}
+
+interface ResolvedSolverParameters {
+  initialTemperature: number;
+  minTemperature: number;
+  coolingRate: number;
+  maxIterations: number;
+  hardConstraintWeight: number;
+  reheatingThreshold: number;
+  reheatingFactor: number;
+  maxReheats: number;
+  tabuSearchEnabled: boolean;
+  tabuTenure: number;
+  maxTabuListSize: number;
+  aspirationEnabled: boolean;
+  enableIntensification: boolean;
+  intensificationIterations: number;
+  maxIntensificationAttempts: number;
+  intensificationStagnationLimit: number;
+  intensificationStartTemperatureMode: 'phase1-end' | 'initial-reset';
+  intensificationStartTempMultiplier: number;
+  intensificationStartTempCapRatio: number;
+  intensificationUseTabu: boolean;
+  intensificationTargetedOperatorNames: string[];
+  intensificationTargetedSelectionRate: number;
+  intensificationEarlyStopNoBestImproveIterations: number;
+  intensificationBudgetFractionOfMaxIterations: number;
+  operatorSelectionMode: SolverOperatorSelectionMode;
+}
+
+type SALogOutput = 'console' | 'file' | 'both';
+type SALogLevel = 'debug' | 'info' | 'warn' | 'error' | 'none';
+
+interface ResolvedSALogging {
+  output: SALogOutput;
+  level: SALogLevel;
+  filePath: string;
+  directory: string;
+  retentionDays: number;
+}
+
+const WORKER_ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const DEFAULT_SA_LOG_DIR = resolve(WORKER_ROOT_DIR, 'logs', 'timetable-sa');
+const DEFAULT_SA_LOG_RETENTION_DAYS = 14;
+const JAKARTA_TIMEZONE = 'Asia/Jakarta';
+
+function getJakartaDateString(date: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: JAKARTA_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+
+  const year = parts.find((part) => part.type === 'year')?.value ?? '1970';
+  const month = parts.find((part) => part.type === 'month')?.value ?? '01';
+  const day = parts.find((part) => part.type === 'day')?.value ?? '01';
+
+  return `${year}-${month}-${day}`;
+}
+
+function resolveNumber(
+  value: unknown,
+  fallback: number,
+  options: { min?: number; max?: number; strictGreaterThanMin?: boolean } = {},
+): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return fallback;
+  }
+
+  if (options.min !== undefined) {
+    if (options.strictGreaterThanMin ? value <= options.min : value < options.min) {
+      return fallback;
+    }
+  }
+
+  if (options.max !== undefined && value > options.max) {
+    return fallback;
+  }
+
+  return value;
+}
+
+function resolveInteger(
+  value: unknown,
+  fallback: number,
+  options: { min?: number; max?: number } = {},
+): number {
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    return fallback;
+  }
+
+  if (options.min !== undefined && value < options.min) {
+    return fallback;
+  }
+
+  if (options.max !== undefined && value > options.max) {
+    return fallback;
+  }
+
+  return value;
+}
+
+function resolveBoolean(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function sanitizeTargetedOperatorNames(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const sanitized = value
+    .map((name) => (typeof name === 'string' ? name.trim() : ''))
+    .filter((name) => name.length > 0);
+
+  return Array.from(new Set(sanitized));
+}
+
+function resolveOperatorSelectionMode(value: unknown): SolverOperatorSelectionMode {
+  if (value === 'adaptive') {
+    return 'hybrid';
+  }
+
+  if (value === 'random') {
+    return 'roulette-wheel';
+  }
+
+  if (value === 'hybrid' || value === 'roulette-wheel') {
+    return value;
+  }
+
+  return DEFAULT_SOLVER_PARAMETERS.operatorSelectionMode;
+}
+
+function resolveSolverParameters(parameters: unknown): ResolvedSolverParameters {
+  const raw = (parameters ?? {}) as SolverParameterInput;
+  const targetedOperatorNames = sanitizeTargetedOperatorNames(
+    raw.intensificationTargetedOperatorNames,
+  );
+
+  return {
+    initialTemperature: resolveNumber(
+      raw.initialTemperature,
+      DEFAULT_SOLVER_PARAMETERS.initialTemperature,
+      { strictGreaterThanMin: true, min: 0 },
+    ),
+    minTemperature: resolveNumber(
+      raw.minTemperature,
+      DEFAULT_SOLVER_PARAMETERS.minTemperature,
+      { strictGreaterThanMin: true, min: 0 },
+    ),
+    coolingRate: resolveNumber(
+      raw.coolingRate,
+      DEFAULT_SOLVER_PARAMETERS.coolingRate,
+      { strictGreaterThanMin: true, min: 0, max: 0.999999 },
+    ),
+    maxIterations: resolveInteger(
+      raw.maxIterations,
+      DEFAULT_SOLVER_PARAMETERS.maxIterations,
+      { min: 1 },
+    ),
+    hardConstraintWeight: resolveNumber(
+      raw.hardConstraintWeight,
+      DEFAULT_SOLVER_PARAMETERS.hardConstraintWeight,
+      { strictGreaterThanMin: true, min: 0 },
+    ),
+    reheatingThreshold: resolveInteger(
+      raw.reheatingThreshold,
+      DEFAULT_SOLVER_PARAMETERS.reheatingThreshold,
+      { min: 1 },
+    ),
+    reheatingFactor: resolveNumber(
+      raw.reheatingFactor,
+      DEFAULT_SOLVER_PARAMETERS.reheatingFactor,
+      { strictGreaterThanMin: true, min: 1 },
+    ),
+    maxReheats: resolveInteger(
+      raw.maxReheats,
+      DEFAULT_SOLVER_PARAMETERS.maxReheats,
+      { min: 0 },
+    ),
+    tabuSearchEnabled: resolveBoolean(
+      raw.tabuSearchEnabled,
+      DEFAULT_SOLVER_PARAMETERS.tabuSearchEnabled,
+    ),
+    tabuTenure: resolveInteger(
+      raw.tabuTenure,
+      DEFAULT_SOLVER_PARAMETERS.tabuTenure,
+      { min: 1 },
+    ),
+    maxTabuListSize: resolveInteger(
+      raw.maxTabuListSize,
+      DEFAULT_SOLVER_PARAMETERS.maxTabuListSize,
+      { min: 1 },
+    ),
+    aspirationEnabled: resolveBoolean(
+      raw.aspirationEnabled,
+      DEFAULT_SOLVER_PARAMETERS.aspirationEnabled,
+    ),
+    enableIntensification: resolveBoolean(
+      raw.enableIntensification,
+      DEFAULT_SOLVER_PARAMETERS.enableIntensification,
+    ),
+    intensificationIterations: resolveInteger(
+      raw.intensificationIterations,
+      DEFAULT_SOLVER_PARAMETERS.intensificationIterations,
+      { min: 1 },
+    ),
+    maxIntensificationAttempts: resolveInteger(
+      raw.maxIntensificationAttempts,
+      DEFAULT_SOLVER_PARAMETERS.maxIntensificationAttempts,
+      { min: 1 },
+    ),
+    intensificationStagnationLimit: resolveInteger(
+      raw.intensificationStagnationLimit,
+      DEFAULT_SOLVER_PARAMETERS.intensificationStagnationLimit,
+      { min: 1 },
+    ),
+    intensificationStartTemperatureMode:
+      raw.intensificationStartTemperatureMode === 'initial-reset'
+        ? 'initial-reset'
+        : DEFAULT_SOLVER_PARAMETERS.intensificationStartTemperatureMode,
+    intensificationStartTempMultiplier: resolveNumber(
+      raw.intensificationStartTempMultiplier,
+      DEFAULT_SOLVER_PARAMETERS.intensificationStartTempMultiplier,
+      { strictGreaterThanMin: true, min: 0 },
+    ),
+    intensificationStartTempCapRatio: resolveNumber(
+      raw.intensificationStartTempCapRatio,
+      DEFAULT_SOLVER_PARAMETERS.intensificationStartTempCapRatio,
+      { strictGreaterThanMin: true, min: 0 },
+    ),
+    intensificationUseTabu: resolveBoolean(
+      raw.intensificationUseTabu,
+      DEFAULT_SOLVER_PARAMETERS.intensificationUseTabu,
+    ),
+    intensificationTargetedOperatorNames:
+      targetedOperatorNames.length > 0
+        ? targetedOperatorNames
+        : [...DEFAULT_SOLVER_PARAMETERS.intensificationTargetedOperatorNames],
+    intensificationTargetedSelectionRate: resolveNumber(
+      raw.intensificationTargetedSelectionRate,
+      DEFAULT_SOLVER_PARAMETERS.intensificationTargetedSelectionRate,
+      { min: 0, max: 1 },
+    ),
+    intensificationEarlyStopNoBestImproveIterations: resolveInteger(
+      raw.intensificationEarlyStopNoBestImproveIterations,
+      DEFAULT_SOLVER_PARAMETERS.intensificationEarlyStopNoBestImproveIterations,
+      { min: 1 },
+    ),
+    intensificationBudgetFractionOfMaxIterations: resolveNumber(
+      raw.intensificationBudgetFractionOfMaxIterations,
+      DEFAULT_SOLVER_PARAMETERS.intensificationBudgetFractionOfMaxIterations,
+      { strictGreaterThanMin: true, min: 0, max: 1 },
+    ),
+    operatorSelectionMode: resolveOperatorSelectionMode(raw.operatorSelectionMode),
+  };
+}
+
+function resolveSALoggingConfig(date: Date = new Date()): ResolvedSALogging {
+  const output =
+    process.env.SA_LOG_OUTPUT === 'file' ||
+    process.env.SA_LOG_OUTPUT === 'both' ||
+    process.env.SA_LOG_OUTPUT === 'console'
+      ? process.env.SA_LOG_OUTPUT
+      : 'both';
+
+  const level =
+    process.env.SA_LOG_LEVEL === 'debug' ||
+    process.env.SA_LOG_LEVEL === 'info' ||
+    process.env.SA_LOG_LEVEL === 'warn' ||
+    process.env.SA_LOG_LEVEL === 'error' ||
+    process.env.SA_LOG_LEVEL === 'none'
+      ? process.env.SA_LOG_LEVEL
+      : 'info';
+
+  const configuredLogDir = process.env.SA_LOG_DIR?.trim();
+  const directory = configuredLogDir
+    ? isAbsolute(configuredLogDir)
+      ? configuredLogDir
+      : resolve(WORKER_ROOT_DIR, configuredLogDir)
+    : DEFAULT_SA_LOG_DIR;
+
+  const retentionDaysRaw = Number(process.env.SA_LOG_RETENTION_DAYS ?? DEFAULT_SA_LOG_RETENTION_DAYS);
+  const retentionDays =
+    Number.isInteger(retentionDaysRaw) && retentionDaysRaw >= 0
+      ? retentionDaysRaw
+      : DEFAULT_SA_LOG_RETENTION_DAYS;
+
+  return {
+    output: output as SALogOutput,
+    level: level as SALogLevel,
+    directory,
+    retentionDays,
+    filePath: join(directory, `worker-${getJakartaDateString(date)}.log`),
+  };
+}
+
+function ymdToDaySerial(ymd: string): number | null {
+  const match = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) {
+    return null;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    !Number.isInteger(day) ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31
+  ) {
+    return null;
+  }
+
+  return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+}
+
+function cleanupOldSALogFiles(logDir: string, retentionDays: number): void {
+  try {
+    const todaySerial = ymdToDaySerial(getJakartaDateString());
+    if (todaySerial === null) {
+      return;
+    }
+
+    const files = readdirSync(logDir, { withFileTypes: true });
+    for (const file of files) {
+      if (!file.isFile()) {
+        continue;
+      }
+
+      const match = file.name.match(/^worker-(\d{4}-\d{2}-\d{2})\.log$/);
+      if (!match) {
+        continue;
+      }
+
+      const fileSerial = ymdToDaySerial(match[1]);
+      if (fileSerial === null) {
+        continue;
+      }
+
+      const ageDays = todaySerial - fileSerial;
+      if (ageDays > retentionDays) {
+        const absolutePath = join(logDir, file.name);
+        unlinkSync(absolutePath);
+        console.log(`🧹 Removed old SA log file: ${absolutePath}`);
+      }
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+      return;
+    }
+    console.warn('⚠️ Failed to cleanup old SA log files:', error);
+  }
+}
+
+function normalizeProgressPhase(phase: string | undefined): ProgressStats['phase'] {
+  if (phase && SUPPORTED_PROGRESS_PHASES.has(phase as ProgressStats['phase'])) {
+    return phase as ProgressStats['phase'];
+  }
+  return 'initial';
+}
+
+function mapOptimizationErrorMessage(error: unknown): string {
+  if (error instanceof SAConfigError) {
+    return `Invalid Simulated Annealing config: ${error.message}`;
+  }
+  if (error instanceof ConstraintValidationError) {
+    return `Constraint evaluation returned invalid score: ${error.message}`;
+  }
+  if (error instanceof SolveConcurrencyError) {
+    return `Solver concurrency misuse detected: ${error.message}`;
+  }
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return 'Unknown error';
+}
+
+function summarizeDiagnostics(diagnostics: SolverDiagnostics | undefined, intensificationEnabled: boolean) {
+  if (!diagnostics) {
+    console.log('📊 Solver diagnostics not available in solution payload.');
+    return;
+  }
+
+  const stopReason = diagnostics.intensification.triggered
+    ? diagnostics.intensification.phase15EndedByEarlyStop
+      ? 'early-stop-no-best-improve'
+      : diagnostics.intensification.phase15EndedByBudget
+        ? 'budget-exhausted'
+        : diagnostics.feasibility.bestHardViolationsAfterPhase15 === 0
+          ? 'all-hard-violations-eliminated'
+          : 'attempts-completed'
+    : 'not-triggered';
+
+  console.log('\n📊 Solver diagnostics summary:');
+  console.log('   Phase timings:', diagnostics.phaseTimings);
+  console.log('   Feasibility milestones:', diagnostics.feasibility);
+  console.log('   Intensification enabled in config:', intensificationEnabled);
+  console.log('   Intensification budget:', {
+    limitIterations: diagnostics.intensification.phase15BudgetLimitIterations,
+    usedIterations: diagnostics.intensification.phase15BudgetUsedIterations,
+  });
+  console.log('   Intensification stop reason:', stopReason);
+}
 
 /**
  * Save real-time progress to Redis for instant access
@@ -95,7 +589,7 @@ async function saveProgressToRedis(
     totalReheats?: number;
     convergenceIteration?: number;
     stagnationCount?: number;
-    phase?: string;
+    phase?: ProgressStats['phase'];
     timestamp: number;
   }
 ) {
@@ -294,6 +788,18 @@ async function processOptimizationJob(job: Job) {
 
   console.log(`🚀 Starting optimization job ${job.id} (Algorithm: ${algorithmType})`);
   const startTime = Date.now();
+  const resolvedParameters = resolveSolverParameters(parameters);
+  const resolvedSALogging = resolveSALoggingConfig();
+
+  console.log('🧩 Resolved SA config (job payload + defaults):', {
+    ...resolvedParameters,
+    onProgressMode: 'await',
+    logging: {
+      output: resolvedSALogging.output,
+      level: resolvedSALogging.level,
+      filePath: resolvedSALogging.filePath,
+    },
+  });
 
   // Initialize performance monitoring
   const memoryProfiler = new MemoryProfiler({ maxSnapshots: 100 });
@@ -406,32 +912,50 @@ async function processOptimizationJob(job: Job) {
 
     // Configure SA
     const config: SAConfig<TimetableState> = {
-      initialTemperature: parameters?.initialTemperature || 100000,
-      minTemperature: parameters?.minTemperature || 0.0000001,
-      coolingRate: parameters?.coolingRate || 0.9995,
-      maxIterations: parameters?.maxIterations || 20000,
-      hardConstraintWeight: parameters?.hardConstraintWeight || 100000,
-      reheatingThreshold: parameters?.reheatingThreshold || 500,
-      reheatingFactor: parameters?.reheatingFactor || 150,
-      maxReheats: parameters?.maxReheats || 10,
-      tabuSearchEnabled: parameters?.tabuSearchEnabled ?? true,
-      tabuTenure: parameters?.tabuTenure || 50,
-      maxTabuListSize: parameters?.maxTabuListSize || 1000,
-      aspirationEnabled: parameters?.aspirationEnabled ?? true,
-      enableIntensification: parameters?.enableIntensification ?? false,
-      intensificationIterations: parameters?.intensificationIterations || 2000,
-      operatorSelectionMode: 'hybrid',
+      initialTemperature: resolvedParameters.initialTemperature,
+      minTemperature: resolvedParameters.minTemperature,
+      coolingRate: resolvedParameters.coolingRate,
+      maxIterations: resolvedParameters.maxIterations,
+      hardConstraintWeight: resolvedParameters.hardConstraintWeight,
+      reheatingThreshold: resolvedParameters.reheatingThreshold,
+      reheatingFactor: resolvedParameters.reheatingFactor,
+      maxReheats: resolvedParameters.maxReheats,
+      tabuSearchEnabled: resolvedParameters.tabuSearchEnabled,
+      tabuTenure: resolvedParameters.tabuTenure,
+      maxTabuListSize: resolvedParameters.maxTabuListSize,
+      aspirationEnabled: resolvedParameters.aspirationEnabled,
+      enableIntensification: resolvedParameters.enableIntensification,
+      intensificationIterations: resolvedParameters.intensificationIterations,
+      maxIntensificationAttempts: resolvedParameters.maxIntensificationAttempts,
+      intensificationStagnationLimit: resolvedParameters.intensificationStagnationLimit,
+      intensificationStartTemperatureMode: resolvedParameters.intensificationStartTemperatureMode,
+      intensificationStartTempMultiplier: resolvedParameters.intensificationStartTempMultiplier,
+      intensificationStartTempCapRatio: resolvedParameters.intensificationStartTempCapRatio,
+      intensificationUseTabu: resolvedParameters.intensificationUseTabu,
+      intensificationTargetedOperatorNames: [
+        ...resolvedParameters.intensificationTargetedOperatorNames,
+      ],
+      intensificationTargetedSelectionRate: resolvedParameters.intensificationTargetedSelectionRate,
+      intensificationEarlyStopNoBestImproveIterations:
+        resolvedParameters.intensificationEarlyStopNoBestImproveIterations,
+      intensificationBudgetFractionOfMaxIterations:
+        resolvedParameters.intensificationBudgetFractionOfMaxIterations,
+      operatorSelectionMode: resolvedParameters.operatorSelectionMode,
+      onProgressMode: 'await',
       cloneState: (state) => ({
         ...state,
         schedule: state.schedule.map((entry: ScheduleEntry) => ({ ...entry })),
       }),
       logging: {
         enabled: true,
-        level: 'info',
+        output: resolvedSALogging.output,
+        level: resolvedSALogging.level,
         logInterval: 100,
+        filePath: resolvedSALogging.filePath,
       },
       // onProgress callback v2.3.0: Real-time progress tracking
       onProgress: async (iteration: number, cost: number, temperature: number, _state: TimetableState | null, stats: ProgressStats) => {
+        const currentPhase = normalizeProgressPhase(stats.phase);
         
         // Check cancellation flag in Redis every 500 iterations
         if (iteration % 500 === 0) {
@@ -485,7 +1009,7 @@ async function processOptimizationJob(job: Job) {
           totalReheats: stats.reheatingCount,
           convergenceIteration: stats.bestCostIteration,
           stagnationCount: stats.stagnationCount,
-          phase: stats.phase,
+          phase: currentPhase,
           timestamp: Date.now(),
         });
 
@@ -509,7 +1033,7 @@ async function processOptimizationJob(job: Job) {
           totalReheats: stats.reheatingCount,
           convergenceIteration: stats.bestCostIteration,
           stagnationCount: stats.stagnationCount,
-          phase: stats.phase,
+          phase: currentPhase,
         });
 
         // Add to batch writer (accumulates and flushes to database)
@@ -529,7 +1053,7 @@ async function processOptimizationJob(job: Job) {
             rejectedMoves: stats.rejectedMoves,
             totalReheats: stats.reheatingCount,
             stagnationCount: stats.stagnationCount,
-            phase: stats.phase,
+            phase: currentPhase,
             improvement: stats.improvement,
           });
         }
@@ -588,6 +1112,7 @@ async function processOptimizationJob(job: Job) {
     console.log(`   Soft violations: ${solution.softViolations}`);
     console.log(`   Total iterations: ${solution.iterations}`);
     console.log(`   Execution time: ${(executionTime / 1000).toFixed(2)}s`);
+    summarizeDiagnostics(solution.diagnostics, config.enableIntensification ?? false);
 
     // Cleanup
     await batchWriter.destroy();
@@ -792,10 +1317,16 @@ async function processOptimizationJob(job: Job) {
       executionTime,
       schedule: solution.state.schedule,
       validationReport: saveResult.validationReport,
+      diagnostics: solution.diagnostics ?? null,
     };
 
   } catch (error) {
-    console.error('\n❌ OPTIMIZATION FAILED:', error);
+    const mappedErrorMessage = mapOptimizationErrorMessage(error);
+    console.error('\n❌ OPTIMIZATION FAILED:', {
+      mappedErrorMessage,
+      errorName: error instanceof Error ? error.name : typeof error,
+      error,
+    });
     
     // Cleanup resources
     try {
@@ -808,10 +1339,10 @@ async function processOptimizationJob(job: Job) {
     // Update optimization result with error
     await updateOptimizationResult(optimizationId, {
       status: OptimizationStatus.FAILED,
-      errorMessage: error instanceof Error ? error.message : 'Unknown error',
+      errorMessage: mappedErrorMessage,
     });
 
-    throw error;
+    throw error instanceof Error ? error : new Error(mappedErrorMessage);
   } finally {
     // Clear lock extension timer
     clearInterval(lockExtensionInterval);
@@ -824,6 +1355,18 @@ async function processOptimizationJob(job: Job) {
  */
 export function createOptimizationWorker() {
   console.log('🔄 Creating BullMQ optimization worker...');
+  const startupSALogging = resolveSALoggingConfig();
+
+  console.log('🗂️ timetable-sa logging configuration:', {
+    output: startupSALogging.output,
+    level: startupSALogging.level,
+    directory: startupSALogging.directory,
+    retentionDays: startupSALogging.retentionDays,
+  });
+  cleanupOldSALogFiles(
+    startupSALogging.directory,
+    startupSALogging.retentionDays,
+  );
 
   const worker = new Worker('optimization', processOptimizationJob, {
     connection,
