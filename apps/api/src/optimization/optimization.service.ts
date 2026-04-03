@@ -232,7 +232,7 @@ function normalizeOptimizationParameters(
     maxIterations: resolveInteger(
       raw.maxIterations,
       DEFAULT_OPTIMIZATION_PARAMETERS.maxIterations,
-      { min: 1000, max: 100000 },
+      { min: 1000, max: 1000000 },
     ),
     hardConstraintWeight: resolveNumber(
       raw.hardConstraintWeight,

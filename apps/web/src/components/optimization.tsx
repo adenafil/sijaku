@@ -211,6 +211,13 @@ export default function OptimizationPage() {
     setConfig((prev) => ({ ...prev, [key]: value }))
   }
 
+  const updateMaxIterations = (value: number) => {
+    if (!Number.isFinite(value)) return
+    const rounded = Math.round(value)
+    const clamped = Math.max(1_000, Math.min(1_000_000, rounded))
+    updateConfig("maxIterations", clamped)
+  }
+
   const toggleSection = (section: keyof typeof expandedSections) => {
     setExpandedSections((prev) => ({ ...prev, [section]: !prev[section] }))
   }
@@ -462,9 +469,18 @@ export default function OptimizationPage() {
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
                             <Label className="text-xs font-medium">Max Iterations</Label>
-                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxIterations}</span>
+                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxIterations.toLocaleString()}</span>
                           </div>
-                          <Slider value={[config.maxIterations]} onValueChange={([v]) => updateConfig("maxIterations", v)} min={1000} max={50000} step={1000} />
+                          <Slider value={[config.maxIterations]} onValueChange={([v]) => updateMaxIterations(v)} min={1000} max={1_000_000} step={1000} />
+                          <Input
+                            type="number"
+                            value={config.maxIterations}
+                            onChange={(e) => updateMaxIterations(Number(e.target.value))}
+                            min={1_000}
+                            max={1_000_000}
+                            step={1000}
+                            className="h-9 bg-secondary/30 border-border/60"
+                          />
                         </div>
 
                         <div className="space-y-2">

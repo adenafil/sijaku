@@ -55,12 +55,12 @@ export class OptimizationParamsDto {
     description: 'Maximum iterations',
     example: 20000,
     minimum: 1000,
-    maximum: 100000,
+    maximum: 1000000,
   })
   @IsOptional()
   @IsInt()
   @Min(1000)
-  @Max(100000)
+  @Max(1000000)
   maxIterations?: number;
 
   @ApiPropertyOptional({

@@ -847,9 +847,14 @@ async function processOptimizationJob(job: Job) {
 
     console.log(`✅ Data loaded: ${optimizationData.classes.length} courses, ${optimizationData.lecturers.length} lecturers, ${optimizationData.rooms.length} rooms`);
 
-    // Generate initial solution with deterministic seed
+    // Generate initial solution with randomized seed (different starting point each run)
     console.log('\n🏗️  Generating initial timetable...');
-    const initialState = generateInitialSolution(optimizationData, { randomize: true, seed: 12345 });
+    const initialSolutionSeed = Math.floor(Math.random() * 2_147_483_647);
+    console.log(`🎲 Initial solution seed: ${initialSolutionSeed}`);
+    const initialState = generateInitialSolution(optimizationData, {
+      randomize: true,
+      seed: initialSolutionSeed,
+    });
 
     // Define constraints
     const constraints: Constraint<TimetableState>[] = [
@@ -950,7 +955,7 @@ async function processOptimizationJob(job: Job) {
         enabled: true,
         output: resolvedSALogging.output,
         level: resolvedSALogging.level,
-        logInterval: 100,
+        logInterval: 2000,
         filePath: resolvedSALogging.filePath,
       },
       // onProgress callback v2.3.0: Real-time progress tracking
