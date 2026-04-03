@@ -26,12 +26,13 @@ interface ScheduleEntry {
   name: string
   room: string
   teacher: string
+  classCode: string
   bgColor: string
-  textColor?: string
   diagonal?: {
     color1: string
     color2: string
   }
+  nameClass?: string
 }
 
 interface DayData {
@@ -39,27 +40,37 @@ interface DayData {
   entries: ScheduleEntry[]
 }
 
-const dayNames: Record<string, string> = {
-  Mo: 'Senin',
-  Tu: 'Selasa',
-  We: 'Rabu',
-  Th: 'Kamis',
-  Fr: 'Jumat',
-  Sa: 'Sabtu',
-}
-
 const days: DayData[] = [
   {
     label: 'Mo',
     entries: [
       {
-        startCol: 0,
-        span: 4,
-        name: 'K',
-        room: 'G4 R1',
-        teacher: 'NGT / TGR',
-        bgColor: '',
-        diagonal: { color1: '#C8C800', color2: '#00C8C8' },
+        startCol: 6,
+        span: 3,
+        name: 'Ekspor Impor',
+        room: 'CM 208',
+        teacher: 'WND',
+        classCode: 'TL-6A',
+        bgColor: '#E8B9BA',
+      },
+      {
+        startCol: 11,
+        span: 2,
+        name: 'Manajemen\nMutu',
+        room: 'CM 202',
+        teacher: 'MKR',
+        classCode: 'TL-6A',
+        bgColor: '#AA0042',
+      },
+      {
+        startCol: 14,
+        span: 1,
+        name: 'Manajemen\nMutu',
+        room: 'CM 202',
+        teacher: 'MKR',
+        classCode: 'TL-6A',
+        bgColor: '#AA0042',
+        nameClass: 'text-[9px] leading-tight',
       },
     ],
   },
@@ -67,20 +78,22 @@ const days: DayData[] = [
     label: 'Tu',
     entries: [
       {
-        startCol: 3,
+        startCol: 0,
         span: 2,
-        name: 'Pemrograman 1',
-        room: 'Lab 2',
-        teacher: 'MNI',
-        bgColor: '#FF00FF',
+        name: 'Enterprise\nResource\nPlanning',
+        room: 'Lab CM 206',
+        teacher: 'MFI',
+        classCode: 'TL-6A',
+        bgColor: '#C8C400',
       },
       {
-        startCol: 6,
+        startCol: 2,
         span: 3,
-        name: 'Pemrograman 1',
-        room: 'Lab 2',
-        teacher: 'MNI',
-        bgColor: '#00C8C8',
+        name: 'Perancangan Sistem\nInformasi Logistik',
+        room: 'Lab CM 201',
+        teacher: 'MFI',
+        classCode: 'TL-6A/TL-8A',
+        bgColor: '#C8C400',
       },
     ],
   },
@@ -88,21 +101,31 @@ const days: DayData[] = [
     label: 'We',
     entries: [
       {
-        startCol: 6,
+        startCol: 0,
+        span: 2,
+        name: 'Agama',
+        room: 'CM 202',
+        teacher: 'MHA',
+        classCode: 'TL-4A/TL-6A',
+        bgColor: '#74AFE6',
+      },
+      {
+        startCol: 2,
         span: 3,
-        name: 'Statistika Dasar',
-        room: 'G3 R4',
-        teacher: 'FNH',
-        bgColor: '#00C8C8',
+        name: 'Bahasa Inggris',
+        room: 'CM 202',
+        teacher: 'IKN',
+        classCode: 'TL-2A/TL-2B/TL-4A/TL-6A',
+        bgColor: '#D50000',
       },
       {
         startCol: 10,
         span: 3,
-        name: 'Matematika Diskret',
-        room: 'G3 R4',
-        teacher: 'NGT / MZF',
-        bgColor: '',
-        diagonal: { color1: '#C000C0', color2: '#00C000' },
+        name: 'Retail SCM',
+        room: 'CM 203',
+        teacher: 'PMN',
+        classCode: 'TL-6A/TL-8A',
+        bgColor: '#D5A300',
       },
     ],
   },
@@ -110,13 +133,26 @@ const days: DayData[] = [
     label: 'Th',
     entries: [
       {
+        startCol: 6,
+        span: 3,
+        name: 'Perancangan Sistem\nTransportasi Udara',
+        room: 'Lab CM 301',
+        teacher: 'LKT',
+        classCode: 'TL-6A',
+        bgColor: '#00F190',
+      },
+      {
         startCol: 10,
-        span: 2,
-        name: 'Agama',
-        room: 'G4 R1',
-        teacher: 'MNF',
-        bgColor: '#8B6914',
-        textColor: '#FFFFFF',
+        span: 3,
+        name: 'Proyek Pemasaran\nLogistik',
+        room: 'CM 103',
+        teacher: 'RNU / RRD',
+        classCode: 'TL-6A',
+        bgColor: '',
+        diagonal: {
+          color1: '#666666',
+          color2: '#B8B8DF',
+        },
       },
     ],
   },
@@ -124,13 +160,32 @@ const days: DayData[] = [
     label: 'Fr',
     entries: [
       {
-        startCol: 6,
+        startCol: 0,
+        span: 3,
+        name: 'Keselamatan Dan\nKesehatan Kerja',
+        room: 'CM 205',
+        teacher: 'UAG',
+        classCode: 'TL-6A/TL-8A',
+        bgColor: '#CC34A4',
+      },
+      {
+        startCol: 7,
         span: 2,
-        name: 'Pengantar Teknologi Informasi',
-        room: 'G4 R2',
-        teacher: 'NGT / TGR',
-        bgColor: '#008080',
-        textColor: '#FFFFFF',
+        name: 'Pengambilan\nKeputusan\nMulti Kriteria',
+        room: 'CM 202',
+        teacher: 'LKT',
+        classCode: 'TL-4A/TL-6A',
+        bgColor: '#1BF28E',
+      },
+      {
+        startCol: 10,
+        span: 1,
+        name: 'Pengambilan\nKeputusan\ndan Multi\nKriteria',
+        room: 'CM 202',
+        teacher: 'LKT',
+        classCode: 'TL-4A/TL-6A',
+        bgColor: '#1BF28E',
+        nameClass: 'text-[8px] leading-tight',
       },
     ],
   },
@@ -147,27 +202,29 @@ function ScheduleCell({ entry }: { entry: ScheduleEntry }) {
       }
     : { backgroundColor: entry.bgColor }
 
-  const isShortName = entry.name.length <= 3
-  const textColor = '#000000'
+  const autoTextClass =
+    entry.name.length > 28
+      ? 'text-[15px] leading-tight'
+      : entry.name.length > 18
+        ? 'text-[15px] leading-tight'
+        : 'text-[14px] leading-none'
 
   return (
-    <td colSpan={entry.span} className="border border-black p-0 align-top" style={bgStyle}>
-      <div
-        className="flex h-full min-h-[108px] flex-col justify-between px-1.5 py-1"
-        style={{ color: textColor }}
-      >
-        <div className="flex-1 flex items-center justify-center">
+    <td colSpan={entry.span} className="border border-[#646464] p-0 align-top" style={bgStyle}>
+      <div className="flex min-h-[90px] flex-col justify-between px-1 py-1 text-black">
+        <div className="text-[8px] leading-none">{entry.classCode}</div>
+
+        <div className="flex flex-1 items-center justify-center px-1">
           <span
-            className={`text-center font-bold leading-tight ${
-              isShortName ? 'text-[35px]' : 'text-[15px]'
-            }`}
-            style={{ color: textColor }}
+            className={`text-center font-bold ${entry.nameClass || autoTextClass}`}
+            style={{ whiteSpace: 'pre-line' }}
           >
             {entry.name}
           </span>
         </div>
-        <div className="flex w-full justify-between gap-1 text-[8px] leading-tight" style={{ color: textColor }}>
-          <span className="font-semibold uppercase">{entry.room}</span>
+
+        <div className="flex w-full justify-between gap-1 text-[8px] leading-tight">
+          <span>{entry.room}</span>
           <span>{entry.teacher}</span>
         </div>
       </div>
@@ -196,14 +253,10 @@ function DayRow({ day, dayIndex }: { day: DayData; dayIndex: number }) {
     if (isBreakColumn) {
       if (dayIndex === 0) {
         cells.push(
-          <td
-            key={col}
-            rowSpan={days.length}
-            className="border border-black bg-white p-0 align-middle"
-          >
-            <div className="flex items-center justify-center py-2">
+          <td key={col} rowSpan={days.length} className="border border-[#646464]  p-0 align-middle">
+            <div className="flex min-h-[540px] items-center justify-center">
               <span
-                className="text-[30px] font-medium text-black"
+                className="text-[47px] font-normal leading-none text-black"
                 style={{
                   writingMode: 'vertical-rl',
                   textOrientation: 'mixed',
@@ -216,6 +269,7 @@ function DayRow({ day, dayIndex }: { day: DayData; dayIndex: number }) {
           </td>
         )
       }
+
       col++
       continue
     }
@@ -223,31 +277,25 @@ function DayRow({ day, dayIndex }: { day: DayData; dayIndex: number }) {
     if (entry) {
       cells.push(<ScheduleCell key={col} entry={entry} />)
       col += entry.span
-    } else if (!occupied.has(col)) {
+      continue
+    }
+
+    if (!occupied.has(col)) {
       cells.push(
-        <td
-          key={col}
-          className="border border-black bg-[#FAFAFA]"
-          style={{ minHeight: '80px' }}
-        />
+        <td key={col} className="border border-[#646464] " style={{ minHeight: '90px' }} />
       )
       col++
-    } else {
-      col++
+      continue
     }
+
+    col++
   }
 
   return (
     <tr>
-      <td
-        className="border border-black bg-white p-0 text-center align-middle"
-        style={{ width: '76px', color: '#000000' }}
-      >
-        <div className="flex min-h-[108px] flex-col items-center justify-center px-2">
-          <span className="text-[28px] font-bold leading-none">{day.label}</span>
-          <span className="mt-1 text-[10px] font-medium leading-none text-black">
-            {dayNames[day.label]}
-          </span>
+      <td className="border border-[#646464]  p-0 text-center align-middle" style={{ width: '100px' }}>
+        <div className="flex min-h-[90px] items-center justify-center">
+          <span className="text-[43px] font-normal leading-none text-black">{day.label}</span>
         </div>
       </td>
       {cells}
@@ -257,95 +305,67 @@ function DayRow({ day, dayIndex }: { day: DayData; dayIndex: number }) {
 
 export default function Timetable() {
   return (
-    <div className="min-h-screen p-4" style={{ backgroundColor: '#FFFFFF', color: '#000000' }}>
-      {/* Header: logo left, title perfectly centered */}
-      <div className="mb-2 grid grid-cols-[180px_1fr_180px] items-center">
-        <div className="flex h-[56px] items-center justify-start">
-          <img
-            src="/logo_uisi.png"
-            alt="Logo UISI"
-            className="block h-full w-auto max-w-[170px] object-contain"
-          />
-        </div>
-        <div className="text-center">
-          <h1 className="text-lg font-bold leading-tight" style={{ color: '#000000' }}>
-            Jadwal Kuliah Semester Genap T.A. 2025/2026
-          </h1>
-          <h2 className="mt-0.5 text-[34px] font-semibold leading-none tracking-wide" style={{ color: '#000000' }}>
-            IF-1A
-          </h2>
-          <p className="text-[13px] font-semibold leading-none" style={{ color: '#000000' }}>
-            UISI1
-          </p>
-        </div>
-        <div aria-hidden className="h-[56px]" />
-      </div>
+    <div className="min-h-screen p-3" style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}>
+      <div className="mx-auto max-w-[1024px]">
+        <div className="mb-1 grid grid-cols-[140px_1fr_140px] items-start">
+          <div className="flex h-[70px] items-start justify-start">
+            <img src="/logo_uisi.png" alt="Logo UISI" className="h-[62px] w-auto object-contain" />
+          </div>
 
-      {/* Timetable */}
-      <div className="overflow-x-auto border-2 border-black">
-        <table
-          className="border-collapse w-full table-fixed"
-          style={{ minWidth: '1266px' }}
-        >
-          <colgroup>
-            <col style={{ width: '76px' }} />
-            {columns.map((c, i) => (
-              <col
-                key={i}
-                style={{ width: '70px' }}
-              />
-            ))}
-          </colgroup>
+          <div className="text-center text-black">
+            <h1 className="text-[22px] font-semibold leading-none">Jadwal Perkuliahan TA 2025-2026 Genap</h1>
+            <h2 className="text-[30px] font-normal leading-none">TL-6A</h2>
+            <p className="text-[12px] font-normal leading-none">UISI1</p>
+          </div>
 
-          <thead>
-            <tr>
-              <th
-                className="border border-black"
-                style={{ width: '76px', backgroundColor: '#F4F4F4' }}
-              />
-              {columns.map((col, i) => (
-                <th
-                  key={i}
-                  className="border border-black px-1 py-1.5 text-center align-top"
-                  style={{
-                    backgroundColor: col.isBreak ? '#FFFFFF' : '#F4F4F4',
-                    color: '#000000',
-                  }}
-                >
-                  <div className="flex flex-col items-center">
-                    <span
-                      className={
-                        col.isBreak
-                          ? 'text-[12px] leading-tight font-semibold'
-                          : 'text-[18px] font-bold leading-tight'
-                      }
-                    >
-                      {col.label}
-                    </span>
-                    <span className="text-[9px] font-semibold leading-tight" style={{ color: '#000000' }}>
-                      {col.time}
-                    </span>
-                  </div>
-                </th>
+          <div aria-hidden className="h-[70px]" />
+        </div>
+
+        <div className="border-2 border-black ">
+          <table className="w-full border-collapse table-fixed" style={{ minWidth: '1001px' }}>
+            <colgroup>
+              <col style={{ width: '100px' }} />
+              {columns.map((_, i) => (
+                <col key={i} style={{ width: '53px' }} />
               ))}
-            </tr>
-          </thead>
+            </colgroup>
 
-          <tbody>
-            {days.map((day, i) => (
-              <DayRow key={i} day={day} dayIndex={i} />
-            ))}
-          </tbody>
-        </table>
-      </div>
+            <thead>
+              <tr>
+                <th className="border border-[#646464] " style={{ width: '100px' }} />
+                {columns.map((col, i) => (
+                  <th key={i} className="border border-[#646464]  px-1 py-0 text-center align-top text-black">
+                    <div className="relative flex h-[66px] w-full items-center justify-center">
+                      <span
+                        className={
+                          col.isBreak
+                            ? 'text-[14px] font-normal leading-tight'
+                            : 'text-[24px] font-normal leading-none'
+                        }
+                      >
+                        {col.label}
+                      </span>
+                      <span className="absolute bottom-[2px] left-1/2 -translate-x-1/2 text-[9px] font-normal leading-tight whitespace-nowrap">
+                        {col.time}
+                      </span>
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
 
-      {/* Footer */}
-      <div
-        className="mt-2 flex justify-between border-t border-black/30 pt-1 text-[10px]"
-        style={{ color: '#000000' }}
-      >
-        <span>Timetable generated: 26/09/2025</span>
-        <span>ICT UISI</span>
+            <tbody>
+              {days.map((day, i) => (
+                <DayRow key={i} day={day} dayIndex={i} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="mt-1 flex items-center justify-between text-[20px] text-black">
+          <span>Timetable generated:01/04/2026</span>
+          <span>aSc Timetables</span>
+        </div>
       </div>
     </div>
   )
