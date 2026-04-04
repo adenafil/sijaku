@@ -16,7 +16,7 @@ import { SimulatedAnnealing } from "timetable-sa";
 import { getCacheStats } from "./utils/cache.js";
 
 import { NoLecturerConflict, NoRoomConflict, RoomCapacity, NoProdiConflict, MaxDailyPeriods, ClassTypeTime, SaturdayRestriction, PrayerTimeStart, ExclusiveRoom } from "./constraints/hard/index.js";
-import { Compactness, EveningClassPriority, OverflowPenalty, PrayerTimeOverlap, PreferredRoom, PreferredTime, ResearchDay, TransitTime } from "./constraints/soft/index.js";
+import { Compactness, EveningClassPriority, OverflowPenalty, PrayerTimeOverlap, PreferredRoom, PreferredTime, ResearchDay, TransitTime, ClassDailyCourseLoadPreference } from "./constraints/soft/index.js";
 import { ChangeTimeSlot, ChangeRoom, SwapClasses, ChangeTimeSlotAndRoom, FixLecturerConflict, FixRoomConflict, FixMaxDailyPeriods, FixRoomCapacity } from "./moves/index.js";
 
 console.log("=".repeat(70));
@@ -89,6 +89,7 @@ const constraints: Constraint<TimetableState>[] = [
   new EveningClassPriority(20),
   new ResearchDay(10),
   new OverflowPenalty(10),
+  new ClassDailyCourseLoadPreference(35),
 ];
 
 const hardCount = constraints.filter(c => c.type === 'hard').length;

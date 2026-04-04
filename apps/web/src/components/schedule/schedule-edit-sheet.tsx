@@ -21,13 +21,10 @@ import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import type { ScheduleEntry } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS, getProdiColor } from '@/lib/schedule-types'
+import { calculateEndTimeWithBreaks, isBreakStartTime } from '@/lib/break-times'
 
-function addMinutesToTime(time: string, minutesToAdd: number): string {
-  const [hours, minutes] = time.split(':').map(Number)
-  const totalMinutes = hours * 60 + minutes + minutesToAdd
-  const nextHours = Math.floor(totalMinutes / 60)
-  const nextMinutes = totalMinutes % 60
-  return `${String(nextHours).padStart(2, '0')}:${String(nextMinutes).padStart(2, '0')}`
+export function getEditableStartTimeSlots() {
+  return TIME_SLOTS.filter((slot) => !isBreakStartTime(slot.start))
 }
 
 interface ScheduleEditSheetProps {
@@ -46,6 +43,7 @@ export function ScheduleEditSheet({
   availableRooms,
 }: ScheduleEditSheetProps) {
   const [formData, setFormData] = useState<ScheduleEntry | null>(null)
+  const startTimeOptions = getEditableStartTimeSlots()
 
   useEffect(() => {
     if (entry) {
@@ -56,8 +54,7 @@ export function ScheduleEditSheet({
   useEffect(() => {
     if (!formData) return
 
-    const durationMinutes = Math.max(1, formData.sks) * 50
-    const computedEndTime = addMinutesToTime(formData.timeSlot.startTime, durationMinutes)
+    const { endTime: computedEndTime } = calculateEndTimeWithBreaks(formData.timeSlot.startTime, formData.sks)
 
     if (formData.timeSlot.endTime === computedEndTime) return
 
@@ -193,7 +190,7 @@ export function ScheduleEditSheet({
                     <SelectValue placeholder="Pilih jam mulai" />
                   </SelectTrigger>
                   <SelectContent>
-                    {TIME_SLOTS.map((slot) => (
+                    {startTimeOptions.map((slot) => (
                       <SelectItem key={slot.start} value={slot.start}>
                         {slot.start}
                       </SelectItem>
@@ -210,7 +207,7 @@ export function ScheduleEditSheet({
                   disabled
                 />
                 <p className="text-xs text-muted-foreground">
-                  Otomatis dari jam mulai + durasi mata kuliah (SKS x 50 menit)
+                  Otomatis dari jam mulai + durasi efektif mata kuliah (SKS x 50 menit) dengan skip jam istirahat
                 </p>
               </div>
             </div>

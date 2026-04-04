@@ -17,6 +17,7 @@ export function DroppableCell({ id, children, className, dropPreview }: Droppabl
   return (
     <div
       ref={setNodeRef}
+      data-droppable-id={id}
       className={cn(
         className,
         isOver && dropPreview === 'valid' && 'bg-emerald-500/10 ring-2 ring-emerald-500/50 ring-inset',

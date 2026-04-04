@@ -40,6 +40,13 @@ import { DroppableCell } from '@/components/schedule/droppable-cell'
 import { DraggableCard } from '@/components/schedule/draggable-card'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS, getProdiColor } from '@/lib/schedule-types'
+import {
+  calculateEndTimeWithBreaks,
+  isBreakRange,
+  isBreakStartTime,
+  isTimeInsideBreak,
+  splitEntryIntoNonBreakSegments,
+} from '@/lib/break-times'
 import { useBulkSaveWithWorker, useValidateWithWorker } from '@/integrations/api/schedules'
 import type {
   ValidateScheduleChange,
@@ -66,6 +73,21 @@ type GroupedViolation = {
   name: string
   count: number
   descriptions: string[]
+}
+
+export interface ScheduleSimpleSegment {
+  segmentId: string
+  entryIdentity: string
+  sourceEntry: ScheduleEntry
+  day: string
+  startTime: string
+  endTime: string
+}
+
+const SEGMENT_ID_SEPARATOR = '::segment::'
+
+export function isBreakDropTargetTime(startTime: string): boolean {
+  return isBreakStartTime(startTime) || isTimeInsideBreak(startTime)
 }
 
 const DAY_TO_API_ENUM: Record<string, string> = {
@@ -97,6 +119,25 @@ function getEntryIdentity(entry: ScheduleEntry): string {
     entry._meta?.scheduleId ??
     `${entry.classId}-${entry.class}-${entry.timeSlot.day}-${entry.timeSlot.startTime}-${entry.room}`
   )
+}
+
+function getEntryIdentityFromDragId(dragId: string): string {
+  const [entryIdentity] = dragId.split(SEGMENT_ID_SEPARATOR)
+  return entryIdentity
+}
+
+export function buildScheduleSimpleSegments(entries: ScheduleEntry[]): ScheduleSimpleSegment[] {
+  return entries.flatMap((entry) => {
+    const entryIdentity = getEntryIdentity(entry)
+    return splitEntryIntoNonBreakSegments(entry, TIME_SLOTS).map((segment) => ({
+      segmentId: `${entryIdentity}${SEGMENT_ID_SEPARATOR}${segment.startTime}-${segment.endTime}`,
+      entryIdentity,
+      sourceEntry: entry,
+      day: entry.timeSlot.day,
+      startTime: segment.startTime,
+      endTime: segment.endTime,
+    }))
+  })
 }
 
 function startTimeToSlot(startTime: string): number {
@@ -199,17 +240,6 @@ function filterScheduleByBasis(
   })
 }
 
-// Get schedule entries for a specific day and time slot
-function getEntriesAtSlot(
-  filteredSchedule: ScheduleEntry[],
-  day: string,
-  startTime: string
-): ScheduleEntry[] {
-  return filteredSchedule.filter(
-    (entry) => entry.timeSlot.day === day && entry.timeSlot.startTime === startTime
-  )
-}
-
 // Helper to convert time string to minutes
 const timeToMinutes = (time: string): number => {
   const [hours, minutes] = time.split(':').map(Number)
@@ -297,6 +327,30 @@ export function ScheduleSimple({
   const filteredSchedule = useMemo(() => {
     return filterScheduleByBasis(scheduleState.schedule, viewBasis, selectedValue)
   }, [scheduleState.schedule, selectedValue, viewBasis])
+
+  const gridSegments = useMemo(() => buildScheduleSimpleSegments(filteredSchedule), [filteredSchedule])
+
+  const segmentByStartKey = useMemo(() => {
+    const map = new Map<string, ScheduleSimpleSegment>()
+    for (const segment of gridSegments) {
+      map.set(`${segment.day}|${segment.startTime}`, segment)
+    }
+    return map
+  }, [gridSegments])
+
+  const occupantByCellKey = useMemo(() => {
+    const map = new Map<string, ScheduleSimpleSegment>()
+
+    for (const segment of gridSegments) {
+      for (const slot of TIME_SLOTS) {
+        if (isBreakRange(slot.start, slot.end)) continue
+        if (slot.start <= segment.startTime || slot.start >= segment.endTime) continue
+        map.set(`${segment.day}|${slot.start}`, segment)
+      }
+    }
+
+    return map
+  }, [gridSegments])
 
   const pageTitle = viewBasis === 'class'
     ? 'View Schedules Based on Class'
@@ -434,8 +488,10 @@ export function ScheduleSimple({
 
   const handleDragStart = (event: DragStartEvent) => {
     const { active } = event
+    const activeId = String(active.id)
+    const entryIdentity = getEntryIdentityFromDragId(activeId)
     const entry = filteredSchedule.find(
-      (e) => getEntryIdentity(e) === active.id
+      (e) => getEntryIdentity(e) === entryIdentity
     )
     setActiveEntry(entry || null)
   }
@@ -447,16 +503,22 @@ export function ScheduleSimple({
 
       if (!over) return
 
-      const activeId = active.id as string
-      const overId = over.id as string
+      const activeId = String(active.id)
+      const activeEntryIdentity = getEntryIdentityFromDragId(activeId)
+      const overId = String(over.id)
 
       // Parse the over ID to get day and time slot
       const [targetDay, targetTime] = overId.split('|')
       if (!targetDay || !targetTime) return
 
+      if (isBreakDropTargetTime(targetTime)) {
+        toast.error('Tidak bisa memindahkan jadwal ke slot istirahat')
+        return
+      }
+
       // Find the dragged entry
       const entryIndex = scheduleState.schedule.findIndex(
-        (e) => getEntryIdentity(e) === activeId
+        (e) => getEntryIdentity(e) === activeEntryIdentity
       )
       if (entryIndex === -1) return
 
@@ -466,19 +528,7 @@ export function ScheduleSimple({
         return
       }
 
-      // Calculate duration of the original entry in minutes
-      const originalStartMinutes = timeToMinutes(entry.timeSlot.startTime)
-      const originalEndMinutes = timeToMinutes(entry.timeSlot.endTime)
-      const durationMinutes = originalEndMinutes - originalStartMinutes
-
-      // Calculate new end time based on original duration
-      const newStartMinutes = timeToMinutes(targetTime)
-      const newEndMinutes = newStartMinutes + durationMinutes
-
-      // Convert back to time string
-      const endHours = Math.floor(newEndMinutes / 60)
-      const endMins = newEndMinutes % 60
-      const newEndTime = `${String(endHours).padStart(2, '0')}:${String(endMins).padStart(2, '0')}`
+      const { endTime: newEndTime } = calculateEndTimeWithBreaks(targetTime, entry.sks)
 
       // Update the schedule
       const updatedSchedule = [...scheduleState.schedule]
@@ -902,52 +952,61 @@ export function ScheduleSimple({
                                 {slot.start}
                               </div>
                               {DAYS.map((day) => {
-                                const entries = getEntriesAtSlot(filteredSchedule, day, slot.start)
-                                const entry = entries[0] // Take first entry for this slot
-                                
-                                // Check if this cell is part of a multi-row entry from above
-                                const cellOccupant = filteredSchedule.find((e) => {
-                                  if (e.timeSlot.day !== day) return false
-                                  const entryStart = e.timeSlot.startTime
-                                  const entryEnd = e.timeSlot.endTime
-                                  return slot.start > entryStart && slot.start < entryEnd
-                                })
+                                const key = `${day}|${slot.start}`
+                                const breakSlot = isBreakRange(slot.start, slot.end)
 
-                                if (cellOccupant) {
-                                  const colors = getProdiColor(cellOccupant.prodi)
+                                if (breakSlot) {
                                   return (
                                     <div
-                                      key={`${day}-${slot.start}`}
-                                      className={`min-h-[60px] rounded-md border border-border/30 p-1 ${colors.bg}`}
+                                      key={key}
+                                      data-break-slot="true"
+                                      className="pointer-events-none flex min-h-[60px] items-center justify-center rounded-md border border-border/40 bg-muted/40 p-1 text-[11px] font-medium text-muted-foreground"
+                                    >
+                                      Istirahat
+                                    </div>
+                                  )
+                                }
+
+                                const entrySegment = segmentByStartKey.get(key)
+                                const cellOccupant = occupantByCellKey.get(key)
+
+                                if (cellOccupant && !entrySegment) {
+                                  const colors = getProdiColor(cellOccupant.sourceEntry.prodi)
+                                  return (
+                                    <div
+                                      key={key}
+                                      className={`pointer-events-none min-h-[60px] rounded-md border border-border/30 p-1 ${colors.bg}`}
+                                      data-segment-continuation="true"
                                     />
                                   )
                                 }
 
-                                const rowSpan = entry
-                                  ? calculateRowSpan(entry.timeSlot.startTime, entry.timeSlot.endTime)
+                                const rowSpan = entrySegment
+                                  ? calculateRowSpan(entrySegment.startTime, entrySegment.endTime)
                                   : 1
 
                                 return (
                                   <DroppableCell
-                                    key={`${day}-${slot.start}`}
-                                    id={`${day}|${slot.start}`}
+                                    key={key}
+                                    id={key}
                                     className="relative min-h-[60px] rounded-md border border-border/50 p-1"
                                   >
-                                    {entry && (
+                                    {entrySegment && (
                                       <DraggableCard
-                                        id={getEntryIdentity(entry)}
-                                        entry={entry}
+                                        id={entrySegment.segmentId}
+                                        entry={entrySegment.sourceEntry}
                                         style={{
                                           height: `calc(${rowSpan * 60}px - 4px)`,
                                         }}
                                       >
                                         <ScheduleCard
-                                          entry={entry}
+                                          entry={entrySegment.sourceEntry}
                                           onEdit={handleEdit}
                                           onDelete={handleDelete}
                                           isDragging={
-                                            activeEntry?.classId === entry.classId &&
-                                            activeEntry?.timeSlot.day === entry.timeSlot.day
+                                            activeEntry
+                                              ? getEntryIdentity(activeEntry) === entrySegment.entryIdentity
+                                              : false
                                           }
                                         />
                                       </DraggableCard>

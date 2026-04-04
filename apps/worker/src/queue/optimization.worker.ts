@@ -36,6 +36,7 @@ import {
   PreferredTime,
   ResearchDay,
   TransitTime,
+  ClassDailyCourseLoadPreference,
 } from '../constraints/soft/index.js';
 import {
   ChangeTimeSlot,
@@ -562,6 +563,32 @@ function summarizeDiagnostics(diagnostics: SolverDiagnostics | undefined, intens
   console.log('   Intensification stop reason:', stopReason);
 }
 
+function buildConstraints(): Constraint<TimetableState>[] {
+  return [
+    // Hard constraints
+    new NoLecturerConflict(),
+    new NoRoomConflict(),
+    new RoomCapacity(),
+    new NoProdiConflict(),
+    new MaxDailyPeriods(),
+    new ClassTypeTime(),
+    new SaturdayRestriction(),
+    new PrayerTimeStart(),
+    new ExclusiveRoom(),
+
+    // Soft constraints
+    new PreferredTime(10),
+    new PreferredRoom(10),
+    new TransitTime(5),
+    new Compactness(15),
+    new PrayerTimeOverlap(20),
+    new EveningClassPriority(20),
+    new ResearchDay(10),
+    new OverflowPenalty(10),
+    new ClassDailyCourseLoadPreference(35),
+  ];
+}
+
 /**
  * Save real-time progress to Redis for instant access
  */
@@ -851,30 +878,6 @@ async function processOptimizationJob(job: Job) {
       seed: initialSolutionSeed,
     });
 
-    // Define constraints
-    const constraints: Constraint<TimetableState>[] = [
-      // Hard constraints
-      new NoLecturerConflict(),
-      new NoRoomConflict(),
-      new RoomCapacity(),
-      new NoProdiConflict(),
-      new MaxDailyPeriods(),
-      new ClassTypeTime(),
-      new SaturdayRestriction(),
-      new PrayerTimeStart(),
-      new ExclusiveRoom(),
-
-      // Soft constraints
-      new PreferredTime(10),
-      new PreferredRoom(10),
-      new TransitTime(5),
-      new Compactness(15),
-      new PrayerTimeOverlap(20),
-      new EveningClassPriority(20),
-      new ResearchDay(10),
-      new OverflowPenalty(10),
-    ];
-
     // Define move generators
     const moveGenerators: MoveGenerator<TimetableState>[] = [
       new FixLecturerConflict(),
@@ -892,9 +895,6 @@ async function processOptimizationJob(job: Job) {
     const cancelledPromise = new Promise<'cancelled'>((resolve) => {
       signalCancelled = () => resolve('cancelled');
     });
-
-    // Track accepted moves for per-iteration acceptance status
-    let previousAcceptedMoves = 0;
 
     // Store latest stats for final update (v2.4.0)
     let latestStats: {
@@ -949,33 +949,33 @@ async function processOptimizationJob(job: Job) {
         logInterval: 2000,
         filePath: resolvedSALogging.filePath,
       },
-      // onProgress callback v2.3.0: Real-time progress tracking
-      onProgress: async (iteration: number, cost: number, temperature: number, _state: TimetableState | null, stats: ProgressStats) => {
+      onProgress: async (
+        iteration: number,
+        cost: number,
+        temperature: number,
+        _state: TimetableState | null,
+        stats: ProgressStats,
+      ) => {
         const currentPhase = normalizeProgressPhase(stats.phase);
-        
-        // Check cancellation flag in Redis every 500 iterations
+
         if (iteration % 500 === 0) {
           const cancelled = await redisClient.get(`optimization:cancel:${optimizationId}`);
           if (cancelled) {
-            console.log(`🛑 Cancellation detected for ${optimizationId} at iteration ${iteration} — halting solver`);
+            console.log(
+              `🛑 Cancellation detected for ${optimizationId} at iteration ${iteration} — halting solver`,
+            );
 
-            // Clean up resources before freezing
             clearInterval(lockExtensionInterval);
             await batchWriter.flush();
             await batchWriter.destroy();
             memoryProfiler.destroy();
             await redisClient.del(`optimization:cancel:${optimizationId}`);
 
-            // Signal the Promise.race that cancellation is done
             if (signalCancelled) signalCancelled();
-
-            // Freeze the solver by never resolving — the library awaits this,
-            // so the solver loop stops here permanently.
             await new Promise(() => {});
           }
         }
 
-        // Store latest stats for final update (v2.4.0)
         latestStats = {
           initialCost: stats.initialCost,
           improvement: stats.improvement,
@@ -985,9 +985,6 @@ async function processOptimizationJob(job: Job) {
           bestCostIteration: stats.bestCostIteration,
         };
 
-
-        // Save progress to Redis for real-time API access
-        // v2.4.0: tabuHits now counts tabu rejections, tabuSize is the list size
         await saveProgressToRedis(optimizationId, {
           iteration,
           cost,
@@ -997,7 +994,6 @@ async function processOptimizationJob(job: Job) {
           softViolations: stats.softViolations,
           tabuHits: stats.tabuHits,
           tabuSize: stats.tabuSize,
-          // v2.4.0: Additional real-time metrics
           initialCost: stats.initialCost,
           improvement: stats.improvement,
           acceptedMoves: stats.acceptedMoves,
@@ -1009,7 +1005,6 @@ async function processOptimizationJob(job: Job) {
           timestamp: Date.now(),
         });
 
-        // Update BullMQ job progress for WebSocket broadcast - KIRIM SEMUA DATA
         await job.updateProgress({
           optimizationId: job.id,
           iteration,
@@ -1020,8 +1015,7 @@ async function processOptimizationJob(job: Job) {
           softViolations: stats.softViolations,
           tabuHits: stats.tabuHits,
           tabuSize: stats.tabuSize,
-          progress: stats.progressPercent, // Convert 0-100 to 0-1
-          // TAMBAH: Data untuk Stats Cards (v2.4.0 includes initialCost and improvement)
+          progress: stats.progressPercent,
           initialCost: stats.initialCost,
           improvement: stats.improvement,
           acceptedMoves: stats.acceptedMoves,
@@ -1032,7 +1026,6 @@ async function processOptimizationJob(job: Job) {
           phase: currentPhase,
         });
 
-        // Add to batch writer (accumulates and flushes to database)
         if (batchWriter) {
           batchWriter.add({
             optimizationId,
@@ -1043,7 +1036,6 @@ async function processOptimizationJob(job: Job) {
             softViolations: stats.softViolations,
             tabuHits: stats.tabuHits,
             tabuSize: stats.tabuSize,
-            // v2.4.0: Complete real-time metrics for history
             bestCost: stats.bestCost,
             acceptedMoves: stats.acceptedMoves,
             rejectedMoves: stats.rejectedMoves,
@@ -1054,18 +1046,15 @@ async function processOptimizationJob(job: Job) {
           });
         }
 
-        // Track performance metrics
         if (performanceCollector) {
-          performanceCollector.recordIteration(0); // Duration tracked separately
+          performanceCollector.recordIteration(0);
         }
 
-        // Log memory stats every 1000 iterations
         if (iteration % 1000 === 0) {
           console.log(`\n📊 Iteration ${iteration}:`);
           console.log(memoryProfiler.getFormattedStats());
         }
 
-        // Update database with current progress every 2000 iterations
         if (iteration % 2000 === 0 && iteration > 0) {
           await updateOptimizationResult(optimizationId, {
             iterations: iteration,
@@ -1078,6 +1067,7 @@ async function processOptimizationJob(job: Job) {
 
     // Run optimization with cancellation support via Promise.race
     console.log('\n⚙️  Running optimization...');
+    const constraints = buildConstraints();
     const solver = new SimulatedAnnealing(initialState, constraints, moveGenerators, config);
 
     const raceResult = await Promise.race([
@@ -1087,11 +1077,12 @@ async function processOptimizationJob(job: Job) {
 
     if (raceResult.type === 'cancelled') {
       console.log(`\n🛑 Optimization ${optimizationId} cancelled — solver halted via Promise.race`);
-      // Resources already cleaned up inside onProgress before signalCancelled() was called
       return { success: false, cancelled: true, optimizationId };
     }
 
     const solution = raceResult.solution!;
+    const totalIterations = solution.iterations;
+
     const executionTime = Date.now() - startTime;
 
     // Flush any remaining iterations in batch writer
@@ -1106,17 +1097,23 @@ async function processOptimizationJob(job: Job) {
     console.log(`   Final fitness: ${solution.fitness.toFixed(2)}`);
     console.log(`   Hard violations: ${solution.hardViolations}`);
     console.log(`   Soft violations: ${solution.softViolations}`);
-    console.log(`   Total iterations: ${solution.iterations}`);
+    console.log(`   Total iterations: ${totalIterations}`);
     console.log(`   Execution time: ${(executionTime / 1000).toFixed(2)}s`);
-    summarizeDiagnostics(solution.diagnostics, config.enableIntensification ?? false);
+    summarizeDiagnostics(solution.diagnostics, resolvedParameters.enableIntensification);
 
     // Cleanup
     await batchWriter.destroy();
     memoryProfiler.destroy();
 
     // Update optimization result
-    // v2.4.0: Use latestStats if available for accurate initialCost and improvement
-    const finalStats = latestStats as { initialCost: number; improvement: number; acceptedMoves: number; rejectedMoves: number; reheatingCount: number; bestCostIteration: number } | null;
+    const finalStats = latestStats as {
+      initialCost: number;
+      improvement: number;
+      acceptedMoves: number;
+      rejectedMoves: number;
+      reheatingCount: number;
+      bestCostIteration: number;
+    } | null;
     const initialCost = finalStats ? finalStats.initialCost : (
       solution.violations.length > 0
         ? solution.fitness + solution.violations.reduce((sum, v) => sum + (v as any).penalty, 0)
@@ -1129,11 +1126,8 @@ async function processOptimizationJob(job: Job) {
         : 0
     );
 
-    // Calculate accepted/rejected moves from tracked stats
-    const acceptedMoves = finalStats ? finalStats.acceptedMoves : previousAcceptedMoves;
-    const rejectedMoves = finalStats ? finalStats.rejectedMoves : (solution.iterations - acceptedMoves);
-
-    // v2.4.0: Additional metrics
+    const acceptedMoves = finalStats ? finalStats.acceptedMoves : 0;
+    const rejectedMoves = finalStats ? finalStats.rejectedMoves : Math.max(0, totalIterations - acceptedMoves);
     const totalReheats = finalStats ? finalStats.reheatingCount : (solution.reheats ?? 0);
     const convergenceIteration = finalStats ? finalStats.bestCostIteration : 0;
 
@@ -1145,7 +1139,7 @@ async function processOptimizationJob(job: Job) {
       hardViolations: solution.hardViolations,
       softViolations: solution.softViolations,
       executionTime,
-      iterations: solution.iterations,
+      iterations: totalIterations,
       acceptedMoves,
       rejectedMoves,
       totalReheats,
@@ -1156,7 +1150,7 @@ async function processOptimizationJob(job: Job) {
     // Save final iteration
     await saveOptimizationIteration(
       optimizationId,
-      solution.iterations,
+      totalIterations,
       solution.fitness,
       solution.finalTemperature,
       solution.hardViolations,
@@ -1307,7 +1301,7 @@ async function processOptimizationJob(job: Job) {
       fitness: solution.fitness,
       hardViolations: solution.hardViolations,
       softViolations: solution.softViolations,
-      iterations: solution.iterations,
+      iterations: totalIterations,
       executionTime,
       schedule: solution.state.schedule,
       validationReport: saveResult.validationReport,

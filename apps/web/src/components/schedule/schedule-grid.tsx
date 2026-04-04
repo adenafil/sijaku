@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import {
   DndContext,
   DragEndEvent,
@@ -21,11 +21,34 @@ import { DroppableCell } from './droppable-cell'
 import { DraggableCard } from './draggable-card'
 import type { ScheduleEntry, ScheduleData } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS } from '@/lib/schedule-types'
+import {
+  calculateEndTimeWithBreaks,
+  isBreakRange,
+  isBreakStartTime,
+  isTimeInsideBreak,
+  splitEntryIntoNonBreakSegments,
+} from '@/lib/break-times'
 
 interface ScheduleGridProps {
   data: ScheduleData
   onDataChange: (next: ScheduleData) => void
   zoomLevel?: number
+}
+
+export interface ScheduleGridSegment {
+  segmentId: string
+  entryIdentity: string
+  sourceEntry: ScheduleEntry
+  room: string
+  day: string
+  startTime: string
+  endTime: string
+}
+
+const SEGMENT_ID_SEPARATOR = '::segment::'
+
+export function isBreakDropTargetTime(startTime: string): boolean {
+  return isBreakStartTime(startTime) || isTimeInsideBreak(startTime)
 }
 
 function getEntryIdentity(entry: ScheduleEntry): string {
@@ -35,23 +58,14 @@ function getEntryIdentity(entry: ScheduleEntry): string {
   )
 }
 
+function getEntryIdentityFromDragId(dragId: string): string {
+  const [entryIdentity] = dragId.split(SEGMENT_ID_SEPARATOR)
+  return entryIdentity
+}
+
 function startTimeToSlot(startTime: string): number {
   const slot = TIME_SLOTS.find((it) => it.start === startTime)
   return slot ? TIME_SLOTS.indexOf(slot) + 1 : 1
-}
-
-function addMinutesToTime(time: string, minutesToAdd: number): string {
-  const [hours, minutes] = time.split(':').map(Number)
-  const total = hours * 60 + minutes + minutesToAdd
-  const h = Math.floor(total / 60)
-  const m = total % 60
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-}
-
-function getDurationMinutes(entry: ScheduleEntry): number {
-  const [startHours, startMinutes] = entry.timeSlot.startTime.split(':').map(Number)
-  const [endHours, endMinutes] = entry.timeSlot.endTime.split(':').map(Number)
-  return endHours * 60 + endMinutes - (startHours * 60 + startMinutes)
 }
 
 function isTimeWithinEntry(entry: ScheduleEntry, time: string): boolean {
@@ -67,6 +81,35 @@ function hasOverlap(startA: string, endA: string, startB: string, endB: string):
   return toMinutes(startA) < toMinutes(endB) && toMinutes(endA) > toMinutes(startB)
 }
 
+function calculateRowSpan(startTime: string, endTime: string): number {
+  const startMinutes = toMinutes(startTime)
+  const endMinutes = toMinutes(endTime)
+
+  const slotCount = TIME_SLOTS.filter((slot) => {
+    if (isBreakRange(slot.start, slot.end)) return false
+    const slotStart = toMinutes(slot.start)
+    const slotEnd = toMinutes(slot.end)
+    return startMinutes < slotEnd && endMinutes > slotStart
+  }).length
+
+  return Math.max(1, slotCount)
+}
+
+export function buildScheduleGridSegments(dayEntries: ScheduleEntry[]): ScheduleGridSegment[] {
+  return dayEntries.flatMap((entry) => {
+    const entryIdentity = getEntryIdentity(entry)
+    return splitEntryIntoNonBreakSegments(entry, TIME_SLOTS).map((segment) => ({
+      segmentId: `${entryIdentity}${SEGMENT_ID_SEPARATOR}${segment.startTime}-${segment.endTime}`,
+      entryIdentity,
+      sourceEntry: entry,
+      room: entry.room,
+      day: entry.timeSlot.day,
+      startTime: segment.startTime,
+      endTime: segment.endTime,
+    }))
+  })
+}
+
 function isPlacementSafe(
   schedule: ScheduleEntry[],
   movingIdentity: string,
@@ -78,6 +121,10 @@ function isPlacementSafe(
 ): boolean {
   const dayStart = TIME_SLOTS[0]?.start ?? '07:30'
   const dayEnd = TIME_SLOTS[TIME_SLOTS.length - 1]?.end ?? '21:00'
+
+  if (isBreakDropTargetTime(startTime)) {
+    return false
+  }
 
   if (
     toMinutes(startTime) < toMinutes(dayStart) ||
@@ -110,67 +157,54 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
   const timeColumnWidth = 100
   const roomColumnWidth = 140
 
-  // Get unique rooms from schedule
-  const rooms = Array.from(
-    new Set(data.schedule.map((entry) => entry.room))
-  ).sort()
+  const rooms = Array.from(new Set(data.schedule.map((entry) => entry.room))).sort()
 
   const gridTemplateColumns = `${timeColumnWidth}px repeat(${rooms.length}, ${roomColumnWidth}px)`
   const gridWidth = Math.max(1200, timeColumnWidth + rooms.length * roomColumnWidth)
 
-  // Filter entries for current day
-  const dayEntries = data.schedule.filter(
-    (entry) => entry.timeSlot.day === currentDay
+  const dayEntries = useMemo(
+    () => data.schedule.filter((entry) => entry.timeSlot.day === currentDay),
+    [currentDay, data.schedule],
   )
 
-  // Helper to convert time string to minutes
-  const timeToMinutes = (time: string): number => {
-    const [hours, minutes] = time.split(':').map(Number)
-    return hours * 60 + minutes
-  }
+  const daySegments = useMemo(() => buildScheduleGridSegments(dayEntries), [dayEntries])
 
-  // Get entry at specific position
-  const getEntryAtPosition = (room: string, timeSlotStart: string) => {
-    return dayEntries.find(
-      (entry) =>
-        entry.room === room && entry.timeSlot.startTime === timeSlotStart
-    )
-  }
+  const segmentByStartKey = useMemo(() => {
+    const map = new Map<string, ScheduleGridSegment>()
+    for (const segment of daySegments) {
+      map.set(`${segment.room}|${segment.startTime}`, segment)
+    }
+    return map
+  }, [daySegments])
 
-  // Check if a cell is occupied by an entry that spans multiple rows
-  const getCellOccupant = (room: string, timeSlotStart: string): ScheduleEntry | null => {
-    return dayEntries.find((entry) => {
-      if (entry.room !== room) return false
-      const entryStart = entry.timeSlot.startTime
-      const entryEnd = entry.timeSlot.endTime
-      return timeSlotStart > entryStart && timeSlotStart < entryEnd
-    }) || null
-  }
+  const occupantByCellKey = useMemo(() => {
+    const map = new Map<string, ScheduleGridSegment>()
 
-  // Calculate row span based on start and end time using minutes
-  const calculateRowSpan = (startTime: string, endTime: string) => {
-    const startMinutes = timeToMinutes(startTime)
-    const endMinutes = timeToMinutes(endTime)
-    const durationMinutes = endMinutes - startMinutes
-    // Each slot is 50 minutes
-    return Math.max(1, Math.ceil(durationMinutes / 50))
-  }
+    for (const segment of daySegments) {
+      for (const slot of TIME_SLOTS) {
+        if (isBreakRange(slot.start, slot.end)) continue
+        if (slot.start <= segment.startTime || slot.start >= segment.endTime) continue
+        map.set(`${segment.room}|${slot.start}`, segment)
+      }
+    }
 
-  // Drag and drop sensors
+    return map
+  }, [daySegments])
+
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
         distance: 8,
       },
-    })
+    }),
   )
 
   const handleDragStart = (event: DragStartEvent) => {
     const { active } = event
-    const entry = data.schedule.find(
-      (e) => getEntryIdentity(e) === active.id
-    )
-    setActiveEntry(entry || null)
+    const activeId = String(active.id)
+    const entryIdentity = getEntryIdentityFromDragId(activeId)
+    const entry = data.schedule.find((candidate) => getEntryIdentity(candidate) === entryIdentity)
+    setActiveEntry(entry ?? null)
   }
 
   const handleDragEnd = useCallback(
@@ -180,17 +214,19 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
 
       if (!over) return
 
-      const activeId = active.id as string
-      const overId = over.id as string
+      const activeId = String(active.id)
+      const activeEntryIdentity = getEntryIdentityFromDragId(activeId)
+      const overId = String(over.id)
 
-      // Parse the over ID to get room and time slot
       const [targetRoom, targetTime] = overId.split('|')
       if (!targetRoom || !targetTime) return
 
-      // Find the dragged entry
-      const entryIndex = data.schedule.findIndex(
-        (e) => getEntryIdentity(e) === activeId
-      )
+      if (isBreakDropTargetTime(targetTime)) {
+        toast.error('Tidak bisa memindahkan jadwal ke slot istirahat')
+        return
+      }
+
+      const entryIndex = data.schedule.findIndex((entry) => getEntryIdentity(entry) === activeEntryIdentity)
       if (entryIndex === -1) return
 
       const entry = data.schedule[entryIndex]
@@ -209,12 +245,8 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
         return isTimeWithinEntry(candidate, targetTime)
       })
 
-      const updatePlacement = (
-        scheduleEntry: ScheduleEntry,
-        room: string,
-        startTime: string,
-      ): ScheduleEntry => {
-        const durationMinutes = getDurationMinutes(scheduleEntry)
+      const updatePlacement = (scheduleEntry: ScheduleEntry, room: string, startTime: string): ScheduleEntry => {
+        const { endTime } = calculateEndTimeWithBreaks(startTime, scheduleEntry.sks)
         return {
           ...scheduleEntry,
           room,
@@ -222,12 +254,11 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
             ...scheduleEntry.timeSlot,
             period: startTimeToSlot(startTime),
             startTime,
-            endTime: addMinutesToTime(startTime, durationMinutes),
+            endTime,
           },
         }
       }
 
-      // Update the schedule
       const updatedSchedule = [...data.schedule]
       const draggedIdentity = getEntryIdentity(entry)
 
@@ -301,12 +332,13 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
         schedule: updatedSchedule,
       })
     },
-    [data, onDataChange]
+    [data, onDataChange],
   )
 
   const getDropPreviewState = useCallback(
     (targetRoom: string, targetTime: string): 'valid' | 'invalid' => {
       if (!activeEntry) return 'invalid'
+      if (isBreakDropTargetTime(targetTime)) return 'invalid'
 
       if (activeEntry.room === targetRoom && activeEntry.timeSlot.startTime === targetTime) {
         return 'valid'
@@ -325,7 +357,7 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
       })
 
       const updatePlacement = (scheduleEntry: ScheduleEntry, room: string, startTime: string): ScheduleEntry => {
-        const durationMinutes = getDurationMinutes(scheduleEntry)
+        const { endTime } = calculateEndTimeWithBreaks(startTime, scheduleEntry.sks)
         return {
           ...scheduleEntry,
           room,
@@ -333,7 +365,7 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
             ...scheduleEntry.timeSlot,
             period: startTimeToSlot(startTime),
             startTime,
-            endTime: addMinutesToTime(startTime, durationMinutes),
+            endTime,
           },
         }
       }
@@ -423,10 +455,8 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
 
     const editingIdentity = getEntryIdentity(editingEntry)
 
-    const updatedSchedule = data.schedule.map((e) =>
-      getEntryIdentity(e) === editingIdentity
-        ? updatedEntry
-        : e
+    const updatedSchedule = data.schedule.map((entry) =>
+      getEntryIdentity(entry) === editingIdentity ? updatedEntry : entry,
     )
 
     onDataChange({
@@ -456,113 +486,102 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
           <CardHeader className="flex flex-row items-center justify-between ">
             <CardTitle className="text-xl">{currentDay}</CardTitle>
             <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => navigateDay('prev')}
-              >
+              <Button variant="ghost" size="icon" onClick={() => navigateDay('prev')}>
                 <ChevronLeft className="h-5 w-5" />
                 <span className="sr-only">Previous day</span>
               </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => navigateDay('next')}
-              >
+              <Button variant="ghost" size="icon" onClick={() => navigateDay('next')}>
                 <ChevronRight className="h-5 w-5" />
                 <span className="sr-only">Next day</span>
               </Button>
             </div>
           </CardHeader>
           <CardContent className="relative max-h-[calc(100vh-140px)] overflow-auto p-0 overscroll-contain">
-                <div className="min-w-max" style={{ width: gridWidth }}>
-                {/* Header row with rooms */}
-                <div className="sticky top-0 z-30 grid border-y border-r bg-card" style={{ gridTemplateColumns }}>
-                  <div className="sticky left-0 z-40 bg-card p-3 text-sm font-medium text-muted-foreground">
-                    Time
+            <div className="min-w-max" style={{ width: gridWidth }}>
+              <div className="sticky top-0 z-30 grid border-y border-r bg-card" style={{ gridTemplateColumns }}>
+                <div className="sticky left-0 z-40 bg-card p-3 text-sm font-medium text-muted-foreground">Time</div>
+                {rooms.map((room) => (
+                  <div key={room} className="border-l p-3 text-center text-sm font-medium">
+                    {room}
                   </div>
-                  {rooms.map((room) => (
-                  <div
-                    key={room}
-                    className="border-l p-3 text-center text-sm font-medium"
-                    >
-                      {room}
-                    </div>
-                  ))}
-                </div>
+                ))}
+              </div>
 
-                {/* Time slots */}
-                { /* @ts-ignore */}
-                {TIME_SLOTS.map((timeSlot, timeIndex) => (
+              {TIME_SLOTS.map((timeSlot, timeIndex) => {
+                const breakSlot = isBreakRange(timeSlot.start, timeSlot.end)
+
+                return (
                   <div
                     key={timeSlot.label}
                     className={`grid border-b border-r ${timeIndex === 0 ? 'border-t' : ''}`}
                     style={{ gridTemplateColumns }}
                   >
-                    {/* Time label */}
-                    <div className="sticky left-0 z-20 bg-card p-2 text-xs text-muted-foreground">
-                      {timeSlot.label}
-                    </div>
+                    <div className="sticky left-0 z-20 bg-card p-2 text-xs text-muted-foreground">{timeSlot.label}</div>
 
-                    {/* Room cells */}
                     {rooms.map((room) => {
-                      const entry = getEntryAtPosition(room, timeSlot.start)
-                      const cellOccupant = getCellOccupant(room, timeSlot.start)
-                      const dropPreview = activeEntry ? getDropPreviewState(room, timeSlot.start) : undefined
+                      const key = `${room}|${timeSlot.start}`
 
-                      // Skip cells that are part of a multi-row entry
-                      if (cellOccupant && !entry) {
+                      if (breakSlot) {
                         return (
                           <div
-                            key={`${room}-${timeSlot.start}`}
+                            key={key}
+                            data-break-slot="true"
+                            className="pointer-events-none relative flex h-[70px] items-center justify-center border-l bg-muted/40 p-1 text-[11px] font-medium text-muted-foreground"
+                          >
+                            Istirahat
+                          </div>
+                        )
+                      }
+
+                      const entrySegment = segmentByStartKey.get(key)
+                      const cellOccupant = occupantByCellKey.get(key)
+                      const dropPreview = activeEntry ? getDropPreviewState(room, timeSlot.start) : undefined
+
+                      if (cellOccupant && !entrySegment) {
+                        return (
+                          <div
+                            key={key}
                             className="pointer-events-none relative h-[70px] border-l p-1"
+                            data-segment-continuation="true"
                           />
                         )
                       }
 
-                      const rowSpan = entry
-                        ? calculateRowSpan(
-                            entry.timeSlot.startTime,
-                            entry.timeSlot.endTime
-                          )
-                        : 1
+                      const rowSpan = entrySegment ? calculateRowSpan(entrySegment.startTime, entrySegment.endTime) : 1
 
                       return (
-                        <DroppableCell
-                          key={`${room}-${timeSlot.start}`}
-                          id={`${room}|${timeSlot.start}`}
-                          className="relative h-[70px] border-l p-1"
-                          dropPreview={dropPreview}
-                        >
-                          {entry && (
+                        <DroppableCell key={key} id={key} className="relative h-[70px] border-l p-1" dropPreview={dropPreview}>
+                          {entrySegment && (
                             <DraggableCard
-                              id={getEntryIdentity(entry)}
-                              entry={entry}
+                              id={entrySegment.segmentId}
+                              entry={entrySegment.sourceEntry}
                               style={{
                                 height: `calc(${rowSpan * 70}px + ${Math.max(0, rowSpan)}px - 8px)`,
                               }}
                             >
-                                <ScheduleCard
-                                  entry={entry}
-                                  onEdit={handleEdit}
-                                  onDelete={handleDelete}
-                                  isDragging={
-                                    activeEntry ? getEntryIdentity(activeEntry) === getEntryIdentity(entry) : false
-                                  }
-                                />
-                              </DraggableCard>
+                              <ScheduleCard
+                                entry={entrySegment.sourceEntry}
+                                onEdit={handleEdit}
+                                onDelete={handleDelete}
+                                isDragging={
+                                  activeEntry
+                                    ? getEntryIdentity(activeEntry) === entrySegment.entryIdentity
+                                    : false
+                                }
+                              />
+                            </DraggableCard>
                           )}
                         </DroppableCell>
                       )
                     })}
                   </div>
-                ))}
-                </div>
+                )
+              })}
+            </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Drag overlay */}
       <DragOverlay>
         {activeEntry && (
           <div
@@ -571,17 +590,11 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
               height: `calc(${calculateRowSpan(activeEntry.timeSlot.startTime, activeEntry.timeSlot.endTime) * 70}px + ${Math.max(0, calculateRowSpan(activeEntry.timeSlot.startTime, activeEntry.timeSlot.endTime))}px - 8px)`,
             }}
           >
-            <ScheduleCard
-              entry={activeEntry}
-              onEdit={() => {}}
-              onDelete={() => {}}
-              isDragging
-            />
+            <ScheduleCard entry={activeEntry} onEdit={() => {}} onDelete={() => {}} isDragging />
           </div>
         )}
       </DragOverlay>
 
-      {/* Edit sheet */}
       <ScheduleEditSheet
         entry={editingEntry}
         open={isEditOpen}

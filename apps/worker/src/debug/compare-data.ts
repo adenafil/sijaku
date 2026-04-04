@@ -29,6 +29,7 @@ import {
   PreferredTime,
   ResearchDay,
   TransitTime,
+  ClassDailyCourseLoadPreference,
 } from '../constraints/soft/index.js';
 import {
   ChangeTimeSlot,
@@ -195,6 +196,7 @@ async function runOptimization(data: any, label: string) {
     new EveningClassPriority(20),
     new ResearchDay(10),
     new OverflowPenalty(10),
+    new ClassDailyCourseLoadPreference(35),
   ];
   
   const moveGenerators: MoveGenerator<TimetableState>[] = [

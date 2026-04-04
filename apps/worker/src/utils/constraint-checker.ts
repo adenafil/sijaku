@@ -31,6 +31,7 @@ import {
   EveningClassPriority,
   ResearchDay,
   OverflowPenalty,
+  ClassDailyCourseLoadPreference,
 } from '../constraints/soft/index.js';
 
 /**
@@ -59,6 +60,31 @@ export interface ConstraintCheckResult {
   scores: Record<string, number>;
 }
 
+interface SoftConstraintWeights {
+  preferredTime?: number;
+  preferredRoom?: number;
+  transitTime?: number;
+  compactness?: number;
+  prayerTimeOverlap?: number;
+  eveningClassPriority?: number;
+  researchDay?: number;
+  overflowPenalty?: number;
+  classDailyCourseLoadPreference?: number;
+}
+
+interface ConstraintCheckerOptions {
+  softConstraintWeights?: SoftConstraintWeights;
+}
+
+function isConstraintCheckerOptions(
+  value: SoftConstraintWeights | ConstraintCheckerOptions | undefined,
+): value is ConstraintCheckerOptions {
+  return Boolean(
+    value &&
+      Object.prototype.hasOwnProperty.call(value, 'softConstraintWeights')
+  );
+}
+
 /**
  * ConstraintChecker - Main class for checking timetable constraints
  *
@@ -80,16 +106,13 @@ export class ConstraintChecker {
    * Create a new ConstraintChecker with all constraints
    * @param softConstraintWeights - Optional custom weights for soft constraints
    */
-  constructor(softConstraintWeights?: {
-    preferredTime?: number;
-    preferredRoom?: number;
-    transitTime?: number;
-    compactness?: number;
-    prayerTimeOverlap?: number;
-    eveningClassPriority?: number;
-    researchDay?: number;
-    overflowPenalty?: number;
-  }) {
+  constructor(
+    optionsOrWeights?: SoftConstraintWeights | ConstraintCheckerOptions,
+  ) {
+    const options: ConstraintCheckerOptions = isConstraintCheckerOptions(optionsOrWeights)
+      ? optionsOrWeights
+      : { softConstraintWeights: optionsOrWeights };
+
     // Initialize hard constraints (weights don't apply to hard constraints)
     this.hardConstraints = [
       new NoLecturerConflict(),
@@ -104,7 +127,7 @@ export class ConstraintChecker {
     ];
 
     // Initialize soft constraints with configurable weights
-    const weights = softConstraintWeights ?? {};
+    const weights = options.softConstraintWeights ?? {};
     this.softConstraints = [
       new PreferredTime(weights.preferredTime ?? 10),
       new PreferredRoom(weights.preferredRoom ?? 10),
@@ -114,6 +137,7 @@ export class ConstraintChecker {
       new EveningClassPriority(weights.eveningClassPriority ?? 20),
       new ResearchDay(weights.researchDay ?? 10),
       new OverflowPenalty(weights.overflowPenalty ?? 10),
+      new ClassDailyCourseLoadPreference(weights.classDailyCourseLoadPreference ?? 35),
     ];
   }
 

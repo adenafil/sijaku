@@ -35,6 +35,11 @@ const dayLayout: Array<{ key: DayKey; label: string }> = [
   { key: 'Saturday', label: 'Sa' },
 ]
 
+const A4_PAGE_WIDTH = '297mm'
+const DAY_COLUMN_WIDTH = '30mm'
+const SLOT_COLUMN_WIDTH = '15.5mm'
+const TIMETABLE_MIN_WIDTH = '293.5mm'
+
 interface TimetableCard {
   startCol: number
   span: number
@@ -361,7 +366,10 @@ function DayRow({ day, dayIndex }: { day: DayData; dayIndex: number }) {
 
   return (
     <tr>
-      <td className="border border-[#646464]  p-0 text-center align-middle" style={{ width: '100px' }}>
+      <td
+        className="border border-[#646464]  p-0 text-center align-middle"
+        style={{ width: DAY_COLUMN_WIDTH }}
+      >
         <div className="flex min-h-[90px] items-center justify-center">
           <span className="text-[43px] font-normal leading-none text-black">{day.label}</span>
         </div>
@@ -444,7 +452,7 @@ export default function Timetable({
 
   return (
     <div className="min-h-screen  p-3" style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}>
-      <div className="mx-auto max-w-[1024px]">
+      <div className="mx-auto w-full" style={{ maxWidth: A4_PAGE_WIDTH }}>
         <div className="mb-1 grid grid-cols-[140px_1fr_140px] items-start">
           <div className="flex h-[70px] items-start justify-start">
             <img src="/logo_uisi.png" alt="Logo UISI" className="h-[62px] w-auto object-contain" />
@@ -459,18 +467,18 @@ export default function Timetable({
           <div aria-hidden className="h-[70px]" />
         </div>
 
-        <div className="border-2 border-black">
-          <table className="w-full border-collapse table-fixed" style={{ minWidth: '1001px' }}>
+        <div className="w-full overflow-x-auto border-2 border-black">
+          <table className="w-full border-collapse table-fixed" style={{ minWidth: TIMETABLE_MIN_WIDTH }}>
             <colgroup>
-              <col style={{ width: '100px' }} />
+              <col style={{ width: DAY_COLUMN_WIDTH }} />
               {columns.map((_, i) => (
-                <col key={i} style={{ width: '53px' }} />
+                <col key={i} style={{ width: SLOT_COLUMN_WIDTH }} />
               ))}
             </colgroup>
 
             <thead>
               <tr>
-                <th className="border border-[#646464]" style={{ width: '100px' }} />
+                <th className="border border-[#646464]" style={{ width: DAY_COLUMN_WIDTH }} />
                 {columns.map((col, i) => (
                   <th key={i} className="border border-[#646464] px-1 py-0 text-center align-top text-black">
                     <div className="relative flex h-[66px] w-full items-center justify-center">
