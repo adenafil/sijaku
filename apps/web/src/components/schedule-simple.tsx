@@ -82,6 +82,9 @@ export interface ScheduleSimpleSegment {
   day: string
   startTime: string
   endTime: string
+  segmentIndex: number
+  segmentCount: number
+  isContinuation: boolean
 }
 
 const SEGMENT_ID_SEPARATOR = '::segment::'
@@ -129,13 +132,17 @@ function getEntryIdentityFromDragId(dragId: string): string {
 export function buildScheduleSimpleSegments(entries: ScheduleEntry[]): ScheduleSimpleSegment[] {
   return entries.flatMap((entry) => {
     const entryIdentity = getEntryIdentity(entry)
-    return splitEntryIntoNonBreakSegments(entry, TIME_SLOTS).map((segment) => ({
+    const segments = splitEntryIntoNonBreakSegments(entry, TIME_SLOTS)
+    return segments.map((segment, index) => ({
       segmentId: `${entryIdentity}${SEGMENT_ID_SEPARATOR}${segment.startTime}-${segment.endTime}`,
       entryIdentity,
       sourceEntry: entry,
       day: entry.timeSlot.day,
       startTime: segment.startTime,
       endTime: segment.endTime,
+      segmentIndex: index,
+      segmentCount: segments.length,
+      isContinuation: index > 0,
     }))
   })
 }
@@ -1003,6 +1010,15 @@ export function ScheduleSimple({
                                           entry={entrySegment.sourceEntry}
                                           onEdit={handleEdit}
                                           onDelete={handleDelete}
+                                          displayMode={entrySegment.isContinuation ? 'continuation' : 'full'}
+                                          displayTimeRange={
+                                            entrySegment.isContinuation
+                                              ? {
+                                                  startTime: entrySegment.startTime,
+                                                  endTime: entrySegment.endTime,
+                                                }
+                                              : undefined
+                                          }
                                           isDragging={
                                             activeEntry
                                               ? getEntryIdentity(activeEntry) === entrySegment.entryIdentity

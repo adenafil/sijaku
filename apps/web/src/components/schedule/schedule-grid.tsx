@@ -43,6 +43,9 @@ export interface ScheduleGridSegment {
   day: string
   startTime: string
   endTime: string
+  segmentIndex: number
+  segmentCount: number
+  isContinuation: boolean
 }
 
 const SEGMENT_ID_SEPARATOR = '::segment::'
@@ -98,7 +101,8 @@ function calculateRowSpan(startTime: string, endTime: string): number {
 export function buildScheduleGridSegments(dayEntries: ScheduleEntry[]): ScheduleGridSegment[] {
   return dayEntries.flatMap((entry) => {
     const entryIdentity = getEntryIdentity(entry)
-    return splitEntryIntoNonBreakSegments(entry, TIME_SLOTS).map((segment) => ({
+    const segments = splitEntryIntoNonBreakSegments(entry, TIME_SLOTS)
+    return segments.map((segment, index) => ({
       segmentId: `${entryIdentity}${SEGMENT_ID_SEPARATOR}${segment.startTime}-${segment.endTime}`,
       entryIdentity,
       sourceEntry: entry,
@@ -106,6 +110,9 @@ export function buildScheduleGridSegments(dayEntries: ScheduleEntry[]): Schedule
       day: entry.timeSlot.day,
       startTime: segment.startTime,
       endTime: segment.endTime,
+      segmentIndex: index,
+      segmentCount: segments.length,
+      isContinuation: index > 0,
     }))
   })
 }
@@ -563,6 +570,15 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
                                 entry={entrySegment.sourceEntry}
                                 onEdit={handleEdit}
                                 onDelete={handleDelete}
+                                displayMode={entrySegment.isContinuation ? 'continuation' : 'full'}
+                                displayTimeRange={
+                                  entrySegment.isContinuation
+                                    ? {
+                                        startTime: entrySegment.startTime,
+                                        endTime: entrySegment.endTime,
+                                      }
+                                    : undefined
+                                }
                                 isDragging={
                                   activeEntry
                                     ? getEntryIdentity(activeEntry) === entrySegment.entryIdentity
