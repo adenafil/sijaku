@@ -14,11 +14,9 @@ import {
   NoRoomConflict,
   RoomCapacity,
   NoProdiConflict,
-  NoFridayPrayConflict,
   MaxDailyPeriods,
   ClassTypeTime,
   SaturdayRestriction,
-  FridayTimeRestriction,
   PrayerTimeStart,
   ExclusiveRoom,
 } from '../constraints/hard/index.js';
@@ -37,13 +35,11 @@ import {
   ChangeRoom,
   SwapClasses,
   ChangeTimeSlotAndRoom,
-  FixFridayPrayerConflict,
   FixLecturerConflict,
   FixRoomConflict,
   FixMaxDailyPeriods,
   FixRoomCapacity,
 } from '../moves/index.js';
-import { SwapFridayWithNonFriday } from '../moves/SwapFridayWithNonFriday.js';
 import fs from 'fs';
 
 // Transform functions copied from worker
@@ -186,11 +182,9 @@ async function runOptimization(data: any, label: string) {
     new NoRoomConflict(),
     new RoomCapacity(),
     new NoProdiConflict(),
-    new NoFridayPrayConflict(),
     new MaxDailyPeriods(),
     new ClassTypeTime(),
     new SaturdayRestriction(),
-    new FridayTimeRestriction(),
     new PrayerTimeStart(),
     new ExclusiveRoom(),
     new PreferredTime(10),
@@ -204,8 +198,6 @@ async function runOptimization(data: any, label: string) {
   ];
   
   const moveGenerators: MoveGenerator<TimetableState>[] = [
-    new FixFridayPrayerConflict(),
-    new SwapFridayWithNonFriday(),
     new FixLecturerConflict(),
     new FixRoomConflict(),
     new FixMaxDailyPeriods(),

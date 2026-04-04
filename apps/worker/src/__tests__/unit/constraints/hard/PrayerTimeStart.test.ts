@@ -64,7 +64,7 @@ describe('PrayerTimeStart', () => {
       expect(result).toBe(1);
     });
 
-    test('returns 1 when starting exactly at prayer start time', () => {
+    test('detects violation when starting exactly at break start time', () => {
       const state = createMockState([
         createMockScheduleEntry({
           timeSlot: { day: 'Monday', startTime: '11:40', endTime: '13:10', period: 3 },
@@ -80,7 +80,8 @@ describe('PrayerTimeStart', () => {
       ]);
 
       const result = constraint.evaluate(state);
-      expect(result).toBe(1);
+      expect(result).toBeLessThan(1);
+      expect(result).toBe(1 / 4);
     });
 
     test('returns 1 when starting exactly at prayer end time', () => {

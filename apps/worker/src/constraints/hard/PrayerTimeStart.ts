@@ -15,7 +15,7 @@ export class PrayerTimeStart implements Constraint<TimetableState> {
     let violationCount = 0;
 
     for (const entry of schedule) {
-      if (isStartingDuringPrayerTime(entry.timeSlot.startTime)) {
+      if (isStartingDuringPrayerTime(entry.timeSlot.startTime, entry.timeSlot.day)) {
         violationCount++;
       }
     }
@@ -28,7 +28,7 @@ export class PrayerTimeStart implements Constraint<TimetableState> {
     const { schedule } = state;
 
     for (const entry of schedule) {
-      if (isStartingDuringPrayerTime(entry.timeSlot.startTime)) {
+      if (isStartingDuringPrayerTime(entry.timeSlot.startTime, entry.timeSlot.day)) {
         return `Class ${entry.classId} cannot start during prayer time at ${entry.timeSlot.startTime}`;
       }
     }
@@ -41,7 +41,7 @@ export class PrayerTimeStart implements Constraint<TimetableState> {
     const violations: string[] = [];
 
     for (const entry of schedule) {
-      if (isStartingDuringPrayerTime(entry.timeSlot.startTime)) {
+      if (isStartingDuringPrayerTime(entry.timeSlot.startTime, entry.timeSlot.day)) {
         violations.push(
           `Class ${entry.classId} (${entry.className}) cannot start during prayer time at ${entry.timeSlot.startTime}`
         );

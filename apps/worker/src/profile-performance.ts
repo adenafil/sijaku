@@ -10,12 +10,10 @@ import type { SAConfig, Constraint, MoveGenerator } from "../../src/index.js";
 import type { TimetableState, ScheduleEntry } from "./types/index.js";
 import { loadDataFromExcel } from "./data/index.js";
 import { generateInitialSolution } from "./utils/initial-solution.js";
-import { NoFridayPrayConflict } from "./constraints/hard/NoFridayPrayConflit.js";
 
-import { NoLecturerConflict, NoRoomConflict, RoomCapacity, NoProdiConflict, MaxDailyPeriods, ClassTypeTime, SaturdayRestriction, FridayTimeRestriction, PrayerTimeStart, ExclusiveRoom } from "./constraints/hard/index.js";
+import { NoLecturerConflict, NoRoomConflict, RoomCapacity, NoProdiConflict, MaxDailyPeriods, ClassTypeTime, SaturdayRestriction, PrayerTimeStart, ExclusiveRoom } from "./constraints/hard/index.js";
 import { Compactness, EveningClassPriority, OverflowPenalty, PrayerTimeOverlap, PreferredRoom, PreferredTime, ResearchDay, TransitTime } from "./constraints/soft/index.js";
-import { ChangeTimeSlot, ChangeRoom, SwapClasses, ChangeTimeSlotAndRoom, FixFridayPrayerConflict, FixLecturerConflict, FixRoomConflict, FixMaxDailyPeriods, FixRoomCapacity } from "./moves/index.js";
-import { SwapFridayWithNonFriday } from "./moves/SwapFridayWithNonFriday.js";
+import { ChangeTimeSlot, ChangeRoom, SwapClasses, ChangeTimeSlotAndRoom, FixLecturerConflict, FixRoomConflict, FixMaxDailyPeriods, FixRoomCapacity } from "./moves/index.js";
 
 // ============================================
 // PROFILING CONFIGURATION
@@ -229,11 +227,9 @@ const constraints: Constraint<TimetableState>[] = [
   new NoRoomConflict(),
   new RoomCapacity(),
   new NoProdiConflict(),
-  new NoFridayPrayConflict(),
   new MaxDailyPeriods(),
   new ClassTypeTime(),
   new SaturdayRestriction(),
-  new FridayTimeRestriction(),
   new PrayerTimeStart(),
   new ExclusiveRoom(),
   new PreferredTime(10),
@@ -250,8 +246,6 @@ const hardConstraints = constraints.filter((c) => c.type === "hard");
 const softConstraints = constraints.filter((c) => c.type === "soft");
 
 const moveGenerators: MoveGenerator<TimetableState>[] = [
-  new FixFridayPrayerConflict(),
-  new SwapFridayWithNonFriday(),
   new FixLecturerConflict(),
   new FixRoomConflict(),
   new FixMaxDailyPeriods(),

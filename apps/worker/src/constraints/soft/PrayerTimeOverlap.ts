@@ -5,7 +5,7 @@
 
 import type { Constraint } from 'timetable-sa';
 import type { TimetableState } from '../../types/index.js';
-import { getPrayerTimeOverlap, timeToMinutes, calculateEndTime } from '../../utils/index.js';
+import { getPrayerTimeOverlap, calculateEndTime } from '../../utils/index.js';
 
 export class PrayerTimeOverlap implements Constraint<TimetableState> {
   name = 'Prayer Time Overlap';
@@ -34,27 +34,7 @@ export class PrayerTimeOverlap implements Constraint<TimetableState> {
         totalScore += 1;
       } else {
         // Score decreases based on overlap duration
-        let score = Math.max(0.5, 1 - prayerTime / 100);
-
-        // Extra penalty for Friday prayer (12:00-13:00)
-        if (entry.timeSlot.day === 'Friday') {
-          const startMinutes = timeToMinutes(entry.timeSlot.startTime);
-          const endTime = calculateEndTime(
-            entry.timeSlot.startTime,
-            entry.sks,
-            entry.timeSlot.day
-          ).endTime;
-          const endMinutes = timeToMinutes(endTime);
-
-          const fridayPrayerStart = 12 * 60;
-          const fridayPrayerEnd = 13 * 60;
-
-          if (startMinutes < fridayPrayerEnd && endMinutes > fridayPrayerStart) {
-            score = 0.1; // Heavy penalty for Friday prayer overlap
-          }
-        }
-
-        totalScore += score;
+        totalScore += Math.max(0.5, 1 - prayerTime / 100);
       }
     }
 
@@ -62,7 +42,7 @@ export class PrayerTimeOverlap implements Constraint<TimetableState> {
   }
 
   describe(): string {
-    return 'Classes overlapping with prayer times (especially Friday 12:00-13:00)';
+    return 'Classes overlapping with prayer break times';
   }
 
   getViolations(state: TimetableState): string[] {
@@ -82,21 +62,6 @@ export class PrayerTimeOverlap implements Constraint<TimetableState> {
           entry.sks,
           entry.timeSlot.day
         );
-
-        // Extra penalty for Friday prayer (12:00-13:00)
-        if (entry.timeSlot.day === 'Friday') {
-          const startMinutes = timeToMinutes(entry.timeSlot.startTime);
-          const endMinutes = timeToMinutes(endTime.endTime);
-          const fridayPrayerStart = 12 * 60;
-          const fridayPrayerEnd = 13 * 60;
-
-          if (startMinutes < fridayPrayerEnd && endMinutes > fridayPrayerStart) {
-            violations.push(
-              `Class ${entry.classId} (${entry.timeSlot.startTime}-${endTime.endTime}) overlaps with Friday prayer time (12:00-13:00)`
-            );
-            continue;
-          }
-        }
 
         violations.push(
           `Class ${entry.classId} (${entry.timeSlot.startTime}-${endTime.endTime} on ${entry.timeSlot.day}) overlaps with prayer time (${prayerTime} minutes overlap)`

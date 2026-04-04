@@ -3,6 +3,7 @@
  */
 
 import type { TimeSlot, TimeSlotGenerationConfig } from "../types/index.js";
+import { getBreakWindowsForDay } from "./prayer-times.js";
 
 export const DEFAULT_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -48,65 +49,53 @@ function timeToMinutes(hour: number, minute: number): number {
  */
 function generateTimeSlots(
   days: string[],
-  config: Required<TimeSlotGenerationConfig>,
-  isEvening: boolean = false
+  config: Required<TimeSlotGenerationConfig>
 ): TimeSlot[] {
   const slots: TimeSlot[] = [];
   const start = parseTime(config.startTime);
   const end = parseTime(config.endTime);
+  const startMinutes = timeToMinutes(start.hour, start.minute);
   const endMinutes = timeToMinutes(end.hour, end.minute);
 
   for (const day of days) {
-    let hour = start.hour;
-    let minute = start.minute;
+    let currentMinutes = startMinutes;
     let period = 1;
+    const breakWindows = getBreakWindowsForDay(day);
 
     while (true) {
-      const currentMinutes = timeToMinutes(hour, minute);
-
       if (currentMinutes >= endMinutes) {
         break;
       }
 
-      const startTime = `${hour.toString().padStart(2, "0")}:${minute.toString().padStart(2, "0")}`;
-
-      let endHour = hour;
-      let endMinute = minute + config.slotDuration;
-      if (endMinute >= 60) {
-        endHour += Math.floor(endMinute / 60);
-        endMinute = endMinute % 60;
+      // Skip blocked start times (inclusive at break start).
+      const activeBreak = breakWindows.find(
+        (window) => currentMinutes >= window.start && currentMinutes < window.end
+      );
+      if (activeBreak) {
+        currentMinutes = activeBreak.end;
+        continue;
       }
 
-      const endTimeMinutes = timeToMinutes(endHour, endMinute);
+      const slotStartMinutes = currentMinutes;
+      const endTimeMinutes = slotStartMinutes + config.slotDuration;
       if (endTimeMinutes > endMinutes) {
         break;
       }
 
-      const endTime = `${endHour.toString().padStart(2, "0")}:${endMinute.toString().padStart(2, "0")}`;
+      const startHour = Math.floor(slotStartMinutes / 60);
+      const startMinute = slotStartMinutes % 60;
+      const endHour = Math.floor(endTimeMinutes / 60);
+      const endMinute = endTimeMinutes % 60;
 
-      // Special handling for prayer time breaks (preserve original logic)
-      if (hour === 19 && minute === 20) break;
-
-      const slot = { day, startTime, endTime, period };
+      const slot = {
+        day,
+        startTime: `${startHour.toString().padStart(2, "0")}:${startMinute.toString().padStart(2, "0")}`,
+        endTime: `${endHour.toString().padStart(2, "0")}:${endMinute.toString().padStart(2, "0")}`,
+        period,
+      };
       slots.push(slot);
 
-      // Move to next slot
-      minute = endMinute;
-
-      // Prayer time adjustments (preserve original logic)
-      if (minute === 50 && hour === 15) {
-        minute -= 20;
-      } else if (hour === 18 && minute === 50) {
-        minute -= 20;
-      }
-
-      if (minute >= 60) {
-        hour += Math.floor(minute / 60);
-        minute = minute % 60;
-      } else {
-        hour = endHour;
-      }
-
+      currentMinutes = endTimeMinutes;
       period++;
     }
   }
@@ -137,8 +126,8 @@ export function initializeTimeSlots(
   DAYS = daysToUse;
 
   // Generate slots
-  TIME_SLOTS_PAGI = generateTimeSlots(daysToUse, mergedPagiConfig, false);
-  TIME_SLOTS_SORE = generateTimeSlots(daysToUse, mergedSoreConfig, true);
+  TIME_SLOTS_PAGI = generateTimeSlots(daysToUse, mergedPagiConfig);
+  TIME_SLOTS_SORE = generateTimeSlots(daysToUse, mergedSoreConfig);
 
   // Combine slots for TIME_SLOTS (preserve original logic)
   TIME_SLOTS = [...TIME_SLOTS_PAGI];

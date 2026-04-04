@@ -1,8 +1,8 @@
 /**
  * Unit Tests for PrayerTimeOverlap Soft Constraint
  * 
- * SC5: Minimize overlap with prayer times (Weight: 12)
- * Graduated scoring + heavy penalty for Friday 12:00-13:00
+ * SC5: Minimize overlap with prayer break windows (Weight: 12)
+ * Graduated scoring without Friday-specific override
  */
 
 import { describe, test, expect, beforeEach } from 'bun:test';
@@ -75,6 +75,7 @@ describe('PrayerTimeOverlap', () => {
       const state = createMockState([
         createMockScheduleEntry({
           timeSlot: { day: 'Monday', startTime: '16:00', endTime: '17:30', period: 1 },
+          sks: 2,
         }),
       ]);
 
@@ -155,8 +156,8 @@ describe('PrayerTimeOverlap', () => {
     });
   });
 
-  describe('evaluate - Friday Prayer Special Case', () => {
-    test('returns heavy penalty for Friday 12:00-13:00 overlap', () => {
+  describe('evaluate - Friday (Unified Rule)', () => {
+    test('returns normal overlap scoring for Friday class through Dzuhur break', () => {
       const state = createMockState([
         createMockScheduleEntry({
           timeSlot: { day: 'Friday', startTime: '11:00', endTime: '13:30', period: 1 },
@@ -164,10 +165,10 @@ describe('PrayerTimeOverlap', () => {
       ]);
 
       const result = constraint.evaluate(state);
-      expect(result).toBe(0.1); // Heavy penalty
+      expect(result).toBe(0.5);
     });
 
-    test('returns heavy penalty for Friday class spanning prayer time', () => {
+    test('returns normal overlap scoring for Friday class starting inside break', () => {
       const state = createMockState([
         createMockScheduleEntry({
           timeSlot: { day: 'Friday', startTime: '12:00', endTime: '14:00', period: 1 },
@@ -175,7 +176,7 @@ describe('PrayerTimeOverlap', () => {
       ]);
 
       const result = constraint.evaluate(state);
-      expect(result).toBe(0.1);
+      expect(result).toBe(0.7);
     });
 
     test('normal scoring for Friday outside prayer time', () => {
@@ -220,6 +221,7 @@ describe('PrayerTimeOverlap', () => {
       const state = createMockState([
         createMockScheduleEntry({
           timeSlot: { day: 'Monday', startTime: '10:00', endTime: '11:40', period: 1 },
+          sks: 2,
         }),
       ]);
 

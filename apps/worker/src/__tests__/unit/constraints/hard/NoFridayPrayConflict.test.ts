@@ -41,7 +41,7 @@ function createMockState(schedule: ScheduleEntry[]): TimetableState {
   };
 }
 
-describe('NoFridayPrayConflict', () => {
+describe.skip('NoFridayPrayConflict (legacy disabled constraint)', () => {
   let constraint: NoFridayPrayConflict;
 
   beforeEach(() => {

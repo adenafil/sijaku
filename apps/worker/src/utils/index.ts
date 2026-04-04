@@ -23,6 +23,11 @@ export {
 
 export {
   PRAYER_TIMES,
+  BREAK_WINDOWS,
+  ACTIVE_BREAK_DAYS,
+  getBreakWindowsForDay,
+  isTimeInsideBreakWindow,
+  findOverlappingBreaks,
 } from './prayer-times.js';
 
 export {

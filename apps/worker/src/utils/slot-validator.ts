@@ -6,7 +6,7 @@
  */
 
 import type { TimetableState, ScheduleEntry, TimeSlot as TimeSlotType } from '../types/index.js';
-import { TIME_SLOTS_PAGI, TIME_SLOTS_SORE, calculateEndTime, isValidFridayStartTime, canUseExclusiveRoom, timeToMinutes } from './index.js';
+import { TIME_SLOTS_PAGI, TIME_SLOTS_SORE, calculateEndTime, canUseExclusiveRoom, timeToMinutes, isStartingDuringPrayerTime } from './index.js';
 import {
   buildLecturerDayIndex,
   buildRoomDayIndex,
@@ -15,41 +15,6 @@ import {
   type TimeRange,
   type ScheduleIndexes,
 } from './index-builders.js';
-
-/**
- * Check if a time slot would violate Friday prayer time (11:40-13:10) overlap
- */
-function wouldViolateFridayPrayer(
-  day: string,
-  startTime: string,
-  endTime: string
-): boolean {
-  if (day !== 'Friday') {
-    return false;
-  }
-
-  const PRAYER_START = 11 * 60 + 40; // 11:40
-  const PRAYER_END = 13 * 60 + 10;   // 13:10
-
-  const [startHour, startMin] = startTime.split(':').map(Number);
-  const [endHour, endMin] = endTime.split(':').map(Number);
-  const classStart = startHour! * 60 + startMin!;
-  const classEnd = endHour! * 60 + endMin!;
-
-  // Check if time ranges overlap
-  // Use >= because classes ending AT 11:40 conflict with prayer time starting at 11:40
-  return classStart < PRAYER_END && classEnd >= PRAYER_START;
-}
-
-/**
- * Check if a time slot would violate Friday time restriction (cannot start at 11:00, 12:00, 13:00)
- */
-function wouldViolateFridayTimeRestriction(day: string, startTime: string): boolean {
-  if (day !== 'Friday') {
-    return false;
-  }
-  return !isValidFridayStartTime(startTime);
-}
 
 /**
  * Check if a time slot would cause lecturer conflict
@@ -291,32 +256,11 @@ function wouldViolateSaturdayRestriction(
 }
 
 /**
- * Check if class would start during prayer time (not at, but during)
+ * Check if class would start during break time.
+ * Invalid window is [start, end), so break start is blocked.
  */
 function wouldStartDuringPrayerTime(day: string, startTime: string): boolean {
-  const [hour, minute] = startTime.split(':').map(Number);
-  const startMinutes = hour! * 60 + minute!;
-
-  // Prayer time windows (can start AT these times, but not DURING)
-  const DZUHUR_START = 11 * 60 + 40;
-  const DZUHUR_END = 13 * 60 + 10;
-  const ASHAR_START = 15 * 60 + 0;
-  const ASHAR_END = 15 * 60 + 30;
-  const MAGHRIB_START = 18 * 60 + 0;
-  const MAGHRIB_END = 18 * 60 + 30;
-
-  // Check if starting DURING (not AT) prayer times
-  if (day === 'Friday' || day === 'Monday' || day === 'Tuesday' ||
-      day === 'Wednesday' || day === 'Thursday') {
-    // Dzuhur
-    if (startMinutes > DZUHUR_START && startMinutes < DZUHUR_END) return true;
-  }
-
-  // All days
-  if (startMinutes > ASHAR_START && startMinutes < ASHAR_END) return true;
-  if (startMinutes > MAGHRIB_START && startMinutes < MAGHRIB_END) return true;
-
-  return false;
+  return isStartingDuringPrayerTime(startTime, day);
 }
 
 /**
@@ -353,68 +297,39 @@ export function getValidTimeSlots(
 
     // Check all hard constraints
     let isValid = true;
-    let failReason = '';
-
     // 1. Saturday restriction
     if (wouldViolateSaturdayRestriction(entry.prodi, slot.day)) {
       isValid = false;
-      failReason = 'Saturday restriction';
     }
 
     // 2. Class type time match
     if (isValid && wouldViolateClassTypeTime(entry.classType, slot.startTime)) {
       isValid = false;
-      failReason = 'Class type time';
     }
 
-    // 3. Friday time restriction (start time)
-    if (isValid && wouldViolateFridayTimeRestriction(slot.day, slot.startTime)) {
-      isValid = false;
-      failReason = 'Friday time restriction';
-    }
-
-    // 4. Friday prayer overlap
-    if (isValid && wouldViolateFridayPrayer(slot.day, slot.startTime, endTime)) {
-      isValid = false;
-      failReason = 'Friday prayer overlap';
-    }
-
-    // 5. Prayer time start
+    // 3. Prayer time start
     if (isValid && wouldStartDuringPrayerTime(slot.day, slot.startTime)) {
       isValid = false;
-      failReason = 'Prayer time start';
     }
 
-    // 6. Lecturer conflict
+    // 4. Lecturer conflict
     if (isValid && wouldCauseLecturerConflict(state, entry, newTimeSlot)) {
       isValid = false;
-      failReason = 'Lecturer conflict';
     }
 
-    // 7. Room conflict (optional)
+    // 5. Room conflict (optional)
     if (isValid && checkRoom && wouldCauseRoomConflict(state, entry, newTimeSlot)) {
       isValid = false;
-      failReason = 'Room conflict';
     }
 
-    // 8. Prodi conflict
+    // 6. Prodi conflict
     if (isValid && wouldCauseProdiConflict(state, entry, newTimeSlot)) {
       isValid = false;
-      failReason = 'Prodi conflict';
     }
 
-    // 9. Max daily periods
+    // 7. Max daily periods
     if (isValid && wouldViolateMaxDailyPeriods(state, entry, newTimeSlot)) {
       isValid = false;
-      failReason = 'Max daily periods';
-    }
-
-    // DEBUG: Log why Friday 13:20 fails (if it does)
-    if (!isValid && slot.day === 'Friday' && slot.startTime === '13:20') {
-      // Temporary debug - will be visible in console
-      if (typeof process !== 'undefined' && process.env.DEBUG_VALIDATOR) {
-        console.log(`❌ Friday 13:20 filtered out: ${failReason}`);
-      }
     }
 
     // If passed all checks, add to valid slots
@@ -445,11 +360,10 @@ export function getValidTimeSlots(
       // Only check critical constraints
       let isValid = true;
 
-      // Must check: Saturday, class type, Friday prayer overlap
+      // Must check: Saturday, class type, prayer-time start
       if (wouldViolateSaturdayRestriction(entry.prodi, slot.day)) isValid = false;
       if (isValid && wouldViolateClassTypeTime(entry.classType, slot.startTime)) isValid = false;
-      if (isValid && wouldViolateFridayPrayer(slot.day, slot.startTime, endTime)) isValid = false;
-      if (isValid && wouldViolateFridayTimeRestriction(slot.day, slot.startTime)) isValid = false;
+      if (isValid && wouldStartDuringPrayerTime(slot.day, slot.startTime)) isValid = false;
 
       if (isValid) {
         validSlots.push({
@@ -562,32 +476,22 @@ export function getValidTimeSlotsWithIndexes(
       isValid = false;
     }
 
-    // 3. Friday time restriction (start time)
-    if (isValid && wouldViolateFridayTimeRestriction(slot.day, slot.startTime)) {
-      isValid = false;
-    }
-
-    // 4. Friday prayer overlap
-    if (isValid && wouldViolateFridayPrayer(slot.day, slot.startTime, endTime)) {
-      isValid = false;
-    }
-
-    // 5. Prayer time start
+    // 3. Prayer time start
     if (isValid && wouldStartDuringPrayerTime(slot.day, slot.startTime)) {
       isValid = false;
     }
 
-    // 6. Lecturer conflict - INDEXED O(1) instead of O(N)
+    // 4. Lecturer conflict - INDEXED O(1) instead of O(N)
     if (isValid && wouldCauseLecturerConflictIndexed(entry, newTimeSlot, newStart, newEnd, lecturerIndex)) {
       isValid = false;
     }
 
-    // 7. Prodi conflict - INDEXED O(1) instead of O(N)
+    // 5. Prodi conflict - INDEXED O(1) instead of O(N)
     if (isValid && wouldCauseProdiConflictIndexed(entry, newTimeSlot, newStart, newEnd, prodiIndex)) {
       isValid = false;
     }
 
-    // 8. Max daily periods - uses pre-computed map
+    // 6. Max daily periods - uses pre-computed map
     if (isValid) {
       let wouldViolate = false;
       for (const lecturerCode of entry.lecturers) {
@@ -627,8 +531,7 @@ export function getValidTimeSlotsWithIndexes(
 
       if (wouldViolateSaturdayRestriction(entry.prodi, slot.day)) isValid = false;
       if (isValid && wouldViolateClassTypeTime(entry.classType, slot.startTime)) isValid = false;
-      if (isValid && wouldViolateFridayPrayer(slot.day, slot.startTime, endTime)) isValid = false;
-      if (isValid && wouldViolateFridayTimeRestriction(slot.day, slot.startTime)) isValid = false;
+      if (isValid && wouldStartDuringPrayerTime(slot.day, slot.startTime)) isValid = false;
 
       if (isValid) {
         validSlots.push({
@@ -795,8 +698,6 @@ export function isTimeSlotValid(
   // Run all constraint checks
   if (wouldViolateSaturdayRestriction(entry.prodi, timeSlot.day)) return false;
   if (wouldViolateClassTypeTime(entry.classType, timeSlot.startTime)) return false;
-  if (wouldViolateFridayTimeRestriction(timeSlot.day, timeSlot.startTime)) return false;
-  if (wouldViolateFridayPrayer(timeSlot.day, timeSlot.startTime, timeSlot.endTime)) return false;
   if (wouldStartDuringPrayerTime(timeSlot.day, timeSlot.startTime)) return false;
   if (wouldCauseLecturerConflict(state, entry, timeSlot)) return false;
   if (wouldCauseRoomConflict(state, entry, timeSlot)) return false;

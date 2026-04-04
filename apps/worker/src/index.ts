@@ -11,15 +11,13 @@ import type { SAConfig, Constraint, MoveGenerator } from "timetable-sa";
 import type { TimetableState, ScheduleEntry } from "./types/index.js";
 import { loadDataFromExcel } from "./data/index.js";
 import { generateInitialSolution } from "./utils/initial-solution.js";
-import { NoFridayPrayConflict } from "./constraints/hard/NoFridayPrayConflit.js";
 import fs from "fs";
 import { SimulatedAnnealing } from "timetable-sa";
 import { getCacheStats } from "./utils/cache.js";
 
-import { NoLecturerConflict, NoRoomConflict, RoomCapacity, NoProdiConflict, MaxDailyPeriods, ClassTypeTime, SaturdayRestriction, FridayTimeRestriction, PrayerTimeStart, ExclusiveRoom } from "./constraints/hard/index.js";
+import { NoLecturerConflict, NoRoomConflict, RoomCapacity, NoProdiConflict, MaxDailyPeriods, ClassTypeTime, SaturdayRestriction, PrayerTimeStart, ExclusiveRoom } from "./constraints/hard/index.js";
 import { Compactness, EveningClassPriority, OverflowPenalty, PrayerTimeOverlap, PreferredRoom, PreferredTime, ResearchDay, TransitTime } from "./constraints/soft/index.js";
-import { ChangeTimeSlot, ChangeRoom, SwapClasses, ChangeTimeSlotAndRoom, FixFridayPrayerConflict, FixLecturerConflict, FixRoomConflict, FixMaxDailyPeriods, FixRoomCapacity } from "./moves/index.js";
-import { SwapFridayWithNonFriday } from "./moves/SwapFridayWithNonFriday.js";
+import { ChangeTimeSlot, ChangeRoom, SwapClasses, ChangeTimeSlotAndRoom, FixLecturerConflict, FixRoomConflict, FixMaxDailyPeriods, FixRoomCapacity } from "./moves/index.js";
 
 console.log("=".repeat(70));
 console.log("  UNIVERSITY COURSE TIMETABLING - Simulated Annealing v2.0");
@@ -76,11 +74,9 @@ const constraints: Constraint<TimetableState>[] = [
   new NoRoomConflict(),
   new RoomCapacity(),
   new NoProdiConflict(),
-  new NoFridayPrayConflict(),
   new MaxDailyPeriods(),
   new ClassTypeTime(),
   new SaturdayRestriction(),
-  new FridayTimeRestriction(),
   new PrayerTimeStart(),
   new ExclusiveRoom(),
 
@@ -105,8 +101,6 @@ console.log("\n🔄 Setting up move operators...");
 
 const moveGenerators: MoveGenerator<TimetableState>[] = [
   // Targeted operators (higher priority - will be selected more often when violations exist)
-  new FixFridayPrayerConflict(),
-  new SwapFridayWithNonFriday(),
   new FixLecturerConflict(),
   new FixRoomConflict(),
   new FixMaxDailyPeriods(),
@@ -119,7 +113,7 @@ const moveGenerators: MoveGenerator<TimetableState>[] = [
   new SwapClasses(), // Low success rate but provides critical search diversity
 ];
 
-console.log(`   Targeted operators: 5 (FixFridayPrayerConflict, FixLecturerConflict, etc.)`);
+console.log(`   Targeted operators: 4 (FixLecturerConflict, FixRoomConflict, etc.)`);
 console.log(`   General operators: 4 (including high-success ChangeTimeSlotAndRoom)`);
 console.log(`   Total operators: ${moveGenerators.length}`);
 

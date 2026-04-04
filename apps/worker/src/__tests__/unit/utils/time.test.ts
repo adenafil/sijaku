@@ -85,13 +85,15 @@ describe('Time Utilities', () => {
       // Ends at 13:30 (810 min), which is after prayer ends at 12:30 (750 min), so add 50 minutes
       expect(getPrayerTimeOverlap('11:00', 3, 'Monday')).toBe(50);
       
-      // Class ending exactly at prayer end: need 2 SKS ending exactly at 12:30
-      // 12:30 - 100 min = 10:50, ends exactly at prayer end
-      expect(getPrayerTimeOverlap('10:50', 2, 'Monday')).toBe(0);
+      // Class: 10:50 with 2 SKS reaches break start at 11:40, then continues after break
+      expect(getPrayerTimeOverlap('10:50', 2, 'Monday')).toBe(50);
       
       // Class: 10:00-11:30 (2 SKS = 100 min), ends exactly at prayer start
       // Ends at 11:30, prayer starts at 11:40, no overlap
       expect(getPrayerTimeOverlap('10:00', 2, 'Monday')).toBe(0);
+
+      // Required case: 10:00 + 3 SKS should cross Dzuhur break
+      expect(getPrayerTimeOverlap('10:00', 3, 'Monday')).toBe(50);
     });
 
     test('calculates Ashar overlap correctly', () => {
@@ -133,10 +135,10 @@ describe('Time Utilities', () => {
       expect(result.prayerTimeAdded).toBe(0);
     });
 
-    test('calculates end time with Dzuhur overlap', () => {
-      const result = calculateEndTime('11:00', 3, 'Friday');
-      // 11:00 + 150 min (3 SKS) + 50 min (prayer) = 14:20
-      expect(result.endTime).toBe('14:20');
+    test('calculates end time with Dzuhur overlap (required scenario)', () => {
+      const result = calculateEndTime('10:00', 3, 'Monday');
+      // 10:00 + 150 teaching minutes + 50 break = 13:20
+      expect(result.endTime).toBe('13:20');
       expect(result.prayerTimeAdded).toBe(50);
     });
 
@@ -161,16 +163,22 @@ describe('Time Utilities', () => {
     });
 
     test('handles edge case at prayer boundary', () => {
-      // Class ends exactly at prayer start - 10:50 + 100 min = 12:30, Dzuhur starts 11:40
-      // 12:30 is after Dzuhur ends (12:30), so no extra time
+      // 10:50 + 100 teaching minutes hits Dzuhur break and must continue after break
       const result1 = calculateEndTime('10:50', 2, 'Monday');
-      expect(result1.endTime).toBe('12:30');
-      expect(result1.prayerTimeAdded).toBe(0);
+      expect(result1.endTime).toBe('13:20');
+      expect(result1.prayerTimeAdded).toBe(50);
       
-      // Class ends exactly at prayer end
+      // Starting exactly at break start is invalid as start-time, but end-time calc still skips break
       const result2 = calculateEndTime('11:40', 1, 'Monday');
-      expect(result2.endTime).toBe('12:30'); // Ends exactly at Dzuhur end
-      expect(result2.prayerTimeAdded).toBe(0);
+      expect(result2.endTime).toBe('13:20');
+      expect(result2.prayerTimeAdded).toBe(50);
+    });
+
+    test('handles classes crossing multiple break windows', () => {
+      const result = calculateEndTime('14:10', 5, 'Monday');
+      // Crosses Ashar (30) and Maghrib (30): 250 + 60 => 19:20
+      expect(result.endTime).toBe('19:20');
+      expect(result.prayerTimeAdded).toBe(60);
     });
 
     test('caches results', () => {
@@ -207,12 +215,15 @@ describe('Time Utilities', () => {
   describe('isStartingDuringPrayerTime', () => {
     test('returns false for times outside prayer times', () => {
       expect(isStartingDuringPrayerTime('08:00')).toBe(false);
-      expect(isStartingDuringPrayerTime('11:40')).toBe(false); // Exactly at start
       expect(isStartingDuringPrayerTime('12:30')).toBe(false); // Exactly at end
-      expect(isStartingDuringPrayerTime('15:00')).toBe(false); // Exactly at start
       expect(isStartingDuringPrayerTime('15:30')).toBe(false); // Exactly at end
-      expect(isStartingDuringPrayerTime('18:00')).toBe(false); // Exactly at start
       expect(isStartingDuringPrayerTime('18:30')).toBe(false); // Exactly at end
+    });
+
+    test('returns true for break start boundaries', () => {
+      expect(isStartingDuringPrayerTime('11:40')).toBe(true);
+      expect(isStartingDuringPrayerTime('15:00')).toBe(true);
+      expect(isStartingDuringPrayerTime('18:00')).toBe(true);
     });
 
     test('returns true for times during Dzuhur', () => {

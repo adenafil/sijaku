@@ -15,16 +15,15 @@ import {
 import type { SAConfig, Constraint, MoveGenerator, ProgressStats, SolverDiagnostics } from 'timetable-sa';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
 import { generateInitialSolution } from '../utils/initial-solution.js';
+import { calculateEndTime } from '../utils/time.js';
 import {
   NoLecturerConflict,
   NoRoomConflict,
   RoomCapacity,
   NoProdiConflict,
-  NoFridayPrayConflict,
   MaxDailyPeriods,
   ClassTypeTime,
   SaturdayRestriction,
-  FridayTimeRestriction,
   PrayerTimeStart,
   ExclusiveRoom,
 } from '../constraints/hard/index.js';
@@ -43,13 +42,11 @@ import {
   ChangeRoom,
   SwapClasses,
   ChangeTimeSlotAndRoom,
-  FixFridayPrayerConflict,
   FixLecturerConflict,
   FixRoomConflict,
   FixMaxDailyPeriods,
   FixRoomCapacity,
 } from '../moves/index.js';
-import { SwapFridayWithNonFriday } from '../moves/SwapFridayWithNonFriday.js';
 import {
   saveOptimizationIteration,
   updateOptimizationResult,
@@ -89,8 +86,6 @@ const SUPPORTED_PROGRESS_PHASES = new Set<ProgressStats['phase']>([
 ]);
 
 const DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES: string[] = [
-  'Fix Friday Prayer Conflict',
-  'Swap Friday with Non-Friday',
   'Fix Lecturer Conflict',
   'Fix Room Conflict',
   'Fix Max Daily Periods',
@@ -863,11 +858,9 @@ async function processOptimizationJob(job: Job) {
       new NoRoomConflict(),
       new RoomCapacity(),
       new NoProdiConflict(),
-      new NoFridayPrayConflict(),
       new MaxDailyPeriods(),
       new ClassTypeTime(),
       new SaturdayRestriction(),
-      new FridayTimeRestriction(),
       new PrayerTimeStart(),
       new ExclusiveRoom(),
 
@@ -884,8 +877,6 @@ async function processOptimizationJob(job: Job) {
 
     // Define move generators
     const moveGenerators: MoveGenerator<TimetableState>[] = [
-      new FixFridayPrayerConflict(),
-      new SwapFridayWithNonFriday(),
       new FixLecturerConflict(),
       new FixRoomConflict(),
       new FixMaxDailyPeriods(),
@@ -1232,15 +1223,6 @@ async function processOptimizationJob(job: Job) {
         });
       }
       
-      // Helper function to add duration to startTime
-      const addDuration = (startTime: string, durationMinutes: number): string => {
-        const [hours, minutes] = startTime.split(':').map(Number);
-        const totalMinutes = hours * 60 + minutes + durationMinutes;
-        const endHours = Math.floor(totalMinutes / 60);
-        const endMinutes = totalMinutes % 60;
-        return `${endHours.toString().padStart(2, '0')}:${endMinutes.toString().padStart(2, '0')}`;
-      };
-
       // Analyze entries before saving
       const emptyLecturerEntries = solution.state.schedule.filter(e => !e.lecturers || e.lecturers.length === 0 || !e.lecturers[0]);
       if (emptyLecturerEntries.length > 0) {
@@ -1251,17 +1233,24 @@ async function processOptimizationJob(job: Job) {
         });
       }
 
-      const entries = solution.state.schedule.map((entry) => ({
-        courseId: entry.classId,  // classId is the course code
-        className: typeof entry.class === 'string' ? entry.class : entry.class?.[0] || '',  // Ensure string
-        lecturerId: entry.lecturers?.[0] || '',  // Take first lecturer - CAN BE EMPTY!
-        roomId: entry.room,
-        day: mapDayToEnum(entry.timeSlot?.day || 'Monday'),
-        startSlot: timeToSlot(entry.timeSlot?.startTime || '07:30'),
-        duration: entry.sks || 3,
-        startTime: entry.timeSlot?.startTime || '07:30',
-        endTime: addDuration(entry.timeSlot?.startTime || '07:30', (entry.sks || 3) * 50),
-      }));
+      const entries = solution.state.schedule.map((entry) => {
+        const day = entry.timeSlot?.day || 'Monday';
+        const startTime = entry.timeSlot?.startTime || '07:30';
+        const sks = entry.sks || 3;
+        const endTime = entry.timeSlot?.endTime || calculateEndTime(startTime, sks, day).endTime;
+
+        return {
+          courseId: entry.classId,  // classId is the course code
+          className: typeof entry.class === 'string' ? entry.class : entry.class?.[0] || '',  // Ensure string
+          lecturerId: entry.lecturers?.[0] || '',  // Take first lecturer - CAN BE EMPTY!
+          roomId: entry.room,
+          day: mapDayToEnum(day),
+          startSlot: timeToSlot(startTime),
+          duration: sks,
+          startTime,
+          endTime,
+        };
+      });
 
       // Log entries with empty lecturer codes
       const entriesWithEmptyLecturer = entries.filter(e => !e.lecturerId);

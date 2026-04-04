@@ -2,7 +2,7 @@
  * Time calculation utilities - with caching for performance
  */
 
-import { PRAYER_TIMES } from "./prayer-times.js";
+import { getBreakWindowsForDay, isTimeInsideBreakWindow } from "./prayer-times.js";
 import { TimeCache, EndTimeCache, PrayerOverlapCache } from "./cache.js";
 
 /**
@@ -19,6 +19,40 @@ export function minutesToTime(minutes: number): string {
   return TimeCache.getTimeString(minutes);
 }
 
+function simulateClassTiming(startMinutes: number, sks: number, day: string): { endMinutes: number; prayerTimeAdded: number } {
+  let currentMinutes = startMinutes;
+  let remainingTeachingMinutes = sks * 50;
+  let prayerTimeAdded = 0;
+
+  const breakWindows = getBreakWindowsForDay(day);
+
+  while (remainingTeachingMinutes > 0) {
+    // If class is currently inside break window, skip to break end.
+    const activeBreak = breakWindows.find(
+      (window) => currentMinutes >= window.start && currentMinutes < window.end
+    );
+    if (activeBreak) {
+      const skipped = activeBreak.end - currentMinutes;
+      prayerTimeAdded += skipped;
+      currentMinutes = activeBreak.end;
+      continue;
+    }
+
+    const nextBreak = breakWindows.find((window) => window.start > currentMinutes);
+    const boundary = nextBreak ? nextBreak.start : Number.POSITIVE_INFINITY;
+    const teachableUntilBoundary = boundary - currentMinutes;
+    const taughtNow = Math.min(remainingTeachingMinutes, teachableUntilBoundary);
+
+    currentMinutes += taughtNow;
+    remainingTeachingMinutes -= taughtNow;
+  }
+
+  return {
+    endMinutes: currentMinutes,
+    prayerTimeAdded,
+  };
+}
+
 /**
  * Calculate prayer time overlap for a class session - CACHED
  */
@@ -31,31 +65,7 @@ export function getPrayerTimeOverlap(startTime: string, sks: number, day: string
 
   // Calculate if not cached
   const startMinutes = TimeCache.getMinutes(startTime);
-  const classMinutes = sks * 50;
-  const endMinutes = startMinutes + classMinutes;
-
-  let totalPrayerTime = 0;
-
-  // DZUHUR (11:40-12:30): Only add if class significantly overlaps
-  if (startMinutes < PRAYER_TIMES.DZUHUR.end && endMinutes > PRAYER_TIMES.DZUHUR.start) {
-    if (endMinutes > PRAYER_TIMES.DZUHUR.end) {
-      totalPrayerTime += PRAYER_TIMES.DZUHUR.duration;
-    }
-  }
-
-  // ASHAR (15:00-15:30): Only add if class would span through it
-  if (startMinutes < PRAYER_TIMES.ASHAR.end && endMinutes > PRAYER_TIMES.ASHAR.start) {
-    if (endMinutes > PRAYER_TIMES.ASHAR.end) {
-      totalPrayerTime += PRAYER_TIMES.ASHAR.duration;
-    }
-  }
-
-  // MAGHRIB (18:00-18:30): Only add if class would span through it
-  if (startMinutes < PRAYER_TIMES.MAGHRIB.end && endMinutes > PRAYER_TIMES.MAGHRIB.start) {
-    if (endMinutes > PRAYER_TIMES.MAGHRIB.end) {
-      totalPrayerTime += PRAYER_TIMES.MAGHRIB.duration;
-    }
-  }
+  const { prayerTimeAdded: totalPrayerTime } = simulateClassTiming(startMinutes, sks, day);
 
   // Store in cache
   PrayerOverlapCache.set(startTime, sks, day, totalPrayerTime);
@@ -79,10 +89,7 @@ export function calculateEndTime(
 
   // Calculate if not cached
   const startMinutes = TimeCache.getMinutes(startTime);
-  const classMinutes = sks * 50;
-  const prayerTimeAdded = getPrayerTimeOverlap(startTime, sks, day);
-  const totalMinutes = classMinutes + prayerTimeAdded;
-  const endMinutes = startMinutes + totalMinutes;
+  const { endMinutes, prayerTimeAdded } = simulateClassTiming(startMinutes, sks, day);
 
   const result = {
     endTime: TimeCache.getTimeString(endMinutes),
@@ -107,26 +114,12 @@ export function isValidFridayStartTime(startTime: string): boolean {
 
 /**
  * Check if a class would start during prayer time
- * Classes can start AT the prayer start time (e.g., 18:00) or after prayer end time (e.g., 18:30)
- * But they cannot start DURING prayer time (e.g., 18:15)
+ * Break policy uses [start, end):
+ * - start at break start is NOT allowed
+ * - start at break end is allowed
  */
-export function isStartingDuringPrayerTime(startTime: string): boolean {
+export function isStartingDuringPrayerTime(startTime: string, day: string = "Monday"): boolean {
   const startMinutes = timeToMinutes(startTime);
-
-  // Check DZUHUR (11:40-12:30): cannot start between 11:40 and 12:30 (exclusive)
-  if (startMinutes > PRAYER_TIMES.DZUHUR.start && startMinutes < PRAYER_TIMES.DZUHUR.end) {
-    return true;
-  }
-
-  // Check ASHAR (15:00-15:30): cannot start between 15:00 and 15:30 (exclusive)
-  if (startMinutes > PRAYER_TIMES.ASHAR.start && startMinutes < PRAYER_TIMES.ASHAR.end) {
-    return true;
-  }
-
-  // Check MAGHRIB (18:00-18:30): cannot start between 18:00 and 18:30 (exclusive)
-  if (startMinutes > PRAYER_TIMES.MAGHRIB.start && startMinutes < PRAYER_TIMES.MAGHRIB.end) {
-    return true;
-  }
-
-  return false;
+  // New policy: start is invalid for [breakStart, breakEnd)
+  return isTimeInsideBreakWindow(startMinutes, day, true);
 }
