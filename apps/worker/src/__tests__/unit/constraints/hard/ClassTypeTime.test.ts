@@ -124,8 +124,16 @@ describe('ClassTypeTime', () => {
         }),
       ]);
 
+      const state3 = createMockState([
+        createMockScheduleEntry({
+          classType: 'pagi',
+          timeSlot: { day: 'Monday', startTime: '15:30', endTime: '18:00', period: 1 },
+        }),
+      ]);
+
       expect(constraint.evaluate(state1)).toBe(1);
       expect(constraint.evaluate(state2)).toBe(1);
+      expect(constraint.evaluate(state3)).toBe(1);
     });
 
     test('handles multiple violations', () => {

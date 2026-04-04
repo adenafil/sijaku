@@ -223,7 +223,7 @@ function wouldViolateMaxDailyPeriods(
 /**
  * Check if class type matches time slot
  * - Evening classes (sore): 15:30 - 17:59
- * - Morning classes (pagi): 07:00 - 15:29
+ * - Morning classes (pagi): 07:00 - 15:30
  */
 function wouldViolateClassTypeTime(
   classType: string,
@@ -236,8 +236,8 @@ function wouldViolateClassTypeTime(
     // Evening class must start between 15:30 and 17:59
     return startMinutes < 15 * 60 + 30 || startMinutes >= 18 * 60;
   } else {
-    // Morning class must start before 15:30
-    return startMinutes >= 15 * 60 + 30;
+    // Morning class can start up to 15:30 (inclusive)
+    return startMinutes > 15 * 60 + 30;
   }
 }
 

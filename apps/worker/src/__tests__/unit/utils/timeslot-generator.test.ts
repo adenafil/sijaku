@@ -29,6 +29,7 @@ describe("timeslot-generator", () => {
 
     expect(mondayPagiStarts).not.toContain("11:40");
     expect(mondayPagiStarts).toContain("12:30");
+    expect(mondayPagiStarts).toContain("15:30");
     expect(mondaySoreStarts).not.toContain("18:00");
     expect(mondaySoreStarts).toContain("18:30");
   });

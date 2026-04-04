@@ -18,19 +18,65 @@ import {
   ValidateScheduleChangeDataDto,
 } from './dto/schedule.dto';
 
+const SLOT_TIME_RANGES = [
+  { start: '07:30', end: '08:20' },
+  { start: '08:20', end: '09:10' },
+  { start: '09:10', end: '10:00' },
+  { start: '10:00', end: '10:50' },
+  { start: '10:50', end: '11:40' },
+  { start: '11:40', end: '12:30' },
+  { start: '12:30', end: '13:20' },
+  { start: '13:20', end: '14:10' },
+  { start: '14:10', end: '15:00' },
+  { start: '15:00', end: '15:30' },
+  { start: '15:30', end: '16:20' },
+  { start: '16:20', end: '17:10' },
+  { start: '17:10', end: '18:00' },
+  { start: '18:00', end: '18:30' },
+  { start: '18:30', end: '19:20' },
+  { start: '19:20', end: '20:10' },
+  { start: '20:10', end: '21:00' },
+] as const;
+
+const BREAK_WINDOWS = [
+  { start: '11:40', end: '12:30' },
+  { start: '15:00', end: '15:30' },
+  { start: '18:00', end: '18:30' },
+] as const;
+
+function timeToMinutes(value: string): number {
+  const [hours, minutes] = value.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+function minutesToTime(totalMinutes: number): string {
+  const normalized = Math.max(0, totalMinutes);
+  const hours = Math.floor(normalized / 60);
+  const minutes = normalized % 60;
+  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+}
+
 /**
- * Helper function to convert slot number to time
- * Slot 1 = 07:30, each slot = 50 minutes
+ * Helper function to convert slot number to start time.
+ * Uses unified break-aware slot mapping (same as web schedule grid).
  */
 function slotToTime(slot: number): string {
-  const firstSlotMinutes = 7 * 60 + 30; // 07:30 in minutes
-  const slotDuration = 50; // 50 minutes per slot
-  const totalMinutes = firstSlotMinutes + (slot - 1) * slotDuration;
+  const slotRange = SLOT_TIME_RANGES[slot - 1];
+  if (slotRange) {
+    return slotRange.start;
+  }
 
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
+  // Fallback for out-of-range legacy values.
+  const firstSlotMinutes = 7 * 60 + 30;
+  return minutesToTime(firstSlotMinutes + (slot - 1) * 50);
+}
 
-  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+function slotToEndTime(slot: number): string {
+  const slotRange = SLOT_TIME_RANGES[slot - 1];
+  if (slotRange) {
+    return slotRange.end;
+  }
+  return addTime(slotToTime(slot), 50);
 }
 
 /**
@@ -40,10 +86,43 @@ function addTime(startTime: string, durationMinutes: number): string {
   const [hours, minutes] = startTime.split(':').map(Number);
   const totalMinutes = hours * 60 + minutes + durationMinutes;
 
-  const endHours = Math.floor(totalMinutes / 60);
-  const endMinutes = totalMinutes % 60;
+  return minutesToTime(totalMinutes);
+}
 
-  return `${endHours.toString().padStart(2, '0')}:${endMinutes.toString().padStart(2, '0')}`;
+/**
+ * Calculate end time from effective teaching duration (duration x 50),
+ * skipping break windows.
+ */
+function calculateEndTimeWithBreaks(startTime: string, duration: number): string {
+  let remainingTeachingMinutes = duration * 50;
+  let currentMinutes = timeToMinutes(startTime);
+
+  while (remainingTeachingMinutes > 0) {
+    const activeBreak = BREAK_WINDOWS.find(
+      (window) =>
+        currentMinutes >= timeToMinutes(window.start) &&
+        currentMinutes < timeToMinutes(window.end),
+    );
+
+    if (activeBreak) {
+      currentMinutes = timeToMinutes(activeBreak.end);
+      continue;
+    }
+
+    const nextBreakStart = BREAK_WINDOWS.map((window) => timeToMinutes(window.start)).find(
+      (start) => start > currentMinutes,
+    );
+
+    const availableWindow = nextBreakStart
+      ? nextBreakStart - currentMinutes
+      : remainingTeachingMinutes;
+
+    const taughtNow = Math.min(remainingTeachingMinutes, availableWindow);
+    currentMinutes += taughtNow;
+    remainingTeachingMinutes -= taughtNow;
+  }
+
+  return minutesToTime(currentMinutes);
 }
 
 /**
@@ -76,7 +155,9 @@ function dayEnumToEnglish(day: string): string {
 }
 
 function hasPrayerOverlap(startTime: string, endTime: string): boolean {
-  return startTime < '12:30' && endTime > '11:40';
+  return BREAK_WINDOWS.some(
+    (window) => startTime < window.end && endTime > window.start,
+  );
 }
 
 type FlattenedViolation = {
@@ -223,7 +304,7 @@ export class ScheduleService {
     // Add timeSlot field to each entry using stored values or fallback to calculation
     return entries.map((entry) => {
       const startTime = entry.startTime || slotToTime(entry.startSlot);
-      const endTime = entry.endTime || addTime(startTime, entry.duration * 50);
+      const endTime = entry.endTime || calculateEndTimeWithBreaks(startTime, entry.duration);
 
       return {
         ...entry,
@@ -266,7 +347,7 @@ export class ScheduleService {
 
     // Add timeSlot field using stored values or fallback to calculation
     const startTime = schedule.startTime || slotToTime(schedule.startSlot);
-    const endTime = schedule.endTime || addTime(startTime, schedule.duration * 50);
+    const endTime = schedule.endTime || calculateEndTimeWithBreaks(startTime, schedule.duration);
 
     return {
       ...schedule,
@@ -316,7 +397,7 @@ export class ScheduleService {
     // Add timeSlot field to each entry
     return entries.map((entry) => {
       const startTime = slotToTime(entry.startSlot);
-      const endTime = addTime(startTime, entry.duration * 50);
+      const endTime = calculateEndTimeWithBreaks(startTime, entry.duration);
 
       return {
         ...entry,
@@ -324,7 +405,12 @@ export class ScheduleService {
           period: entry.startSlot,
           day: dayToReadable(entry.day),
           startTime: entry.startTime || slotToTime(entry.startSlot),
-          endTime: entry.endTime || addTime(entry.startTime || slotToTime(entry.startSlot), entry.duration * 50),
+          endTime:
+            entry.endTime ||
+            calculateEndTimeWithBreaks(
+              entry.startTime || slotToTime(entry.startSlot),
+              entry.duration,
+            ),
         },
       };
     });
@@ -499,7 +585,7 @@ export class ScheduleService {
     const nextStartSlot = data.startSlot ?? existing.startSlot;
     const nextDuration = data.duration ?? existing.duration;
     const nextStartTime = slotToTime(nextStartSlot);
-    const nextEndTime = addTime(nextStartTime, nextDuration * 50);
+    const nextEndTime = calculateEndTimeWithBreaks(nextStartTime, nextDuration);
 
     return prisma.scheduleEntry.update({
       where: { id },
@@ -673,9 +759,9 @@ export class ScheduleService {
           ...(change.data.startSlot !== undefined || change.data.duration !== undefined
             ? {
                 startTime: slotToTime(change.data.startSlot ?? existing.startSlot),
-                endTime: addTime(
+                endTime: calculateEndTimeWithBreaks(
                   slotToTime(change.data.startSlot ?? existing.startSlot),
-                  (change.data.duration ?? existing.duration) * 50,
+                  change.data.duration ?? existing.duration,
                 ),
               }
             : {}),
@@ -713,9 +799,9 @@ export class ScheduleService {
         startSlot: change.data.startSlot as number,
         duration: change.data.duration as number,
         startTime: slotToTime(change.data.startSlot as number),
-        endTime: addTime(
+        endTime: calculateEndTimeWithBreaks(
           slotToTime(change.data.startSlot as number),
-          (change.data.duration as number) * 50,
+          change.data.duration as number,
         ),
       });
     }
@@ -753,7 +839,7 @@ export class ScheduleService {
       }
 
       const startTime = entry.startTime || slotToTime(entry.startSlot);
-      const endTime = entry.endTime || addTime(startTime, entry.duration * 50);
+      const endTime = entry.endTime || calculateEndTimeWithBreaks(startTime, entry.duration);
       const lecturersForClass =
         course.lecturers.length > 0
           ? course.lecturers.map((it) => it.lecturer.code)
@@ -944,7 +1030,7 @@ export class ScheduleService {
           const nextStartSlot = patch.startSlot ?? existing.startSlot;
           const nextDuration = patch.duration ?? existing.duration;
           const nextStartTime = slotToTime(nextStartSlot);
-          const nextEndTime = addTime(nextStartTime, nextDuration * 50);
+          const nextEndTime = calculateEndTimeWithBreaks(nextStartTime, nextDuration);
 
           await tx.scheduleEntry.update({
             where: { id: change.scheduleId },
@@ -988,9 +1074,9 @@ export class ScheduleService {
             startSlot: change.data.startSlot as number,
             duration: change.data.duration as number,
             startTime: slotToTime(change.data.startSlot as number),
-            endTime: addTime(
+            endTime: calculateEndTimeWithBreaks(
               slotToTime(change.data.startSlot as number),
-              (change.data.duration as number) * 50,
+              change.data.duration as number,
             ),
             optimizationId: dto.optimizationId,
             isOptimized: true,
@@ -1221,9 +1307,9 @@ export class ScheduleService {
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
     for (const day of days) {
-      for (let period = 1; period <= 17; period++) {
+      for (let period = 1; period <= SLOT_TIME_RANGES.length; period++) {
         const startTime = slotToTime(period);
-        const endTime = addTime(startTime, 50);
+        const endTime = slotToEndTime(period);
         slots.push({ day, startTime, endTime, period });
       }
     }
@@ -1257,7 +1343,7 @@ export class ScheduleService {
   }
 
   private slotEndToDotTime(slot: number) {
-    const end = addTime(slotToTime(slot), 50);
+    const end = slotToEndTime(slot);
     return end.replace(':', '.');
   }
 

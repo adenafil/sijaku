@@ -30,11 +30,9 @@ describe('ScheduleService (worker validation)', () => {
     'No Room Conflict',
     'Room Capacity',
     'No Prodi Conflict',
-    'No Friday Pray Conflict',
     'Max Daily Periods',
     'Class Type Time Match',
     'Saturday Restriction',
-    'Friday Time Restriction',
     'No Prayer Time Start',
     'Exclusive Room',
     'Preferred Time',
@@ -45,6 +43,7 @@ describe('ScheduleService (worker validation)', () => {
     'Evening Class Priority',
     'Research Day',
     'Overflow Penalty',
+    'Class Daily Course Load Preference',
   ] as const;
 
   const optimizationId = 'opt-1';
@@ -213,6 +212,33 @@ describe('ScheduleService (worker validation)', () => {
         ],
       }),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('should treat slot 11 as 15:30 (not 15:50) when validating class type', async () => {
+    const result = await service.validateWithWorker({
+      optimizationId,
+      changes: [
+        {
+          action: 'update',
+          scheduleId: 'schedule-1',
+          data: {
+            day: 'MONDAY' as any,
+            startSlot: 11,
+          },
+        },
+      ],
+    });
+
+    const classTypeViolations = result.hardViolations.filter(
+      (violation) => violation.constraintName === 'Class Type Time Match',
+    );
+
+    expect(classTypeViolations.length).toBe(0);
+    expect(
+      result.hardViolations.some((violation) =>
+        violation.description.includes('15:50'),
+      ),
+    ).toBe(false);
   });
 
   it('should evaluate all hard and soft constraints through worker checker', async () => {

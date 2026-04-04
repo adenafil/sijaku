@@ -10,7 +10,8 @@ export const DEFAULT_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Frid
 // Default configuration
 export const DEFAULT_PAGI_CONFIG: Required<TimeSlotGenerationConfig> = {
   startTime: "07:30",
-  endTime: "15:30", // Changed from 17:00 to avoid overlap with evening classes
+  // Keep one last morning candidate at 15:30 (15:30-16:20).
+  endTime: "16:20",
   slotDuration: 50,
 };
 

@@ -1,7 +1,7 @@
 /**
  * HC8: Class type must match time slot (morning/evening)
  * - Evening classes (sore) must start at or after 15:30
- * - Morning classes (pagi) must start before 18:30
+ * - Morning classes (pagi) can start until 15:30 (inclusive)
  */
 
 import type { Constraint } from 'timetable-sa';
@@ -39,7 +39,7 @@ export class ClassTypeTime implements Constraint<TimetableState> {
             return `Evening class ${entry.classId} starting too late at ${entry.timeSlot.startTime} (must be < 21:00)`;
           }
         } else {
-          return `Morning class ${entry.classId} starting too late at ${entry.timeSlot.startTime} (must be < 15:30)`;
+          return `Morning class ${entry.classId} starting too late at ${entry.timeSlot.startTime} (must be <= 15:30)`;
         }
       }
     }
@@ -67,7 +67,7 @@ export class ClassTypeTime implements Constraint<TimetableState> {
           }
         } else {
           violations.push(
-            `Morning class ${entry.classId} (${entry.className}) starting too late at ${entry.timeSlot.startTime} (must be < 15:30)`
+            `Morning class ${entry.classId} (${entry.className}) starting too late at ${entry.timeSlot.startTime} (must be <= 15:30)`
           );
         }
       }
@@ -85,8 +85,8 @@ export class ClassTypeTime implements Constraint<TimetableState> {
       // Common times: 15:30, 18:00, 18:30
       return startMinutes >= 15 * 60 + 30 && startMinutes < 21 * 60;
     } else {
-      // Morning classes must start before 15:30 (not overlap with evening time)
-      return startMinutes < 15 * 60 + 30;
+      // Morning classes can start up to 15:30 (inclusive)
+      return startMinutes <= 15 * 60 + 30;
     }
   }
 }
