@@ -674,7 +674,6 @@ function renderClassPage(
           <div class="header-center">
             <h1 class="main-title">${escapeHtml(context.title)}</h1>
             <h2 class="class-title">${escapeHtml(classPage.className)}</h2>
-            <p class="campus-label">${escapeHtml(context.subtitle)}</p>
           </div>
 
           <div class="header-right" aria-hidden="true"></div>
@@ -774,7 +773,7 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
       }
 
       .page-header-grid {
-        margin-bottom: 1mm;
+        margin-bottom: 0.4mm;
         display: grid;
         grid-template-columns: 140px 1fr 140px;
         align-items: start;
@@ -782,11 +781,11 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
 
       .header-left,
       .header-right {
-        height: 70px;
+        height: 58px;
       }
 
       .header-logo {
-        height: 62px;
+        height: 52px;
         width: auto;
         object-fit: contain;
       }
@@ -906,7 +905,7 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
 
       .day-content {
         display: flex;
-        min-height: 90px;
+        min-height: 95px;
         align-items: center;
         justify-content: center;
       }
@@ -945,8 +944,8 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
       }
 
       .empty-cell {
-        min-height: 90px;
-        height: 90px;
+        min-height: 95px;
+        height: 95px;
       }
 
       .card-cell {
@@ -955,7 +954,7 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
 
       .card-content {
         display: flex;
-        min-height: 90px;
+        min-height: 95px;
         flex-direction: column;
         justify-content: space-between;
         padding: 4px 4px;
