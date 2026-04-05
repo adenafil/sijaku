@@ -50,6 +50,7 @@ interface TimetableCard {
   startCol: number;
   span: number;
   continuationSegmentCount: number;
+  continuationSegmentIndex: number;
   continuationStart: number;
   continuationEnd: number;
   toneMode: 'single' | 'dual';
@@ -323,6 +324,7 @@ function toTimetableCards(entry: TimetablePdfEntry): TimetableCard[] {
       startCol: segment.start,
       span,
       continuationSegmentCount: segments.length,
+      continuationSegmentIndex: index,
       continuationStart,
       continuationEnd,
       toneMode,
@@ -375,6 +377,7 @@ function toLegacyFallbackCard(entry: TimetablePdfEntry): TimetableCard | null {
     startCol,
     span,
     continuationSegmentCount: 1,
+    continuationSegmentIndex: 0,
     continuationStart: 0,
     continuationEnd: 1,
     toneMode: buildCardToneMode(
@@ -473,6 +476,55 @@ function getContinuationNameShiftPercent(entry: TimetableCard): number {
   );
 }
 
+function getContinuationNameAlignment(entry: TimetableCard): {
+  justifyContent: 'center' | 'flex-start' | 'flex-end';
+  textAlign: 'center' | 'left' | 'right';
+  paddingLeftPx: number;
+  paddingRightPx: number;
+} {
+  const defaultPadding = entry.span <= 1 ? 4 : 6;
+
+  if (entry.continuationSegmentCount <= 1) {
+    return {
+      justifyContent: 'center',
+      textAlign: 'center',
+      paddingLeftPx: defaultPadding,
+      paddingRightPx: defaultPadding,
+    };
+  }
+
+  const isFirstSegment = entry.continuationSegmentIndex === 0;
+  const isLastSegment =
+    entry.continuationSegmentIndex === entry.continuationSegmentCount - 1;
+
+  // First continuation segment: nudge content to the right edge.
+  if (isFirstSegment) {
+    return {
+      justifyContent: 'flex-end',
+      textAlign: 'right',
+      paddingLeftPx: Math.max(3, defaultPadding - 1),
+      paddingRightPx: defaultPadding + 2,
+    };
+  }
+
+  // Last continuation segment: nudge content to the left edge.
+  if (isLastSegment) {
+    return {
+      justifyContent: 'flex-start',
+      textAlign: 'left',
+      paddingLeftPx: defaultPadding + 2,
+      paddingRightPx: Math.max(3, defaultPadding - 1),
+    };
+  }
+
+  return {
+    justifyContent: 'center',
+    textAlign: 'center',
+    paddingLeftPx: defaultPadding,
+    paddingRightPx: defaultPadding,
+  };
+}
+
 function renderScheduleCell(
   entry: TimetableCard,
   cardMode: 'color' | 'plain',
@@ -489,8 +541,12 @@ function renderScheduleCell(
   const courseName = escapeHtml(courseNameRaw);
   const nameFontPx = isSingleBlock ? 10 : 11;
   const nameShiftPercent = getContinuationNameShiftPercent(entry);
+  const nameAlignment = getContinuationNameAlignment(entry);
   const hasNaturalBreakPoint = /[\s-]/.test(courseNameRaw);
-  const effectiveNameShiftPercent = hasNaturalBreakPoint ? nameShiftPercent : 0;
+  const effectiveNameShiftPercent =
+    hasNaturalBreakPoint && nameAlignment.textAlign === 'center'
+      ? nameShiftPercent
+      : 0;
   const metaFontPx = getMetaFontSizePx(entry);
   const backgroundStyle =
     cardMode === 'plain'
@@ -503,8 +559,8 @@ function renderScheduleCell(
       <div class="card-content">
         <div class="card-course-code" style="font-size:${isSingleBlock ? 7 : 8}px;">${courseCode}</div>
 
-        <div class="card-center" style="padding:0 ${isSingleBlock ? 4 : 6}px;">
-          <span class="card-course-name" style="font-size:${nameFontPx}px; left:${effectiveNameShiftPercent.toFixed(2)}%;">${courseName}</span>
+        <div class="card-center" style="justify-content:${nameAlignment.justifyContent}; padding:0 ${nameAlignment.paddingRightPx}px 0 ${nameAlignment.paddingLeftPx}px;">
+          <span class="card-course-name" style="font-size:${nameFontPx}px; left:${effectiveNameShiftPercent.toFixed(2)}%; text-align:${nameAlignment.textAlign};">${courseName}</span>
         </div>
 
         <div class="card-meta" style="font-size:${metaFontPx}px;">
@@ -546,18 +602,10 @@ function mergeAdjacentCards(cards: TimetableCard[]): TimetableCard[] {
 
     if (previous && isAdjacent && hasSameCardIdentity(previous, card)) {
       previous.span += card.span;
-      previous.continuationSegmentCount = Math.max(
-        previous.continuationSegmentCount,
-        card.continuationSegmentCount,
-      );
-      previous.continuationStart = Math.min(
-        previous.continuationStart,
-        card.continuationStart,
-      );
-      previous.continuationEnd = Math.max(
-        previous.continuationEnd,
-        card.continuationEnd,
-      );
+      previous.continuationSegmentCount = 1;
+      previous.continuationSegmentIndex = 0;
+      previous.continuationStart = 0;
+      previous.continuationEnd = 1;
       previous.courseNameDisplay = [
         previous.courseNameDisplay.replace(/-\s*$/, ''),
         card.courseNameDisplay,
@@ -1010,9 +1058,11 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
 
       .card-course-name {
         position: relative;
+        display: block;
+        width: 100%;
         max-width: 100%;
         text-align: center;
-        font-weight: 500;
+        font-weight: 600;
         overflow-wrap: break-word;
         word-break: normal;
         hyphens: none;
