@@ -741,7 +741,7 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
     <style>
       @page {
         size: A4 landscape;
-        margin: 8mm;
+        margin: 6mm 4.5mm 3.5mm 4.5mm;
       }
 
       * {
@@ -768,6 +768,9 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
         width: 100%;
         max-width: ${A4_PAGE_WIDTH};
         margin: 0 auto;
+        min-height: calc(210mm - 9.5mm);
+        display: flex;
+        flex-direction: column;
       }
 
       .page-header-grid {
@@ -1006,7 +1009,8 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
       }
 
       .footer-line {
-        margin-top: 1mm;
+        margin-top: auto;
+        padding-top: 0.4mm;
         display: flex;
         align-items: center;
         justify-content: space-between;
