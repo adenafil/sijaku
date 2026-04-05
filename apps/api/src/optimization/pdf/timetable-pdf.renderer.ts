@@ -50,9 +50,13 @@ interface TimetableCard {
   startCol: number;
   span: number;
   courseCode: string;
+  courseCodeDisplay: string;
   courseName: string;
+  courseNameDisplay: string;
   roomCode: string;
   lecturerCodes: string[];
+  roomCodeDisplay: string;
+  lecturerCodesDisplay: string[];
   bgColor: string;
 }
 
@@ -220,14 +224,23 @@ function toTimetableCards(entry: TimetablePdfEntry): TimetableCard[] {
 
   const segments = splitContiguousIndexes(occupiedNonBreakColumns);
   const seed = `${entry.courseCode}|${entry.courseName}|${entry.className}`;
+  const courseNameFragments = splitCourseNameAcrossSegments(
+    entry.courseName,
+    segments.length,
+  );
 
-  return segments.map((segment) => ({
+  return segments.map((segment, index) => ({
     startCol: segment.start,
     span: segment.end - segment.start + 1,
     courseCode: entry.courseCode,
+    courseCodeDisplay: index === 0 ? entry.courseCode : '',
     courseName: entry.courseName,
+    courseNameDisplay: courseNameFragments[index] || '',
     roomCode: entry.roomCode,
     lecturerCodes: entry.lecturerCodes,
+    roomCodeDisplay: index === 0 ? entry.roomCode : '',
+    lecturerCodesDisplay:
+      index === segments.length - 1 ? [...entry.lecturerCodes] : [],
     bgColor: buildCardColor(seed),
   }));
 }
@@ -266,13 +279,69 @@ function toLegacyFallbackCard(entry: TimetablePdfEntry): TimetableCard | null {
     startCol,
     span,
     courseCode: entry.courseCode,
+    courseCodeDisplay: entry.courseCode,
     courseName: entry.courseName,
+    courseNameDisplay: entry.courseName,
     roomCode: entry.roomCode,
     lecturerCodes: entry.lecturerCodes,
+    roomCodeDisplay: entry.roomCode,
+    lecturerCodesDisplay: [...entry.lecturerCodes],
     bgColor: buildCardColor(
       `${entry.courseCode}|${entry.courseName}|${entry.className}`,
     ),
   };
+}
+
+function splitCourseNameAcrossSegments(
+  courseName: string,
+  segmentCount: number,
+): string[] {
+  if (segmentCount <= 1) return [courseName];
+
+  const words = courseName
+    .split(/\s+/)
+    .map((word) => word.trim())
+    .filter(Boolean);
+
+  if (words.length === 0) {
+    return Array.from({ length: segmentCount }, () => '');
+  }
+
+  const fragments: string[] = [];
+  let cursor = 0;
+
+  for (let index = 0; index < segmentCount; index++) {
+    const segmentsLeft = segmentCount - index;
+    const wordsLeft = words.length - cursor;
+
+    if (wordsLeft <= 0) {
+      fragments.push('');
+      continue;
+    }
+
+    const takeCount = Math.max(1, Math.ceil(wordsLeft / segmentsLeft));
+    const nextCursor = Math.min(words.length, cursor + takeCount);
+    fragments.push(words.slice(cursor, nextCursor).join(' '));
+    cursor = nextCursor;
+  }
+
+  // Add continuation marker for segments that have visible text continuation.
+  for (let index = 0; index < fragments.length; index++) {
+    const current = fragments[index]?.trim() || '';
+    if (!current) continue;
+
+    const hasNextNonEmpty = fragments
+      .slice(index + 1)
+      .some((fragment) => (fragment?.trim() || '').length > 0);
+
+    if (hasNextNonEmpty && !current.endsWith('-')) {
+      fragments[index] = `${current}-`;
+    } else {
+      fragments[index] = current;
+    }
+  }
+
+  return fragments;
 }
 
 function getMetaFontSizePx(entry: TimetableCard): number {
@@ -286,10 +355,16 @@ function renderScheduleCell(
   cardMode: 'color' | 'plain',
 ): string {
   const isSingleBlock = entry.span <= 1;
-  const roomCode = escapeHtml(entry.roomCode || '-');
-  const lecturers = escapeHtml(entry.lecturerCodes.join(' / ') || '-');
-  const courseCode = escapeHtml(entry.courseCode);
-  const courseName = escapeHtml(entry.courseName);
+  const roomCode = escapeHtml((entry.roomCodeDisplay || '').trim());
+  const lecturers = escapeHtml(
+    entry.lecturerCodesDisplay
+      .join(' / ')
+      .trim(),
+  );
+  const courseCode = escapeHtml((entry.courseCodeDisplay || '').trim());
+  const courseName = escapeHtml(
+    (entry.courseNameDisplay || entry.courseName).trim(),
+  );
   const nameFontPx = isSingleBlock ? 10 : 11;
   const metaFontPx = getMetaFontSizePx(entry);
   const backgroundColor = cardMode === 'plain' ? '#ffffff' : entry.bgColor;
@@ -308,6 +383,67 @@ function renderScheduleCell(
         </div>
       </div>
     </td>`;
+}
+
+function hasSameCardIdentity(
+  left: TimetableCard,
+  right: TimetableCard,
+): boolean {
+  if (left.courseCode !== right.courseCode) return false;
+  if (left.courseName !== right.courseName) return false;
+  if (left.roomCode !== right.roomCode) return false;
+  if (left.bgColor !== right.bgColor) return false;
+  if (left.lecturerCodes.length !== right.lecturerCodes.length) return false;
+
+  for (let index = 0; index < left.lecturerCodes.length; index++) {
+    if (left.lecturerCodes[index] !== right.lecturerCodes[index]) return false;
+  }
+
+  return true;
+}
+
+function mergeAdjacentCards(cards: TimetableCard[]): TimetableCard[] {
+  const sortedCards = [...cards].sort((left, right) => left.startCol - right.startCol);
+  const mergedCards: TimetableCard[] = [];
+
+  for (const card of sortedCards) {
+    const previous = mergedCards[mergedCards.length - 1];
+    const isAdjacent = previous
+      ? previous.startCol + previous.span === card.startCol
+      : false;
+
+    if (previous && isAdjacent && hasSameCardIdentity(previous, card)) {
+      previous.span += card.span;
+      previous.courseNameDisplay = [
+        previous.courseNameDisplay.replace(/-\s*$/, ''),
+        card.courseNameDisplay,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+      if (!previous.roomCodeDisplay && card.roomCodeDisplay) {
+        previous.roomCodeDisplay = card.roomCodeDisplay;
+      }
+      if (!previous.courseCodeDisplay && card.courseCodeDisplay) {
+        previous.courseCodeDisplay = card.courseCodeDisplay;
+      }
+      if (
+        previous.lecturerCodesDisplay.length === 0 &&
+        card.lecturerCodesDisplay.length > 0
+      ) {
+        previous.lecturerCodesDisplay = [...card.lecturerCodesDisplay];
+      }
+      continue;
+    }
+
+    mergedCards.push({
+      ...card,
+      lecturerCodes: [...card.lecturerCodes],
+      lecturerCodesDisplay: [...card.lecturerCodesDisplay],
+    });
+  }
+
+  return mergedCards;
 }
 
 function renderDayRow(
@@ -393,18 +529,17 @@ function renderClassPage(
     );
 
   const dayRows = DAY_LAYOUT.map((day) => {
-    const cards = normalizedEntries
-      .filter((entry) => entry.normalizedDay === day.key)
-      .flatMap((entry) => {
-        const segmented = toTimetableCards(entry);
-        if (segmented.length > 0) return segmented;
+    return mergeAdjacentCards(
+      normalizedEntries
+        .filter((entry) => entry.normalizedDay === day.key)
+        .flatMap((entry) => {
+          const segmented = toTimetableCards(entry);
+          if (segmented.length > 0) return segmented;
 
-        const fallback = toLegacyFallbackCard(entry);
-        return fallback ? [fallback] : [];
-      })
-      .sort((left, right) => left.startCol - right.startCol);
-
-    return cards;
+          const fallback = toLegacyFallbackCard(entry);
+          return fallback ? [fallback] : [];
+        }),
+    );
   });
 
   const headerColumns = TIME_COLUMNS.map((column) => {
