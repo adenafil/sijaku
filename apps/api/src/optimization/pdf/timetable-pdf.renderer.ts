@@ -49,6 +49,9 @@ export interface RenderTimetablePdfInput {
 interface TimetableCard {
   startCol: number;
   span: number;
+  continuationSegmentCount: number;
+  continuationStart: number;
+  continuationEnd: number;
   courseCode: string;
   courseCodeDisplay: string;
   courseName: string;
@@ -58,6 +61,7 @@ interface TimetableCard {
   roomCodeDisplay: string;
   lecturerCodesDisplay: string[];
   bgColor: string;
+  bgAccentColor: string;
 }
 
 const DAY_LAYOUT: DayLayout[] = [
@@ -151,24 +155,92 @@ function hashString(value: string): number {
   return Math.abs(hash);
 }
 
-// Harmonized low-saturation pastel palette for better readability.
-// Colors keep high contrast with dark text and avoid neon feel.
+// Harmonized medium-saturation palette:
+// slightly more vivid than pastel, while keeping enough lightness
+// so black text remains readable.
 const HARMONIZED_CARD_PALETTE = [
-  '#F6D6D1', // soft coral
-  '#F6E4C9', // soft apricot
-  '#F1E8BE', // soft warm yellow
-  '#DDEBC9', // soft olive green
-  '#CFE8DA', // soft mint
-  '#CAE6E7', // soft cyan
-  '#CFE0F3', // soft sky blue
-  '#DADBF5', // soft indigo
-  '#E7D4F2', // soft violet
-  '#F3D6EA', // soft rose
+  '#F1B9AF', // coral
+  '#F3CE9F', // apricot
+  '#E8D686', // warm yellow
+  '#C6DE97', // olive green
+  '#AEE0C3', // mint
+  '#AEDBE2', // cyan
+  '#B4CFEF', // sky blue
+  '#C5C8EE', // indigo
+  '#D9BCEB', // violet
+  '#EFBADC', // rose
+  '#EFB39F', // peach
+  '#EFCB80', // amber
+  '#D7E28A', // lime
+  '#B8E0A5', // leaf
+  '#99D8B9', // seafoam
+  '#99D8DA', // aqua
+  '#9CC8E8', // azure
+  '#B1BDE9', // periwinkle
+  '#C9B2E5', // lavender
+  '#E2AED2', // pink
+  '#F0B5A5', // salmon peach
+  '#F2C58F', // caramel
+  '#E7CD75', // saffron
+  '#D1DD84', // yellow green
+  '#B2D887', // pistachio
+  '#97D5A2', // green mint
+  '#90D6BC', // mint teal
+  '#8ED2CC', // teal
+  '#8ECFE0', // baby blue
+  '#98C2E4', // powder blue
+  '#A9BDE6', // cornflower
+  '#B7B6E2', // blue lilac
+  '#C6AFE0', // lilac
+  '#D3A8DA', // orchid
+  '#E0A8D1', // blush magenta
+  '#EBAECC', // rose mauve
+  '#EFAFBF', // dusty pink
+  '#EDBCB2', // peach pink
+  '#E8C7A8', // sand
+  '#DCCF9B', // khaki light
 ] as const;
 
 function buildCardColor(seed: string): string {
   const hash = hashString(seed);
   return HARMONIZED_CARD_PALETTE[hash % HARMONIZED_CARD_PALETTE.length]!;
+}
+
+function buildCardAccentColor(seed: string): string {
+  const hash = hashString(seed);
+  const paletteSize = HARMONIZED_CARD_PALETTE.length;
+  const baseIndex = hash % paletteSize;
+  const minOffset = Math.max(7, Math.floor(paletteSize / 4));
+  const variableOffset = hash % Math.max(6, Math.floor(paletteSize / 3));
+  const offset = minOffset + variableOffset;
+  return HARMONIZED_CARD_PALETTE[(baseIndex + offset) % paletteSize]!;
+}
+
+function buildTwoToneBackground(
+  primaryColor: string,
+  accentColor: string,
+): string {
+  // Move split further toward center so dual-tone is prominent.
+  return `linear-gradient(135deg, ${primaryColor} 0 54%, ${accentColor} 54% 100%)`;
+}
+
+function buildContinuationBackground(entry: TimetableCard): string {
+  if (entry.continuationSegmentCount <= 1) {
+    return buildTwoToneBackground(entry.bgColor, entry.bgAccentColor);
+  }
+
+  const split = 0.54;
+  const start = entry.continuationStart;
+  const end = entry.continuationEnd;
+
+  if (end <= split) return entry.bgColor;
+  if (start >= split) return entry.bgAccentColor;
+  if (end <= start) {
+    return buildTwoToneBackground(entry.bgColor, entry.bgAccentColor);
+  }
+
+  const localSplitPercent = ((split - start) / (end - start)) * 100;
+  return `linear-gradient(135deg, ${entry.bgColor} 0 ${localSplitPercent}%, ${entry.bgAccentColor} ${localSplitPercent}% 100%)`;
 }
 
 function splitContiguousIndexes(
@@ -224,25 +296,41 @@ function toTimetableCards(entry: TimetablePdfEntry): TimetableCard[] {
 
   const segments = splitContiguousIndexes(occupiedNonBreakColumns);
   const seed = `${entry.courseCode}|${entry.courseName}|${entry.className}`;
+  const accentSeed = `${seed}|accent`;
   const courseNameFragments = splitCourseNameAcrossSegments(
     entry.courseName,
     segments.length,
   );
+  const bgColor = buildCardColor(seed);
+  const bgAccentColor = buildCardAccentColor(accentSeed);
+  const totalContinuationSpan = Math.max(1, occupiedNonBreakColumns.length);
+  let accumulatedSpan = 0;
 
-  return segments.map((segment, index) => ({
-    startCol: segment.start,
-    span: segment.end - segment.start + 1,
-    courseCode: entry.courseCode,
-    courseCodeDisplay: index === 0 ? entry.courseCode : '',
-    courseName: entry.courseName,
-    courseNameDisplay: courseNameFragments[index] || '',
-    roomCode: entry.roomCode,
-    lecturerCodes: entry.lecturerCodes,
-    roomCodeDisplay: index === 0 ? entry.roomCode : '',
-    lecturerCodesDisplay:
-      index === segments.length - 1 ? [...entry.lecturerCodes] : [],
-    bgColor: buildCardColor(seed),
-  }));
+  return segments.map((segment, index) => {
+    const span = segment.end - segment.start + 1;
+    const continuationStart = accumulatedSpan / totalContinuationSpan;
+    accumulatedSpan += span;
+    const continuationEnd = accumulatedSpan / totalContinuationSpan;
+
+    return {
+      startCol: segment.start,
+      span,
+      continuationSegmentCount: segments.length,
+      continuationStart,
+      continuationEnd,
+      courseCode: entry.courseCode,
+      courseCodeDisplay: index === 0 ? entry.courseCode : '',
+      courseName: entry.courseName,
+      courseNameDisplay: courseNameFragments[index] || '',
+      roomCode: entry.roomCode,
+      lecturerCodes: entry.lecturerCodes,
+      roomCodeDisplay: index === 0 ? entry.roomCode : '',
+      lecturerCodesDisplay:
+        index === segments.length - 1 ? [...entry.lecturerCodes] : [],
+      bgColor,
+      bgAccentColor,
+    };
+  });
 }
 
 function toSlotStartMap(timeColumns: TimetableColumn[]): Map<string, number> {
@@ -278,6 +366,9 @@ function toLegacyFallbackCard(entry: TimetablePdfEntry): TimetableCard | null {
   return {
     startCol,
     span,
+    continuationSegmentCount: 1,
+    continuationStart: 0,
+    continuationEnd: 1,
     courseCode: entry.courseCode,
     courseCodeDisplay: entry.courseCode,
     courseName: entry.courseName,
@@ -288,6 +379,9 @@ function toLegacyFallbackCard(entry: TimetablePdfEntry): TimetableCard | null {
     lecturerCodesDisplay: [...entry.lecturerCodes],
     bgColor: buildCardColor(
       `${entry.courseCode}|${entry.courseName}|${entry.className}`,
+    ),
+    bgAccentColor: buildCardAccentColor(
+      `${entry.courseCode}|${entry.courseName}|${entry.className}|accent`,
     ),
   };
 }
@@ -367,9 +461,12 @@ function renderScheduleCell(
   );
   const nameFontPx = isSingleBlock ? 10 : 11;
   const metaFontPx = getMetaFontSizePx(entry);
-  const backgroundColor = cardMode === 'plain' ? '#ffffff' : entry.bgColor;
+  const backgroundStyle =
+    cardMode === 'plain'
+      ? 'background-color: #ffffff;'
+      : `background: ${buildContinuationBackground(entry)};`;
 
-  return `<td colspan="${entry.span}" class="schedule-cell card-cell" style="background-color: ${backgroundColor};">
+  return `<td colspan="${entry.span}" class="schedule-cell card-cell" style="${backgroundStyle}">
       <div class="card-content">
         <div class="card-course-code" style="font-size:${isSingleBlock ? 7 : 8}px;">${courseCode}</div>
 
@@ -393,6 +490,7 @@ function hasSameCardIdentity(
   if (left.courseName !== right.courseName) return false;
   if (left.roomCode !== right.roomCode) return false;
   if (left.bgColor !== right.bgColor) return false;
+  if (left.bgAccentColor !== right.bgAccentColor) return false;
   if (left.lecturerCodes.length !== right.lecturerCodes.length) return false;
 
   for (let index = 0; index < left.lecturerCodes.length; index++) {
@@ -414,6 +512,18 @@ function mergeAdjacentCards(cards: TimetableCard[]): TimetableCard[] {
 
     if (previous && isAdjacent && hasSameCardIdentity(previous, card)) {
       previous.span += card.span;
+      previous.continuationSegmentCount = Math.max(
+        previous.continuationSegmentCount,
+        card.continuationSegmentCount,
+      );
+      previous.continuationStart = Math.min(
+        previous.continuationStart,
+        card.continuationStart,
+      );
+      previous.continuationEnd = Math.max(
+        previous.continuationEnd,
+        card.continuationEnd,
+      );
       previous.courseNameDisplay = [
         previous.courseNameDisplay.replace(/-\s*$/, ''),
         card.courseNameDisplay,
@@ -440,6 +550,7 @@ function mergeAdjacentCards(cards: TimetableCard[]): TimetableCard[] {
       ...card,
       lecturerCodes: [...card.lecturerCodes],
       lecturerCodesDisplay: [...card.lecturerCodesDisplay],
+      bgAccentColor: card.bgAccentColor,
     });
   }
 
