@@ -831,6 +831,28 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
         border: 1px solid #646464;
       }
 
+      /* Use wrapper border as the outer-left edge to avoid visual double line. */
+      .timetable-table th:first-child,
+      .timetable-table td:first-child {
+        border-left: 0;
+      }
+
+      /* Use wrapper border as the outer-top edge. */
+      .timetable-table thead tr:first-child th {
+        border-top: 0;
+      }
+
+      /* Use wrapper border as the outer-right edge. */
+      .timetable-table th:last-child,
+      .timetable-table td:last-child {
+        border-right: 0;
+      }
+
+      /* Use wrapper border as the outer-bottom edge. */
+      .timetable-table tbody tr:last-child td {
+        border-bottom: 0;
+      }
+
       .day-header-empty {
         width: ${DAY_COLUMN_WIDTH};
       }
@@ -899,6 +921,8 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
 
       .break-merged-cell {
         vertical-align: middle;
+        border-top: 0;
+        border-bottom: 0;
       }
 
       .break-merged-content {
@@ -909,7 +933,7 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
       }
 
       .break-merged-text {
-        font-size: 47px;
+        font-size: 42px;
         font-weight: 400;
         line-height: 1;
         writing-mode: vertical-rl;
