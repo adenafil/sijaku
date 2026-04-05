@@ -156,50 +156,49 @@ function hashString(value: string): number {
   return Math.abs(hash);
 }
 
-// Harmonized medium-saturation palette:
-// slightly more vivid than pastel, while keeping enough lightness
-// so black text remains readable.
+// Harmonized high-saturation palette:
+// intentionally more vivid, but still bright enough for black text readability.
 const HARMONIZED_CARD_PALETTE = [
-  '#F1B9AF', // coral
-  '#F3CE9F', // apricot
-  '#E8D686', // warm yellow
-  '#C6DE97', // olive green
-  '#AEE0C3', // mint
-  '#AEDBE2', // cyan
-  '#B4CFEF', // sky blue
-  '#C5C8EE', // indigo
-  '#D9BCEB', // violet
-  '#EFBADC', // rose
-  '#EFB39F', // peach
-  '#EFCB80', // amber
-  '#D7E28A', // lime
-  '#B8E0A5', // leaf
-  '#99D8B9', // seafoam
-  '#99D8DA', // aqua
-  '#9CC8E8', // azure
-  '#B1BDE9', // periwinkle
-  '#C9B2E5', // lavender
-  '#E2AED2', // pink
-  '#F0B5A5', // salmon peach
-  '#F2C58F', // caramel
-  '#E7CD75', // saffron
-  '#D1DD84', // yellow green
-  '#B2D887', // pistachio
-  '#97D5A2', // green mint
-  '#90D6BC', // mint teal
-  '#8ED2CC', // teal
-  '#8ECFE0', // baby blue
-  '#98C2E4', // powder blue
-  '#A9BDE6', // cornflower
-  '#B7B6E2', // blue lilac
-  '#C6AFE0', // lilac
-  '#D3A8DA', // orchid
-  '#E0A8D1', // blush magenta
-  '#EBAECC', // rose mauve
-  '#EFAFBF', // dusty pink
-  '#EDBCB2', // peach pink
-  '#E8C7A8', // sand
-  '#DCCF9B', // khaki light
+  '#F79A8A', // vivid coral
+  '#F7AF7A', // vivid apricot
+  '#F4C95D', // vivid yellow
+  '#DCE55B', // citrus
+  '#BEE45F', // lime
+  '#8FDD6A', // fresh green
+  '#66D584', // emerald mint
+  '#57D3A2', // mint
+  '#58D3BE', // aqua mint
+  '#61CFD6', // cyan
+  '#6AC8E7', // sky
+  '#7DBBEE', // azure
+  '#90AEEF', // cornflower
+  '#A39FEE', // soft indigo
+  '#B690EA', // violet
+  '#CC86E7', // orchid
+  '#DF86E1', // magenta
+  '#EA90D5', // rose
+  '#F09FC9', // pink
+  '#F3AEBB', // blush
+  '#F59F8E', // salmon
+  '#F5B17E', // peach
+  '#F1C56C', // amber
+  '#E8D05F', // sunflower
+  '#D6DF67', // yellow green
+  '#BBDB72', // pistachio
+  '#9FD67E', // light green
+  '#7FD091', // sea green
+  '#6ACCAD', // teal mint
+  '#66C9C2', // bright teal
+  '#6BC2D6', // cerulean
+  '#78B7E3', // powder blue
+  '#89ACE8', // blue
+  '#9C9FE8', // lavender blue
+  '#AF95E5', // lilac
+  '#C08EE1', // soft purple
+  '#D18EDB', // fuchsia soft
+  '#E094D3', // rose purple
+  '#EA9DC8', // pink rose
+  '#EFB0B8', // warm pink
 ] as const;
 
 function buildCardColor(seed: string): string {
@@ -839,7 +838,7 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
       .class-title {
         margin: 0;
         font-size: 30px;
-        font-weight: 400;
+        font-weight: 500;
         line-height: 1;
       }
 
