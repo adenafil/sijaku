@@ -275,26 +275,6 @@ function toLegacyFallbackCard(entry: TimetablePdfEntry): TimetableCard | null {
   };
 }
 
-function getCourseNameFontSizePx(entry: TimetableCard): number {
-  const compactLength = entry.courseName.replace(/\s+/g, ' ').trim().length;
-
-  if (entry.span <= 1) {
-    if (compactLength >= 22) return 8;
-    if (compactLength >= 16) return 9;
-    return 10;
-  }
-
-  if (entry.span === 2) {
-    if (compactLength >= 30) return 10;
-    if (compactLength >= 20) return 11;
-    return 12;
-  }
-
-  if (compactLength > 30) return 12;
-  if (compactLength > 20) return 13;
-  return 14;
-}
-
 function getMetaFontSizePx(entry: TimetableCard): number {
   if (entry.span <= 1) return 7;
   if (entry.span === 2) return 8;
@@ -310,7 +290,7 @@ function renderScheduleCell(
   const lecturers = escapeHtml(entry.lecturerCodes.join(' / ') || '-');
   const courseCode = escapeHtml(entry.courseCode);
   const courseName = escapeHtml(entry.courseName);
-  const nameFontPx = getCourseNameFontSizePx(entry);
+  const nameFontPx = isSingleBlock ? 10 : 11;
   const metaFontPx = getMetaFontSizePx(entry);
   const backgroundColor = cardMode === 'plain' ? '#ffffff' : entry.bgColor;
 
@@ -697,7 +677,7 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
       }
 
       .card-cell {
-        overflow: hidden;
+        overflow: visible;
       }
 
       .card-content {
@@ -725,10 +705,10 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
       .card-course-name {
         max-width: 100%;
         text-align: center;
-        font-weight: 600;
+        font-weight: 400;
         overflow-wrap: anywhere;
         word-break: break-word;
-        white-space: pre-line;
+        white-space: normal;
         line-height: 1.1;
       }
 
