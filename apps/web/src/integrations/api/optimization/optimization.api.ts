@@ -270,13 +270,19 @@ export const exportOptimization = createServerFn({ method: 'GET' })
   })
 
 export const exportOptimizationTimetablePdf = createServerFn({ method: 'GET' })
-  .inputValidator((data: { id: string }) => data)
+  .inputValidator((data: { id: string; variant?: 'color' | 'plain' }) => data)
   .handler(
     async ({
       data,
     }): Promise<{ data: string; contentType: string; filename: string }> => {
+      const queryParams = new URLSearchParams()
+      if (data.variant) {
+        queryParams.set('variant', data.variant)
+      }
+      const queryString = queryParams.toString()
+
       const response = await fetch(
-        `${API_URL}${BASE_URL}/${data.id}/timetable/pdf`,
+        `${API_URL}${BASE_URL}/${data.id}/timetable/pdf${queryString ? `?${queryString}` : ''}`,
         {
           headers: getAuthHeaders(),
         },

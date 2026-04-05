@@ -40,6 +40,10 @@ export interface RenderTimetablePdfInput {
   optimizationName: string;
   generatedAt: Date;
   classes: TimetablePdfClassPage[];
+  logoDataUri?: string | null;
+  title?: string;
+  subtitle?: string;
+  cardMode?: 'color' | 'plain';
 }
 
 interface TimetableCard {
@@ -74,6 +78,12 @@ const DAY_NORMALIZATION_MAP: Record<string, DayKey> = {
   Thursday: 'Thursday',
   Friday: 'Friday',
   Saturday: 'Saturday',
+  Senin: 'Monday',
+  Selasa: 'Tuesday',
+  Rabu: 'Wednesday',
+  Kamis: 'Thursday',
+  Jumat: 'Friday',
+  Sabtu: 'Saturday',
 };
 
 const RAW_COLUMNS = [
@@ -82,15 +92,15 @@ const RAW_COLUMNS = [
   { label: '3', time: '09:10 - 10:00', isBreak: false },
   { label: '4', time: '10:00 - 10:50', isBreak: false },
   { label: '5', time: '10:50 - 11:40', isBreak: false },
-  { label: 'Break', time: '11:40 - 12:30', isBreak: true },
+  { label: 'Istirahat', time: '11:40 - 12:30', isBreak: true },
   { label: '6', time: '12:30 - 13:20', isBreak: false },
   { label: '7', time: '13:20 - 14:10', isBreak: false },
   { label: '8', time: '14:10 - 15:00', isBreak: false },
-  { label: 'Break', time: '15:00 - 15:30', isBreak: true },
+  { label: 'Istirahat', time: '15:00 - 15:30', isBreak: true },
   { label: '9', time: '15:30 - 16:20', isBreak: false },
   { label: '10', time: '16:20 - 17:10', isBreak: false },
   { label: '11', time: '17:10 - 18:00', isBreak: false },
-  { label: 'Break', time: '18:00 - 18:30', isBreak: true },
+  { label: 'Istirahat', time: '18:00 - 18:30', isBreak: true },
   { label: '12', time: '18:30 - 19:20', isBreak: false },
   { label: '13', time: '19:20 - 20:10', isBreak: false },
   { label: '14', time: '20:10 - 21:00', isBreak: false },
@@ -106,6 +116,13 @@ const TIME_COLUMNS: TimetableColumn[] = RAW_COLUMNS.map((column) => {
     endMinutes: timeToMinutes(endTime),
   };
 });
+
+const A4_PAGE_WIDTH = '297mm';
+// Keep the same visual style as web timetable, but scaled to fit printable
+// A4 landscape content width (after page margins) so column 14 is not clipped.
+const DAY_COLUMN_WIDTH = '26mm';
+const SLOT_COLUMN_WIDTH = '14.6mm';
+const TIMETABLE_MIN_WIDTH = '274.2mm';
 
 function escapeHtml(value: string): string {
   return value
@@ -130,12 +147,24 @@ function hashString(value: string): number {
   return Math.abs(hash);
 }
 
+// Harmonized low-saturation pastel palette for better readability.
+// Colors keep high contrast with dark text and avoid neon feel.
+const HARMONIZED_CARD_PALETTE = [
+  '#F6D6D1', // soft coral
+  '#F6E4C9', // soft apricot
+  '#F1E8BE', // soft warm yellow
+  '#DDEBC9', // soft olive green
+  '#CFE8DA', // soft mint
+  '#CAE6E7', // soft cyan
+  '#CFE0F3', // soft sky blue
+  '#DADBF5', // soft indigo
+  '#E7D4F2', // soft violet
+  '#F3D6EA', // soft rose
+] as const;
+
 function buildCardColor(seed: string): string {
   const hash = hashString(seed);
-  const hue = hash % 360;
-  const saturation = 62 + (hash % 12);
-  const lightness = 74 + (hash % 6);
-  return `hsl(${hue} ${saturation}% ${lightness}%)`;
+  return HARMONIZED_CARD_PALETTE[hash % HARMONIZED_CARD_PALETTE.length]!;
 }
 
 function splitContiguousIndexes(
@@ -145,11 +174,11 @@ function splitContiguousIndexes(
 
   const sorted = [...indexes].sort((left, right) => left - right);
   const segments: Array<{ start: number; end: number }> = [];
-  let start = sorted[0];
-  let end = sorted[0];
+  let start = sorted[0]!;
+  let end = sorted[0]!;
 
   for (let index = 1; index < sorted.length; index++) {
-    const current = sorted[index];
+    const current = sorted[index]!;
     if (current === end + 1) {
       end = current;
       continue;
@@ -168,7 +197,7 @@ function normalizeDay(day: string): DayKey | null {
   return DAY_NORMALIZATION_MAP[day] ?? null;
 }
 
-function toCards(entry: TimetablePdfEntry): TimetableCard[] {
+function toTimetableCards(entry: TimetablePdfEntry): TimetableCard[] {
   const startMinutes = timeToMinutes(entry.startTime);
   const endMinutes = timeToMinutes(entry.endTime);
   const normalizedEnd = Math.max(endMinutes, startMinutes + 50);
@@ -203,54 +232,164 @@ function toCards(entry: TimetablePdfEntry): TimetableCard[] {
   }));
 }
 
-function renderCardCell(entry: TimetableCard): string {
+function toSlotStartMap(timeColumns: TimetableColumn[]): Map<string, number> {
+  const map = new Map<string, number>();
+  timeColumns.forEach((column, index) => {
+    const startTime = column.time.split('-')[0]?.trim();
+    if (startTime) {
+      map.set(startTime, index);
+    }
+  });
+  return map;
+}
+
+function toLegacyFallbackCard(entry: TimetablePdfEntry): TimetableCard | null {
+  const slotStartIndexMap = toSlotStartMap(TIME_COLUMNS);
+  const startCol = slotStartIndexMap.get(entry.startTime);
+  if (startCol === undefined) return null;
+
+  const mappedEndIndex = slotStartIndexMap.get(entry.endTime);
+  const durationMinutes = Math.max(
+    50,
+    timeToMinutes(entry.endTime) - timeToMinutes(entry.startTime),
+  );
+  const calculatedSpan = Math.max(1, Math.round(durationMinutes / 50));
+
+  const rawSpan =
+    mappedEndIndex !== undefined
+      ? Math.max(1, mappedEndIndex - startCol)
+      : calculatedSpan;
+  const maxSpan = Math.max(1, TIME_COLUMNS.length - startCol);
+  const span = Math.min(rawSpan, maxSpan);
+
+  return {
+    startCol,
+    span,
+    courseCode: entry.courseCode,
+    courseName: entry.courseName,
+    roomCode: entry.roomCode,
+    lecturerCodes: entry.lecturerCodes,
+    bgColor: buildCardColor(
+      `${entry.courseCode}|${entry.courseName}|${entry.className}`,
+    ),
+  };
+}
+
+function getCourseNameFontSizePx(entry: TimetableCard): number {
+  const compactLength = entry.courseName.replace(/\s+/g, ' ').trim().length;
+
+  if (entry.span <= 1) {
+    if (compactLength >= 22) return 8;
+    if (compactLength >= 16) return 9;
+    return 10;
+  }
+
+  if (entry.span === 2) {
+    if (compactLength >= 30) return 10;
+    if (compactLength >= 20) return 11;
+    return 12;
+  }
+
+  if (compactLength > 30) return 12;
+  if (compactLength > 20) return 13;
+  return 14;
+}
+
+function getMetaFontSizePx(entry: TimetableCard): number {
+  if (entry.span <= 1) return 7;
+  if (entry.span === 2) return 8;
+  return 8;
+}
+
+function renderScheduleCell(
+  entry: TimetableCard,
+  cardMode: 'color' | 'plain',
+): string {
+  const isSingleBlock = entry.span <= 1;
   const roomCode = escapeHtml(entry.roomCode || '-');
   const lecturers = escapeHtml(entry.lecturerCodes.join(' / ') || '-');
+  const courseCode = escapeHtml(entry.courseCode);
+  const courseName = escapeHtml(entry.courseName);
+  const nameFontPx = getCourseNameFontSizePx(entry);
+  const metaFontPx = getMetaFontSizePx(entry);
+  const backgroundColor = cardMode === 'plain' ? '#ffffff' : entry.bgColor;
 
-  return `<td class="slot-cell card-cell" colspan="${entry.span}" style="background-color: ${entry.bgColor};">
+  return `<td colspan="${entry.span}" class="schedule-cell card-cell" style="background-color: ${backgroundColor};">
       <div class="card-content">
-        <div class="card-course-code">${escapeHtml(entry.courseCode)}</div>
-        <div class="card-course-name">${escapeHtml(entry.courseName)}</div>
-        <div class="card-meta">
-          <span>${roomCode}</span>
-          <span>${lecturers}</span>
+        <div class="card-course-code" style="font-size:${isSingleBlock ? 7 : 8}px;">${courseCode}</div>
+
+        <div class="card-center">
+          <span class="card-course-name" style="font-size:${nameFontPx}px;">${courseName}</span>
+        </div>
+
+        <div class="card-meta" style="font-size:${metaFontPx}px;">
+          <span class="card-room">${roomCode}</span>
+          <span class="card-teacher">${lecturers}</span>
         </div>
       </div>
     </td>`;
 }
 
-function renderDayRow(day: DayLayout, entries: TimetableCard[]): string {
+function renderDayRow(
+  day: DayLayout,
+  dayIndex: number,
+  entries: TimetableCard[],
+  cardMode: 'color' | 'plain',
+): string {
   const entryStarts = new Map<number, TimetableCard>();
-  entries.forEach((entry) => {
-    if (!entryStarts.has(entry.startCol)) {
-      entryStarts.set(entry.startCol, entry);
+  const occupied = new Set<number>();
+
+  for (const entry of entries) {
+    entryStarts.set(entry.startCol, entry);
+    for (
+      let index = entry.startCol;
+      index < entry.startCol + entry.span;
+      index++
+    ) {
+      occupied.add(index);
     }
-  });
+  }
 
   const cells: string[] = [];
   let column = 0;
 
   while (column < TIME_COLUMNS.length) {
-    const currentColumn = TIME_COLUMNS[column];
-    if (currentColumn.isBreak) {
-      cells.push('<td class="slot-cell break-cell">Break</td>');
-      column += 1;
+    const entry = entryStarts.get(column);
+    const isBreakColumn = TIME_COLUMNS[column]?.isBreak;
+
+    if (isBreakColumn) {
+      if (dayIndex === 0) {
+        cells.push(`<td rowSpan="${DAY_LAYOUT.length}" class="schedule-cell break-merged-cell">
+            <div class="break-merged-content">
+              <span class="break-merged-text">Istirahat</span>
+            </div>
+          </td>`);
+      }
+      column++;
       continue;
     }
 
-    const entry = entryStarts.get(column);
     if (entry) {
-      cells.push(renderCardCell(entry));
+      cells.push(renderScheduleCell(entry, cardMode));
       column += entry.span;
       continue;
     }
 
-    cells.push('<td class="slot-cell empty-cell"></td>');
-    column += 1;
+    if (!occupied.has(column)) {
+      cells.push('<td class="schedule-cell empty-cell"></td>');
+      column++;
+      continue;
+    }
+
+    column++;
   }
 
   return `<tr>
-      <td class="day-cell">${day.label}</td>
+      <td class="day-cell">
+        <div class="day-content">
+          <span class="day-label">${day.label}</span>
+        </div>
+      </td>
       ${cells.join('')}
     </tr>`;
 }
@@ -261,6 +400,10 @@ function renderClassPage(
     generatedAt: string;
     optimizationName: string;
     optimizationId: string;
+    logoDataUri?: string | null;
+    title: string;
+    subtitle: string;
+    cardMode: 'color' | 'plain';
   },
 ): string {
   const normalizedEntries = classPage.entries
@@ -272,68 +415,96 @@ function renderClassPage(
   const dayRows = DAY_LAYOUT.map((day) => {
     const cards = normalizedEntries
       .filter((entry) => entry.normalizedDay === day.key)
-      .flatMap((entry) => toCards(entry))
+      .flatMap((entry) => {
+        const segmented = toTimetableCards(entry);
+        if (segmented.length > 0) return segmented;
+
+        const fallback = toLegacyFallbackCard(entry);
+        return fallback ? [fallback] : [];
+      })
       .sort((left, right) => left.startCol - right.startCol);
 
-    return renderDayRow(day, cards);
+    return cards;
   });
 
   const headerColumns = TIME_COLUMNS.map((column) => {
-    const kindClass = column.isBreak
-      ? 'header-label break-label'
-      : 'header-label';
-    return `<th class="slot-header ${column.isBreak ? 'break-header' : ''}">
+    return `<th class="slot-header">
         <div class="slot-header-content">
-          <span class="${kindClass}">${column.label}</span>
-          <span class="header-time">${column.time}</span>
+          <span class="slot-header-label ${column.isBreak ? 'slot-break-label' : ''}">${escapeHtml(column.label)}</span>
+          <span class="slot-header-time">${escapeHtml(column.time)}</span>
         </div>
       </th>`;
   });
 
-  return `<section class="page">
-      <header class="page-header">
-        <div>
-          <div class="title">Jadwal Perkuliahan</div>
-          <div class="subtitle">${escapeHtml(classPage.className)}</div>
-          <div class="meta">Optimization: ${escapeHtml(context.optimizationName)}</div>
-          <div class="meta">Optimization ID: ${escapeHtml(context.optimizationId)}</div>
-        </div>
-        <div class="meta-right">
-          <span>Generated: ${escapeHtml(context.generatedAt)}</span>
-          <span>aSc Timetables</span>
-        </div>
-      </header>
+  const logoHtml = context.logoDataUri
+    ? `<img src="${context.logoDataUri}" alt="Logo UISI" class="header-logo" />`
+    : '';
 
-      <table class="timetable-table">
-        <thead>
-          <tr>
-            <th class="day-header">Day</th>
-            ${headerColumns.join('')}
-          </tr>
-        </thead>
-        <tbody>
-          ${dayRows.join('')}
-        </tbody>
-      </table>
+  return `<section class="page">
+      <div class="page-inner">
+        <div class="page-header-grid">
+          <div class="header-left">${logoHtml}</div>
+
+          <div class="header-center">
+            <h1 class="main-title">${escapeHtml(context.title)}</h1>
+            <h2 class="class-title">${escapeHtml(classPage.className)}</h2>
+            <p class="campus-label">${escapeHtml(context.subtitle)}</p>
+          </div>
+
+          <div class="header-right" aria-hidden="true"></div>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="timetable-table">
+            <colgroup>
+              <col style="width:${DAY_COLUMN_WIDTH};" />
+              ${TIME_COLUMNS.map(() => `<col style="width:${SLOT_COLUMN_WIDTH};" />`).join('')}
+            </colgroup>
+
+            <thead>
+              <tr>
+                <th class="day-header-empty"></th>
+                ${headerColumns.join('')}
+              </tr>
+            </thead>
+
+            <tbody>
+              ${DAY_LAYOUT.map((day, index) => renderDayRow(day, index, dayRows[index] || [], context.cardMode)).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="footer-line">
+          <span>Timetable generated:${escapeHtml(context.generatedAt)}</span>
+          <span>ICT UISI</span>
+        </div>
+      </div>
     </section>`;
 }
 
 function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat('id-ID', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'Asia/Jakarta',
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
   }).format(date);
 }
 
 export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
   const generatedAt = formatDate(input.generatedAt);
+  const title = input.title || 'Jadwal Perkuliahan TA 2025-2026 Genap';
+  const subtitle = input.subtitle || 'UISI1';
+  const cardMode = input.cardMode || 'color';
 
   const pages = input.classes.map((classPage) =>
     renderClassPage(classPage, {
       generatedAt,
       optimizationName: input.optimizationName,
       optimizationId: input.optimizationId,
+      logoDataUri: input.logoDataUri,
+      title,
+      subtitle,
+      cardMode,
     }),
   );
 
@@ -356,11 +527,10 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
         margin: 0;
         padding: 0;
         font-family: Arial, Helvetica, sans-serif;
-        color: #111827;
+        color: #000;
       }
 
       .page {
-        width: 100%;
         page-break-after: always;
       }
 
@@ -368,153 +538,229 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
         page-break-after: auto;
       }
 
-      .page-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        margin-bottom: 6mm;
+      .page-inner {
+        width: 100%;
+        max-width: ${A4_PAGE_WIDTH};
+        margin: 0 auto;
       }
 
-      .title {
-        font-size: 19px;
-        font-weight: 700;
-        line-height: 1.1;
+      .page-header-grid {
+        margin-bottom: 1mm;
+        display: grid;
+        grid-template-columns: 140px 1fr 140px;
+        align-items: start;
       }
 
-      .subtitle {
-        margin-top: 2px;
-        font-size: 26px;
-        font-weight: 700;
-        line-height: 1.1;
+      .header-left,
+      .header-right {
+        height: 70px;
       }
 
-      .meta {
-        margin-top: 2px;
-        font-size: 11px;
-        color: #4b5563;
+      .header-logo {
+        height: 62px;
+        width: auto;
+        object-fit: contain;
       }
 
-      .meta-right {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 3px;
-        font-size: 11px;
-        color: #4b5563;
+      .header-center {
+        text-align: center;
+      }
+
+      .main-title {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1;
+      }
+
+      .class-title {
+        margin: 0;
+        font-size: 30px;
+        font-weight: 400;
+        line-height: 1;
+      }
+
+      .campus-label {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1;
+      }
+
+      .table-wrapper {
+        width: 100%;
+        overflow: hidden;
+        border: 2px solid #000;
       }
 
       .timetable-table {
         width: 100%;
+        min-width: ${TIMETABLE_MIN_WIDTH};
         border-collapse: collapse;
         table-layout: fixed;
-        border: 1.5px solid #1f2937;
       }
 
       .timetable-table th,
       .timetable-table td {
-        border: 1px solid #6b7280;
+        border: 1px solid #646464;
       }
 
-      .day-header,
-      .day-cell {
-        width: 4.5%;
-      }
-
-      .day-header {
-        background: #f3f4f6;
-      }
-
-      .day-cell {
-        text-align: center;
-        font-size: 14px;
-        font-weight: 700;
-        letter-spacing: 0.02em;
+      .day-header-empty {
+        width: ${DAY_COLUMN_WIDTH};
       }
 
       .slot-header {
-        background: #f9fafb;
-      }
-
-      .slot-header-content {
-        min-height: 42px;
-        padding: 2px 1px;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        align-items: center;
-      }
-
-      .header-label {
-        font-size: 14px;
-        font-weight: 700;
-        line-height: 1;
-      }
-
-      .break-label {
-        font-size: 10px;
-        font-weight: 700;
-      }
-
-      .header-time {
-        font-size: 8px;
-        line-height: 1;
-        color: #4b5563;
-      }
-
-      .slot-cell {
-        height: 64px;
+        padding: 0;
+        text-align: center;
         vertical-align: top;
       }
 
-      .break-header,
-      .break-cell {
-        background: #e5e7eb;
-      }
-
-      .break-cell {
-        text-align: center;
-        font-size: 9px;
-        font-weight: 700;
-        color: #374151;
-      }
-
-      .empty-cell {
-        background: #ffffff;
-      }
-
-      .card-cell {
-        padding: 0;
-      }
-
-      .card-content {
-        height: 64px;
-        padding: 3px 4px;
+      .slot-header-content {
+        position: relative;
         display: flex;
-        flex-direction: column;
-        justify-content: space-between;
+        height: 66px;
+        width: 100%;
+        align-items: center;
+        justify-content: center;
       }
 
-      .card-course-code {
-        font-size: 8px;
-        font-weight: 700;
+      .slot-header-label {
+        font-size: 24px;
+        font-weight: 400;
         line-height: 1;
       }
 
-      .card-course-name {
-        font-size: 10px;
-        font-weight: 700;
-        line-height: 1.15;
+      .slot-break-label {
+        font-size: 14px;
+        line-height: 1.2;
+      }
+
+      .slot-header-time {
+        position: absolute;
+        bottom: 2px;
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        font-size: 9px;
+        font-weight: 400;
+        line-height: 1.2;
+      }
+
+      .day-cell {
+        padding: 0;
+        width: ${DAY_COLUMN_WIDTH};
         text-align: center;
-        word-wrap: break-word;
+        vertical-align: middle;
+      }
+
+      .day-content {
+        display: flex;
+        min-height: 90px;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .day-label {
+        font-size: 43px;
+        font-weight: 400;
+        line-height: 1;
+      }
+
+      .schedule-cell {
+        padding: 0;
+        vertical-align: top;
+      }
+
+      .break-merged-cell {
+        vertical-align: middle;
+      }
+
+      .break-merged-content {
+        display: flex;
+        min-height: 540px;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .break-merged-text {
+        font-size: 47px;
+        font-weight: 400;
+        line-height: 1;
+        writing-mode: vertical-rl;
+        text-orientation: mixed;
+        transform: rotate(180deg);
+      }
+
+      .empty-cell {
+        min-height: 90px;
+        height: 90px;
+      }
+
+      .card-cell {
+        overflow: hidden;
+      }
+
+      .card-content {
+        display: flex;
+        min-height: 90px;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 4px 4px;
+      }
+
+      .card-course-code {
         overflow-wrap: anywhere;
+        word-break: break-word;
+        line-height: 1.1;
+      }
+
+      .card-center {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        padding: 0 4px;
+      }
+
+      .card-course-name {
+        max-width: 100%;
+        text-align: center;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        white-space: pre-line;
+        line-height: 1.1;
       }
 
       .card-meta {
         display: flex;
+        width: 100%;
+        align-items: flex-end;
         justify-content: space-between;
-        gap: 8px;
-        font-size: 8px;
-        line-height: 1.1;
+        gap: 4px;
+      }
+
+      .card-room,
+      .card-teacher {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+
+      .card-room {
+        text-align: left;
+      }
+
+      .card-teacher {
+        text-align: right;
+      }
+
+      .footer-line {
+        margin-top: 1mm;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
       }
     </style>
   </head>

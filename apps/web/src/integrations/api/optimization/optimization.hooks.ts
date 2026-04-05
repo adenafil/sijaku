@@ -161,7 +161,12 @@ export function useExportOptimization() {
 
 export function useExportOptimizationTimetablePdf() {
   return useMutation({
-    mutationFn: ({ id }: { id: string }) =>
-      exportOptimizationTimetablePdf({ data: { id } }),
+    mutationFn: ({
+      id,
+      variant,
+    }: {
+      id: string
+      variant?: 'color' | 'plain'
+    }) => exportOptimizationTimetablePdf({ data: { id, variant } }),
   })
 }

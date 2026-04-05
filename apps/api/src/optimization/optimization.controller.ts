@@ -88,8 +88,20 @@ export class OptimizationController {
     status: 409,
     description: 'Optimization is not completed yet',
   })
-  async exportTimetablePdf(@Param('id') id: string, @Res() res: Response) {
-    const exportData = await this.optimizationService.exportTimetablePdf(id);
+  @ApiQuery({
+    name: 'variant',
+    enum: ['color', 'plain'],
+    required: false,
+    description: 'PDF card style variant',
+  })
+  async exportTimetablePdf(
+    @Param('id') id: string,
+    @Query('variant') variant: 'color' | 'plain' = 'color',
+    @Res() res: Response,
+  ) {
+    const exportData = await this.optimizationService.exportTimetablePdf(id, {
+      variant,
+    });
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader(

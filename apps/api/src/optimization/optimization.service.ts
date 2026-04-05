@@ -9,6 +9,8 @@ import { prisma } from '@sijaku/database';
 import { AlgorithmType, OptimizationStatus } from '@prisma/client';
 import Redis from 'ioredis';
 import { chromium } from 'playwright';
+import { readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import {
   RunOptimizationDto,
   OptimizationFiltersDto,
@@ -149,7 +151,27 @@ function splitClassNames(className: string | null | undefined): string[] {
     .filter((value) => value.length > 0);
 }
 
+async function resolveUisiLogoDataUri(): Promise<string | null> {
+  const candidatePaths = [
+    resolve(process.cwd(), 'apps', 'web', 'public', 'logo_uisi.png'),
+    resolve(process.cwd(), '..', 'web', 'public', 'logo_uisi.png'),
+    join(process.cwd(), 'public', 'logo_uisi.png'),
+  ];
+
+  for (const filePath of candidatePaths) {
+    try {
+      const binary = await readFile(filePath);
+      return `data:image/png;base64,${binary.toString('base64')}`;
+    } catch {
+      continue;
+    }
+  }
+
+  return null;
+}
+
 type CanonicalOperatorSelectionMode = 'hybrid' | 'roulette-wheel';
+type TimetablePdfVariant = 'color' | 'plain';
 
 interface NormalizedOptimizationParameters {
   initialTemperature: number;
@@ -1059,7 +1081,10 @@ export class OptimizationService {
     };
   }
 
-  async exportTimetablePdf(optimizationId: string): Promise<{
+  async exportTimetablePdf(
+    optimizationId: string,
+    options: { variant?: TimetablePdfVariant } = {},
+  ): Promise<{
     buffer: Buffer;
     filename: string;
   }> {
@@ -1151,11 +1176,18 @@ export class OptimizationService {
         }),
       }));
 
+    const logoDataUri = await resolveUisiLogoDataUri();
+    const variant = options.variant === 'plain' ? 'plain' : 'color';
+
     const html = renderTimetablePdfHtml({
       optimizationId: optimization.id,
       optimizationName: optimization.name,
       generatedAt: new Date(),
       classes: classPages,
+      logoDataUri,
+      title: 'Jadwal Perkuliahan TA 2025-2026 Genap',
+      subtitle: 'UISI1',
+      cardMode: variant,
     });
 
     const browser = await chromium.launch({ headless: true });
@@ -1176,7 +1208,10 @@ export class OptimizationService {
     }
 
     const datePart = new Date().toISOString().split('T')[0];
-    const filename = `timetable-${optimization.id}-${datePart}.pdf`;
+    const filename =
+      variant === 'plain'
+        ? `timetable-${optimization.id}-${datePart}-plain.pdf`
+        : `timetable-${optimization.id}-${datePart}.pdf`;
 
     return { buffer: pdfBuffer, filename };
   }

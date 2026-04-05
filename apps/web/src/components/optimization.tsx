@@ -351,7 +351,10 @@ export default function OptimizationPage() {
     setRenameDialogOpen(true)
   }
 
-  const handleDownloadTimetablePdf = async (item: OptimizationListItem) => {
+  const handleDownloadTimetablePdf = async (
+    item: OptimizationListItem,
+    variant: 'color' | 'plain' = 'color',
+  ) => {
     if (item.status !== OptimizationStatus.COMPLETED) return
     if (downloadingTimetablePdfId === item.id) return
 
@@ -360,6 +363,7 @@ export default function OptimizationPage() {
     try {
       const result = await exportTimetablePdfMutation.mutateAsync({
         id: item.id,
+        variant,
       })
       const byteCharacters = atob(result.data)
       const byteNumbers = new Array(byteCharacters.length)
@@ -1398,7 +1402,7 @@ export default function OptimizationPage() {
                                     downloadingTimetablePdfId === item.id
                                   }
                                   onClick={() =>
-                                    handleDownloadTimetablePdf(item)
+                                    handleDownloadTimetablePdf(item, 'color')
                                   }
                                 >
                                   {downloadingTimetablePdfId === item.id ? (
@@ -1408,7 +1412,26 @@ export default function OptimizationPage() {
                                   )}
                                   {downloadingTimetablePdfId === item.id
                                     ? 'Downloading Timetable PDF...'
-                                    : 'Download Timetable PDF'}
+                                    : 'Download Timetable PDF (Color)'}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  disabled={
+                                    item.status !==
+                                      OptimizationStatus.COMPLETED ||
+                                    downloadingTimetablePdfId === item.id
+                                  }
+                                  onClick={() =>
+                                    handleDownloadTimetablePdf(item, 'plain')
+                                  }
+                                >
+                                  {downloadingTimetablePdfId === item.id ? (
+                                    <Loader2 className="mr-2 size-4 animate-spin" />
+                                  ) : (
+                                    <Download className="mr-2 size-4" />
+                                  )}
+                                  {downloadingTimetablePdfId === item.id
+                                    ? 'Downloading Timetable PDF...'
+                                    : 'Download Timetable PDF (White)'}
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem disabled>

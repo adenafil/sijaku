@@ -271,7 +271,7 @@ function ScheduleCell({ entry }: { entry: TimetableCard }) {
 
         <div className="flex flex-1 items-center justify-center px-1">
           <span
-            className={`max-w-full text-center font-bold ${getNameTextClass(entry)} break-words [overflow-wrap:anywhere]`}
+            className={`max-w-full text-center font-semibold ${getNameTextClass(entry)} break-words [overflow-wrap:anywhere]`}
             style={{ whiteSpace: 'pre-line' }}
           >
             {entry.name}
