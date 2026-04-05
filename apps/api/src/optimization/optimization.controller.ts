@@ -74,6 +74,31 @@ export class OptimizationController {
     return this.optimizationService.getResultWithHistory(id);
   }
 
+  @Get(':id/timetable/pdf')
+  @ApiOperation({
+    summary: 'Export timetable PDF for all classes in an optimization',
+  })
+  @ApiParam({ name: 'id', description: 'Optimization result ID' })
+  @ApiResponse({ status: 200, description: 'PDF file' })
+  @ApiResponse({
+    status: 404,
+    description: 'Optimization result or schedules not found',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Optimization is not completed yet',
+  })
+  async exportTimetablePdf(@Param('id') id: string, @Res() res: Response) {
+    const exportData = await this.optimizationService.exportTimetablePdf(id);
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${exportData.filename}"`,
+    );
+    res.send(exportData.buffer);
+  }
+
   @Get(':id/export')
   @ApiOperation({ summary: 'Export optimization result' })
   @ApiParam({ name: 'id', description: 'Optimization result ID' })

@@ -1,9 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue, Job } from 'bullmq';
 import { prisma } from '@sijaku/database';
 import { AlgorithmType, OptimizationStatus } from '@prisma/client';
 import Redis from 'ioredis';
+import { chromium } from 'playwright';
 import {
   RunOptimizationDto,
   OptimizationFiltersDto,
@@ -11,6 +16,11 @@ import {
   OptimizationProgressDto,
   OptimizationParamsDto,
 } from './dto/optimization.dto';
+import {
+  renderTimetablePdfHtml,
+  type TimetablePdfClassPage,
+  type TimetablePdfEntry,
+} from './pdf/timetable-pdf.renderer';
 
 // Redis client for real-time progress access
 const redisClient = new Redis({
@@ -65,7 +75,10 @@ function slotToTime(slot: number): string {
   return minutesToTime(firstSlotMinutes + (slot - 1) * 50);
 }
 
-function calculateEndTimeWithBreaks(startTime: string, duration: number): string {
+function calculateEndTimeWithBreaks(
+  startTime: string,
+  duration: number,
+): string {
   let remainingTeachingMinutes = duration * 50;
   let currentMinutes = timeToMinutes(startTime);
 
@@ -81,9 +94,9 @@ function calculateEndTimeWithBreaks(startTime: string, duration: number): string
       continue;
     }
 
-    const nextBreakStart = BREAK_WINDOWS.map((window) => timeToMinutes(window.start)).find(
-      (start) => start > currentMinutes,
-    );
+    const nextBreakStart = BREAK_WINDOWS.map((window) =>
+      timeToMinutes(window.start),
+    ).find((start) => start > currentMinutes);
 
     const availableWindow = nextBreakStart
       ? nextBreakStart - currentMinutes
@@ -102,15 +115,38 @@ function calculateEndTimeWithBreaks(startTime: string, duration: number): string
  */
 function dayToReadable(day: string): string {
   const dayMap: Record<string, string> = {
-    'MONDAY': 'Senin',
-    'TUESDAY': 'Selasa',
-    'WEDNESDAY': 'Rabu',
-    'THURSDAY': 'Kamis',
-    'FRIDAY': 'Jumat',
-    'SATURDAY': 'Sabtu',
-    'SUNDAY': 'Minggu',
+    MONDAY: 'Senin',
+    TUESDAY: 'Selasa',
+    WEDNESDAY: 'Rabu',
+    THURSDAY: 'Kamis',
+    FRIDAY: 'Jumat',
+    SATURDAY: 'Sabtu',
+    SUNDAY: 'Minggu',
   };
   return dayMap[day] || day;
+}
+
+function dayToEnglish(day: string): string {
+  const dayMap: Record<string, string> = {
+    MONDAY: 'Monday',
+    TUESDAY: 'Tuesday',
+    WEDNESDAY: 'Wednesday',
+    THURSDAY: 'Thursday',
+    FRIDAY: 'Friday',
+    SATURDAY: 'Saturday',
+    SUNDAY: 'Sunday',
+  };
+
+  return dayMap[day] || day;
+}
+
+function splitClassNames(className: string | null | undefined): string[] {
+  if (!className) return [];
+
+  return className
+    .split(',')
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
 }
 
 type CanonicalOperatorSelectionMode = 'hybrid' | 'roulette-wheel';
@@ -192,7 +228,9 @@ function resolveNumber(
   }
 
   if (options.min !== undefined) {
-    if (options.strictGreaterThanMin ? value <= options.min : value < options.min) {
+    if (
+      options.strictGreaterThanMin ? value <= options.min : value < options.min
+    ) {
       return fallback;
     }
   }
@@ -240,7 +278,9 @@ function sanitizeTargetedOperatorNames(value: unknown): string[] {
   return Array.from(new Set(sanitized));
 }
 
-function normalizeOperatorSelectionMode(value: unknown): CanonicalOperatorSelectionMode {
+function normalizeOperatorSelectionMode(
+  value: unknown,
+): CanonicalOperatorSelectionMode {
   if (value === 'adaptive') {
     return 'hybrid';
   }
@@ -363,7 +403,9 @@ function normalizeOptimizationParameters(
     intensificationTargetedOperatorNames:
       targetedOperatorNames.length > 0
         ? targetedOperatorNames
-        : [...DEFAULT_OPTIMIZATION_PARAMETERS.intensificationTargetedOperatorNames],
+        : [
+            ...DEFAULT_OPTIMIZATION_PARAMETERS.intensificationTargetedOperatorNames,
+          ],
     intensificationTargetedSelectionRate: resolveNumber(
       raw.intensificationTargetedSelectionRate,
       DEFAULT_OPTIMIZATION_PARAMETERS.intensificationTargetedSelectionRate,
@@ -379,7 +421,9 @@ function normalizeOptimizationParameters(
       DEFAULT_OPTIMIZATION_PARAMETERS.intensificationBudgetFractionOfMaxIterations,
       { strictGreaterThanMin: true, min: 0, max: 1 },
     ),
-    operatorSelectionMode: normalizeOperatorSelectionMode(raw.operatorSelectionMode),
+    operatorSelectionMode: normalizeOperatorSelectionMode(
+      raw.operatorSelectionMode,
+    ),
   };
 }
 
@@ -531,7 +575,9 @@ export class OptimizationService {
    * Run new optimization job
    */
   async runOptimization(userId: string, data: RunOptimizationDto) {
-    const normalizedParameters = normalizeOptimizationParameters(data.parameters);
+    const normalizedParameters = normalizeOptimizationParameters(
+      data.parameters,
+    );
 
     // Create optimization result record
     const optimizationResult = await prisma.optimizationResult.create({
@@ -585,7 +631,9 @@ export class OptimizationService {
     // Try to get real-time progress from Redis (set by worker every 10 iterations)
     let redisProgress: any = null;
     try {
-      const redisData = await redisClient.get(`optimization:progress:${optimizationId}`);
+      const redisData = await redisClient.get(
+        `optimization:progress:${optimizationId}`,
+      );
       if (redisData) {
         redisProgress = JSON.parse(redisData);
       }
@@ -603,15 +651,31 @@ export class OptimizationService {
     const totalIterations = (result.parameters as any)?.maxIterations || 20000;
 
     // Use Redis progress for real-time data during execution, fallback to database
-    const currentIteration = redisProgress?.iteration ?? latestIteration?.iteration ?? 0;
-    const currentCost = redisProgress?.cost ?? latestIteration?.cost ?? result.initialCost ?? 0;
-    const bestCost = redisProgress?.bestCost ?? latestIteration?.bestCost ?? undefined;
-    const temperature = redisProgress?.temperature ?? latestIteration?.temperature ?? undefined;
-    const hardViolations = redisProgress?.hardViolations ?? latestIteration?.hardViolations ?? result.hardViolations ?? 0;
-    const softViolations = redisProgress?.softViolations ?? latestIteration?.softViolations ?? result.softViolations ?? 0;
+    const currentIteration =
+      redisProgress?.iteration ?? latestIteration?.iteration ?? 0;
+    const currentCost =
+      redisProgress?.cost ?? latestIteration?.cost ?? result.initialCost ?? 0;
+    const bestCost =
+      redisProgress?.bestCost ?? latestIteration?.bestCost ?? undefined;
+    const temperature =
+      redisProgress?.temperature ?? latestIteration?.temperature ?? undefined;
+    const hardViolations =
+      redisProgress?.hardViolations ??
+      latestIteration?.hardViolations ??
+      result.hardViolations ??
+      0;
+    const softViolations =
+      redisProgress?.softViolations ??
+      latestIteration?.softViolations ??
+      result.softViolations ??
+      0;
     // v2.4.0: tabuHits is count of rejections, tabuSize is current list size
     const tabuHits = redisProgress?.tabuHits ?? latestIteration?.tabuHits ?? 0;
-    const tabuSize = redisProgress?.tabuSize ?? latestIteration?.tabuSize ?? latestIteration?.tabuListSize ?? 0;
+    const tabuSize =
+      redisProgress?.tabuSize ??
+      latestIteration?.tabuSize ??
+      latestIteration?.tabuListSize ??
+      0;
 
     const progress = Math.min((currentIteration / totalIterations) * 100, 100);
 
@@ -621,7 +685,8 @@ export class OptimizationService {
       (redisProgress?.timestamp
         ? redisProgress.timestamp - new Date(result.createdAt).getTime()
         : latestIteration
-          ? new Date(latestIteration.createdAt).getTime() - new Date(result.createdAt).getTime()
+          ? new Date(latestIteration.createdAt).getTime() -
+            new Date(result.createdAt).getTime()
           : Date.now() - new Date(result.createdAt).getTime());
 
     // Estimate time remaining
@@ -632,12 +697,20 @@ export class OptimizationService {
 
     // v2.4.0: Calculate additional metrics
     const bestCostValue = bestCost ? Number(bestCost) : Number(currentCost);
-    const initialCostValue = redisProgress?.initialCost ??
-      (result.initialCost ? Number(result.initialCost) :
-        (Number(currentCost) > bestCostValue ? Number(currentCost) : bestCostValue * 1.1));
-    const improvementValue = redisProgress?.improvement ??
-      ((Number(initialCostValue) > 0 && bestCostValue > 0) ?
-        ((Number(initialCostValue) - bestCostValue) / Number(initialCostValue)) * 100 : 0);
+    const initialCostValue =
+      redisProgress?.initialCost ??
+      (result.initialCost
+        ? Number(result.initialCost)
+        : Number(currentCost) > bestCostValue
+          ? Number(currentCost)
+          : bestCostValue * 1.1);
+    const improvementValue =
+      redisProgress?.improvement ??
+      (Number(initialCostValue) > 0 && bestCostValue > 0
+        ? ((Number(initialCostValue) - bestCostValue) /
+            Number(initialCostValue)) *
+          100
+        : 0);
 
     return {
       iteration: currentIteration,
@@ -665,8 +738,10 @@ export class OptimizationService {
       // v2.4.0: Additional real-time metrics
       initialCost: Number(initialCostValue),
       improvement: Number(improvementValue),
-      acceptedMoves: redisProgress?.acceptedMoves ?? result.acceptedMoves ?? undefined,
-      rejectedMoves: redisProgress?.rejectedMoves ?? result.rejectedMoves ?? undefined,
+      acceptedMoves:
+        redisProgress?.acceptedMoves ?? result.acceptedMoves ?? undefined,
+      rejectedMoves:
+        redisProgress?.rejectedMoves ?? result.rejectedMoves ?? undefined,
       totalReheats: redisProgress?.totalReheats ?? result.totalReheats ?? 0,
       convergenceIteration: redisProgress?.convergenceIteration ?? undefined,
       stagnationCount: redisProgress?.stagnationCount ?? undefined,
@@ -704,7 +779,9 @@ export class OptimizationService {
       }
     } catch {
       // Job is locked by the worker — that's OK, the worker will detect the Redis cancel flag
-      console.log(`[Cancel] Job ${id} is locked by worker, cancellation flag set in Redis`);
+      console.log(
+        `[Cancel] Job ${id} is locked by worker, cancellation flag set in Redis`,
+      );
     }
 
     return {
@@ -908,28 +985,31 @@ export class OptimizationService {
       algorithmType: result.algorithmType,
       config: result.parameters as any,
       // Metrics dihapus - frontend menghitung dari history
-      operatorStats: result.operatorStats?.map((stat) => ({
-        operatorName: stat.operatorName,
-        attempts: stat.attempts,
-        improvements: stat.improvements,
-        accepted: stat.accepted,
-        successRate: Number(stat.successRate),
-      })) || [],
+      operatorStats:
+        result.operatorStats?.map((stat) => ({
+          operatorName: stat.operatorName,
+          attempts: stat.attempts,
+          improvements: stat.improvements,
+          accepted: stat.accepted,
+          successRate: Number(stat.successRate),
+        })) || [],
       violations: {
-        hard: result.violations
-          ?.filter((v) => v.constraintType === 'hard')
-          .map((v) => ({
-            constraintName: v.constraintName,
-            description: v.description,
-            penalty: Number(v.penalty),
-          })) || [],
-        soft: result.violations
-          ?.filter((v) => v.constraintType === 'soft')
-          .map((v) => ({
-            constraintName: v.constraintName,
-            description: v.description,
-            penalty: Number(v.penalty),
-          })) || [],
+        hard:
+          result.violations
+            ?.filter((v) => v.constraintType === 'hard')
+            .map((v) => ({
+              constraintName: v.constraintName,
+              description: v.description,
+              penalty: Number(v.penalty),
+            })) || [],
+        soft:
+          result.violations
+            ?.filter((v) => v.constraintType === 'soft')
+            .map((v) => ({
+              constraintName: v.constraintName,
+              description: v.description,
+              penalty: Number(v.penalty),
+            })) || [],
       },
       history,
       duration, // v2.4.0: Added duration field
@@ -947,11 +1027,15 @@ export class OptimizationService {
                   name: entry.course.name,
                   kelas: entry.course.kelas,
                   prodi: entry.course.prodi,
-                  lecturers: entry.course.lecturers?.map((cl: { lecturer: { id: string; code: string; name: string } }) => ({
-                    id: cl.lecturer.id,
-                    code: cl.lecturer.code,
-                    name: cl.lecturer.name,
-                  })),
+                  lecturers: entry.course.lecturers?.map(
+                    (cl: {
+                      lecturer: { id: string; code: string; name: string };
+                    }) => ({
+                      id: cl.lecturer.id,
+                      code: cl.lecturer.code,
+                      name: cl.lecturer.name,
+                    }),
+                  ),
                 }
               : null,
             lecturer: entry.lecturer,
@@ -973,6 +1057,128 @@ export class OptimizationService {
         }) || [],
       createdAt: result.createdAt,
     };
+  }
+
+  async exportTimetablePdf(optimizationId: string): Promise<{
+    buffer: Buffer;
+    filename: string;
+  }> {
+    const optimization = await this.findOne(optimizationId);
+
+    if (optimization.status !== OptimizationStatus.COMPLETED) {
+      throw new ConflictException(
+        `Optimization ${optimizationId} is not completed yet`,
+      );
+    }
+
+    if (
+      !optimization.scheduleEntries ||
+      optimization.scheduleEntries.length === 0
+    ) {
+      throw new NotFoundException(
+        `No schedule entries found for optimization ${optimizationId}`,
+      );
+    }
+
+    const classMap = new Map<string, TimetablePdfEntry[]>();
+
+    for (const scheduleEntry of optimization.scheduleEntries) {
+      const startTime =
+        scheduleEntry.startTime || slotToTime(scheduleEntry.startSlot);
+      const endTime =
+        scheduleEntry.endTime ||
+        calculateEndTimeWithBreaks(startTime, scheduleEntry.duration);
+      const classNames = splitClassNames(scheduleEntry.course?.kelas);
+      const effectiveClassNames =
+        classNames.length > 0 ? classNames : ['UNASSIGNED'];
+
+      const lecturerCodes =
+        scheduleEntry.course?.lecturers
+          ?.map((item) => item.lecturer?.code)
+          .filter((code): code is string => Boolean(code)) ?? [];
+
+      if (lecturerCodes.length === 0 && scheduleEntry.lecturer?.code) {
+        lecturerCodes.push(scheduleEntry.lecturer.code);
+      }
+
+      const payloadBase = {
+        courseCode: scheduleEntry.course?.code ?? '-',
+        courseName: scheduleEntry.course?.name ?? 'Untitled Course',
+        roomCode: scheduleEntry.room?.code ?? '-',
+        lecturerCodes: lecturerCodes.length > 0 ? lecturerCodes : ['-'],
+        day: dayToEnglish(scheduleEntry.day),
+        startTime,
+        endTime,
+      };
+
+      for (const className of effectiveClassNames) {
+        const normalizedClassName = className.trim();
+        const bucket = classMap.get(normalizedClassName) ?? [];
+
+        bucket.push({
+          className: normalizedClassName,
+          ...payloadBase,
+        });
+
+        classMap.set(normalizedClassName, bucket);
+      }
+    }
+
+    if (classMap.size === 0) {
+      throw new NotFoundException(
+        `No class schedules found for optimization ${optimizationId}`,
+      );
+    }
+
+    const dayOrder = new Map<string, number>([
+      ['Monday', 1],
+      ['Tuesday', 2],
+      ['Wednesday', 3],
+      ['Thursday', 4],
+      ['Friday', 5],
+      ['Saturday', 6],
+    ]);
+
+    const classPages: TimetablePdfClassPage[] = Array.from(classMap.entries())
+      .sort(([left], [right]) => left.localeCompare(right, 'id-ID'))
+      .map(([className, entries]) => ({
+        className,
+        entries: entries.sort((left, right) => {
+          const leftDay = dayOrder.get(left.day) ?? Number.MAX_SAFE_INTEGER;
+          const rightDay = dayOrder.get(right.day) ?? Number.MAX_SAFE_INTEGER;
+          if (leftDay !== rightDay) return leftDay - rightDay;
+          return left.startTime.localeCompare(right.startTime);
+        }),
+      }));
+
+    const html = renderTimetablePdfHtml({
+      optimizationId: optimization.id,
+      optimizationName: optimization.name,
+      generatedAt: new Date(),
+      classes: classPages,
+    });
+
+    const browser = await chromium.launch({ headless: true });
+    let pdfBuffer: Buffer;
+
+    try {
+      const page = await browser.newPage();
+      await page.setContent(html, { waitUntil: 'networkidle' });
+      pdfBuffer = Buffer.from(
+        await page.pdf({
+          format: 'A4',
+          landscape: true,
+          printBackground: true,
+        }),
+      );
+    } finally {
+      await browser.close();
+    }
+
+    const datePart = new Date().toISOString().split('T')[0];
+    const filename = `timetable-${optimization.id}-${datePart}.pdf`;
+
+    return { buffer: pdfBuffer, filename };
   }
 
   /**
@@ -1018,12 +1224,17 @@ export class OptimizationService {
 
       const finalCost = lastPoint?.bestCost ?? lastPoint?.currentCost ?? 0;
       const initialCost = firstPoint?.bestCost ?? firstPoint?.currentCost ?? 0;
-      const improvement = initialCost > 0 ? ((initialCost - finalCost) / initialCost) * 100 : 0;
+      const improvement =
+        initialCost > 0 ? ((initialCost - finalCost) / initialCost) * 100 : 0;
       const hardViolations = lastPoint?.hardViolations ?? 0;
       const softViolations = lastPoint?.softViolations ?? 0;
       const totalIterations = lastPoint?.iteration ?? 0;
-      const acceptedMoves = history.filter((h: any) => h.accepted === true).length;
-      const rejectedMoves = history.filter((h: any) => h.accepted === false).length;
+      const acceptedMoves = history.filter(
+        (h: any) => h.accepted === true,
+      ).length;
+      const rejectedMoves = history.filter(
+        (h: any) => h.accepted === false,
+      ).length;
       // v2.4.0: Duration and totalReheats are not stored in DB, calculated from history if possible
       const duration = 'N/A'; // Duration not available without metrics field
       const totalReheats = 0; // Not available in history data
