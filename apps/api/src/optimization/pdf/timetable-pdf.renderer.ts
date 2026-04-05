@@ -52,6 +52,7 @@ interface TimetableCard {
   continuationSegmentCount: number;
   continuationStart: number;
   continuationEnd: number;
+  toneMode: 'single' | 'dual';
   courseCode: string;
   courseCodeDisplay: string;
   courseName: string;
@@ -224,6 +225,12 @@ function buildTwoToneBackground(
   return `linear-gradient(135deg, ${primaryColor} 0 54%, ${accentColor} 54% 100%)`;
 }
 
+function buildCardToneMode(seed: string): 'single' | 'dual' {
+  const hash = hashString(`${seed}|tone-mode`);
+  // Mixed style: most cards dual-tone, some single-tone.
+  return hash % 100 < 65 ? 'dual' : 'single';
+}
+
 function buildContinuationBackground(entry: TimetableCard): string {
   if (entry.continuationSegmentCount <= 1) {
     return buildTwoToneBackground(entry.bgColor, entry.bgAccentColor);
@@ -303,6 +310,7 @@ function toTimetableCards(entry: TimetablePdfEntry): TimetableCard[] {
   );
   const bgColor = buildCardColor(seed);
   const bgAccentColor = buildCardAccentColor(accentSeed);
+  const toneMode = buildCardToneMode(seed);
   const totalContinuationSpan = Math.max(1, occupiedNonBreakColumns.length);
   let accumulatedSpan = 0;
 
@@ -318,6 +326,7 @@ function toTimetableCards(entry: TimetablePdfEntry): TimetableCard[] {
       continuationSegmentCount: segments.length,
       continuationStart,
       continuationEnd,
+      toneMode,
       courseCode: entry.courseCode,
       courseCodeDisplay: index === 0 ? entry.courseCode : '',
       courseName: entry.courseName,
@@ -369,6 +378,9 @@ function toLegacyFallbackCard(entry: TimetablePdfEntry): TimetableCard | null {
     continuationSegmentCount: 1,
     continuationStart: 0,
     continuationEnd: 1,
+    toneMode: buildCardToneMode(
+      `${entry.courseCode}|${entry.courseName}|${entry.className}`,
+    ),
     courseCode: entry.courseCode,
     courseCodeDisplay: entry.courseCode,
     courseName: entry.courseName,
@@ -444,6 +456,24 @@ function getMetaFontSizePx(entry: TimetableCard): number {
   return 8;
 }
 
+function getContinuationNameShiftPercent(entry: TimetableCard): number {
+  if (entry.continuationSegmentCount <= 1) return 0;
+
+  const segmentRange = entry.continuationEnd - entry.continuationStart;
+  if (segmentRange <= 0) return 0;
+
+  // Shift text center toward the virtual full-card center (0.5),
+  // so split segments feel visually connected across breaks.
+  const targetLocalCenter = (0.5 - entry.continuationStart) / segmentRange;
+  const rawShiftPercent = (targetLocalCenter - 0.5) * 100;
+  const dampedShiftPercent = rawShiftPercent * 0.58;
+  const maxShiftPercent = entry.span <= 1 ? 12 : 10;
+  return Math.max(
+    -maxShiftPercent,
+    Math.min(maxShiftPercent, dampedShiftPercent),
+  );
+}
+
 function renderScheduleCell(
   entry: TimetableCard,
   cardMode: 'color' | 'plain',
@@ -456,22 +486,26 @@ function renderScheduleCell(
       .trim(),
   );
   const courseCode = escapeHtml((entry.courseCodeDisplay || '').trim());
-  const courseName = escapeHtml(
-    (entry.courseNameDisplay || entry.courseName).trim(),
-  );
+  const courseNameRaw = (entry.courseNameDisplay || entry.courseName).trim();
+  const courseName = escapeHtml(courseNameRaw);
   const nameFontPx = isSingleBlock ? 10 : 11;
+  const nameShiftPercent = getContinuationNameShiftPercent(entry);
+  const hasNaturalBreakPoint = /[\s-]/.test(courseNameRaw);
+  const effectiveNameShiftPercent = hasNaturalBreakPoint ? nameShiftPercent : 0;
   const metaFontPx = getMetaFontSizePx(entry);
   const backgroundStyle =
     cardMode === 'plain'
       ? 'background-color: #ffffff;'
-      : `background: ${buildContinuationBackground(entry)};`;
+      : entry.toneMode === 'single'
+        ? `background-color: ${entry.bgColor};`
+        : `background: ${buildContinuationBackground(entry)};`;
 
   return `<td colspan="${entry.span}" class="schedule-cell card-cell" style="${backgroundStyle}">
       <div class="card-content">
         <div class="card-course-code" style="font-size:${isSingleBlock ? 7 : 8}px;">${courseCode}</div>
 
-        <div class="card-center">
-          <span class="card-course-name" style="font-size:${nameFontPx}px;">${courseName}</span>
+        <div class="card-center" style="padding:0 ${isSingleBlock ? 4 : 6}px;">
+          <span class="card-course-name" style="font-size:${nameFontPx}px; left:${effectiveNameShiftPercent.toFixed(2)}%;">${courseName}</span>
         </div>
 
         <div class="card-meta" style="font-size:${metaFontPx}px;">
@@ -489,6 +523,7 @@ function hasSameCardIdentity(
   if (left.courseCode !== right.courseCode) return false;
   if (left.courseName !== right.courseName) return false;
   if (left.roomCode !== right.roomCode) return false;
+  if (left.toneMode !== right.toneMode) return false;
   if (left.bgColor !== right.bgColor) return false;
   if (left.bgAccentColor !== right.bgAccentColor) return false;
   if (left.lecturerCodes.length !== right.lecturerCodes.length) return false;
@@ -957,7 +992,7 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
         min-height: 95px;
         flex-direction: column;
         justify-content: space-between;
-        padding: 4px 4px;
+        padding: 4px 6px;
       }
 
       .card-course-code {
@@ -971,15 +1006,17 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
         flex: 1;
         align-items: center;
         justify-content: center;
-        padding: 0 4px;
+        padding: 0 6px;
       }
 
       .card-course-name {
+        position: relative;
         max-width: 100%;
         text-align: center;
-        font-weight: 400;
-        overflow-wrap: anywhere;
-        word-break: break-word;
+        font-weight: 500;
+        overflow-wrap: break-word;
+        word-break: normal;
+        hyphens: none;
         white-space: normal;
         line-height: 1.1;
       }
