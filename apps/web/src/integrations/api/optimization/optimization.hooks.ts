@@ -164,9 +164,11 @@ export function useExportOptimizationTimetablePdf() {
     mutationFn: ({
       id,
       variant,
+      basis,
     }: {
       id: string
       variant?: 'color' | 'plain'
-    }) => exportOptimizationTimetablePdf({ data: { id, variant } }),
+      basis?: 'class' | 'lecturer'
+    }) => exportOptimizationTimetablePdf({ data: { id, variant, basis } }),
   })
 }

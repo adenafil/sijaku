@@ -172,6 +172,7 @@ async function resolveUisiLogoDataUri(): Promise<string | null> {
 
 type CanonicalOperatorSelectionMode = 'hybrid' | 'roulette-wheel';
 type TimetablePdfVariant = 'color' | 'plain';
+type TimetablePdfBasis = 'class' | 'lecturer';
 
 interface NormalizedOptimizationParameters {
   initialTemperature: number;
@@ -1083,7 +1084,7 @@ export class OptimizationService {
 
   async exportTimetablePdf(
     optimizationId: string,
-    options: { variant?: TimetablePdfVariant } = {},
+    options: { variant?: TimetablePdfVariant; basis?: TimetablePdfBasis } = {},
   ): Promise<{
     buffer: Buffer;
     filename: string;
@@ -1105,7 +1106,8 @@ export class OptimizationService {
       );
     }
 
-    const classMap = new Map<string, TimetablePdfEntry[]>();
+    const basis = options.basis === 'lecturer' ? 'lecturer' : 'class';
+    const pageMap = new Map<string, TimetablePdfEntry[]>();
 
     for (const scheduleEntry of optimization.scheduleEntries) {
       const startTime =
@@ -1117,13 +1119,51 @@ export class OptimizationService {
       const effectiveClassNames =
         classNames.length > 0 ? classNames : ['UNASSIGNED'];
 
+      const courseLecturers =
+        scheduleEntry.course?.lecturers?.map((item) => item.lecturer) ?? [];
+
       const lecturerCodes =
-        scheduleEntry.course?.lecturers
-          ?.map((item) => item.lecturer?.code)
+        courseLecturers
+          .map((lecturer) => lecturer?.code)
           .filter((code): code is string => Boolean(code)) ?? [];
 
       if (lecturerCodes.length === 0 && scheduleEntry.lecturer?.code) {
         lecturerCodes.push(scheduleEntry.lecturer.code);
+      }
+
+      const lecturerIdentitySet = new Set<string>();
+      const lecturerNamesForGrouping: string[] = [];
+
+      for (const lecturer of courseLecturers) {
+        const id = lecturer?.id?.trim() ?? '';
+        const code = lecturer?.code?.trim() ?? '';
+        const name = lecturer?.name?.trim() ?? '';
+        if (!id && !code && !name) continue;
+
+        const identity = `${id}|${code}|${name}`;
+        if (lecturerIdentitySet.has(identity)) continue;
+        lecturerIdentitySet.add(identity);
+
+        if (name) {
+          lecturerNamesForGrouping.push(name);
+        }
+      }
+
+      if (scheduleEntry.lecturer) {
+        const id = scheduleEntry.lecturer.id?.trim() ?? '';
+        const code = scheduleEntry.lecturer.code?.trim() ?? '';
+        const name = scheduleEntry.lecturer.name?.trim() ?? '';
+        const identity = `${id}|${code}|${name}`;
+
+        if (
+          (id || code || name) &&
+          !lecturerIdentitySet.has(identity)
+        ) {
+          lecturerIdentitySet.add(identity);
+          if (name) {
+            lecturerNamesForGrouping.push(name);
+          }
+        }
       }
 
       const payloadBase = {
@@ -1136,22 +1176,49 @@ export class OptimizationService {
         endTime,
       };
 
+      if (basis === 'lecturer') {
+        const dedupedLecturerNames = Array.from(
+          new Set(
+            lecturerNamesForGrouping
+              .map((name) => name.trim())
+              .filter((name) => name.length > 0),
+          ),
+        );
+        const effectiveLecturerNames =
+          dedupedLecturerNames.length > 0
+            ? dedupedLecturerNames
+            : ['UNASSIGNED LECTURER'];
+
+        for (const lecturerName of effectiveLecturerNames) {
+          const normalizedLecturerName = lecturerName.trim();
+          const bucket = pageMap.get(normalizedLecturerName) ?? [];
+
+          bucket.push({
+            className: normalizedLecturerName,
+            ...payloadBase,
+          });
+
+          pageMap.set(normalizedLecturerName, bucket);
+        }
+        continue;
+      }
+
       for (const className of effectiveClassNames) {
         const normalizedClassName = className.trim();
-        const bucket = classMap.get(normalizedClassName) ?? [];
+        const bucket = pageMap.get(normalizedClassName) ?? [];
 
         bucket.push({
           className: normalizedClassName,
           ...payloadBase,
         });
 
-        classMap.set(normalizedClassName, bucket);
+        pageMap.set(normalizedClassName, bucket);
       }
     }
 
-    if (classMap.size === 0) {
+    if (pageMap.size === 0) {
       throw new NotFoundException(
-        `No class schedules found for optimization ${optimizationId}`,
+        `No ${basis} schedules found for optimization ${optimizationId}`,
       );
     }
 
@@ -1164,7 +1231,7 @@ export class OptimizationService {
       ['Saturday', 6],
     ]);
 
-    const classPages: TimetablePdfClassPage[] = Array.from(classMap.entries())
+    const classPages: TimetablePdfClassPage[] = Array.from(pageMap.entries())
       .sort(([left], [right]) => left.localeCompare(right, 'id-ID'))
       .map(([className, entries]) => ({
         className,
@@ -1209,9 +1276,13 @@ export class OptimizationService {
 
     const datePart = new Date().toISOString().split('T')[0];
     const filename =
-      variant === 'plain'
-        ? `timetable-${optimization.id}-${datePart}-plain.pdf`
-        : `timetable-${optimization.id}-${datePart}.pdf`;
+      basis === 'lecturer'
+        ? variant === 'plain'
+          ? `timetable-${optimization.id}-${datePart}-lecturer-plain.pdf`
+          : `timetable-${optimization.id}-${datePart}-lecturer.pdf`
+        : variant === 'plain'
+          ? `timetable-${optimization.id}-${datePart}-plain.pdf`
+          : `timetable-${optimization.id}-${datePart}.pdf`;
 
     return { buffer: pdfBuffer, filename };
   }

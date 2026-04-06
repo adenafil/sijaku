@@ -270,7 +270,13 @@ export const exportOptimization = createServerFn({ method: 'GET' })
   })
 
 export const exportOptimizationTimetablePdf = createServerFn({ method: 'GET' })
-  .inputValidator((data: { id: string; variant?: 'color' | 'plain' }) => data)
+  .inputValidator(
+    (data: {
+      id: string
+      variant?: 'color' | 'plain'
+      basis?: 'class' | 'lecturer'
+    }) => data,
+  )
   .handler(
     async ({
       data,
@@ -278,6 +284,9 @@ export const exportOptimizationTimetablePdf = createServerFn({ method: 'GET' })
       const queryParams = new URLSearchParams()
       if (data.variant) {
         queryParams.set('variant', data.variant)
+      }
+      if (data.basis) {
+        queryParams.set('basis', data.basis)
       }
       const queryString = queryParams.toString()
 

@@ -94,13 +94,22 @@ export class OptimizationController {
     required: false,
     description: 'PDF card style variant',
   })
+  @ApiQuery({
+    name: 'basis',
+    enum: ['class', 'lecturer'],
+    required: false,
+    description: 'Timetable grouping basis',
+  })
   async exportTimetablePdf(
     @Param('id') id: string,
     @Query('variant') variant: 'color' | 'plain' = 'color',
+    @Query('basis') basis: 'class' | 'lecturer' = 'class',
     @Res() res: Response,
   ) {
+    const normalizedBasis = basis === 'lecturer' ? 'lecturer' : 'class';
     const exportData = await this.optimizationService.exportTimetablePdf(id, {
       variant,
+      basis: normalizedBasis,
     });
 
     res.setHeader('Content-Type', 'application/pdf');
