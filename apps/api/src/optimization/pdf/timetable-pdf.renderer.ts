@@ -21,6 +21,7 @@ interface DayLayout {
 
 export interface TimetablePdfEntry {
   className: string;
+  classCodes: string[];
   courseCode: string;
   courseName: string;
   roomCode: string;
@@ -56,6 +57,8 @@ interface TimetableCard {
   toneMode: 'single' | 'dual';
   courseCode: string;
   courseCodeDisplay: string;
+  classCodes: string[];
+  classCodesDisplay: string;
   courseName: string;
   courseNameDisplay: string;
   roomCode: string;
@@ -308,6 +311,9 @@ function toTimetableCards(entry: TimetablePdfEntry): TimetableCard[] {
     entry.courseName,
     segments.length,
   );
+  const classCodesCombined = entry.classCodes.length
+    ? entry.classCodes.join('/')
+    : '';
   const bgColor = buildCardColor(seed);
   const bgAccentColor = buildCardAccentColor(accentSeed);
   const toneMode = buildCardToneMode(seed);
@@ -330,6 +336,8 @@ function toTimetableCards(entry: TimetablePdfEntry): TimetableCard[] {
       toneMode,
       courseCode: entry.courseCode,
       courseCodeDisplay: index === 0 ? entry.courseCode : '',
+      classCodes: [...entry.classCodes],
+      classCodesDisplay: index === segments.length - 1 ? classCodesCombined : '',
       courseName: entry.courseName,
       courseNameDisplay: courseNameFragments[index] || '',
       roomCode: entry.roomCode,
@@ -385,6 +393,8 @@ function toLegacyFallbackCard(entry: TimetablePdfEntry): TimetableCard | null {
     ),
     courseCode: entry.courseCode,
     courseCodeDisplay: entry.courseCode,
+    classCodes: [...entry.classCodes],
+    classCodesDisplay: entry.classCodes.length ? entry.classCodes.join('/') : '',
     courseName: entry.courseName,
     courseNameDisplay: entry.courseName,
     roomCode: entry.roomCode,
@@ -537,6 +547,7 @@ function renderScheduleCell(
       .trim(),
   );
   const courseCode = escapeHtml((entry.courseCodeDisplay || '').trim());
+  const classCodes = escapeHtml((entry.classCodesDisplay || '').trim());
   const courseNameRaw = (entry.courseNameDisplay || entry.courseName).trim();
   const courseName = escapeHtml(courseNameRaw);
   const nameFontPx = isSingleBlock ? 10 : 11;
@@ -557,7 +568,10 @@ function renderScheduleCell(
 
   return `<td colspan="${entry.span}" class="schedule-cell card-cell" style="${backgroundStyle}">
       <div class="card-content">
-        <div class="card-course-code" style="font-size:${isSingleBlock ? 7 : 8}px;">${courseCode}</div>
+        <div class="card-course-head" style="font-size:${isSingleBlock ? 7 : 8}px;">
+          <span class="card-course-code">${courseCode}</span>
+          <span class="card-class-codes">${classCodes}</span>
+        </div>
 
         <div class="card-center" style="justify-content:${nameAlignment.justifyContent}; padding:0 ${nameAlignment.paddingRightPx}px 0 ${nameAlignment.paddingLeftPx}px;">
           <span class="card-course-name" style="font-size:${nameFontPx}px; left:${effectiveNameShiftPercent.toFixed(2)}%; text-align:${nameAlignment.textAlign};">${courseName}</span>
@@ -576,6 +590,10 @@ function hasSameCardIdentity(
   right: TimetableCard,
 ): boolean {
   if (left.courseCode !== right.courseCode) return false;
+  if (left.classCodes.length !== right.classCodes.length) return false;
+  for (let index = 0; index < left.classCodes.length; index++) {
+    if (left.classCodes[index] !== right.classCodes[index]) return false;
+  }
   if (left.courseName !== right.courseName) return false;
   if (left.roomCode !== right.roomCode) return false;
   if (left.toneMode !== right.toneMode) return false;
@@ -613,6 +631,14 @@ function mergeAdjacentCards(cards: TimetableCard[]): TimetableCard[] {
         .filter(Boolean)
         .join(' ')
         .trim();
+      previous.classCodesDisplay = [
+        previous.classCodesDisplay.replace(/\/\s*$/, ''),
+        card.classCodesDisplay,
+      ]
+        .filter(Boolean)
+        .join('/')
+        .replace(/\/{2,}/g, '/')
+        .trim();
       if (!previous.roomCodeDisplay && card.roomCodeDisplay) {
         previous.roomCodeDisplay = card.roomCodeDisplay;
       }
@@ -630,6 +656,7 @@ function mergeAdjacentCards(cards: TimetableCard[]): TimetableCard[] {
 
     mergedCards.push({
       ...card,
+      classCodes: [...card.classCodes],
       lecturerCodes: [...card.lecturerCodes],
       lecturerCodesDisplay: [...card.lecturerCodesDisplay],
       bgAccentColor: card.bgAccentColor,
@@ -1042,10 +1069,27 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
         padding: 4px 6px;
       }
 
-      .card-course-code {
+      .card-course-head {
+        display: flex;
+        width: 100%;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 4px;
+      }
+
+      .card-course-code,
+      .card-class-codes {
         overflow-wrap: anywhere;
         word-break: break-word;
         line-height: 1.1;
+      }
+
+      .card-course-code {
+        text-align: left;
+      }
+
+      .card-class-codes {
+        text-align: right;
       }
 
       .card-center {

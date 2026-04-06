@@ -1167,6 +1167,7 @@ export class OptimizationService {
       }
 
       const payloadBase = {
+        classCodes: effectiveClassNames,
         courseCode: scheduleEntry.course?.code ?? '-',
         courseName: scheduleEntry.course?.name ?? 'Untitled Course',
         roomCode: scheduleEntry.room?.code ?? '-',
@@ -1234,7 +1235,8 @@ export class OptimizationService {
     const classPages: TimetablePdfClassPage[] = Array.from(pageMap.entries())
       .sort(([left], [right]) => left.localeCompare(right, 'id-ID'))
       .map(([className, entries]) => ({
-        className,
+        className:
+          basis === 'lecturer' ? `Teacher ${className.trim()}` : className,
         entries: entries.sort((left, right) => {
           const leftDay = dayOrder.get(left.day) ?? Number.MAX_SAFE_INTEGER;
           const rightDay = dayOrder.get(right.day) ?? Number.MAX_SAFE_INTEGER;
