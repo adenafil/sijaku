@@ -1,7 +1,7 @@
 /**
  * Unit Tests for FridayTimeRestriction Hard Constraint
- * 
- * HC10: Friday time restrictions - Classes cannot start at prohibited times
+ *
+ * HC10: Friday time restrictions - classes cannot start at prohibited Friday starts
  */
 
 import { describe, test, expect, beforeEach } from 'bun:test';
@@ -41,7 +41,7 @@ function createMockState(schedule: ScheduleEntry[]): TimetableState {
   };
 }
 
-describe.skip('FridayTimeRestriction (legacy disabled constraint)', () => {
+describe('FridayTimeRestriction', () => {
   let constraint: FridayTimeRestriction;
 
   beforeEach(() => {
@@ -52,11 +52,7 @@ describe.skip('FridayTimeRestriction (legacy disabled constraint)', () => {
     test('returns 1 for non-Friday classes', () => {
       const state = createMockState([
         createMockScheduleEntry({
-          timeSlot: { day: 'Monday', startTime: '11:00', endTime: '12:30', period: 3 },
-        }),
-        createMockScheduleEntry({
-          classId: 'CS102',
-          timeSlot: { day: 'Tuesday', startTime: '13:00', endTime: '14:30', period: 4 },
+          timeSlot: { day: 'Monday', startTime: '10:00', endTime: '11:30', period: 3 },
         }),
       ]);
 
@@ -64,14 +60,14 @@ describe.skip('FridayTimeRestriction (legacy disabled constraint)', () => {
       expect(result).toBe(1);
     });
 
-    test('returns 1 for Friday class at valid time', () => {
+    test('returns 1 for Friday classes at allowed starts', () => {
       const state = createMockState([
         createMockScheduleEntry({
-          timeSlot: { day: 'Friday', startTime: '08:00', endTime: '09:30', period: 1 },
+          timeSlot: { day: 'Friday', startTime: '11:00', endTime: '12:30', period: 1 },
         }),
         createMockScheduleEntry({
           classId: 'CS102',
-          timeSlot: { day: 'Friday', startTime: '13:20', endTime: '14:50', period: 3 },
+          timeSlot: { day: 'Friday', startTime: '13:20', endTime: '14:50', period: 2 },
         }),
       ]);
 
@@ -79,32 +75,10 @@ describe.skip('FridayTimeRestriction (legacy disabled constraint)', () => {
       expect(result).toBe(1);
     });
 
-    test('detects violation for 11:00 start on Friday', () => {
+    test('detects violation for 10:00 start on Friday', () => {
       const state = createMockState([
         createMockScheduleEntry({
-          timeSlot: { day: 'Friday', startTime: '11:00', endTime: '12:30', period: 2 },
-        }),
-      ]);
-
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.5);
-    });
-
-    test('detects violation for 12:00 start on Friday', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          timeSlot: { day: 'Friday', startTime: '12:00', endTime: '13:30', period: 3 },
-        }),
-      ]);
-
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.5);
-    });
-
-    test('detects violation for 13:00 start on Friday', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          timeSlot: { day: 'Friday', startTime: '13:00', endTime: '14:30', period: 3 },
+          timeSlot: { day: 'Friday', startTime: '10:00', endTime: '11:30', period: 2 },
         }),
       ]);
 
@@ -138,15 +112,15 @@ describe.skip('FridayTimeRestriction (legacy disabled constraint)', () => {
       const state = createMockState([
         createMockScheduleEntry({
           classId: 'CS101',
-          timeSlot: { day: 'Friday', startTime: '11:00', endTime: '12:30', period: 2 },
+          timeSlot: { day: 'Friday', startTime: '10:00', endTime: '11:30', period: 2 },
         }),
         createMockScheduleEntry({
           classId: 'CS102',
-          timeSlot: { day: 'Friday', startTime: '12:00', endTime: '13:30', period: 3 },
+          timeSlot: { day: 'Friday', startTime: '11:40', endTime: '13:10', period: 3 },
         }),
         createMockScheduleEntry({
           classId: 'CS103',
-          timeSlot: { day: 'Friday', startTime: '13:00', endTime: '14:30', period: 3 },
+          timeSlot: { day: 'Friday', startTime: '12:30', endTime: '14:00', period: 4 },
         }),
       ]);
 
@@ -165,7 +139,7 @@ describe.skip('FridayTimeRestriction (legacy disabled constraint)', () => {
     test('returns undefined when no violations', () => {
       const state = createMockState([
         createMockScheduleEntry({
-          timeSlot: { day: 'Friday', startTime: '08:00', endTime: '09:30', period: 1 },
+          timeSlot: { day: 'Friday', startTime: '13:20', endTime: '14:50', period: 1 },
         }),
       ]);
 
@@ -177,13 +151,13 @@ describe.skip('FridayTimeRestriction (legacy disabled constraint)', () => {
       const state = createMockState([
         createMockScheduleEntry({
           classId: 'CS101',
-          timeSlot: { day: 'Friday', startTime: '11:00', endTime: '12:30', period: 2 },
+          timeSlot: { day: 'Friday', startTime: '10:00', endTime: '11:30', period: 2 },
         }),
       ]);
 
       const description = constraint.describe(state);
       expect(description).toContain('CS101');
-      expect(description).toContain('11:00');
+      expect(description).toContain('10:00');
       expect(description).toContain('Friday');
       expect(description).toContain('prohibited');
     });
@@ -193,7 +167,7 @@ describe.skip('FridayTimeRestriction (legacy disabled constraint)', () => {
     test('returns empty array when no violations', () => {
       const state = createMockState([
         createMockScheduleEntry({
-          timeSlot: { day: 'Friday', startTime: '08:00', endTime: '09:30', period: 1 },
+          timeSlot: { day: 'Friday', startTime: '13:20', endTime: '14:50', period: 1 },
         }),
       ]);
 
@@ -205,11 +179,11 @@ describe.skip('FridayTimeRestriction (legacy disabled constraint)', () => {
       const state = createMockState([
         createMockScheduleEntry({
           classId: 'CS101',
-          timeSlot: { day: 'Friday', startTime: '11:00', endTime: '12:30', period: 2 },
+          timeSlot: { day: 'Friday', startTime: '10:00', endTime: '11:30', period: 2 },
         }),
         createMockScheduleEntry({
           classId: 'CS102',
-          timeSlot: { day: 'Friday', startTime: '13:00', endTime: '14:30', period: 3 },
+          timeSlot: { day: 'Friday', startTime: '12:30', endTime: '14:00', period: 3 },
         }),
       ]);
 

@@ -17,6 +17,8 @@ import {
   MaxDailyPeriods,
   ClassTypeTime,
   SaturdayRestriction,
+  FridayTimeRestriction,
+  NoFridayPrayConflict,
   PrayerTimeStart,
   ExclusiveRoom,
 } from '../constraints/hard/index.js';
@@ -122,6 +124,8 @@ export class ConstraintChecker {
       new MaxDailyPeriods(),
       new ClassTypeTime(),
       new SaturdayRestriction(),
+      new FridayTimeRestriction(),
+      new NoFridayPrayConflict(),
       new PrayerTimeStart(),
       new ExclusiveRoom(),
     ];

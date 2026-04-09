@@ -198,17 +198,17 @@ describe('Time Utilities', () => {
     test('returns true for valid Friday start times', () => {
       expect(isValidFridayStartTime('08:00')).toBe(true);
       expect(isValidFridayStartTime('09:30')).toBe(true);
-      expect(isValidFridayStartTime('10:00')).toBe(true);
+      expect(isValidFridayStartTime('11:00')).toBe(true);
+      expect(isValidFridayStartTime('12:00')).toBe(true);
+      expect(isValidFridayStartTime('13:00')).toBe(true);
       expect(isValidFridayStartTime('13:20')).toBe(true);
       expect(isValidFridayStartTime('14:50')).toBe(true);
     });
 
     test('returns false for prohibited times', () => {
-      expect(isValidFridayStartTime('11:00')).toBe(false);
+      expect(isValidFridayStartTime('10:00')).toBe(false);
       expect(isValidFridayStartTime('11:40')).toBe(false);
-      expect(isValidFridayStartTime('12:00')).toBe(false);
       expect(isValidFridayStartTime('12:30')).toBe(false);
-      expect(isValidFridayStartTime('13:00')).toBe(false);
     });
   });
 

@@ -103,12 +103,11 @@ export function calculateEndTime(
 }
 
 /**
- * Check if start time is valid for Friday (cannot start at 11:00, 12:00, 13:00)
+ * Check if start time is valid for Friday.
+ * Prohibited Friday starts: 10:00, 11:40, and 12:30.
  */
 export function isValidFridayStartTime(startTime: string): boolean {
-  // Cannot start at exactly 11:00, 12:00, or 13:00
-  // But 13:20, 13:30, etc are OK!
-  const prohibited = ['11:00', '11:40', '12:00', '12:30', '13:00'];
+  const prohibited = ['10:00', '11:40', '12:30'];
   return !prohibited.includes(startTime);
 }
 

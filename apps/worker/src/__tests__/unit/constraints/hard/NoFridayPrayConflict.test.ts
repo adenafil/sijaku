@@ -1,6 +1,6 @@
 /**
  * Unit Tests for NoFridayPrayConflict Hard Constraint
- * 
+ *
  * HC4: Classes cannot overlap with Friday prayer time (11:40 - 13:10)
  */
 
@@ -41,7 +41,7 @@ function createMockState(schedule: ScheduleEntry[]): TimetableState {
   };
 }
 
-describe.skip('NoFridayPrayConflict (legacy disabled constraint)', () => {
+describe('NoFridayPrayConflict', () => {
   let constraint: NoFridayPrayConflict;
 
   beforeEach(() => {
@@ -52,7 +52,7 @@ describe.skip('NoFridayPrayConflict (legacy disabled constraint)', () => {
     test('returns 1 for non-Friday classes', () => {
       const state = createMockState([
         createMockScheduleEntry({
-          timeSlot: { day: 'Monday', startTime: '11:00', endTime: '13:20', period: 3 },
+          timeSlot: { day: 'Monday', startTime: '09:10', endTime: '13:20', period: 3 },
         }),
       ]);
 
@@ -82,19 +82,18 @@ describe.skip('NoFridayPrayConflict (legacy disabled constraint)', () => {
       expect(result).toBe(1);
     });
 
-    test('detects class overlapping with prayer time', () => {
+    test('detects overlap for 09:10-13:20 on Friday', () => {
       const state = createMockState([
         createMockScheduleEntry({
-          timeSlot: { day: 'Friday', startTime: '11:00', endTime: '13:20', period: 3 },
+          timeSlot: { day: 'Friday', startTime: '09:10', endTime: '13:20', period: 3 },
         }),
       ]);
 
       const result = constraint.evaluate(state);
-      expect(result).toBeLessThan(1);
       expect(result).toBe(0.5);
     });
 
-    test('detects class ending exactly at prayer start', () => {
+    test('detects class ending exactly at prayer start (11:40)', () => {
       const state = createMockState([
         createMockScheduleEntry({
           timeSlot: { day: 'Friday', startTime: '09:00', endTime: '11:40', period: 2 },
@@ -102,7 +101,7 @@ describe.skip('NoFridayPrayConflict (legacy disabled constraint)', () => {
       ]);
 
       const result = constraint.evaluate(state);
-      expect(result).toBeLessThan(1);
+      expect(result).toBe(0.5);
     });
 
     test('no violation for class starting exactly at prayer end', () => {
@@ -113,18 +112,18 @@ describe.skip('NoFridayPrayConflict (legacy disabled constraint)', () => {
       ]);
 
       const result = constraint.evaluate(state);
-      expect(result).toBe(1); // No violation - starts exactly at prayer end
+      expect(result).toBe(1);
     });
 
     test('handles multiple violations', () => {
       const state = createMockState([
         createMockScheduleEntry({
           classId: 'CS101',
-          timeSlot: { day: 'Friday', startTime: '11:00', endTime: '13:20', period: 3 },
+          timeSlot: { day: 'Friday', startTime: '09:10', endTime: '13:20', period: 3 },
         }),
         createMockScheduleEntry({
           classId: 'CS102',
-          timeSlot: { day: 'Friday', startTime: '12:00', endTime: '14:00', period: 2 },
+          timeSlot: { day: 'Friday', startTime: '11:00', endTime: '13:00', period: 2 },
         }),
       ]);
 
@@ -143,7 +142,7 @@ describe.skip('NoFridayPrayConflict (legacy disabled constraint)', () => {
     test('returns undefined when no violations', () => {
       const state = createMockState([
         createMockScheduleEntry({
-          timeSlot: { day: 'Friday', startTime: '08:00', endTime: '09:30', period: 1 },
+          timeSlot: { day: 'Friday', startTime: '13:20', endTime: '14:50', period: 1 },
         }),
       ]);
 
@@ -155,7 +154,7 @@ describe.skip('NoFridayPrayConflict (legacy disabled constraint)', () => {
       const state = createMockState([
         createMockScheduleEntry({
           classId: 'CS101',
-          timeSlot: { day: 'Friday', startTime: '11:00', endTime: '13:20', period: 3 },
+          timeSlot: { day: 'Friday', startTime: '09:10', endTime: '13:20', period: 3 },
         }),
       ]);
 
@@ -170,7 +169,7 @@ describe.skip('NoFridayPrayConflict (legacy disabled constraint)', () => {
     test('returns empty array when no violations', () => {
       const state = createMockState([
         createMockScheduleEntry({
-          timeSlot: { day: 'Friday', startTime: '08:00', endTime: '09:30', period: 1 },
+          timeSlot: { day: 'Friday', startTime: '13:20', endTime: '14:50', period: 1 },
         }),
       ]);
 
@@ -182,11 +181,11 @@ describe.skip('NoFridayPrayConflict (legacy disabled constraint)', () => {
       const state = createMockState([
         createMockScheduleEntry({
           classId: 'CS101',
-          timeSlot: { day: 'Friday', startTime: '11:00', endTime: '13:20', period: 3 },
+          timeSlot: { day: 'Friday', startTime: '09:10', endTime: '13:20', period: 3 },
         }),
         createMockScheduleEntry({
           classId: 'CS102',
-          timeSlot: { day: 'Friday', startTime: '12:00', endTime: '14:00', period: 2 },
+          timeSlot: { day: 'Friday', startTime: '11:00', endTime: '13:00', period: 2 },
         }),
       ]);
 

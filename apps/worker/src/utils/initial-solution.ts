@@ -4,7 +4,15 @@
  */
 
 import type { TimetableState, ScheduleEntry, TimetableInput, TimeSlot } from '../types/index.js';
-import { TIME_SLOTS_PAGI, TIME_SLOTS_SORE, initializeTimeSlots, calculateEndTime, timeToMinutes, hasClassOverlap } from './index.js';
+import {
+  TIME_SLOTS_PAGI,
+  TIME_SLOTS_SORE,
+  initializeTimeSlots,
+  calculateEndTime,
+  timeToMinutes,
+  hasClassOverlap,
+  isValidFridayStartTime,
+} from './index.js';
 import fs from 'fs';
 
 /**
@@ -82,6 +90,15 @@ function hasConflict(entry: ScheduleEntry, schedule: ScheduleEntry[]): boolean {
   return false;
 }
 
+function overlapsFridayPrayerWindow(startTime: string, endTime: string): boolean {
+  const prayerStart = 11 * 60 + 40;
+  const prayerEnd = 13 * 60 + 10;
+  const startMinutes = timeToMinutes(startTime);
+  const endMinutes = timeToMinutes(endTime);
+
+  return startMinutes < prayerEnd && endMinutes >= prayerStart;
+}
+
 export function generateInitialSolution(data: TimetableInput, config: GreedyConfig = {}): TimetableState {
   const { rooms, lecturers, classes } = data;
   const seed = config.seed ?? Date.now();
@@ -135,13 +152,22 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
       slots = slots.filter(s => s.day !== 'Saturday');
     }
 
-    // NOTE: We do NOT filter Friday prayer times here anymore
-    // Let SA algorithm handle this with targeted operators
-
     // Try to find a valid slot and room
     let placed = false;
 
     for (const slot of slots) {
+      const calc = calculateEndTime(slot.startTime, sks, slot.day);
+
+      if (slot.day === 'Friday') {
+        if (!isValidFridayStartTime(slot.startTime)) {
+          continue;
+        }
+
+        if (overlapsFridayPrayerWindow(slot.startTime, calc.endTime)) {
+          continue;
+        }
+      }
+
       // Find suitable rooms
       const suitableRooms = rooms.filter(room => {
         // Check capacity
@@ -159,9 +185,6 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
       let roomPlaced = false;
 
       for (const room of suitableRooms) {
-        // Calculate end time with prayer time consideration
-        const calc = calculateEndTime(slot.startTime, sks, slot.day);
-
         // Create schedule entry
         const entry: ScheduleEntry = {
           classId: classReq.Kode_Matakuliah,

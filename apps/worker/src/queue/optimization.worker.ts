@@ -24,6 +24,8 @@ import {
   MaxDailyPeriods,
   ClassTypeTime,
   SaturdayRestriction,
+  FridayTimeRestriction,
+  NoFridayPrayConflict,
   PrayerTimeStart,
   ExclusiveRoom,
 } from '../constraints/hard/index.js';
@@ -573,6 +575,8 @@ function buildConstraints(): Constraint<TimetableState>[] {
     new MaxDailyPeriods(),
     new ClassTypeTime(),
     new SaturdayRestriction(),
+    new FridayTimeRestriction(),
+    new NoFridayPrayConflict(),
     new PrayerTimeStart(),
     new ExclusiveRoom(),
 

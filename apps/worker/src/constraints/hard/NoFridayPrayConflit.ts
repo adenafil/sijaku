@@ -6,6 +6,7 @@ import type { TimetableState } from "../../types/index.js";
  *
  * This checks if a class TIME RANGE overlaps with the prayer window, not just the start time.
  * Example violation: Class from 10:00-13:20 overlaps because it spans through 11:40-13:10
+ * Boundary is strict at 11:40: classes ending exactly at 11:40 are violations.
  */
 export class NoFridayPrayConflict implements Constraint<TimetableState> {
   name = 'No Friday Pray Conflict';

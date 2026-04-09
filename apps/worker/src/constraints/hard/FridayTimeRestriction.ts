@@ -1,6 +1,6 @@
 /**
  * HC10: Friday time restrictions
- * Classes cannot start at 11:00, 12:00, or 13:00 on Friday
+ * Classes cannot start at prohibited Friday starts: 10:00, 11:40, 12:30
  */
 
 import type { Constraint } from 'timetable-sa';
@@ -33,7 +33,7 @@ export class FridayTimeRestriction implements Constraint<TimetableState> {
     for (const entry of schedule) {
       if (entry.timeSlot.day === 'Friday') {
         if (!isValidFridayStartTime(entry.timeSlot.startTime)) {
-          return `Class ${entry.classId} cannot start at ${entry.timeSlot.startTime} on Friday (prohibited: 11:00, 12:00, 13:00)`;
+          return `Class ${entry.classId} cannot start at ${entry.timeSlot.startTime} on Friday (prohibited: 10:00, 11:40, 12:30)`;
         }
       }
     }
@@ -49,7 +49,7 @@ export class FridayTimeRestriction implements Constraint<TimetableState> {
       if (entry.timeSlot.day === 'Friday') {
         if (!isValidFridayStartTime(entry.timeSlot.startTime)) {
           violations.push(
-            `Class ${entry.classId} (${entry.className}) cannot start at ${entry.timeSlot.startTime} on Friday (prohibited: 11:00, 12:00, 13:00)`
+            `Class ${entry.classId} (${entry.className}) cannot start at ${entry.timeSlot.startTime} on Friday (prohibited: 10:00, 11:40, 12:30)`
           );
         }
       }
