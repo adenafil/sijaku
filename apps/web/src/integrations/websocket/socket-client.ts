@@ -1,6 +1,8 @@
 import { io, Socket } from 'socket.io-client';
 import type {
   OptimizationProgress,
+  OptimizationResult,
+  PaginatedOptimizationResponse,
   RunOptimizationDto,
 } from '@/integrations/api/optimization/optimization.types';
 import type { SystemMetrics, PerformanceMetrics } from '@/integrations/api/monitor/monitor.types';
@@ -142,12 +144,12 @@ class SocketClient {
 
   // ── CRUD Methods (WebSocket-first) ────────────────────────────────────
 
-  getOptimizations(filters?: { page?: number; pageSize?: number }): Promise<any> {
-    return this.emitWithResponse('get-optimizations', 'optimizations-list', filters);
+  getOptimizations(filters?: { page?: number; pageSize?: number }): Promise<PaginatedOptimizationResponse> {
+    return this.emitWithResponse<PaginatedOptimizationResponse>('get-optimizations', 'optimizations-list', filters);
   }
 
-  getOptimization(id: string): Promise<any> {
-    return this.emitWithResponse('get-optimization', 'optimization-detail', { id });
+  getOptimization(id: string): Promise<OptimizationResult> {
+    return this.emitWithResponse<OptimizationResult>('get-optimization', 'optimization-detail', { id });
   }
 
   runOptimization(data: RunOptimizationDto): Promise<any> {

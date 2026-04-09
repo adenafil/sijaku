@@ -107,6 +107,7 @@ import {
 import {
   AlgorithmType,
   OptimizationStatus,
+  type OptimizationResult,
 } from '@/integrations/api/optimization/optimization.types'
 import {
   useOptimizationsWS,
@@ -122,10 +123,11 @@ import { ActiveOptimizationCard } from '@/components/optimization/active-optimiz
 interface OptimizationListItem {
   id: string
   name: string
-  createdAt: string
+  createdAt: string | Date
   status: OptimizationStatus
   progress?: number
   currentCost?: number
+  finalCost?: number
   bestCost?: number
   iteration?: number
   maxIterations?: number
@@ -192,12 +194,12 @@ export default function OptimizationPage() {
     // Find the most recent running optimization
     const runningOptimization = optimizations
       .filter(
-        (opt: OptimizationListItem) =>
+        (opt) =>
           opt.status === OptimizationStatus.RUNNING ||
           opt.status === OptimizationStatus.PENDING,
       )
       .sort(
-        (a: OptimizationListItem, b: OptimizationListItem) =>
+        (a, b) =>
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       )[0]
 
@@ -475,23 +477,30 @@ export default function OptimizationPage() {
   }
 
   const transformToListItems = (
-    opts: OptimizationListItem[],
+    opts: OptimizationResult[],
   ): OptimizationListItem[] => {
     return opts.map((opt) => ({
       id: opt.id,
-      name: opt.name,
+      name: opt.name ?? 'Untitled Optimization',
       createdAt: opt.createdAt,
       status: opt.status,
       progress:
-        opt.iteration && opt.maxIterations
-          ? Math.min((opt.iteration / opt.maxIterations) * 100, 100)
+        (opt as OptimizationListItem).iteration &&
+        (opt as OptimizationListItem).maxIterations
+          ? Math.min(
+              (((opt as OptimizationListItem).iteration ?? 0) /
+                ((opt as OptimizationListItem).maxIterations ?? 1)) *
+                100,
+              100,
+            )
           : 0,
-      currentCost: opt.currentCost,
-      bestCost: opt.bestCost,
-      iteration: opt.iteration,
-      maxIterations: opt.maxIterations,
-      hardViolations: opt.hardViolations,
-      softViolations: opt.softViolations,
+      currentCost: (opt as OptimizationListItem).currentCost,
+      finalCost: opt.finalCost,
+      bestCost: opt.bestCost ?? opt.finalCost,
+      iteration: (opt as OptimizationListItem).iteration,
+      maxIterations: (opt as OptimizationListItem).maxIterations,
+      hardViolations: (opt as OptimizationListItem).hardViolations,
+      softViolations: (opt as OptimizationListItem).softViolations,
     }))
   }
 
