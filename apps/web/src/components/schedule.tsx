@@ -4,6 +4,7 @@ import { AlertTriangle, Calendar, Info, Maximize, Minimize, MoveHorizontal, Refr
 
 import { DashboardHeader } from '@/components/dashboard-header'
 import type { ScheduleDensity } from '@/components/schedule/schedule-density'
+import type { ScheduleInteractionMode } from '@/components/schedule/schedule-interaction'
 import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -30,6 +31,7 @@ interface SchedulePageProps {
   data?: ScheduleData
   optimizationId?: string
   density?: ScheduleDensity
+  interactionMode?: ScheduleInteractionMode
 }
 
 type DraftCheckStatus = 'idle' | 'checking' | 'stale' | 'checked-valid' | 'checked-invalid'
@@ -105,6 +107,7 @@ export default function SchedulePage({
   data,
   optimizationId,
   density = 'default',
+  interactionMode = 'menu',
 }: SchedulePageProps = {}) {
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
@@ -513,7 +516,9 @@ export default function SchedulePage({
                 <div className="flex-1">
                   <p className="text-sm text-muted-foreground">
                     <span className="font-medium text-foreground">Tip:</span> Drag and drop course cards to reschedule.
-                    Click on any card to edit time and room, then run Check Constraints before Save Changes.
+                    {interactionMode === 'direct-edit'
+                      ? ' Double-click a course card to edit time and room, then run Check Constraints before Save Changes.'
+                      : ' Click on any card to edit time and room, then run Check Constraints before Save Changes.'}
                     If columns are cut off, scroll horizontally inside the timetable card.
                   </p>
                 </div>
@@ -574,6 +579,7 @@ export default function SchedulePage({
                   data={scheduleState}
                   onDataChange={setScheduleState}
                   density={density}
+                  interactionMode={interactionMode}
                 />
               </CardContent>
             </Card>

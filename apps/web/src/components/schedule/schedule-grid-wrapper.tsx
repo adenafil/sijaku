@@ -1,5 +1,6 @@
 import { ScheduleGrid } from './schedule-grid'
 import type { ScheduleDensity } from './schedule-density'
+import type { ScheduleInteractionMode } from './schedule-interaction'
 import type { ScheduleData } from '@/lib/schedule-types'
 import scheduleData from 'data-contoh.json'
 
@@ -8,6 +9,7 @@ interface ScheduleGridWrapperProps {
   data?: ScheduleData
   onDataChange?: (next: ScheduleData) => void
   density?: ScheduleDensity
+  interactionMode?: ScheduleInteractionMode
 }
 
 export function ScheduleGridWrapper({
@@ -15,6 +17,7 @@ export function ScheduleGridWrapper({
   data,
   onDataChange,
   density = 'default',
+  interactionMode = 'menu',
 }: ScheduleGridWrapperProps) {
   const fallbackData = scheduleData as unknown as ScheduleData
 
@@ -24,6 +27,7 @@ export function ScheduleGridWrapper({
       onDataChange={onDataChange ?? (() => undefined)}
       zoomLevel={zoomLevel}
       density={density}
+      interactionMode={interactionMode}
     />
   )
 }

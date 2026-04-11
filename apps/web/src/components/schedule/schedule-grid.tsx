@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, useRef } from 'react'
 import {
   DndContext,
+  DragCancelEvent,
   DragEndEvent,
   DragOverlay,
   DragStartEvent,
@@ -21,6 +22,7 @@ import { ScheduleEditSheet } from './schedule-edit-sheet'
 import { DroppableCell } from './droppable-cell'
 import { DraggableCard } from './draggable-card'
 import type { ScheduleDensity } from './schedule-density'
+import type { ScheduleInteractionMode } from './schedule-interaction'
 import type { ScheduleEntry, ScheduleData } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS } from '@/lib/schedule-types'
 import {
@@ -36,6 +38,7 @@ interface ScheduleGridProps {
   onDataChange: (next: ScheduleData) => void
   zoomLevel?: number
   density?: ScheduleDensity
+  interactionMode?: ScheduleInteractionMode
 }
 
 export interface ScheduleGridSegment {
@@ -162,14 +165,17 @@ export function ScheduleGrid({
   onDataChange,
   zoomLevel = 1,
   density = 'default',
+  interactionMode = 'menu',
 }: ScheduleGridProps) {
   const [currentDayIndex, setCurrentDayIndex] = useState(0)
   const [editingEntry, setEditingEntry] = useState<ScheduleEntry | null>(null)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [activeEntry, setActiveEntry] = useState<ScheduleEntry | null>(null)
+  const lastDragEndedAt = useRef(0)
 
   const currentDay = DAYS[currentDayIndex]
   const isCompact = density === 'compact'
+  const isDirectEdit = interactionMode === 'direct-edit'
   const { timeColumnWidth, roomColumnWidth } = SCHEDULE_DENSITY_DIMENSIONS[density]
   const gridRowHeight = 70
 
@@ -227,6 +233,7 @@ export function ScheduleGrid({
     (event: DragEndEvent) => {
       const { active, over } = event
       setActiveEntry(null)
+      lastDragEndedAt.current = Date.now()
 
       if (!over) return
 
@@ -351,6 +358,11 @@ export function ScheduleGrid({
     [data, onDataChange],
   )
 
+  const handleDragCancel = useCallback((_event: DragCancelEvent) => {
+    setActiveEntry(null)
+    lastDragEndedAt.current = Date.now()
+  }, [])
+
   const getDropPreviewState = useCallback(
     (targetRoom: string, targetTime: string): 'valid' | 'invalid' => {
       if (!activeEntry) return 'invalid'
@@ -446,14 +458,29 @@ export function ScheduleGrid({
     setIsEditOpen(true)
   }
 
+  const handleCardEditRequest = useCallback(
+    (entry: ScheduleEntry) => {
+      if (isDirectEdit && Date.now() - lastDragEndedAt.current < 250) {
+        return
+      }
+
+      handleEdit(entry)
+    },
+    [isDirectEdit],
+  )
+
   const handleDelete = (entry: ScheduleEntry) => {
     const identity = getEntryIdentity(entry)
+    setEditingEntry((current) => (current && getEntryIdentity(current) === identity ? null : current))
+    setIsEditOpen(false)
 
     onDataChange({
       ...data,
       schedule: data.schedule.filter((e) => getEntryIdentity(e) !== identity),
     })
   }
+
+  const editSheetDeleteHandler = interactionMode === 'direct-edit' ? undefined : handleDelete
 
   const handleSave = (updatedEntry: ScheduleEntry) => {
     if (!editingEntry) return
@@ -496,6 +523,7 @@ export function ScheduleGrid({
       collisionDetection={closestCenter}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
+      onDragCancel={handleDragCancel}
     >
       <div className="w-full max-w-full overflow-hidden rounded-lg">
         <Card className="w-full bg-card" style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'top left' }}>
@@ -600,9 +628,10 @@ export function ScheduleGrid({
                             >
                               <ScheduleCard
                                 entry={entrySegment.sourceEntry}
-                                onEdit={handleEdit}
+                                onEdit={handleCardEditRequest}
                                 onDelete={handleDelete}
                                 density={density}
+                                interactionMode={interactionMode}
                                 displayMode={entrySegment.isContinuation ? 'continuation' : 'full'}
                                 displayTimeRange={
                                   entrySegment.isContinuation
@@ -640,7 +669,14 @@ export function ScheduleGrid({
               height: `calc(${calculateRowSpan(activeEntry.timeSlot.startTime, activeEntry.timeSlot.endTime) * gridRowHeight}px + ${Math.max(0, calculateRowSpan(activeEntry.timeSlot.startTime, activeEntry.timeSlot.endTime))}px - 8px)`,
             }}
           >
-            <ScheduleCard entry={activeEntry} onEdit={() => {}} onDelete={() => {}} isDragging density={density} />
+            <ScheduleCard
+              entry={activeEntry}
+              onEdit={() => {}}
+              onDelete={() => {}}
+              isDragging
+              density={density}
+              interactionMode={interactionMode}
+            />
           </div>
         )}
       </DragOverlay>
@@ -651,6 +687,8 @@ export function ScheduleGrid({
         onOpenChange={setIsEditOpen}
         onSave={handleSave}
         availableRooms={rooms}
+        interactionMode={interactionMode}
+        onDelete={editSheetDeleteHandler}
       />
     </DndContext>
   )

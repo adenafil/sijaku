@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import type { ScheduleInteractionMode } from './schedule-interaction'
 import {
   Sheet,
   SheetContent,
@@ -33,6 +34,8 @@ interface ScheduleEditSheetProps {
   onOpenChange: (open: boolean) => void
   onSave: (entry: ScheduleEntry) => void
   availableRooms: string[]
+  interactionMode?: ScheduleInteractionMode
+  onDelete?: (entry: ScheduleEntry) => void
 }
 
 export function ScheduleEditSheet({
@@ -41,6 +44,8 @@ export function ScheduleEditSheet({
   onOpenChange,
   onSave,
   availableRooms,
+  interactionMode = 'menu',
+  onDelete,
 }: ScheduleEditSheetProps) {
   const [formData, setFormData] = useState<ScheduleEntry | null>(null)
   const startTimeOptions = getEditableStartTimeSlots()
@@ -79,6 +84,12 @@ export function ScheduleEditSheet({
       onSave(formData)
       onOpenChange(false)
     }
+  }
+
+  const handleDelete = () => {
+    if (!formData || !onDelete) return
+    onDelete(formData)
+    onOpenChange(false)
   }
 
   const updateTimeSlot = (field: keyof typeof formData.timeSlot, value: string) => {
@@ -235,11 +246,20 @@ export function ScheduleEditSheet({
           </div>
         </div>
 
-        <SheetFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Batal
-          </Button>
-          <Button onClick={handleSave}>Simpan</Button>
+        <SheetFooter className="gap-2 sm:justify-between">
+          {interactionMode === 'direct-edit' && onDelete ? (
+            <Button variant="destructive" onClick={handleDelete}>
+              Hapus Jadwal
+            </Button>
+          ) : (
+            <div />
+          )}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Batal
+            </Button>
+            <Button onClick={handleSave}>Simpan</Button>
+          </div>
         </SheetFooter>
       </SheetContent>
     </Sheet>

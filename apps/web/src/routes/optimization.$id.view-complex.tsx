@@ -84,7 +84,7 @@ function ViewComplexPage() {
 
   return (
     <AuthenticatedLayout>
-      <SchedulePage data={scheduleData} optimizationId={id} density="compact" />
+      <SchedulePage data={scheduleData} optimizationId={id} density="compact" interactionMode="direct-edit" />
     </AuthenticatedLayout>
   )
 }

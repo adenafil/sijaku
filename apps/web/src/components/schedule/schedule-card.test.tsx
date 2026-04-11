@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment jsdom
+
+import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ScheduleCard } from '@/components/schedule/schedule-card'
 import type { ScheduleEntry } from '@/lib/schedule-types'
@@ -54,5 +57,25 @@ describe('ScheduleCard', () => {
     expect(markup).toContain('12:30-13:20')
     expect(markup).not.toContain('Pengolahan dan Pengelolaan Material Limbah')
     expect(markup).not.toContain('Actions')
+  })
+
+  it('hides menu actions in direct-edit mode and opens edit on double click', () => {
+    const entry = createEntry()
+    const onEdit = vi.fn()
+    const onDelete = vi.fn()
+
+    render(
+      <ScheduleCard
+        entry={entry}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        interactionMode="direct-edit"
+      />,
+    )
+
+    expect(screen.queryByText('Actions')).toBeNull()
+    fireEvent.doubleClick(screen.getByText('Pengolahan dan Pengelolaan Material Limbah'))
+    expect(onEdit).toHaveBeenCalledWith(entry)
+    expect(onDelete).not.toHaveBeenCalled()
   })
 })

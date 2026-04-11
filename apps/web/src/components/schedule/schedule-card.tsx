@@ -2,6 +2,7 @@
 
 import { MoreVertical, Clock, Users, AlertTriangle, DoorOpen } from 'lucide-react'
 import type { ScheduleDensity } from './schedule-density'
+import type { ScheduleInteractionMode } from './schedule-interaction'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -29,6 +30,7 @@ interface ScheduleCardProps {
   displayMode?: ScheduleCardDisplayMode
   displayTimeRange?: ScheduleCardTimeRange
   density?: ScheduleDensity
+  interactionMode?: ScheduleInteractionMode
 }
 
 export function ScheduleCard({
@@ -39,6 +41,7 @@ export function ScheduleCard({
   displayMode = 'full',
   displayTimeRange,
   density = 'default',
+  interactionMode = 'menu',
 }: ScheduleCardProps) {
   const colors = getProdiColor(entry.prodi)
   const startTime = displayTimeRange?.startTime ?? entry.timeSlot.startTime
@@ -46,9 +49,11 @@ export function ScheduleCard({
   const hasOverlap = hasOverlapWithPrayerTime(startTime, endTime)
   const isContinuation = displayMode === 'continuation'
   const isCompact = density === 'compact'
+  const isDirectEdit = interactionMode === 'direct-edit'
 
   return (
     <div
+      onDoubleClick={isDirectEdit ? () => onEdit(entry) : undefined}
       className={cn(
         `group relative z-10 flex h-full flex-col overflow-hidden rounded-md border border-l-4 shadow-sm`,
         'min-h-full',
@@ -92,7 +97,7 @@ export function ScheduleCard({
           </>
         ) : (
           <>
-            <div className="flex items-start justify-between gap-1">
+            <div className={cn('flex items-start gap-1', !isDirectEdit && 'justify-between')}>
               <h4
                 className={cn(
                   'min-w-0 flex-1 line-clamp-2 font-semibold leading-tight text-foreground',
@@ -101,32 +106,34 @@ export function ScheduleCard({
               >
                 {entry.className}
               </h4>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className={cn(
-                      'shrink-0 opacity-0 group-hover:opacity-100',
-                      isCompact ? 'h-4.5 w-4.5' : 'h-6 w-6',
-                    )}
-                  >
-                    <MoreVertical className={cn(isCompact ? 'h-3 w-3' : 'h-4 w-4')} />
-                    <span className="sr-only">Actions</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => onEdit(entry)}>
-                    Edit
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => onDelete(entry)}
-                    className="text-destructive"
-                  >
-                    Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {!isDirectEdit && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className={cn(
+                        'shrink-0 opacity-0 group-hover:opacity-100',
+                        isCompact ? 'h-4.5 w-4.5' : 'h-6 w-6',
+                      )}
+                    >
+                      <MoreVertical className={cn(isCompact ? 'h-3 w-3' : 'h-4 w-4')} />
+                      <span className="sr-only">Actions</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => onEdit(entry)}>
+                      Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => onDelete(entry)}
+                      className="text-destructive"
+                    >
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
 
             <p className={cn('text-muted-foreground', isCompact ? 'mt-0.5 text-[9.5px]' : 'mt-0.5 text-xs')}>
