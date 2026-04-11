@@ -510,10 +510,7 @@ export default function OptimizationPage() {
 
   return (
     <>
-      <DashboardHeader
-        title="Optimization"
-        description="Manage and monitor SA + Tabu Search optimization jobs"
-      />
+      <DashboardHeader title="Optimization" description="Manage and monitor SA + Tabu Search optimization jobs" />
       <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
         <div className="mx-auto max-w-7xl space-y-6">
           {/* Header */}
@@ -523,15 +520,10 @@ export default function OptimizationPage() {
                 <Sparkles className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <h2 className="text-xl font-semibold text-foreground">
-                  Optimization Jobs
-                </h2>
+                <h2 className="text-xl font-semibold text-foreground">Optimization Jobs</h2>
                 <p className="text-sm text-muted-foreground">
                   {paginatedOptimizations?.meta?.totalItems || 0} job
-                  {paginatedOptimizations?.meta?.totalItems !== 1
-                    ? 's'
-                    : ''}{' '}
-                  total
+                  {paginatedOptimizations?.meta?.totalItems !== 1 ? "s" : ""} total
                 </p>
               </div>
             </div>
@@ -543,34 +535,23 @@ export default function OptimizationPage() {
                   Create Optimization
                 </Button>
               </SheetTrigger>
-              <SheetContent
-                side="right"
-                className="w-full overflow-y-auto sm:max-w-xl"
-              >
+              <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
                 <SheetHeader className="pb-4">
                   <SheetTitle className="flex items-center gap-2">
                     <Settings2 className="size-5" />
                     SA + Tabu Search Configuration
                   </SheetTitle>
-                  <SheetDescription>
-                    Configure parameters for the hybrid optimization algorithm
-                  </SheetDescription>
+                  <SheetDescription>Configure parameters for the hybrid optimization algorithm</SheetDescription>
                 </SheetHeader>
 
                 <div className="mx-4 space-y-6 pb-24">
                   <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
                     <p className="text-sm font-medium">Quick Setup</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Core and Tabu sections are essential. Reheating and
-                      Intensification are optional tuning knobs.
-                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">Core and Tabu sections are essential. Reheating and Intensification are optional tuning knobs.</p>
                   </div>
 
                   {/* Core SA Parameters */}
-                  <Collapsible
-                    open={expandedSections.core}
-                    onOpenChange={() => toggleSection('core')}
-                  >
+                  <Collapsible open={expandedSections.core} onOpenChange={() => toggleSection("core")}>
                     <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm font-medium transition-colors hover:bg-muted">
                       <span className="flex items-center gap-2">
                         <div className="p-1.5 rounded-lg bg-chart-4/10">
@@ -578,114 +559,41 @@ export default function OptimizationPage() {
                         </div>
                         Core SA Parameters
                       </span>
-                      {expandedSections.core ? (
-                        <ChevronUp className="size-4" />
-                      ) : (
-                        <ChevronDown className="size-4" />
-                      )}
+                      {expandedSections.core ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                     </CollapsibleTrigger>
 
                     <CollapsibleContent className="space-y-4 pt-4">
                       <div className="space-y-4">
                         <div className="space-y-2">
-                          <Label className="text-xs font-medium">
-                            Initial Temperature
-                          </Label>
-                          <Input
-                            type="number"
-                            value={config.initialTemperature}
-                            onChange={(e) =>
-                              updateConfig(
-                                'initialTemperature',
-                                Number(e.target.value),
-                              )
-                            }
-                            className="h-9 bg-secondary/30 border-border/60"
-                          />
+                          <Label className="text-xs font-medium">Initial Temperature</Label>
+                          <Input type="number" value={config.initialTemperature} onChange={(e) => updateConfig("initialTemperature", Number(e.target.value))} className="h-9 bg-secondary/30 border-border/60" />
                         </div>
 
                         <div className="space-y-2">
-                          <Label className="text-xs font-medium">
-                            Min Temperature
-                          </Label>
-                          <Input
-                            type="number"
-                            value={config.minTemperature}
-                            onChange={(e) =>
-                              updateConfig(
-                                'minTemperature',
-                                Number(e.target.value),
-                              )
-                            }
-                            className="h-9 bg-secondary/30 border-border/60"
-                            step="0.0000001"
-                          />
+                          <Label className="text-xs font-medium">Min Temperature</Label>
+                          <Input type="number" value={config.minTemperature} onChange={(e) => updateConfig("minTemperature", Number(e.target.value))} className="h-9 bg-secondary/30 border-border/60" step="0.0000001" />
                         </div>
 
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
-                            <Label className="text-xs font-medium">
-                              Cooling Rate
-                            </Label>
-                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                              {config.coolingRate}
-                            </span>
+                            <Label className="text-xs font-medium">Cooling Rate</Label>
+                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.coolingRate}</span>
                           </div>
-                          <Slider
-                            value={[config.coolingRate * 10000]}
-                            onValueChange={([v]) =>
-                              updateConfig('coolingRate', v / 10000)
-                            }
-                            min={9900}
-                            max={9999}
-                            step={1}
-                          />
+                          <Slider value={[config.coolingRate * 10000]} onValueChange={([v]) => updateConfig("coolingRate", v / 10000)} min={9900} max={9999} step={1} />
                         </div>
 
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
-                            <Label className="text-xs font-medium">
-                              Max Iterations
-                            </Label>
-                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                              {config.maxIterations.toLocaleString()}
-                            </span>
+                            <Label className="text-xs font-medium">Max Iterations</Label>
+                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxIterations.toLocaleString()}</span>
                           </div>
-                          <Slider
-                            value={[config.maxIterations]}
-                            onValueChange={([v]) => updateMaxIterations(v)}
-                            min={1000}
-                            max={1_000_000}
-                            step={1000}
-                          />
-                          <Input
-                            type="number"
-                            value={config.maxIterations}
-                            onChange={(e) =>
-                              updateMaxIterations(Number(e.target.value))
-                            }
-                            min={1_000}
-                            max={1_000_000}
-                            step={1000}
-                            className="h-9 bg-secondary/30 border-border/60"
-                          />
+                          <Slider value={[config.maxIterations]} onValueChange={([v]) => updateMaxIterations(v)} min={1000} max={1_000_000} step={1000} />
+                          <Input type="number" value={config.maxIterations} onChange={(e) => updateMaxIterations(Number(e.target.value))} min={1_000} max={1_000_000} step={1000} className="h-9 bg-secondary/30 border-border/60" />
                         </div>
 
                         <div className="space-y-2">
-                          <Label className="text-xs font-medium">
-                            Hard Constraint Weight
-                          </Label>
-                          <Input
-                            type="number"
-                            value={config.hardConstraintWeight}
-                            onChange={(e) =>
-                              updateConfig(
-                                'hardConstraintWeight',
-                                Number(e.target.value),
-                              )
-                            }
-                            className="h-9 bg-secondary/30 border-border/60"
-                          />
+                          <Label className="text-xs font-medium">Hard Constraint Weight</Label>
+                          <Input type="number" value={config.hardConstraintWeight} onChange={(e) => updateConfig("hardConstraintWeight", Number(e.target.value))} className="h-9 bg-secondary/30 border-border/60" />
                         </div>
                       </div>
                     </CollapsibleContent>
@@ -694,10 +602,7 @@ export default function OptimizationPage() {
                   <Separator />
 
                   {/* Reheating Configuration */}
-                  <Collapsible
-                    open={expandedSections.reheating}
-                    onOpenChange={() => toggleSection('reheating')}
-                  >
+                  <Collapsible open={expandedSections.reheating} onOpenChange={() => toggleSection("reheating")}>
                     <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm font-medium transition-colors hover:bg-muted">
                       <span className="flex items-center gap-2">
                         <div className="p-1.5 rounded-lg bg-amber-500/10">
@@ -705,73 +610,33 @@ export default function OptimizationPage() {
                         </div>
                         Reheating
                       </span>
-                      {expandedSections.reheating ? (
-                        <ChevronUp className="size-4" />
-                      ) : (
-                        <ChevronDown className="size-4" />
-                      )}
+                      {expandedSections.reheating ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                     </CollapsibleTrigger>
 
                     <CollapsibleContent className="space-y-4 pt-4">
                       <div className="space-y-4">
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
-                            <Label className="text-xs font-medium">
-                              Reheating Threshold
-                            </Label>
-                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                              {config.reheatingThreshold}
-                            </span>
+                            <Label className="text-xs font-medium">Reheating Threshold</Label>
+                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.reheatingThreshold}</span>
                           </div>
-                          <Slider
-                            value={[config.reheatingThreshold]}
-                            onValueChange={([v]) =>
-                              updateConfig('reheatingThreshold', v)
-                            }
-                            min={100}
-                            max={2000}
-                            step={50}
-                          />
+                          <Slider value={[config.reheatingThreshold]} onValueChange={([v]) => updateConfig("reheatingThreshold", v)} min={100} max={2000} step={50} />
                         </div>
 
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
-                            <Label className="text-xs font-medium">
-                              Reheating Factor
-                            </Label>
-                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                              {config.reheatingFactor}
-                            </span>
+                            <Label className="text-xs font-medium">Reheating Factor</Label>
+                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.reheatingFactor}</span>
                           </div>
-                          <Slider
-                            value={[config.reheatingFactor]}
-                            onValueChange={([v]) =>
-                              updateConfig('reheatingFactor', v)
-                            }
-                            min={10}
-                            max={500}
-                            step={10}
-                          />
+                          <Slider value={[config.reheatingFactor]} onValueChange={([v]) => updateConfig("reheatingFactor", v)} min={10} max={500} step={10} />
                         </div>
 
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
-                            <Label className="text-xs font-medium">
-                              Max Reheats
-                            </Label>
-                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                              {config.maxReheats}
-                            </span>
+                            <Label className="text-xs font-medium">Max Reheats</Label>
+                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxReheats}</span>
                           </div>
-                          <Slider
-                            value={[config.maxReheats]}
-                            onValueChange={([v]) =>
-                              updateConfig('maxReheats', v)
-                            }
-                            min={1}
-                            max={20}
-                            step={1}
-                          />
+                          <Slider value={[config.maxReheats]} onValueChange={([v]) => updateConfig("maxReheats", v)} min={1} max={20} step={1} />
                         </div>
                       </div>
                     </CollapsibleContent>
@@ -780,10 +645,7 @@ export default function OptimizationPage() {
                   <Separator />
 
                   {/* Tabu Search Configuration */}
-                  <Collapsible
-                    open={expandedSections.tabu}
-                    onOpenChange={() => toggleSection('tabu')}
-                  >
+                  <Collapsible open={expandedSections.tabu} onOpenChange={() => toggleSection("tabu")}>
                     <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm font-medium transition-colors hover:bg-muted">
                       <span className="flex items-center gap-2">
                         <div className="p-1.5 rounded-lg bg-chart-5/10">
@@ -791,80 +653,36 @@ export default function OptimizationPage() {
                         </div>
                         Tabu Search
                       </span>
-                      {expandedSections.tabu ? (
-                        <ChevronUp className="size-4" />
-                      ) : (
-                        <ChevronDown className="size-4" />
-                      )}
+                      {expandedSections.tabu ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                     </CollapsibleTrigger>
 
                     <CollapsibleContent className="space-y-4 pt-4">
                       <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                        <Label className="text-sm font-medium">
-                          Enable Tabu Search
-                        </Label>
-                        <Switch
-                          checked={config.tabuSearchEnabled}
-                          onCheckedChange={(v) =>
-                            updateConfig('tabuSearchEnabled', v)
-                          }
-                          className="data-[state=checked]:bg-primary"
-                        />
+                        <Label className="text-sm font-medium">Enable Tabu Search</Label>
+                        <Switch checked={config.tabuSearchEnabled} onCheckedChange={(v) => updateConfig("tabuSearchEnabled", v)} className="data-[state=checked]:bg-primary" />
                       </div>
 
                       {config.tabuSearchEnabled && (
                         <div className="space-y-4">
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">
-                                Tabu Tenure
-                              </Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                                {config.tabuTenure}
-                              </span>
+                              <Label className="text-xs font-medium">Tabu Tenure</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.tabuTenure}</span>
                             </div>
-                            <Slider
-                              value={[config.tabuTenure]}
-                              onValueChange={([v]) =>
-                                updateConfig('tabuTenure', v)
-                              }
-                              min={10}
-                              max={200}
-                              step={5}
-                            />
+                            <Slider value={[config.tabuTenure]} onValueChange={([v]) => updateConfig("tabuTenure", v)} min={10} max={200} step={5} />
                           </div>
 
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">
-                                Max Tabu List Size
-                              </Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                                {config.maxTabuListSize.toLocaleString()}
-                              </span>
+                              <Label className="text-xs font-medium">Max Tabu List Size</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxTabuListSize.toLocaleString()}</span>
                             </div>
-                            <Slider
-                              value={[config.maxTabuListSize]}
-                              onValueChange={([v]) =>
-                                updateConfig('maxTabuListSize', v)
-                              }
-                              min={100}
-                              max={5000}
-                              step={100}
-                            />
+                            <Slider value={[config.maxTabuListSize]} onValueChange={([v]) => updateConfig("maxTabuListSize", v)} min={100} max={5000} step={100} />
                           </div>
 
                           <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                            <Label className="text-sm font-medium">
-                              Aspiration Enabled
-                            </Label>
-                            <Switch
-                              checked={config.aspirationEnabled}
-                              onCheckedChange={(v) =>
-                                updateConfig('aspirationEnabled', v)
-                              }
-                              className="data-[state=checked]:bg-primary"
-                            />
+                            <Label className="text-sm font-medium">Aspiration Enabled</Label>
+                            <Switch checked={config.aspirationEnabled} onCheckedChange={(v) => updateConfig("aspirationEnabled", v)} className="data-[state=checked]:bg-primary" />
                           </div>
                         </div>
                       )}
@@ -874,10 +692,7 @@ export default function OptimizationPage() {
                   <Separator />
 
                   {/* Intensification Configuration */}
-                  <Collapsible
-                    open={expandedSections.intensification}
-                    onOpenChange={() => toggleSection('intensification')}
-                  >
+                  <Collapsible open={expandedSections.intensification} onOpenChange={() => toggleSection("intensification")}>
                     <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm font-medium transition-colors hover:bg-muted">
                       <span className="flex items-center gap-2">
                         <div className="p-1.5 rounded-lg bg-chart-1/10">
@@ -885,242 +700,106 @@ export default function OptimizationPage() {
                         </div>
                         Intensification
                       </span>
-                      {expandedSections.intensification ? (
-                        <ChevronUp className="size-4" />
-                      ) : (
-                        <ChevronDown className="size-4" />
-                      )}
+                      {expandedSections.intensification ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                     </CollapsibleTrigger>
 
                     <CollapsibleContent className="space-y-4 pt-4">
                       <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                        <Label className="text-sm font-medium">
-                          Enable Intensification
-                        </Label>
-                        <Switch
-                          checked={config.enableIntensification}
-                          onCheckedChange={(v) =>
-                            updateConfig('enableIntensification', v)
-                          }
-                          className="data-[state=checked]:bg-primary"
-                        />
+                        <Label className="text-sm font-medium">Enable Intensification</Label>
+                        <Switch checked={config.enableIntensification} onCheckedChange={(v) => updateConfig("enableIntensification", v)} className="data-[state=checked]:bg-primary" />
                       </div>
 
                       {config.enableIntensification && (
                         <div className="space-y-4">
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">
-                                Intensification Iterations
-                              </Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                                {config.intensificationIterations.toLocaleString()}
-                              </span>
+                              <Label className="text-xs font-medium">Intensification Iterations</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.intensificationIterations.toLocaleString()}</span>
                             </div>
-                            <Slider
-                              value={[config.intensificationIterations]}
-                              onValueChange={([v]) =>
-                                updateConfig('intensificationIterations', v)
-                              }
-                              min={500}
-                              max={10000}
-                              step={500}
-                            />
+                            <Slider value={[config.intensificationIterations]} onValueChange={([v]) => updateConfig("intensificationIterations", v)} min={500} max={10000} step={500} />
                           </div>
 
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">
-                                Max Attempts
-                              </Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                                {config.maxIntensificationAttempts}
-                              </span>
+                              <Label className="text-xs font-medium">Max Attempts</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxIntensificationAttempts}</span>
                             </div>
-                            <Slider
-                              value={[config.maxIntensificationAttempts]}
-                              onValueChange={([v]) =>
-                                updateConfig('maxIntensificationAttempts', v)
-                              }
-                              min={1}
-                              max={10}
-                              step={1}
-                            />
+                            <Slider value={[config.maxIntensificationAttempts]} onValueChange={([v]) => updateConfig("maxIntensificationAttempts", v)} min={1} max={10} step={1} />
                           </div>
 
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">
-                                Stagnation Limit
-                              </Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                                {config.intensificationStagnationLimit}
-                              </span>
+                              <Label className="text-xs font-medium">Stagnation Limit</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.intensificationStagnationLimit}</span>
                             </div>
-                            <Slider
-                              value={[config.intensificationStagnationLimit]}
-                              onValueChange={([v]) =>
-                                updateConfig(
-                                  'intensificationStagnationLimit',
-                                  v,
-                                )
-                              }
-                              min={50}
-                              max={2000}
-                              step={50}
-                            />
+                            <Slider value={[config.intensificationStagnationLimit]} onValueChange={([v]) => updateConfig("intensificationStagnationLimit", v)} min={50} max={2000} step={50} />
                           </div>
 
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">
-                                Early Stop (No Best Improve)
-                              </Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                                {
-                                  config.intensificationEarlyStopNoBestImproveIterations
-                                }
-                              </span>
+                              <Label className="text-xs font-medium">Early Stop (No Best Improve)</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.intensificationEarlyStopNoBestImproveIterations}</span>
                             </div>
-                            <Slider
-                              value={[
-                                config.intensificationEarlyStopNoBestImproveIterations,
-                              ]}
-                              onValueChange={([v]) =>
-                                updateConfig(
-                                  'intensificationEarlyStopNoBestImproveIterations',
-                                  v,
-                                )
-                              }
-                              min={50}
-                              max={5000}
-                              step={50}
-                            />
+                            <Slider value={[config.intensificationEarlyStopNoBestImproveIterations]} onValueChange={([v]) => updateConfig("intensificationEarlyStopNoBestImproveIterations", v)} min={50} max={5000} step={50} />
                           </div>
 
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">
-                                Budget Fraction of Max Iterations
-                              </Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                                {config.intensificationBudgetFractionOfMaxIterations.toFixed(
-                                  2,
-                                )}
-                              </span>
+                              <Label className="text-xs font-medium">Budget Fraction of Max Iterations</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.intensificationBudgetFractionOfMaxIterations.toFixed(2)}</span>
                             </div>
-                            <Slider
-                              value={[
-                                config.intensificationBudgetFractionOfMaxIterations,
-                              ]}
-                              onValueChange={([v]) =>
-                                updateConfig(
-                                  'intensificationBudgetFractionOfMaxIterations',
-                                  Number(v.toFixed(2)),
-                                )
-                              }
-                              min={0.01}
-                              max={1}
-                              step={0.01}
-                            />
+                            <Slider value={[config.intensificationBudgetFractionOfMaxIterations]} onValueChange={([v]) => updateConfig("intensificationBudgetFractionOfMaxIterations", Number(v.toFixed(2)))} min={0.01} max={1} step={0.01} />
                           </div>
 
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">
-                                Targeted Selection Rate
-                              </Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                                {(
-                                  config.intensificationTargetedSelectionRate *
-                                  100
-                                ).toFixed(0)}
-                                %
-                              </span>
+                              <Label className="text-xs font-medium">Targeted Selection Rate</Label>
+                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{(config.intensificationTargetedSelectionRate * 100).toFixed(0)}%</span>
                             </div>
-                            <Slider
-                              value={[
-                                config.intensificationTargetedSelectionRate,
-                              ]}
-                              onValueChange={([v]) =>
-                                updateConfig(
-                                  'intensificationTargetedSelectionRate',
-                                  Number(v.toFixed(2)),
-                                )
-                              }
-                              min={0}
-                              max={1}
-                              step={0.05}
-                            />
+                            <Slider value={[config.intensificationTargetedSelectionRate]} onValueChange={([v]) => updateConfig("intensificationTargetedSelectionRate", Number(v.toFixed(2)))} min={0} max={1} step={0.05} />
                           </div>
 
                           <div className="space-y-2">
-                            <Label className="text-xs font-medium">
-                              Start Temperature Mode
-                            </Label>
-                            <Select
-                              value={config.intensificationStartTemperatureMode}
-                              onValueChange={(v) =>
-                                updateConfig(
-                                  'intensificationStartTemperatureMode',
-                                  v as SAConfig['intensificationStartTemperatureMode'],
-                                )
-                              }
-                            >
+                            <Label className="text-xs font-medium">Start Temperature Mode</Label>
+                            <Select value={config.intensificationStartTemperatureMode} onValueChange={(v) => updateConfig("intensificationStartTemperatureMode", v as SAConfig["intensificationStartTemperatureMode"])}>
                               <SelectTrigger className="h-9 w-full text-sm bg-secondary/30 border-border/60">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="phase1-end">
-                                  Phase 1 End
-                                </SelectItem>
-                                <SelectItem value="initial-reset">
-                                  Initial Reset
-                                </SelectItem>
+                                <SelectItem value="phase1-end">Phase 1 End</SelectItem>
+                                <SelectItem value="initial-reset">Initial Reset</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
 
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-2">
-                              <Label className="text-xs font-medium">
-                                Start Temp Multiplier
-                              </Label>
+                              <Label className="text-xs font-medium">Start Temp Multiplier</Label>
                               <Input
                                 type="number"
                                 min={0.01}
                                 step={0.01}
-                                value={
-                                  config.intensificationStartTempMultiplier
-                                }
+                                value={config.intensificationStartTempMultiplier}
                                 onChange={(event) => {
-                                  const parsed = Number(event.target.value)
+                                  const parsed = Number(event.target.value);
                                   if (Number.isFinite(parsed)) {
-                                    updateConfig(
-                                      'intensificationStartTempMultiplier',
-                                      parsed,
-                                    )
+                                    updateConfig("intensificationStartTempMultiplier", parsed);
                                   }
                                 }}
                                 className="h-9"
                               />
                             </div>
                             <div className="space-y-2">
-                              <Label className="text-xs font-medium">
-                                Start Temp Cap Ratio
-                              </Label>
+                              <Label className="text-xs font-medium">Start Temp Cap Ratio</Label>
                               <Input
                                 type="number"
                                 min={0.01}
                                 step={0.01}
                                 value={config.intensificationStartTempCapRatio}
                                 onChange={(event) => {
-                                  const parsed = Number(event.target.value)
+                                  const parsed = Number(event.target.value);
                                   if (Number.isFinite(parsed)) {
-                                    updateConfig(
-                                      'intensificationStartTempCapRatio',
-                                      parsed,
-                                    )
+                                    updateConfig("intensificationStartTempCapRatio", parsed);
                                   }
                                 }}
                                 className="h-9"
@@ -1129,69 +808,32 @@ export default function OptimizationPage() {
                           </div>
 
                           <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                            <Label className="text-sm font-medium">
-                              Use Tabu in Intensification
-                            </Label>
-                            <Switch
-                              checked={config.intensificationUseTabu}
-                              onCheckedChange={(v) =>
-                                updateConfig('intensificationUseTabu', v)
-                              }
-                              className="data-[state=checked]:bg-primary"
-                            />
+                            <Label className="text-sm font-medium">Use Tabu in Intensification</Label>
+                            <Switch checked={config.intensificationUseTabu} onCheckedChange={(v) => updateConfig("intensificationUseTabu", v)} className="data-[state=checked]:bg-primary" />
                           </div>
 
                           <div className="space-y-2">
-                            <Label className="text-xs font-medium">
-                              Operator Selection Mode
-                            </Label>
-                            <Select
-                              value={config.operatorSelectionMode}
-                              onValueChange={(v) =>
-                                updateConfig(
-                                  'operatorSelectionMode',
-                                  v as SAConfig['operatorSelectionMode'],
-                                )
-                              }
-                            >
+                            <Label className="text-xs font-medium">Operator Selection Mode</Label>
+                            <Select value={config.operatorSelectionMode} onValueChange={(v) => updateConfig("operatorSelectionMode", v as SAConfig["operatorSelectionMode"])}>
                               <SelectTrigger className="h-9 w-full text-sm bg-secondary/30 border-border/60">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="hybrid">Hybrid</SelectItem>
-                                <SelectItem value="roulette-wheel">
-                                  Roulette Wheel
-                                </SelectItem>
+                                <SelectItem value="roulette-wheel">Roulette Wheel</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
 
                           <div className="space-y-3 rounded-lg border border-border/60 bg-muted/20 p-3">
-                            <Label className="text-xs font-medium">
-                              Targeted Repair Operators
-                            </Label>
+                            <Label className="text-xs font-medium">Targeted Repair Operators</Label>
                             <div className="space-y-2">
-                              {DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES.map(
-                                (operatorName) => (
-                                  <label
-                                    key={operatorName}
-                                    className="flex items-center gap-2 text-sm cursor-pointer"
-                                  >
-                                    <Checkbox
-                                      checked={config.intensificationTargetedOperatorNames.includes(
-                                        operatorName,
-                                      )}
-                                      onCheckedChange={(checked) =>
-                                        toggleTargetedOperator(
-                                          operatorName,
-                                          checked === true,
-                                        )
-                                      }
-                                    />
-                                    <span>{operatorName}</span>
-                                  </label>
-                                ),
-                              )}
+                              {DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES.map((operatorName) => (
+                                <label key={operatorName} className="flex items-center gap-2 text-sm cursor-pointer">
+                                  <Checkbox checked={config.intensificationTargetedOperatorNames.includes(operatorName)} onCheckedChange={(checked) => toggleTargetedOperator(operatorName, checked === true)} />
+                                  <span>{operatorName}</span>
+                                </label>
+                              ))}
                             </div>
                           </div>
                         </div>
@@ -1206,19 +848,9 @@ export default function OptimizationPage() {
                       Cancel
                     </Button>
                   </SheetClose>
-                  <Button
-                    onClick={handleStartOptimization}
-                    className="w-full bg-gradient-to-r from-primary to-primary/90 sm:w-auto"
-                    disabled={isStartingOptimization}
-                  >
-                    {isStartingOptimization ? (
-                      <Loader2 className="mr-2 size-4 animate-spin" />
-                    ) : (
-                      <Sparkles className="mr-2 size-4" />
-                    )}
-                    {isStartingOptimization
-                      ? 'Starting...'
-                      : 'Start Optimization'}
+                  <Button onClick={handleStartOptimization} className="w-full bg-gradient-to-r from-primary to-primary/90 sm:w-auto" disabled={isStartingOptimization}>
+                    {isStartingOptimization ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Sparkles className="mr-2 size-4" />}
+                    {isStartingOptimization ? "Starting..." : "Start Optimization"}
                   </Button>
                 </SheetFooter>
               </SheetContent>
@@ -1247,13 +879,9 @@ export default function OptimizationPage() {
                 totalReheats: progressData.totalReheats || 0,
                 convergenceIteration: progressData.convergenceIteration || 0,
                 stagnationCount: progressData.stagnationCount || 0,
-                phase: progressData.phase || 'phase1',
+                phase: progressData.phase || "phase1",
               }}
-              maxIterations={
-                activeOptimizationData.parameters?.maxIterations ||
-                activeOptimizationData.config?.maxIterations ||
-                20000
-              }
+              maxIterations={activeOptimizationData.parameters?.maxIterations || activeOptimizationData.config?.maxIterations || 20000}
               onStop={() => handleStopOptimization(activeOptimizationId!)}
               isStopping={false}
             />
@@ -1282,22 +910,13 @@ export default function OptimizationPage() {
                     {isLoadingOptimizations ? (
                       <TableRow>
                         <TableCell colSpan={7} className="p-4">
-                          <TableSkeleton
-                            columns={7}
-                            rows={7}
-                            compact
-                            className="border-0 bg-transparent p-0"
-                          />
+                          <TableSkeleton columns={7} rows={7} compact className="border-0 bg-transparent p-0" />
                         </TableCell>
                       </TableRow>
                     ) : listItems.length === 0 ? (
                       <TableRow>
-                        <TableCell
-                          colSpan={7}
-                          className="h-24 text-center text-muted-foreground"
-                        >
-                          No optimization results yet. Start your first
-                          optimization!
+                        <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                          No optimization results yet. Start your first optimization!
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -1305,67 +924,41 @@ export default function OptimizationPage() {
                         <TableRow key={item.id} className="hover:bg-muted/50">
                           <TableCell>
                             <div className="font-medium">{item.name}</div>
-                            {item.iteration !== undefined &&
-                              item.maxIterations !== undefined && (
-                                <div className="text-xs text-muted-foreground">
-                                  Iteration {item.iteration.toLocaleString()} /{' '}
-                                  {item.maxIterations}
-                                </div>
-                              )}
+                            {item.iteration !== undefined && item.maxIterations !== undefined && (
+                              <div className="text-xs text-muted-foreground">
+                                Iteration {item.iteration.toLocaleString()} / {item.maxIterations}
+                              </div>
+                            )}
                           </TableCell>
                           <TableCell>{getStatusBadge(item.status)}</TableCell>
                           <TableCell className="text-center">
                             {item.hardViolations !== undefined ? (
-                              <span
-                                className={`font-mono text-sm ${item.hardViolations === 0 ? 'text-green-600' : 'text-red-600'}`}
-                              >
-                                {item.hardViolations}
-                              </span>
+                              <span className={`font-mono text-sm ${item.hardViolations === 0 ? "text-green-600" : "text-red-600"}`}>{item.hardViolations}</span>
                             ) : (
                               <span className="text-muted-foreground">-</span>
                             )}
                           </TableCell>
                           <TableCell className="text-center">
-                            {item.softViolations !== undefined ? (
-                              <span className="font-mono text-sm text-yellow-600">
-                                {item.softViolations}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground">-</span>
-                            )}
+                            {item.softViolations !== undefined ? <span className="font-mono text-sm text-yellow-600">{item.softViolations}</span> : <span className="text-muted-foreground">-</span>}
                           </TableCell>
-                          <TableCell className="text-right font-mono text-sm">
-                            {item.bestCost !== undefined ? item.bestCost : '-'}
-                          </TableCell>
-                          <TableCell className="text-right text-sm text-muted-foreground">
-                            {formatDate(item.createdAt)}
-                          </TableCell>
+                          <TableCell className="text-right font-mono text-sm">{item.bestCost !== undefined ? item.bestCost : "-"}</TableCell>
+                          <TableCell className="text-right text-sm text-muted-foreground">{formatDate(item.createdAt)}</TableCell>
                           <TableCell>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="size-8"
-                                >
+                                <Button variant="ghost" size="icon" className="size-8">
                                   <MoreHorizontal className="size-4" />
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <Link
-                                  to="/optimization/detail/$id"
-                                  params={{ id: item.id }}
-                                >
+                                <Link to="/optimization/detail/$id" params={{ id: item.id }}>
                                   <DropdownMenuItem>
                                     <Eye className="mr-2 size-4" />
                                     View Details
                                   </DropdownMenuItem>
                                 </Link>
                                 {item.status === OptimizationStatus.RUNNING && (
-                                  <Link
-                                    to="/optimization/monitor/$id"
-                                    params={{ id: item.id }}
-                                  >
+                                  <Link to="/optimization/monitor/$id" params={{ id: item.id }}>
                                     <DropdownMenuItem>
                                       <Activity className="mr-2 size-4" />
                                       Monitor
@@ -1373,156 +966,50 @@ export default function OptimizationPage() {
                                   </Link>
                                 )}
                                 <DropdownMenuSeparator />
-                                <Link
-                                  to="/optimization/$id/view-simple"
-                                  params={{ id: item.id }}
-                                  search={{ basis: 'class' }}
-                                >
+                                <Link to="/optimization/$id/view-simple" params={{ id: item.id }} search={{ basis: "class" }}>
                                   <DropdownMenuItem>
                                     <Calendar className="mr-2 size-4" />
                                     View Schedules Based on Class
                                   </DropdownMenuItem>
                                 </Link>
-                                <Link
-                                  to="/optimization/$id/view-simple"
-                                  params={{ id: item.id }}
-                                  search={{ basis: 'lecturer' }}
-                                >
+                                <Link to="/optimization/$id/view-simple" params={{ id: item.id }} search={{ basis: "lecturer" }}>
                                   <DropdownMenuItem>
                                     <Users className="mr-2 size-4" />
                                     View Schedules Based on Lecturer
                                   </DropdownMenuItem>
                                 </Link>
-                                <Link
-                                  to="/optimization/$id/view-simple"
-                                  params={{ id: item.id }}
-                                  search={{ basis: 'room' }}
-                                >
+                                <Link to="/optimization/$id/view-simple" params={{ id: item.id }} search={{ basis: "room" }}>
                                   <DropdownMenuItem>
                                     <MapPin className="mr-2 size-4" />
                                     View Schedules Based on Room
                                   </DropdownMenuItem>
                                 </Link>
-                                <Link
-                                  to="/optimization/$id/view-complex"
-                                  params={{ id: item.id }}
-                                >
+                                <Link to="/optimization/$id/view-complex" params={{ id: item.id }}>
                                   <DropdownMenuItem>
                                     <BarChart3 className="mr-2 size-4" />
                                     View Detailed Schedule
                                   </DropdownMenuItem>
                                 </Link>
-                                <DropdownMenuItem
-                                  disabled={
-                                    item.status !==
-                                      OptimizationStatus.COMPLETED ||
-                                    downloadingTimetablePdfId === item.id
-                                  }
-                                  onClick={() =>
-                                    handleDownloadTimetablePdf(
-                                      item,
-                                      'color',
-                                      'class',
-                                    )
-                                  }
-                                >
-                                  {downloadingTimetablePdfId === item.id ? (
-                                    <Loader2 className="mr-2 size-4 animate-spin" />
-                                  ) : (
-                                    <Download className="mr-2 size-4" />
-                                  )}
-                                  {downloadingTimetablePdfId === item.id
-                                    ? 'Downloading Timetable PDF...'
-                                    : 'Download Timetable PDF (Color)'}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  disabled={
-                                    item.status !==
-                                      OptimizationStatus.COMPLETED ||
-                                    downloadingTimetablePdfId === item.id
-                                  }
-                                  onClick={() =>
-                                    handleDownloadTimetablePdf(
-                                      item,
-                                      'plain',
-                                      'class',
-                                    )
-                                  }
-                                >
-                                  {downloadingTimetablePdfId === item.id ? (
-                                    <Loader2 className="mr-2 size-4 animate-spin" />
-                                  ) : (
-                                    <Download className="mr-2 size-4" />
-                                  )}
-                                  {downloadingTimetablePdfId === item.id
-                                    ? 'Downloading Timetable PDF...'
-                                    : 'Download Timetable PDF (White)'}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  disabled={
-                                    item.status !==
-                                      OptimizationStatus.COMPLETED ||
-                                    downloadingTimetablePdfId === item.id
-                                  }
-                                  onClick={() =>
-                                    handleDownloadTimetablePdf(
-                                      item,
-                                      'color',
-                                      'lecturer',
-                                    )
-                                  }
-                                >
-                                  {downloadingTimetablePdfId === item.id ? (
-                                    <Loader2 className="mr-2 size-4 animate-spin" />
-                                  ) : (
-                                    <Users className="mr-2 size-4" />
-                                  )}
-                                  {downloadingTimetablePdfId === item.id
-                                    ? 'Downloading Timetable PDF...'
-                                    : 'Download Timetable PDF by Lecturer (Color)'}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  disabled={
-                                    item.status !==
-                                      OptimizationStatus.COMPLETED ||
-                                    downloadingTimetablePdfId === item.id
-                                  }
-                                  onClick={() =>
-                                    handleDownloadTimetablePdf(
-                                      item,
-                                      'plain',
-                                      'lecturer',
-                                    )
-                                  }
-                                >
-                                  {downloadingTimetablePdfId === item.id ? (
-                                    <Loader2 className="mr-2 size-4 animate-spin" />
-                                  ) : (
-                                    <Users className="mr-2 size-4" />
-                                  )}
-                                  {downloadingTimetablePdfId === item.id
-                                    ? 'Downloading Timetable PDF...'
-                                    : 'Download Timetable PDF by Lecturer (White)'}
-                                </DropdownMenuItem>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem disabled>
-                                  <FileText className="mr-2 size-4" />
-                                  View Logs
+
+                                <DropdownMenuItem disabled={item.status !== OptimizationStatus.COMPLETED || downloadingTimetablePdfId === item.id} onClick={() => handleDownloadTimetablePdf(item, "color", "class")}>
+                                  {downloadingTimetablePdfId === item.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Download className="mr-2 size-4" />}
+                                  {downloadingTimetablePdfId === item.id ? "Downloading Timetable PDF..." : "Download Timetable PDF (Color)"}
                                 </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    openRenameDialog(item.id, item.name)
-                                  }
-                                >
-                                  <Edit3 className="mr-2 size-4" />
-                                  Rename
+                                <DropdownMenuItem disabled={item.status !== OptimizationStatus.COMPLETED || downloadingTimetablePdfId === item.id} onClick={() => handleDownloadTimetablePdf(item, "plain", "class")}>
+                                  {downloadingTimetablePdfId === item.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Download className="mr-2 size-4" />}
+                                  {downloadingTimetablePdfId === item.id ? "Downloading Timetable PDF..." : "Download Timetable PDF (White)"}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem disabled={item.status !== OptimizationStatus.COMPLETED || downloadingTimetablePdfId === item.id} onClick={() => handleDownloadTimetablePdf(item, "color", "lecturer")}>
+                                  {downloadingTimetablePdfId === item.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Users className="mr-2 size-4" />}
+                                  {downloadingTimetablePdfId === item.id ? "Downloading Timetable PDF..." : "Download Timetable PDF by Lecturer (Color)"}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem disabled={item.status !== OptimizationStatus.COMPLETED || downloadingTimetablePdfId === item.id} onClick={() => handleDownloadTimetablePdf(item, "plain", "lecturer")}>
+                                  {downloadingTimetablePdfId === item.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Users className="mr-2 size-4" />}
+                                  {downloadingTimetablePdfId === item.id ? "Downloading Timetable PDF..." : "Download Timetable PDF by Lecturer (White)"}
                                 </DropdownMenuItem>
                                 {item.status === OptimizationStatus.RUNNING && (
-                                  <DropdownMenuItem
-                                    onClick={() =>
-                                      handleStopOptimization(item.id)
-                                    }
-                                  >
+                                  <DropdownMenuItem onClick={() => handleStopOptimization(item.id)}>
                                     <Pause className="mr-2 size-4" />
                                     Stop
                                   </DropdownMenuItem>
@@ -1530,8 +1017,8 @@ export default function OptimizationPage() {
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
                                   onClick={() => {
-                                    setItemToDelete(item.id)
-                                    setDeleteDialogOpen(true)
+                                    setItemToDelete(item.id);
+                                    setDeleteDialogOpen(true);
                                   }}
                                   className="text-destructive focus:text-destructive"
                                 >
@@ -1548,113 +1035,57 @@ export default function OptimizationPage() {
                 </Table>
               </div>
               {/* Pagination Controls */}
-              {paginatedOptimizations?.meta &&
-                paginatedOptimizations.meta.totalPages > 1 && (
-                  <div className="flex items-center justify-between px-2 pt-4 border-t">
-                    <div className="text-sm text-muted-foreground">
-                      Showing{' '}
-                      {(paginatedOptimizations.meta.page - 1) *
-                        paginatedOptimizations.meta.pageSize +
-                        1}{' '}
-                      -{' '}
-                      {Math.min(
-                        paginatedOptimizations.meta.page *
-                          paginatedOptimizations.meta.pageSize,
-                        paginatedOptimizations.meta.totalItems,
-                      )}{' '}
-                      of {paginatedOptimizations.meta.totalItems} results
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setPage((p) => Math.max(1, p - 1))}
-                        disabled={
-                          !paginatedOptimizations.meta.hasPreviousPage ||
-                          isLoadingOptimizations
-                        }
-                      >
-                        <ChevronLeft className="h-4 w-4 mr-1" />
-                        Previous
-                      </Button>
-                      <div className="flex items-center gap-1">
-                        {Array.from(
-                          { length: paginatedOptimizations.meta.totalPages },
-                          (_, i) => i + 1,
-                        )
-                          .filter((p) => {
-                            // Show first page, last page, current page, and pages around current
-                            const current = paginatedOptimizations.meta.page
-                            return (
-                              p === 1 ||
-                              p === paginatedOptimizations.meta.totalPages ||
-                              (p >= current - 1 && p <= current + 1)
-                            )
-                          })
-                          .map((p, idx, arr) => (
-                            <div key={p} className="flex items-center">
-                              {idx > 0 && arr[idx - 1] !== p - 1 && (
-                                <span className="px-2 text-muted-foreground">
-                                  ...
-                                </span>
-                              )}
-                              <Button
-                                variant={
-                                  p === paginatedOptimizations.meta.page
-                                    ? 'default'
-                                    : 'outline'
-                                }
-                                size="sm"
-                                className="w-8 h-8 p-0"
-                                onClick={() => setPage(p)}
-                                disabled={isLoadingOptimizations}
-                              >
-                                {p}
-                              </Button>
-                            </div>
-                          ))}
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setPage((p) =>
-                            Math.min(
-                              paginatedOptimizations.meta.totalPages,
-                              p + 1,
-                            ),
-                          )
-                        }
-                        disabled={
-                          !paginatedOptimizations.meta.hasNextPage ||
-                          isLoadingOptimizations
-                        }
-                      >
-                        Next
-                        <ChevronRight className="h-4 w-4 ml-1" />
-                      </Button>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm text-muted-foreground">
-                        Page size:
-                      </span>
-                      <select
-                        value={pageSize}
-                        onChange={(e) => {
-                          setPageSize(Number(e.target.value))
-                          setPage(1)
-                        }}
-                        className="h-8 w-20 rounded-md border border-input bg-background px-2 text-sm"
-                        disabled={isLoadingOptimizations}
-                      >
-                        <option value={5}>5</option>
-                        <option value={10}>10</option>
-                        <option value={20}>20</option>
-                        <option value={50}>50</option>
-                      </select>
-                    </div>
+              {paginatedOptimizations?.meta && paginatedOptimizations.meta.totalPages > 1 && (
+                <div className="flex items-center justify-between px-2 pt-4 border-t">
+                  <div className="text-sm text-muted-foreground">
+                    Showing {(paginatedOptimizations.meta.page - 1) * paginatedOptimizations.meta.pageSize + 1} - {Math.min(paginatedOptimizations.meta.page * paginatedOptimizations.meta.pageSize, paginatedOptimizations.meta.totalItems)} of{" "}
+                    {paginatedOptimizations.meta.totalItems} results
                   </div>
-                )}
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={!paginatedOptimizations.meta.hasPreviousPage || isLoadingOptimizations}>
+                      <ChevronLeft className="h-4 w-4 mr-1" />
+                      Previous
+                    </Button>
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: paginatedOptimizations.meta.totalPages }, (_, i) => i + 1)
+                        .filter((p) => {
+                          // Show first page, last page, current page, and pages around current
+                          const current = paginatedOptimizations.meta.page;
+                          return p === 1 || p === paginatedOptimizations.meta.totalPages || (p >= current - 1 && p <= current + 1);
+                        })
+                        .map((p, idx, arr) => (
+                          <div key={p} className="flex items-center">
+                            {idx > 0 && arr[idx - 1] !== p - 1 && <span className="px-2 text-muted-foreground">...</span>}
+                            <Button variant={p === paginatedOptimizations.meta.page ? "default" : "outline"} size="sm" className="w-8 h-8 p-0" onClick={() => setPage(p)} disabled={isLoadingOptimizations}>
+                              {p}
+                            </Button>
+                          </div>
+                        ))}
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.min(paginatedOptimizations.meta.totalPages, p + 1))} disabled={!paginatedOptimizations.meta.hasNextPage || isLoadingOptimizations}>
+                      Next
+                      <ChevronRight className="h-4 w-4 ml-1" />
+                    </Button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">Page size:</span>
+                    <select
+                      value={pageSize}
+                      onChange={(e) => {
+                        setPageSize(Number(e.target.value));
+                        setPage(1);
+                      }}
+                      className="h-8 w-20 rounded-md border border-input bg-background px-2 text-sm"
+                      disabled={isLoadingOptimizations}
+                    >
+                      <option value={5}>5</option>
+                      <option value={10}>10</option>
+                      <option value={20}>20</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -1665,19 +1096,11 @@ export default function OptimizationPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete this optimization result? This
-              action cannot be undone.
-            </AlertDialogDescription>
+            <AlertDialogDescription>Are you sure you want to delete this optimization result? This action cannot be undone.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setItemToDelete(null)}>
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
+            <AlertDialogCancel onClick={() => setItemToDelete(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -1689,23 +1112,13 @@ export default function OptimizationPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Rename Optimization</DialogTitle>
-            <DialogDescription>
-              Enter a new name for this optimization result.
-            </DialogDescription>
+            <DialogDescription>Enter a new name for this optimization result.</DialogDescription>
           </DialogHeader>
           <div className="py-4">
-            <Input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Optimization name"
-              className="w-full"
-            />
+            <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Optimization name" className="w-full" />
           </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setRenameDialogOpen(false)}
-            >
+            <Button variant="outline" onClick={() => setRenameDialogOpen(false)}>
               Cancel
             </Button>
             <Button onClick={handleRename} disabled={!newName.trim()}>
@@ -1715,5 +1128,5 @@ export default function OptimizationPage() {
         </DialogContent>
       </Dialog>
     </>
-  )
+  );
 }
