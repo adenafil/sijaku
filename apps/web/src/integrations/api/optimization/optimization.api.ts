@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
+import { throwApiError } from '@/lib/auth-state'
 import type {
   OptimizationResult,
   OptimizationProgress,
@@ -79,10 +80,7 @@ export const getOptimizations = createServerFn({ method: 'GET' })
     })
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to fetch optimizations' }))
-      throw new Error(error.message || 'Failed to fetch optimizations')
+      await throwApiError(response, 'Failed to fetch optimizations')
     }
 
     return response.json()
@@ -96,10 +94,7 @@ export const getOptimizationById = createServerFn({ method: 'GET' })
     })
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to fetch optimization' }))
-      throw new Error(error.message || 'Failed to fetch optimization')
+      await throwApiError(response, 'Failed to fetch optimization')
     }
 
     return response.json()
@@ -115,10 +110,7 @@ export const runOptimization = createServerFn({ method: 'POST' })
     })
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to run optimization' }))
-      throw new Error(error.message || 'Failed to run optimization')
+      await throwApiError(response, 'Failed to run optimization')
     }
 
     const json = await response.json()
@@ -138,10 +130,7 @@ export const cancelOptimization = createServerFn({ method: 'POST' })
     })
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to cancel optimization' }))
-      throw new Error(error.message || 'Failed to cancel optimization')
+      await throwApiError(response, 'Failed to cancel optimization')
     }
   })
 
@@ -154,10 +143,7 @@ export const applyOptimization = createServerFn({ method: 'POST' })
     })
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to apply optimization' }))
-      throw new Error(error.message || 'Failed to apply optimization')
+      await throwApiError(response, 'Failed to apply optimization')
     }
   })
 
@@ -170,10 +156,7 @@ export const retryOptimization = createServerFn({ method: 'POST' })
     })
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to retry optimization' }))
-      throw new Error(error.message || 'Failed to retry optimization')
+      await throwApiError(response, 'Failed to retry optimization')
     }
   })
 
@@ -185,10 +168,7 @@ export const getOptimizationProgress = createServerFn({ method: 'GET' })
     })
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to fetch progress' }))
-      throw new Error(error.message || 'Failed to fetch progress')
+      await throwApiError(response, 'Failed to fetch progress')
     }
 
     return response.json()
@@ -201,10 +181,7 @@ export const getQueueStatus = createServerFn({ method: 'GET' }).handler(
     })
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to fetch queue status' }))
-      throw new Error(error.message || 'Failed to fetch queue status')
+      await throwApiError(response, 'Failed to fetch queue status')
     }
 
     return response.json()
@@ -218,10 +195,7 @@ export const getActiveJobs = createServerFn({ method: 'GET' }).handler(
     })
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to fetch active jobs' }))
-      throw new Error(error.message || 'Failed to fetch active jobs')
+      await throwApiError(response, 'Failed to fetch active jobs')
     }
 
     return response.json()
@@ -237,10 +211,7 @@ export const deleteOptimization = createServerFn({ method: 'POST' })
     })
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to delete optimization' }))
-      throw new Error(error.message || 'Failed to delete optimization')
+      await throwApiError(response, 'Failed to delete optimization')
     }
   })
 
@@ -255,10 +226,7 @@ export const exportOptimization = createServerFn({ method: 'GET' })
     )
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to export optimization' }))
-      throw new Error(error.message || 'Failed to export optimization')
+      await throwApiError(response, 'Failed to export optimization')
     }
 
     const arrayBuffer = await response.arrayBuffer()
@@ -298,10 +266,7 @@ export const exportOptimizationTimetablePdf = createServerFn({ method: 'GET' })
       )
 
       if (!response.ok) {
-        const error = await response
-          .json()
-          .catch(() => ({ message: 'Failed to export timetable PDF' }))
-        throw new Error(error.message || 'Failed to export timetable PDF')
+        await throwApiError(response, 'Failed to export timetable PDF')
       }
 
       const arrayBuffer = await response.arrayBuffer()

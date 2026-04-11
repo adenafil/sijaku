@@ -29,6 +29,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  clearLogoutRedirectIntent,
+  markLogoutRedirectIntent,
+} from '@/lib/auth-state'
+import { buildLoginSearch } from '@/lib/route-auth'
 import { useAuth } from '@/hooks/use-auth';
 import { toast } from 'sonner';
 import type { User } from '@/integrations/auth/auth.types';
@@ -89,10 +94,12 @@ export function AppSidebar({ user }: AppSidebarProps) {
 
   const handleLogout = async () => {
     try {
+      markLogoutRedirectIntent()
       await signOut();
       toast.success('Berhasil logout');
-      navigate({ to: '/login' });
+      navigate({ to: '/login', search: buildLoginSearch(), replace: true });
     } catch (error) {
+      clearLogoutRedirectIntent()
       toast.error('Gagal logout');
     }
   }

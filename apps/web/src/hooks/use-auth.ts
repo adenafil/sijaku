@@ -7,16 +7,17 @@ import {
   serverUpdateUser,
   serverChangePassword,
 } from '@/integrations/auth/auth-server';
+import { AUTH_SESSION_QUERY_KEY } from '@/lib/auth-state';
 import type { SignUpDto, SignInDto, UpdateUserDto, ChangePasswordDto } from '@/integrations/auth/auth.types';
-
-const AUTH_KEY = 'auth';
 
 export function useSession() {
   return useQuery({
-    queryKey: [AUTH_KEY, 'session'],
+    queryKey: AUTH_SESSION_QUERY_KEY,
     queryFn: () => serverGetSession(),
     retry: false,
-    staleTime: 1000 * 60 * 5,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -26,7 +27,7 @@ export function useSignIn() {
   return useMutation({
     mutationFn: (data: SignInDto) => serverSignIn({ data }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [AUTH_KEY, 'session'] });
+      queryClient.invalidateQueries({ queryKey: AUTH_SESSION_QUERY_KEY });
     },
   });
 }
@@ -37,7 +38,7 @@ export function useSignUp() {
   return useMutation({
     mutationFn: (data: SignUpDto) => serverSignUp({ data }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [AUTH_KEY, 'session'] });
+      queryClient.invalidateQueries({ queryKey: AUTH_SESSION_QUERY_KEY });
     },
   });
 }
@@ -49,7 +50,7 @@ export function useSignOut() {
     mutationFn: () => serverSignOut(),
     onSuccess: () => {
       queryClient.clear();
-      queryClient.setQueryData([AUTH_KEY, 'session'], null);
+      queryClient.setQueryData(AUTH_SESSION_QUERY_KEY, null);
     },
   });
 }
@@ -60,7 +61,7 @@ export function useUpdateUser() {
   return useMutation({
     mutationFn: (data: UpdateUserDto) => serverUpdateUser({ data }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [AUTH_KEY, 'session'] });
+      queryClient.invalidateQueries({ queryKey: AUTH_SESSION_QUERY_KEY });
     },
   });
 }

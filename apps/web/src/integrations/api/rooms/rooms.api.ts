@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
+import { throwApiError } from '@/lib/auth-state';
 import type { Room, PaginatedRooms, RoomFilters } from './rooms.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
@@ -46,8 +47,7 @@ export const getRooms = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to fetch rooms' }));
-      throw new Error(error.message || 'Failed to fetch rooms');
+      await throwApiError(response, 'Failed to fetch rooms');
     }
 
     return response.json();
@@ -61,8 +61,7 @@ export const getRoomById = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to fetch room' }));
-      throw new Error(error.message || 'Failed to fetch room');
+      await throwApiError(response, 'Failed to fetch room');
     }
 
     return response.json();
@@ -80,8 +79,7 @@ export const createRoom = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to create room' }));
-      throw new Error(error.message || 'Failed to create room');
+      await throwApiError(response, 'Failed to create room');
     }
 
     return response.json();
@@ -99,8 +97,7 @@ export const updateRoom = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to update room' }));
-      throw new Error(error.message || 'Failed to update room');
+      await throwApiError(response, 'Failed to update room');
     }
 
     return response.json();
@@ -117,8 +114,7 @@ export const deleteRoom = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to delete room' }));
-      throw new Error(error.message || 'Failed to delete room');
+      await throwApiError(response, 'Failed to delete room');
     }
   });
 
@@ -138,8 +134,7 @@ export const getAvailableRooms = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to fetch available rooms' }));
-      throw new Error(error.message || 'Failed to fetch available rooms');
+      await throwApiError(response, 'Failed to fetch available rooms');
     }
 
     return response.json();
@@ -156,8 +151,7 @@ export const toggleRoomActive = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to toggle room status' }));
-      throw new Error(error.message || 'Failed to toggle room status');
+      await throwApiError(response, 'Failed to toggle room status');
     }
 
     return response.json();
@@ -170,8 +164,7 @@ export const exportRooms = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to export rooms' }));
-      throw new Error(error.message || 'Failed to export rooms');
+      await throwApiError(response, 'Failed to export rooms');
     }
 
     const arrayBuffer = await response.arrayBuffer();

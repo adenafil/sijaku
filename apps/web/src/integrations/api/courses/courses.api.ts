@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
+import { throwApiError } from '@/lib/auth-state';
 import type { Course, PaginatedCourses, CourseFilters } from './courses.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
@@ -47,8 +48,7 @@ export const getCourses = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to fetch courses' }));
-      throw new Error(error.message || 'Failed to fetch courses');
+      await throwApiError(response, 'Failed to fetch courses');
     }
 
     return response.json();
@@ -62,8 +62,7 @@ export const getCourseById = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to fetch course' }));
-      throw new Error(error.message || 'Failed to fetch course');
+      await throwApiError(response, 'Failed to fetch course');
     }
 
     return response.json();
@@ -82,8 +81,7 @@ export const getCourseByCode = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to fetch course' }));
-      throw new Error(error.message || 'Failed to fetch course');
+      await throwApiError(response, 'Failed to fetch course');
     }
 
     return response.json();
@@ -101,8 +99,7 @@ export const createCourse = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to create course' }));
-      throw new Error(error.message || 'Failed to create course');
+      await throwApiError(response, 'Failed to create course');
     }
 
     return response.json();
@@ -120,8 +117,7 @@ export const updateCourse = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to update course' }));
-      throw new Error(error.message || 'Failed to update course');
+      await throwApiError(response, 'Failed to update course');
     }
 
     return response.json();
@@ -138,8 +134,7 @@ export const deleteCourse = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to delete course' }));
-      throw new Error(error.message || 'Failed to delete course');
+      await throwApiError(response, 'Failed to delete course');
     }
   });
 
@@ -155,8 +150,7 @@ export const assignLecturer = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to assign lecturer' }));
-      throw new Error(error.message || 'Failed to assign lecturer');
+      await throwApiError(response, 'Failed to assign lecturer');
     }
   });
 
@@ -174,8 +168,7 @@ export const removeLecturer = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to remove lecturer' }));
-      throw new Error(error.message || 'Failed to remove lecturer');
+      await throwApiError(response, 'Failed to remove lecturer');
     }
   });
 
@@ -191,8 +184,7 @@ export const assignRoom = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to assign room' }));
-      throw new Error(error.message || 'Failed to assign room');
+      await throwApiError(response, 'Failed to assign room');
     }
   });
 
@@ -207,8 +199,7 @@ export const removeRoom = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to remove room' }));
-      throw new Error(error.message || 'Failed to remove room');
+      await throwApiError(response, 'Failed to remove room');
     }
   });
 
@@ -219,8 +210,7 @@ export const exportCourses = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to export courses' }));
-      throw new Error(error.message || 'Failed to export courses');
+      await throwApiError(response, 'Failed to export courses');
     }
 
     const arrayBuffer = await response.arrayBuffer();

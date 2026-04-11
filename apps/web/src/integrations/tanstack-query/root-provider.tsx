@@ -1,18 +1,43 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { ThemeProvider } from '@/components/theme-provider';
-import { getRequestHeaders } from '@tanstack/react-start/server';
+import {
+  AUTH_SESSION_QUERY_KEY,
+  isAuthExpiredError,
+} from '@/lib/auth-state';
+
+function handleUnauthorizedError(error: unknown) {
+  if (typeof window === 'undefined' || !isAuthExpiredError(error)) {
+    return;
+  }
+
+  queryClient.setQueryData(AUTH_SESSION_QUERY_KEY, null);
+  void queryClient.invalidateQueries({ queryKey: AUTH_SESSION_QUERY_KEY });
+}
 
 export const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: handleUnauthorizedError,
+  }),
+  mutationCache: new MutationCache({
+    onError: handleUnauthorizedError,
+  }),
   defaultOptions: {
     queries: {
       staleTime: 1000 * 60 * 5,
-      retry: 2,
+      retry: (failureCount, error) =>
+        !isAuthExpiredError(error) && failureCount < 2,
       refetchOnWindowFocus: false,
       gcTime: 1000 * 60 * 30,
     },
     mutations: {
-      retry: 1,
+      retry: (failureCount, error) =>
+        !isAuthExpiredError(error) && failureCount < 1,
     },
   },
 });

@@ -7,6 +7,7 @@ import { ScheduleSimple } from '@/components/schedule-simple'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSchedules } from '@/integrations/api/schedules'
+import { requireAuthBeforeLoad } from '@/lib/route-auth'
 import { transformSchedulesToScheduleData } from '@/lib/schedule-transformer'
 
 type ScheduleViewBasis = 'class' | 'lecturer' | 'room'
@@ -23,6 +24,7 @@ function normalizeBasis(value: unknown): ScheduleViewBasis {
 }
 
 export const Route = createFileRoute('/optimization/$id/view-simple')({
+  beforeLoad: ({ location }) => requireAuthBeforeLoad(location),
   validateSearch: (search: Record<string, unknown>) => ({
     basis: normalizeBasis(search.basis),
   }),

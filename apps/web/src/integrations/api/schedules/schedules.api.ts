@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
+import { throwApiError } from '@/lib/auth-state';
 import type {
   Schedule,
   ScheduleFilters,
@@ -36,8 +37,7 @@ export const getSchedules = createServerFn({ method: 'GET' })
       headers: getAuthHeaders(),
     });
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to fetch schedules' }));
-      throw new Error(error.message || 'Failed to fetch schedules');
+      await throwApiError(response, 'Failed to fetch schedules');
     }
     return response.json();
   });
@@ -49,8 +49,7 @@ export const getScheduleById = createServerFn({ method: 'GET' })
       headers: getAuthHeaders(),
     });
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to fetch schedule' }));
-      throw new Error(error.message || 'Failed to fetch schedule');
+      await throwApiError(response, 'Failed to fetch schedule');
     }
     return response.json();
   });
@@ -64,8 +63,7 @@ export const createSchedule = createServerFn({ method: 'POST' })
       body: JSON.stringify(data.data),
     });
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to create schedule' }));
-      throw new Error(error.message || 'Failed to create schedule');
+      await throwApiError(response, 'Failed to create schedule');
     }
     return response.json();
   });
@@ -79,8 +77,7 @@ export const updateSchedule = createServerFn({ method: 'POST' })
       body: JSON.stringify(data.data),
     });
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to update schedule' }));
-      throw new Error(error.message || 'Failed to update schedule');
+      await throwApiError(response, 'Failed to update schedule');
     }
     return response.json();
   });
@@ -93,8 +90,7 @@ export const deleteSchedule = createServerFn({ method: 'POST' })
       headers: getAuthHeaders(),
     });
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to delete schedule' }));
-      throw new Error(error.message || 'Failed to delete schedule');
+      await throwApiError(response, 'Failed to delete schedule');
     }
   });
 
@@ -107,8 +103,7 @@ export const bulkCreateSchedules = createServerFn({ method: 'POST' })
       body: JSON.stringify(data.data),
     });
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to bulk create schedules' }));
-      throw new Error(error.message || 'Failed to bulk create schedules');
+      await throwApiError(response, 'Failed to bulk create schedules');
     }
     return response.json();
   });
@@ -122,8 +117,7 @@ export const validateWithWorker = createServerFn({ method: 'POST' })
       body: JSON.stringify(data.data),
     });
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to validate constraints' }));
-      throw new Error(error.message || 'Failed to validate constraints');
+      await throwApiError(response, 'Failed to validate constraints');
     }
     return response.json();
   });
@@ -137,10 +131,7 @@ export const bulkSaveWithWorker = createServerFn({ method: 'POST' })
       body: JSON.stringify(data.data),
     });
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to save schedule draft' }));
-      throw new Error(error.message || 'Failed to save schedule draft');
+      await throwApiError(response, 'Failed to save schedule draft');
     }
     return response.json();
   });
@@ -152,8 +143,7 @@ export const clearOptimizedSchedules = createServerFn({ method: 'POST' })
       headers: getAuthHeaders(),
     });
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to clear schedules' }));
-      throw new Error(error.message || 'Failed to clear schedules');
+      await throwApiError(response, 'Failed to clear schedules');
     }
   });
 
@@ -163,8 +153,7 @@ export const exportSchedules = createServerFn({ method: 'GET' })
       headers: getAuthHeaders(),
     });
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to export schedules' }));
-      throw new Error(error.message || 'Failed to export schedules');
+      await throwApiError(response, 'Failed to export schedules');
     }
     return response.text();
   });

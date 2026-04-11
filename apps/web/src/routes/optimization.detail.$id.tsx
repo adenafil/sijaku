@@ -36,8 +36,10 @@ import { AuthenticatedLayout } from '@/components/authenticated-layout'
 import { ActiveOptimizationCard } from '@/components/optimization/active-optimization-card'
 import { useValidateWithWorker } from '@/integrations/api/schedules'
 import type { WorkerConstraintValidationResult } from '@/integrations/api/schedules'
+import { requireAuthBeforeLoad } from '@/lib/route-auth'
 
 export const Route = createFileRoute('/optimization/detail/$id')({
+  beforeLoad: ({ location }) => requireAuthBeforeLoad(location),
   component: OptimizationDetailPage,
 })
 

@@ -39,8 +39,10 @@ import {
   useOptimizationProgressWS,
   useOptimizationWS,
 } from "@/integrations/api/optimization/optimization-websocket.hooks";
+import { requireAuthBeforeLoad } from "@/lib/route-auth";
 
 export const Route = createFileRoute("/optimization/monitor/$id")({
+  beforeLoad: ({ location }) => requireAuthBeforeLoad(location),
   component: RouteComponent,
 });
 

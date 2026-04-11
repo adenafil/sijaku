@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
+import { throwApiError } from '@/lib/auth-state';
 import type { AuthSession, SignUpDto, SignInDto } from './auth.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
@@ -89,7 +90,7 @@ export const serverSignOut = createServerFn({ method: 'POST' })
     // Forward cookies from backend to client (usually clears the session cookie)
     forwardCookies(response);
 
-    if (!response.ok) {
+    if (!response.ok && response.status !== 401) {
       throw new Error('Sign out failed');
     }
 
@@ -144,7 +145,7 @@ export const serverUpdateUser = createServerFn({ method: 'POST' })
     });
 
     if (!response.ok) {
-      throw new Error('Update user failed');
+      await throwApiError(response, 'Update user failed');
     }
 
     return response.json();
@@ -164,7 +165,7 @@ export const serverChangePassword = createServerFn({ method: 'POST' })
     });
 
     if (!response.ok) {
-      throw new Error('Change password failed');
+      await throwApiError(response, 'Change password failed');
     }
 
     return { success: true };

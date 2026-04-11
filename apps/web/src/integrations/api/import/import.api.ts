@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
+import { throwApiError } from '@/lib/auth-state';
 import type { ImportResult } from './import.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
@@ -58,8 +59,7 @@ export const importCourses = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to import courses' }));
-      throw new Error(error.message || 'Failed to import courses');
+      await throwApiError(response, 'Failed to import courses');
     }
 
     return response.json();
@@ -86,8 +86,7 @@ export const importLecturers = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to import lecturers' }));
-      throw new Error(error.message || 'Failed to import lecturers');
+      await throwApiError(response, 'Failed to import lecturers');
     }
 
     return response.json();
@@ -114,8 +113,7 @@ export const importRooms = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to import rooms' }));
-      throw new Error(error.message || 'Failed to import rooms');
+      await throwApiError(response, 'Failed to import rooms');
     }
 
     return response.json();
@@ -129,8 +127,7 @@ export const downloadTemplate = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to download template' }));
-      throw new Error(error.message || 'Failed to download template');
+      await throwApiError(response, 'Failed to download template');
     }
 
     const arrayBuffer = await response.arrayBuffer();

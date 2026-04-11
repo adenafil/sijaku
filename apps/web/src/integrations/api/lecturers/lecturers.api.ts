@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
+import { throwApiError } from '@/lib/auth-state';
 import type { Lecturer, PaginatedLecturers, LecturerFilters } from './lecturers.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
@@ -45,8 +46,7 @@ export const getLecturers = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to fetch lecturers' }));
-      throw new Error(error.message || 'Failed to fetch lecturers');
+      await throwApiError(response, 'Failed to fetch lecturers');
     }
 
     return response.json();
@@ -60,8 +60,7 @@ export const getLecturerById = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to fetch lecturer' }));
-      throw new Error(error.message || 'Failed to fetch lecturer');
+      await throwApiError(response, 'Failed to fetch lecturer');
     }
 
     return response.json();
@@ -75,8 +74,7 @@ export const getAllLecturers = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to fetch lecturers' }));
-      throw new Error(error.message || 'Failed to fetch lecturers');
+      await throwApiError(response, 'Failed to fetch lecturers');
     }
 
     return response.json();
@@ -94,8 +92,7 @@ export const createLecturer = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to create lecturer' }));
-      throw new Error(error.message || 'Failed to create lecturer');
+      await throwApiError(response, 'Failed to create lecturer');
     }
 
     return response.json();
@@ -113,8 +110,7 @@ export const updateLecturer = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to update lecturer' }));
-      throw new Error(error.message || 'Failed to update lecturer');
+      await throwApiError(response, 'Failed to update lecturer');
     }
 
     return response.json();
@@ -131,8 +127,7 @@ export const deleteLecturer = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to delete lecturer' }));
-      throw new Error(error.message || 'Failed to delete lecturer');
+      await throwApiError(response, 'Failed to delete lecturer');
     }
   });
 
@@ -148,8 +143,7 @@ export const addResearchDay = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to add research day' }));
-      throw new Error(error.message || 'Failed to add research day');
+      await throwApiError(response, 'Failed to add research day');
     }
   });
 
@@ -164,8 +158,7 @@ export const removeResearchDay = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to remove research day' }));
-      throw new Error(error.message || 'Failed to remove research day');
+      await throwApiError(response, 'Failed to remove research day');
     }
   });
 
@@ -181,8 +174,7 @@ export const addPreferredTime = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to add preferred time' }));
-      throw new Error(error.message || 'Failed to add preferred time');
+      await throwApiError(response, 'Failed to add preferred time');
     }
   });
 
@@ -197,8 +189,7 @@ export const removePreferredTime = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to remove preferred time' }));
-      throw new Error(error.message || 'Failed to remove preferred time');
+      await throwApiError(response, 'Failed to remove preferred time');
     }
   });
 
@@ -209,8 +200,7 @@ export const exportLecturers = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to export lecturers' }));
-      throw new Error(error.message || 'Failed to export lecturers');
+      await throwApiError(response, 'Failed to export lecturers');
     }
 
     const arrayBuffer = await response.arrayBuffer();

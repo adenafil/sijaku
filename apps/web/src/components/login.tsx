@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Eye,
   EyeOff,
@@ -15,7 +15,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/hooks/use-auth'
 import { toast } from 'sonner'
-import { useSearch, useNavigate } from '@tanstack/react-router'
+import { useSearch } from '@tanstack/react-router'
+import { clearLogoutRedirectIntent } from '@/lib/auth-state'
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
@@ -25,7 +26,20 @@ export default function LoginPage() {
    
   const { signIn, isSigningIn } = useAuth()
   const search = useSearch({ from: '/login' })
-  const navigate = useNavigate()
+  const hasShownExpiredToast = useRef(false)
+
+  useEffect(() => {
+    clearLogoutRedirectIntent()
+  }, [])
+
+  useEffect(() => {
+    if (search.reason !== 'expired' || hasShownExpiredToast.current) {
+      return
+    }
+
+    hasShownExpiredToast.current = true
+    toast.error('Session expired, silakan login lagi.')
+  }, [search.reason])
 
   const features = [
     {
@@ -52,10 +66,9 @@ export default function LoginPage() {
     try {
       await signIn({ email, password, rememberMe: true })
       toast.success('Login berhasil!')
-      
-      // Navigate to redirect URL or dashboard
+
       const redirectTo = search.redirect || '/dashboard'
-      await navigate({ to: redirectTo })
+      window.location.replace(redirectTo)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid email or password')
       toast.error('Login gagal')

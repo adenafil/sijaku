@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
+import { throwApiError } from '@/lib/auth-state';
 
 import type {
   DashboardOptimizationProgress,
@@ -27,10 +28,7 @@ export const getDashboardStats = createServerFn({ method: 'GET' }).handler(
     });
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to fetch dashboard stats' }));
-      throw new Error(error.message || 'Failed to fetch dashboard stats');
+      await throwApiError(response, 'Failed to fetch dashboard stats');
     }
 
     return response.json();
@@ -44,10 +42,7 @@ export const getRoomUtilization = createServerFn({ method: 'GET' }).handler(
     });
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to fetch room utilization' }));
-      throw new Error(error.message || 'Failed to fetch room utilization');
+      await throwApiError(response, 'Failed to fetch room utilization');
     }
 
     return response.json();
@@ -61,10 +56,7 @@ export const getWeeklyDistribution = createServerFn({ method: 'GET' }).handler(
     });
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to fetch weekly distribution' }));
-      throw new Error(error.message || 'Failed to fetch weekly distribution');
+      await throwApiError(response, 'Failed to fetch weekly distribution');
     }
 
     return response.json();
@@ -86,10 +78,7 @@ export const getRecentActivity = createServerFn({ method: 'GET' })
     );
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to fetch recent activity' }));
-      throw new Error(error.message || 'Failed to fetch recent activity');
+      await throwApiError(response, 'Failed to fetch recent activity');
     }
 
     return response.json();
@@ -102,10 +91,7 @@ export const getLatestOptimizationProgress = createServerFn({ method: 'GET' }).h
     });
 
     if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ message: 'Failed to fetch optimization progress' }));
-      throw new Error(error.message || 'Failed to fetch optimization progress');
+      await throwApiError(response, 'Failed to fetch optimization progress');
     }
 
     return response.json();

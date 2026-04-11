@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
+import { throwApiError } from '@/lib/auth-state';
 import type { ProgramStudi } from './program-studi.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
@@ -34,8 +35,7 @@ export const getProgramStudi = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to fetch program studi' }));
-      throw new Error(error.message || 'Failed to fetch program studi');
+      await throwApiError(response, 'Failed to fetch program studi');
     }
 
     return response.json();
@@ -48,8 +48,7 @@ export const getProgramStudiById = createServerFn({ method: 'GET' })
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to fetch program studi' }));
-      throw new Error(error.message || 'Failed to fetch program studi');
+      await throwApiError(response, 'Failed to fetch program studi');
     }
 
     return response.json();
@@ -66,8 +65,7 @@ export const createProgramStudi = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to create program studi' }));
-      throw new Error(error.message || 'Failed to create program studi');
+      await throwApiError(response, 'Failed to create program studi');
     }
 
     return response.json();
@@ -84,8 +82,7 @@ export const updateProgramStudi = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to update program studi' }));
-      throw new Error(error.message || 'Failed to update program studi');
+      await throwApiError(response, 'Failed to update program studi');
     }
 
     return response.json();
@@ -101,7 +98,6 @@ export const deleteProgramStudi = createServerFn({ method: 'POST' })
     forwardCookies(response);
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Failed to delete program studi' }));
-      throw new Error(error.message || 'Failed to delete program studi');
+      await throwApiError(response, 'Failed to delete program studi');
     }
   });

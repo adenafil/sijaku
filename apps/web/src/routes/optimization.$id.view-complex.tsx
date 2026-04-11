@@ -8,9 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSchedules } from '@/integrations/api/schedules'
+import { requireAuthBeforeLoad } from '@/lib/route-auth'
 import { transformSchedulesToScheduleData } from '@/lib/schedule-transformer'
 
 export const Route = createFileRoute('/optimization/$id/view-complex')({
+  beforeLoad: ({ location }) => requireAuthBeforeLoad(location),
   component: ViewComplexPage,
 })
 

@@ -1,0 +1,58 @@
+export const AUTH_KEY = 'auth'
+export const AUTH_SESSION_QUERY_KEY = [AUTH_KEY, 'session'] as const
+export const AUTH_EXPIRED_MESSAGE = 'AUTH_EXPIRED'
+export const AUTH_LOGOUT_REDIRECT_KEY = 'auth.logout.redirect'
+
+export type AuthRedirectReason = 'expired'
+
+export function createAuthExpiredError() {
+  return new Error(AUTH_EXPIRED_MESSAGE)
+}
+
+export function isAuthExpiredError(error: unknown): error is Error {
+  return error instanceof Error && error.message === AUTH_EXPIRED_MESSAGE
+}
+
+export function markLogoutRedirectIntent() {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  window.sessionStorage.setItem(AUTH_LOGOUT_REDIRECT_KEY, '1')
+}
+
+export function clearLogoutRedirectIntent() {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  window.sessionStorage.removeItem(AUTH_LOGOUT_REDIRECT_KEY)
+}
+
+export function hasLogoutRedirectIntent() {
+  if (typeof window === 'undefined') {
+    return false
+  }
+
+  return window.sessionStorage.getItem(AUTH_LOGOUT_REDIRECT_KEY) === '1'
+}
+
+export async function throwApiError(
+  response: Response,
+  fallbackMessage: string,
+): Promise<never> {
+  if (response.status === 401) {
+    throw createAuthExpiredError()
+  }
+
+  let message = fallbackMessage
+
+  try {
+    const payload = (await response.json()) as { message?: string }
+    message = payload.message || fallbackMessage
+  } catch {
+    // Fall back to the provided message when the response body is empty or invalid.
+  }
+
+  throw new Error(message)
+}
