@@ -1,7 +1,8 @@
 import { ScheduleGrid } from './schedule-grid'
+import type { ScheduleEditSaveResult } from './schedule-edit.types'
 import type { ScheduleDensity } from './schedule-density'
 import type { ScheduleInteractionMode } from './schedule-interaction'
-import type { ScheduleData } from '@/lib/schedule-types'
+import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
 import scheduleData from 'data-contoh.json'
 
 interface ScheduleGridWrapperProps {
@@ -10,6 +11,10 @@ interface ScheduleGridWrapperProps {
   onDataChange?: (next: ScheduleData) => void
   density?: ScheduleDensity
   interactionMode?: ScheduleInteractionMode
+  onEntrySaveRequest?: (
+    currentEntry: ScheduleEntry,
+    updatedEntry: ScheduleEntry,
+  ) => Promise<ScheduleEditSaveResult> | ScheduleEditSaveResult
 }
 
 export function ScheduleGridWrapper({
@@ -18,6 +23,7 @@ export function ScheduleGridWrapper({
   onDataChange,
   density = 'default',
   interactionMode = 'menu',
+  onEntrySaveRequest,
 }: ScheduleGridWrapperProps) {
   const fallbackData = scheduleData as unknown as ScheduleData
 
@@ -28,6 +34,7 @@ export function ScheduleGridWrapper({
       zoomLevel={zoomLevel}
       density={density}
       interactionMode={interactionMode}
+      onEntrySaveRequest={onEntrySaveRequest}
     />
   )
 }

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
+import type { ScheduleEditSaveResult } from './schedule-edit.types'
 import type { ScheduleInteractionMode } from './schedule-interaction'
 import {
   Sheet,
@@ -22,6 +23,7 @@ import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import type { ScheduleEntry } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS, getProdiColor } from '@/lib/schedule-types'
+import { getScheduleEntryIdentity, validateSchedulePlacement } from '@/lib/schedule-placement'
 import { calculateEndTimeWithBreaks, isBreakStartTime } from '@/lib/break-times'
 
 export function getEditableStartTimeSlots() {
@@ -32,8 +34,9 @@ interface ScheduleEditSheetProps {
   entry: ScheduleEntry | null
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSave: (entry: ScheduleEntry) => void
+  onSave: (entry: ScheduleEntry) => Promise<ScheduleEditSaveResult> | ScheduleEditSaveResult
   availableRooms: string[]
+  scheduleEntries: ScheduleEntry[]
   interactionMode?: ScheduleInteractionMode
   onDelete?: (entry: ScheduleEntry) => void
 }
@@ -44,16 +47,25 @@ export function ScheduleEditSheet({
   onOpenChange,
   onSave,
   availableRooms,
+  scheduleEntries,
   interactionMode = 'menu',
   onDelete,
 }: ScheduleEditSheetProps) {
   const [formData, setFormData] = useState<ScheduleEntry | null>(null)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const startTimeOptions = getEditableStartTimeSlots()
 
   useEffect(() => {
     if (entry) {
       setFormData({ ...entry })
+      setSubmitError(null)
+      setIsSubmitting(false)
+      return
     }
+    setFormData(null)
+    setSubmitError(null)
+    setIsSubmitting(false)
   }, [entry])
 
   useEffect(() => {
@@ -75,14 +87,47 @@ export function ScheduleEditSheet({
     })
   }, [formData?.sks, formData?.timeSlot.startTime])
 
+  useEffect(() => {
+    if (!formData) return
+    setSubmitError(null)
+  }, [formData?.room, formData?.timeSlot.day, formData?.timeSlot.startTime])
+  const localValidationResult = useMemo(() => {
+    if (!entry || !formData) {
+      return {
+        valid: false,
+        code: 'out-of-bounds' as const,
+        message: 'Jadwal yang sedang diedit tidak ditemukan.',
+      }
+    }
+
+    return validateSchedulePlacement({
+      schedule: scheduleEntries,
+      candidate: formData,
+      ignoredIdentities: new Set([getScheduleEntryIdentity(entry)]),
+    })
+  }, [entry, formData, scheduleEntries])
+
   if (!formData) return null
 
   const colors = getProdiColor(formData.prodi)
 
-  const handleSave = () => {
-    if (formData) {
-      onSave(formData)
+  const handleSave = async () => {
+    if (!formData || !localValidationResult.valid || isSubmitting) return
+
+    setIsSubmitting(true)
+    setSubmitError(null)
+    try {
+      const result = await onSave(formData)
+      if (!result.ok) {
+        setSubmitError(result.error)
+        return
+      }
+
       onOpenChange(false)
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Gagal menyimpan perubahan jadwal.')
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -119,9 +164,9 @@ export function ScheduleEditSheet({
               <Badge className={`${colors.bg} ${colors.text} border-0`}>
                 {formData.prodi}
               </Badge>
-                {formData.needsLab && (
-                  <Badge variant="outline">Lab Required</Badge>
-                )}
+              {formData.needsLab && (
+                <Badge variant="outline">Lab Required</Badge>
+              )}
             </div>
 
             <p className="text-xs text-muted-foreground">
@@ -177,7 +222,7 @@ export function ScheduleEditSheet({
                 value={formData.timeSlot.day}
                 onValueChange={(value) => updateTimeSlot('day', value)}
               >
-                <SelectTrigger className='w-full'>
+                <SelectTrigger className="w-full">
                   <SelectValue placeholder="Pilih hari" />
                 </SelectTrigger>
                 <SelectContent>
@@ -197,7 +242,7 @@ export function ScheduleEditSheet({
                   value={formData.timeSlot.startTime}
                   onValueChange={(value) => updateTimeSlot('startTime', value)}
                 >
-                  <SelectTrigger className='w-full'>
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="Pilih jam mulai" />
                   </SelectTrigger>
                   <SelectContent>
@@ -231,7 +276,7 @@ export function ScheduleEditSheet({
                   setFormData({ ...formData, room: value })
                 }
               >
-                <SelectTrigger className='w-full'>
+                  <SelectTrigger className="w-full">
                   <SelectValue placeholder="Pilih ruangan" />
                 </SelectTrigger>
                 <SelectContent>
@@ -243,6 +288,12 @@ export function ScheduleEditSheet({
                 </SelectContent>
               </Select>
             </div>
+
+            {!localValidationResult.valid && (
+              <p role="alert" className="text-sm text-destructive">
+                {localValidationResult.message}
+              </p>
+            )}
           </div>
         </div>
 
@@ -254,11 +305,20 @@ export function ScheduleEditSheet({
           ) : (
             <div />
           )}
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Batal
-            </Button>
-            <Button onClick={handleSave}>Simpan</Button>
+          <div className="flex flex-col gap-2 sm:items-end">
+            {submitError && (
+              <p role="alert" className="text-sm text-destructive sm:text-right">
+                {submitError}
+              </p>
+            )}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                Batal
+              </Button>
+              <Button onClick={handleSave} disabled={!localValidationResult.valid || isSubmitting}>
+                {isSubmitting ? 'Memeriksa...' : 'Simpan'}
+              </Button>
+            </div>
           </div>
         </SheetFooter>
       </SheetContent>

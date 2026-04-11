@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { AlertTriangle, Calendar, Info, Maximize, Minimize, MoveHorizontal, RefreshCw, RotateCcw, Save } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
+import type { ScheduleEditSaveResult } from '@/components/schedule/schedule-edit.types'
 import type { ScheduleDensity } from '@/components/schedule/schedule-density'
 import type { ScheduleInteractionMode } from '@/components/schedule/schedule-interaction'
 import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper'
@@ -18,11 +19,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
-import { TIME_SLOTS } from '@/lib/schedule-types'
+import { getScheduleEntryIdentity } from '@/lib/schedule-placement'
 import { transformSchedulesToScheduleData } from '@/lib/schedule-transformer'
+import { buildValidateScheduleChanges } from '@/lib/schedule-validation-changes'
 import { useBulkSaveWithWorker, useValidateWithWorker } from '@/integrations/api/schedules'
 import type {
-  ValidateScheduleChange,
   WorkerConstraintValidationResult,
   WorkerViolation,
 } from '@/integrations/api/schedules'
@@ -40,36 +41,6 @@ type GroupedViolation = {
   name: string
   count: number
   descriptions: string[]
-}
-
-const DAY_TO_API_ENUM: Record<string, string> = {
-  Monday: 'MONDAY',
-  Tuesday: 'TUESDAY',
-  Wednesday: 'WEDNESDAY',
-  Thursday: 'THURSDAY',
-  Friday: 'FRIDAY',
-  Saturday: 'SATURDAY',
-}
-
-function getEntryIdentity(entry: ScheduleEntry): string {
-  return (
-    entry._meta?.scheduleId ??
-    `${entry.classId}-${entry.class}-${entry.timeSlot.day}-${entry.timeSlot.startTime}-${entry.room}`
-  )
-}
-
-function timeToMinutes(time: string): number {
-  const [hours, minutes] = time.split(':').map(Number)
-  return hours * 60 + minutes
-}
-
-function startTimeToSlot(startTime: string): number {
-  const slot = TIME_SLOTS.find((it) => it.start === startTime)
-  return slot ? TIME_SLOTS.indexOf(slot) + 1 : 1
-}
-
-function computeDurationSlots(entry: ScheduleEntry): number {
-  return Math.max(1, Math.round((timeToMinutes(entry.timeSlot.endTime) - timeToMinutes(entry.timeSlot.startTime)) / 50))
 }
 
 function groupViolations(items: WorkerViolation[]): GroupedViolation[] {
@@ -164,45 +135,9 @@ export default function SchedulePage({
     return map
   }, [baseScheduleState])
 
-  const draftChanges = useMemo<ValidateScheduleChange[]>(() => {
+  const draftChanges = useMemo(() => {
     if (!scheduleState || !baseScheduleState) return []
-
-    const changes: ValidateScheduleChange[] = []
-    const baseById = new Map(baseScheduleState.schedule.map((entry) => [getEntryIdentity(entry), entry]))
-    const currentById = new Map(scheduleState.schedule.map((entry) => [getEntryIdentity(entry), entry]))
-
-    for (const [id, baseEntry] of baseById.entries()) {
-      const currentEntry = currentById.get(id)
-
-      if (!currentEntry) {
-        if (baseEntry._meta?.scheduleId) {
-          changes.push({ action: 'delete', scheduleId: baseEntry._meta.scheduleId })
-        }
-        continue
-      }
-
-      const nextDay = DAY_TO_API_ENUM[currentEntry.timeSlot.day]
-      const nextStartSlot = startTimeToSlot(currentEntry.timeSlot.startTime)
-      const nextDuration = computeDurationSlots(currentEntry)
-      const nextRoomId = roomCodeToIdMap.get(currentEntry.room) ?? currentEntry._meta?.roomId
-
-      const baseDay = DAY_TO_API_ENUM[baseEntry.timeSlot.day]
-      const baseStartSlot = startTimeToSlot(baseEntry.timeSlot.startTime)
-      const baseDuration = computeDurationSlots(baseEntry)
-      const baseRoomId = baseEntry._meta?.roomId
-
-      const payload: ValidateScheduleChange['data'] = {}
-      if (nextDay && nextDay !== baseDay) payload.day = nextDay as any
-      if (nextStartSlot !== baseStartSlot) payload.startSlot = nextStartSlot
-      if (nextDuration !== baseDuration) payload.duration = nextDuration
-      if (nextRoomId && nextRoomId !== baseRoomId) payload.roomId = nextRoomId
-
-      if (Object.keys(payload).length > 0 && baseEntry._meta?.scheduleId) {
-        changes.push({ action: 'update', scheduleId: baseEntry._meta.scheduleId, data: payload })
-      }
-    }
-
-    return changes
+    return buildValidateScheduleChanges(baseScheduleState, scheduleState, roomCodeToIdMap)
   }, [baseScheduleState, roomCodeToIdMap, scheduleState])
 
   const hasPendingChanges = draftChanges.length > 0
@@ -405,6 +340,52 @@ export default function SchedulePage({
     }
   }
 
+  const handleEntrySaveRequest = async (
+    currentEntry: ScheduleEntry,
+    updatedEntry: ScheduleEntry,
+  ): Promise<ScheduleEditSaveResult> => {
+    if (!scheduleState || !baseScheduleState) {
+      return { ok: false, error: 'Jadwal belum siap untuk diperbarui.' }
+    }
+
+    if (!effectiveOptimizationId) {
+      return { ok: false, error: 'Optimization ID tidak ditemukan untuk memvalidasi perubahan.' }
+    }
+
+    const currentIdentity = getScheduleEntryIdentity(currentEntry)
+    const proposedScheduleState: ScheduleData = {
+      ...scheduleState,
+      schedule: scheduleState.schedule.map((entry) =>
+        getScheduleEntryIdentity(entry) === currentIdentity ? updatedEntry : entry,
+      ),
+    }
+
+    try {
+      const result = await validateMutation.mutateAsync({
+        optimizationId: effectiveOptimizationId,
+        changes: buildValidateScheduleChanges(baseScheduleState, proposedScheduleState, roomCodeToIdMap),
+      })
+
+      if (!result.canSave) {
+        return {
+          ok: false,
+          error: 'Perubahan ini menimbulkan hard constraint violation. Pilih slot lain lalu coba lagi.',
+        }
+      }
+
+      setScheduleState(proposedScheduleState)
+      setValidationResult(null)
+      setLastCheckedSignature(null)
+
+      return { ok: true }
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Gagal memvalidasi perubahan jadwal.',
+      }
+    }
+  }
+
   return (
     <>
       <DashboardHeader title="View Detailed Schedule" description="Drag and drop to reschedule courses" />
@@ -580,6 +561,7 @@ export default function SchedulePage({
                   onDataChange={setScheduleState}
                   density={density}
                   interactionMode={interactionMode}
+                  onEntrySaveRequest={handleEntrySaveRequest}
                 />
               </CardContent>
             </Card>

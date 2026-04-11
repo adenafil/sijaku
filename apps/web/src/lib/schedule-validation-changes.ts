@@ -1,0 +1,72 @@
+import type { ValidateScheduleChange } from '@/integrations/api/schedules'
+import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
+import { TIME_SLOTS } from '@/lib/schedule-types'
+import { getScheduleEntryIdentity, toMinutes } from '@/lib/schedule-placement'
+
+const DAY_TO_API_ENUM: Record<string, string> = {
+  Monday: 'MONDAY',
+  Tuesday: 'TUESDAY',
+  Wednesday: 'WEDNESDAY',
+  Thursday: 'THURSDAY',
+  Friday: 'FRIDAY',
+  Saturday: 'SATURDAY',
+}
+
+function startTimeToSlot(startTime: string): number {
+  const slot = TIME_SLOTS.find((it) => it.start === startTime)
+  return slot ? TIME_SLOTS.indexOf(slot) + 1 : 1
+}
+
+function computeDurationSlots(entry: ScheduleEntry): number {
+  return Math.max(
+    1,
+    Math.round((toMinutes(entry.timeSlot.endTime) - toMinutes(entry.timeSlot.startTime)) / 50),
+  )
+}
+
+export function buildValidateScheduleChanges(
+  baseSchedule: ScheduleData,
+  currentSchedule: ScheduleData,
+  roomCodeToIdMap: Map<string, string>,
+): ValidateScheduleChange[] {
+  const changes: ValidateScheduleChange[] = []
+  const baseById = new Map(baseSchedule.schedule.map((entry) => [getScheduleEntryIdentity(entry), entry]))
+  const currentById = new Map(currentSchedule.schedule.map((entry) => [getScheduleEntryIdentity(entry), entry]))
+
+  for (const [id, baseEntry] of baseById.entries()) {
+    const currentEntry = currentById.get(id)
+
+    if (!currentEntry) {
+      if (baseEntry._meta?.scheduleId) {
+        changes.push({ action: 'delete', scheduleId: baseEntry._meta.scheduleId })
+      }
+      continue
+    }
+
+    const nextDay = DAY_TO_API_ENUM[currentEntry.timeSlot.day]
+    const nextStartSlot = startTimeToSlot(currentEntry.timeSlot.startTime)
+    const nextDuration = computeDurationSlots(currentEntry)
+    const nextRoomId = roomCodeToIdMap.get(currentEntry.room) ?? currentEntry._meta?.roomId
+
+    const baseDay = DAY_TO_API_ENUM[baseEntry.timeSlot.day]
+    const baseStartSlot = startTimeToSlot(baseEntry.timeSlot.startTime)
+    const baseDuration = computeDurationSlots(baseEntry)
+    const baseRoomId = baseEntry._meta?.roomId
+
+    const data: ValidateScheduleChange['data'] = {}
+    if (nextDay && nextDay !== baseDay) data.day = nextDay as any
+    if (nextStartSlot !== baseStartSlot) data.startSlot = nextStartSlot
+    if (nextDuration !== baseDuration) data.duration = nextDuration
+    if (nextRoomId && nextRoomId !== baseRoomId) data.roomId = nextRoomId
+
+    if (Object.keys(data).length > 0 && baseEntry._meta?.scheduleId) {
+      changes.push({
+        action: 'update',
+        scheduleId: baseEntry._meta.scheduleId,
+        data,
+      })
+    }
+  }
+
+  return changes
+}

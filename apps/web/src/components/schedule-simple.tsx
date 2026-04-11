@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ScheduleCard } from '@/components/schedule/schedule-card'
+import type { ScheduleEditSaveResult } from '@/components/schedule/schedule-edit.types'
 import { ScheduleEditSheet } from '@/components/schedule/schedule-edit-sheet'
 import { DroppableCell } from '@/components/schedule/droppable-cell'
 import { DraggableCard } from '@/components/schedule/draggable-card'
@@ -53,6 +54,7 @@ import type {
   WorkerConstraintValidationResult,
   WorkerViolation,
 } from '@/integrations/api/schedules'
+import { buildValidateScheduleChanges } from '@/lib/schedule-validation-changes'
 import scheduleDataRaw from '../../data-contoh.json'
 
 const scheduleData = scheduleDataRaw as ScheduleData
@@ -91,15 +93,6 @@ const SEGMENT_ID_SEPARATOR = '::segment::'
 
 export function isBreakDropTargetTime(startTime: string): boolean {
   return isBreakStartTime(startTime) || isTimeInsideBreak(startTime)
-}
-
-const DAY_TO_API_ENUM: Record<string, string> = {
-  Monday: 'MONDAY',
-  Tuesday: 'TUESDAY',
-  Wednesday: 'WEDNESDAY',
-  Thursday: 'THURSDAY',
-  Friday: 'FRIDAY',
-  Saturday: 'SATURDAY',
 }
 
 const fullDayLabels: Record<string, string> = {
@@ -150,10 +143,6 @@ export function buildScheduleSimpleSegments(entries: ScheduleEntry[]): ScheduleS
 function startTimeToSlot(startTime: string): number {
   const slot = TIME_SLOTS.find((it) => it.start === startTime)
   return slot ? TIME_SLOTS.indexOf(slot) + 1 : 1
-}
-
-function computeDurationSlots(entry: ScheduleEntry): number {
-  return Math.max(1, Math.round((timeToMinutes(entry.timeSlot.endTime) - timeToMinutes(entry.timeSlot.startTime)) / 50))
 }
 
 function groupViolations(items: WorkerViolation[]): GroupedViolation[] {
@@ -401,46 +390,8 @@ export function ScheduleSimple({
     null
 
   const draftChanges = useMemo<ValidateScheduleChange[]>(() => {
-    const changes: ValidateScheduleChange[] = []
-    const baseById = new Map(baseScheduleState.schedule.map((entry) => [getEntryIdentity(entry), entry]))
-    const currentById = new Map(scheduleState.schedule.map((entry) => [getEntryIdentity(entry), entry]))
-
-    for (const [id, baseEntry] of baseById.entries()) {
-      const currentEntry = currentById.get(id)
-      if (!currentEntry) {
-        if (baseEntry._meta?.scheduleId) {
-          changes.push({ action: 'delete', scheduleId: baseEntry._meta.scheduleId })
-        }
-        continue
-      }
-
-      const nextDay = DAY_TO_API_ENUM[currentEntry.timeSlot.day]
-      const nextStartSlot = startTimeToSlot(currentEntry.timeSlot.startTime)
-      const nextDuration = computeDurationSlots(currentEntry)
-      const nextRoomId = roomCodeToIdMap.get(currentEntry.room) ?? currentEntry._meta?.roomId
-
-      const baseDay = DAY_TO_API_ENUM[baseEntry.timeSlot.day]
-      const baseStartSlot = startTimeToSlot(baseEntry.timeSlot.startTime)
-      const baseDuration = computeDurationSlots(baseEntry)
-      const baseRoomId = baseEntry._meta?.roomId
-
-      const data: ValidateScheduleChange['data'] = {}
-      if (nextDay && nextDay !== baseDay) data.day = nextDay as any
-      if (nextStartSlot !== baseStartSlot) data.startSlot = nextStartSlot
-      if (nextDuration !== baseDuration) data.duration = nextDuration
-      if (nextRoomId && nextRoomId !== baseRoomId) data.roomId = nextRoomId
-
-      if (Object.keys(data).length > 0 && baseEntry._meta?.scheduleId) {
-        changes.push({
-          action: 'update',
-          scheduleId: baseEntry._meta.scheduleId,
-          data,
-        })
-      }
-    }
-
-    return changes
-  }, [baseScheduleState.schedule, roomCodeToIdMap, scheduleState.schedule])
+    return buildValidateScheduleChanges(baseScheduleState, scheduleState, roomCodeToIdMap)
+  }, [baseScheduleState, roomCodeToIdMap, scheduleState])
 
   const hasPendingChanges = draftChanges.length > 0
   const draftSignature = useMemo(() => JSON.stringify(draftChanges), [draftChanges])
@@ -573,8 +524,10 @@ export function ScheduleSimple({
     })
   }
 
-  const handleSave = (updatedEntry: ScheduleEntry) => {
-    if (!editingEntry) return
+  const handleSave = async (updatedEntry: ScheduleEntry): Promise<ScheduleEditSaveResult> => {
+    if (!editingEntry) {
+      return { ok: false, error: 'Jadwal yang sedang diedit tidak ditemukan.' }
+    }
 
     const isNoopUpdate =
       editingEntry.timeSlot.day === updatedEntry.timeSlot.day &&
@@ -584,22 +537,49 @@ export function ScheduleSimple({
 
     if (isNoopUpdate) {
       setEditingEntry(null)
-      return
+      return { ok: true }
+    }
+
+    if (!effectiveOptimizationId) {
+      return { ok: false, error: 'Optimization ID tidak ditemukan untuk memvalidasi perubahan.' }
     }
 
     const editingIdentity = getEntryIdentity(editingEntry)
 
-    const updatedSchedule = scheduleState.schedule.map((e) =>
-      getEntryIdentity(e) === editingIdentity
-        ? updatedEntry
-        : e
-    )
-
-    setScheduleState({
+    const proposedScheduleState: ScheduleData = {
       ...scheduleState,
-      schedule: updatedSchedule,
-    })
-    setEditingEntry(null)
+      schedule: scheduleState.schedule.map((e) =>
+        getEntryIdentity(e) === editingIdentity
+          ? updatedEntry
+          : e
+      ),
+    }
+
+    try {
+      const result = await validateMutation.mutateAsync({
+        optimizationId: effectiveOptimizationId,
+        changes: buildValidateScheduleChanges(baseScheduleState, proposedScheduleState, roomCodeToIdMap),
+      })
+
+      if (!result.canSave) {
+        return {
+          ok: false,
+          error: 'Perubahan ini menimbulkan hard constraint violation. Pilih slot lain lalu coba lagi.',
+        }
+      }
+
+      setScheduleState(proposedScheduleState)
+      setValidationResult(null)
+      setLastCheckedSignature(null)
+      setEditingEntry(null)
+
+      return { ok: true }
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Gagal memvalidasi perubahan jadwal.',
+      }
+    }
   }
 
   const handleCheckConstraints = async () => {
@@ -1311,6 +1291,7 @@ export function ScheduleSimple({
         onOpenChange={setIsEditOpen}
         onSave={handleSave}
         availableRooms={rooms}
+        scheduleEntries={scheduleState.schedule}
       />
     </DndContext>
   )

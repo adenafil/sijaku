@@ -16,6 +16,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import type { ScheduleEditSaveResult } from './schedule-edit.types'
 import { SCHEDULE_DENSITY_DIMENSIONS } from './schedule-density'
 import { ScheduleCard } from './schedule-card'
 import { ScheduleEditSheet } from './schedule-edit-sheet'
@@ -25,6 +26,12 @@ import type { ScheduleDensity } from './schedule-density'
 import type { ScheduleInteractionMode } from './schedule-interaction'
 import type { ScheduleEntry, ScheduleData } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS } from '@/lib/schedule-types'
+import {
+  getScheduleEntryIdentity,
+  hasTimeOverlap,
+  toMinutes,
+  validateSchedulePlacement,
+} from '@/lib/schedule-placement'
 import {
   calculateEndTimeWithBreaks,
   isBreakRange,
@@ -39,6 +46,10 @@ interface ScheduleGridProps {
   zoomLevel?: number
   density?: ScheduleDensity
   interactionMode?: ScheduleInteractionMode
+  onEntrySaveRequest?: (
+    currentEntry: ScheduleEntry,
+    updatedEntry: ScheduleEntry,
+  ) => Promise<ScheduleEditSaveResult> | ScheduleEditSaveResult
 }
 
 export interface ScheduleGridSegment {
@@ -60,13 +71,6 @@ export function isBreakDropTargetTime(startTime: string): boolean {
   return isBreakStartTime(startTime) || isTimeInsideBreak(startTime)
 }
 
-function getEntryIdentity(entry: ScheduleEntry): string {
-  return (
-    entry._meta?.scheduleId ??
-    `${entry.classId}-${entry.class}-${entry.timeSlot.day}-${entry.timeSlot.startTime}-${entry.room}`
-  )
-}
-
 function getEntryIdentityFromDragId(dragId: string): string {
   const [entryIdentity] = dragId.split(SEGMENT_ID_SEPARATOR)
   return entryIdentity
@@ -79,15 +83,6 @@ function startTimeToSlot(startTime: string): number {
 
 function isTimeWithinEntry(entry: ScheduleEntry, time: string): boolean {
   return time >= entry.timeSlot.startTime && time < entry.timeSlot.endTime
-}
-
-function toMinutes(time: string): number {
-  const [hours, minutes] = time.split(':').map(Number)
-  return hours * 60 + minutes
-}
-
-function hasOverlap(startA: string, endA: string, startB: string, endB: string): boolean {
-  return toMinutes(startA) < toMinutes(endB) && toMinutes(endA) > toMinutes(startB)
 }
 
 function calculateRowSpan(startTime: string, endTime: string): number {
@@ -106,7 +101,7 @@ function calculateRowSpan(startTime: string, endTime: string): number {
 
 export function buildScheduleGridSegments(dayEntries: ScheduleEntry[]): ScheduleGridSegment[] {
   return dayEntries.flatMap((entry) => {
-    const entryIdentity = getEntryIdentity(entry)
+    const entryIdentity = getScheduleEntryIdentity(entry)
     const segments = splitEntryIntoNonBreakSegments(entry, TIME_SLOTS)
     return segments.map((segment, index) => ({
       segmentId: `${entryIdentity}${SEGMENT_ID_SEPARATOR}${segment.startTime}-${segment.endTime}`,
@@ -125,39 +120,14 @@ export function buildScheduleGridSegments(dayEntries: ScheduleEntry[]): Schedule
 
 function isPlacementSafe(
   schedule: ScheduleEntry[],
-  movingIdentity: string,
-  room: string,
-  day: string,
-  startTime: string,
-  endTime: string,
   ignoredIdentities: Set<string>,
+  candidate: ScheduleEntry,
 ): boolean {
-  const dayStart = TIME_SLOTS[0]?.start ?? '07:30'
-  const dayEnd = TIME_SLOTS[TIME_SLOTS.length - 1]?.end ?? '21:00'
-
-  if (isBreakDropTargetTime(startTime)) {
-    return false
-  }
-
-  if (
-    toMinutes(startTime) < toMinutes(dayStart) ||
-    toMinutes(endTime) > toMinutes(dayEnd) ||
-    toMinutes(endTime) <= toMinutes(startTime)
-  ) {
-    return false
-  }
-
-  for (const entry of schedule) {
-    const identity = getEntryIdentity(entry)
-    if (identity === movingIdentity || ignoredIdentities.has(identity)) continue
-    if (entry.timeSlot.day !== day || entry.room !== room) continue
-
-    if (hasOverlap(startTime, endTime, entry.timeSlot.startTime, entry.timeSlot.endTime)) {
-      return false
-    }
-  }
-
-  return true
+  return validateSchedulePlacement({
+    schedule,
+    candidate,
+    ignoredIdentities,
+  }).valid
 }
 
 export function ScheduleGrid({
@@ -166,6 +136,7 @@ export function ScheduleGrid({
   zoomLevel = 1,
   density = 'default',
   interactionMode = 'menu',
+  onEntrySaveRequest,
 }: ScheduleGridProps) {
   const [currentDayIndex, setCurrentDayIndex] = useState(0)
   const [editingEntry, setEditingEntry] = useState<ScheduleEntry | null>(null)
@@ -225,7 +196,7 @@ export function ScheduleGrid({
     const { active } = event
     const activeId = String(active.id)
     const entryIdentity = getEntryIdentityFromDragId(activeId)
-    const entry = data.schedule.find((candidate) => getEntryIdentity(candidate) === entryIdentity)
+    const entry = data.schedule.find((candidate) => getScheduleEntryIdentity(candidate) === entryIdentity)
     setActiveEntry(entry ?? null)
   }
 
@@ -249,7 +220,7 @@ export function ScheduleGrid({
         return
       }
 
-      const entryIndex = data.schedule.findIndex((entry) => getEntryIdentity(entry) === activeEntryIdentity)
+      const entryIndex = data.schedule.findIndex((entry) => getScheduleEntryIdentity(entry) === activeEntryIdentity)
       if (entryIndex === -1) return
 
       const entry = data.schedule[entryIndex]
@@ -283,40 +254,24 @@ export function ScheduleGrid({
       }
 
       const updatedSchedule = [...data.schedule]
-      const draggedIdentity = getEntryIdentity(entry)
+      const draggedIdentity = getScheduleEntryIdentity(entry)
 
       if (targetEntryIndex !== -1) {
         const targetEntry = data.schedule[targetEntryIndex]
-        const targetIdentity = getEntryIdentity(targetEntry)
+        const targetIdentity = getScheduleEntryIdentity(targetEntry)
 
         const nextDragged = updatePlacement(entry, targetRoom, targetTime)
         const nextTarget = updatePlacement(targetEntry, sourceRoom, sourceStartTime)
 
         const ignored = new Set<string>([draggedIdentity, targetIdentity])
-        const canPlaceDragged = isPlacementSafe(
-          data.schedule,
-          draggedIdentity,
-          nextDragged.room,
-          nextDragged.timeSlot.day,
-          nextDragged.timeSlot.startTime,
-          nextDragged.timeSlot.endTime,
-          ignored,
-        )
+        const canPlaceDragged = isPlacementSafe(data.schedule, ignored, nextDragged)
 
-        const canPlaceTarget = isPlacementSafe(
-          data.schedule,
-          targetIdentity,
-          nextTarget.room,
-          nextTarget.timeSlot.day,
-          nextTarget.timeSlot.startTime,
-          nextTarget.timeSlot.endTime,
-          ignored,
-        )
+        const canPlaceTarget = isPlacementSafe(data.schedule, ignored, nextTarget)
 
         const hasPairConflict =
           nextDragged.room === nextTarget.room &&
           nextDragged.timeSlot.day === nextTarget.timeSlot.day &&
-          hasOverlap(
+          hasTimeOverlap(
             nextDragged.timeSlot.startTime,
             nextDragged.timeSlot.endTime,
             nextTarget.timeSlot.startTime,
@@ -332,15 +287,7 @@ export function ScheduleGrid({
         updatedSchedule[targetEntryIndex] = nextTarget
       } else {
         const nextDragged = updatePlacement(entry, targetRoom, targetTime)
-        const canPlaceDragged = isPlacementSafe(
-          data.schedule,
-          draggedIdentity,
-          nextDragged.room,
-          nextDragged.timeSlot.day,
-          nextDragged.timeSlot.startTime,
-          nextDragged.timeSlot.endTime,
-          new Set<string>([draggedIdentity]),
-        )
+        const canPlaceDragged = isPlacementSafe(data.schedule, new Set<string>([draggedIdentity]), nextDragged)
 
         if (!canPlaceDragged) {
           toast.error('Move is not possible because the class does not fit in the target slot')
@@ -372,12 +319,12 @@ export function ScheduleGrid({
         return 'valid'
       }
 
-      const draggedIdentity = getEntryIdentity(activeEntry)
+      const draggedIdentity = getScheduleEntryIdentity(activeEntry)
       const sourceRoom = activeEntry.room
       const sourceStartTime = activeEntry.timeSlot.startTime
 
       const targetEntry = data.schedule.find((candidate) => {
-        const candidateIdentity = getEntryIdentity(candidate)
+        const candidateIdentity = getScheduleEntryIdentity(candidate)
         if (candidateIdentity === draggedIdentity) return false
         if (candidate.timeSlot.day !== activeEntry.timeSlot.day) return false
         if (candidate.room !== targetRoom) return false
@@ -399,35 +346,19 @@ export function ScheduleGrid({
       }
 
       if (targetEntry) {
-        const targetIdentity = getEntryIdentity(targetEntry)
+        const targetIdentity = getScheduleEntryIdentity(targetEntry)
         const nextDragged = updatePlacement(activeEntry, targetRoom, targetTime)
         const nextTarget = updatePlacement(targetEntry, sourceRoom, sourceStartTime)
 
         const ignored = new Set<string>([draggedIdentity, targetIdentity])
-        const canPlaceDragged = isPlacementSafe(
-          data.schedule,
-          draggedIdentity,
-          nextDragged.room,
-          nextDragged.timeSlot.day,
-          nextDragged.timeSlot.startTime,
-          nextDragged.timeSlot.endTime,
-          ignored,
-        )
+        const canPlaceDragged = isPlacementSafe(data.schedule, ignored, nextDragged)
 
-        const canPlaceTarget = isPlacementSafe(
-          data.schedule,
-          targetIdentity,
-          nextTarget.room,
-          nextTarget.timeSlot.day,
-          nextTarget.timeSlot.startTime,
-          nextTarget.timeSlot.endTime,
-          ignored,
-        )
+        const canPlaceTarget = isPlacementSafe(data.schedule, ignored, nextTarget)
 
         const hasPairConflict =
           nextDragged.room === nextTarget.room &&
           nextDragged.timeSlot.day === nextTarget.timeSlot.day &&
-          hasOverlap(
+          hasTimeOverlap(
             nextDragged.timeSlot.startTime,
             nextDragged.timeSlot.endTime,
             nextTarget.timeSlot.startTime,
@@ -438,15 +369,7 @@ export function ScheduleGrid({
       }
 
       const nextDragged = updatePlacement(activeEntry, targetRoom, targetTime)
-      const canPlaceDragged = isPlacementSafe(
-        data.schedule,
-        draggedIdentity,
-        nextDragged.room,
-        nextDragged.timeSlot.day,
-        nextDragged.timeSlot.startTime,
-        nextDragged.timeSlot.endTime,
-        new Set<string>([draggedIdentity]),
-      )
+      const canPlaceDragged = isPlacementSafe(data.schedule, new Set<string>([draggedIdentity]), nextDragged)
 
       return canPlaceDragged ? 'valid' : 'invalid'
     },
@@ -470,20 +393,24 @@ export function ScheduleGrid({
   )
 
   const handleDelete = (entry: ScheduleEntry) => {
-    const identity = getEntryIdentity(entry)
-    setEditingEntry((current) => (current && getEntryIdentity(current) === identity ? null : current))
+    const identity = getScheduleEntryIdentity(entry)
+    setEditingEntry((current) =>
+      current && getScheduleEntryIdentity(current) === identity ? null : current,
+    )
     setIsEditOpen(false)
 
     onDataChange({
       ...data,
-      schedule: data.schedule.filter((e) => getEntryIdentity(e) !== identity),
+      schedule: data.schedule.filter((e) => getScheduleEntryIdentity(e) !== identity),
     })
   }
 
   const editSheetDeleteHandler = interactionMode === 'direct-edit' ? undefined : handleDelete
 
-  const handleSave = (updatedEntry: ScheduleEntry) => {
-    if (!editingEntry) return
+  const handleSave = async (updatedEntry: ScheduleEntry): Promise<ScheduleEditSaveResult> => {
+    if (!editingEntry) {
+      return { ok: false, error: 'Jadwal yang sedang diedit tidak ditemukan.' }
+    }
 
     const isNoopUpdate =
       editingEntry.timeSlot.day === updatedEntry.timeSlot.day &&
@@ -493,13 +420,21 @@ export function ScheduleGrid({
 
     if (isNoopUpdate) {
       setEditingEntry(null)
-      return
+      return { ok: true }
     }
 
-    const editingIdentity = getEntryIdentity(editingEntry)
+    if (onEntrySaveRequest) {
+      const result = await onEntrySaveRequest(editingEntry, updatedEntry)
+      if (result.ok) {
+        setEditingEntry(null)
+      }
+      return result
+    }
+
+    const editingIdentity = getScheduleEntryIdentity(editingEntry)
 
     const updatedSchedule = data.schedule.map((entry) =>
-      getEntryIdentity(entry) === editingIdentity ? updatedEntry : entry,
+      getScheduleEntryIdentity(entry) === editingIdentity ? updatedEntry : entry,
     )
 
     onDataChange({
@@ -507,6 +442,7 @@ export function ScheduleGrid({
       schedule: updatedSchedule,
     })
     setEditingEntry(null)
+    return { ok: true }
   }
 
   const navigateDay = (direction: 'prev' | 'next') => {
@@ -643,7 +579,7 @@ export function ScheduleGrid({
                                 }
                                 isDragging={
                                   activeEntry
-                                    ? getEntryIdentity(activeEntry) === entrySegment.entryIdentity
+                                    ? getScheduleEntryIdentity(activeEntry) === entrySegment.entryIdentity
                                     : false
                                 }
                               />
@@ -687,6 +623,7 @@ export function ScheduleGrid({
         onOpenChange={setIsEditOpen}
         onSave={handleSave}
         availableRooms={rooms}
+        scheduleEntries={data.schedule}
         interactionMode={interactionMode}
         onDelete={editSheetDeleteHandler}
       />
