@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { buildScheduleGridSegments, isBreakDropTargetTime } from '@/components/schedule/schedule-grid'
-import type { ScheduleEntry } from '@/lib/schedule-types'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { ScheduleGrid, buildScheduleGridSegments, isBreakDropTargetTime } from '@/components/schedule/schedule-grid'
+import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
 
 function createCrossBreakEntry(): ScheduleEntry {
   return {
@@ -21,6 +22,29 @@ function createCrossBreakEntry(): ScheduleEntry {
     participants: 30,
     classType: 'pagi',
     prayerTimeAdded: 50,
+    isOverflowToLab: false,
+  }
+}
+
+function createTwoSlotEntry(): ScheduleEntry {
+  return {
+    classId: 'TK101',
+    className: 'Matematika Teknik Kimia',
+    class: 'TK-1A',
+    prodi: 'S1 Teknik Kimia',
+    lecturers: ['Dr. Test'],
+    room: 'R-101',
+    timeSlot: {
+      period: 1,
+      day: 'Monday',
+      startTime: '07:30',
+      endTime: '09:10',
+    },
+    sks: 2,
+    needsLab: false,
+    participants: 25,
+    classType: 'pagi',
+    prayerTimeAdded: 0,
     isOverflowToLab: false,
   }
 }
@@ -48,5 +72,23 @@ describe('ScheduleGrid helpers', () => {
     expect(segments[1]?.segmentIndex).toBe(1)
     expect(segments[0]?.segmentCount).toBe(2)
     expect(segments[1]?.segmentCount).toBe(2)
+  })
+
+  it('keeps continuation slots droppable for multi-slot cards', () => {
+    const entry = createTwoSlotEntry()
+    const data: ScheduleData = {
+      fitness: 0,
+      hardViolations: 0,
+      softViolations: 0,
+      iterations: 0,
+      schedule: [entry],
+    }
+
+    const markup = renderToStaticMarkup(
+      <ScheduleGrid data={data} onDataChange={() => {}} />,
+    )
+
+    expect(markup).toContain('data-droppable-id="R-101|08:20"')
+    expect(markup).toContain('data-segment-continuation="true"')
   })
 })

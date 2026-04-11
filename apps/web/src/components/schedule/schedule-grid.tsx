@@ -535,12 +535,15 @@ export function ScheduleGrid({
 
                       if (cellOccupant && !entrySegment) {
                         return (
-                          <div
+                          <DroppableCell
                             key={key}
-                            className="pointer-events-none relative border-l p-1"
+                            id={key}
+                            className="relative border-l p-1"
+                            dropPreview={dropPreview}
                             style={{ height: gridRowHeight }}
-                            data-segment-continuation="true"
-                          />
+                          >
+                            <div className="pointer-events-none h-full w-full" data-segment-continuation="true" />
+                          </DroppableCell>
                         )
                       }
 
