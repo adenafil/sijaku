@@ -15,10 +15,12 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { SCHEDULE_DENSITY_DIMENSIONS } from './schedule-density'
 import { ScheduleCard } from './schedule-card'
 import { ScheduleEditSheet } from './schedule-edit-sheet'
 import { DroppableCell } from './droppable-cell'
 import { DraggableCard } from './draggable-card'
+import type { ScheduleDensity } from './schedule-density'
 import type { ScheduleEntry, ScheduleData } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS } from '@/lib/schedule-types'
 import {
@@ -33,6 +35,7 @@ interface ScheduleGridProps {
   data: ScheduleData
   onDataChange: (next: ScheduleData) => void
   zoomLevel?: number
+  density?: ScheduleDensity
 }
 
 export interface ScheduleGridSegment {
@@ -154,20 +157,26 @@ function isPlacementSafe(
   return true
 }
 
-export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGridProps) {
+export function ScheduleGrid({
+  data,
+  onDataChange,
+  zoomLevel = 1,
+  density = 'default',
+}: ScheduleGridProps) {
   const [currentDayIndex, setCurrentDayIndex] = useState(0)
   const [editingEntry, setEditingEntry] = useState<ScheduleEntry | null>(null)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [activeEntry, setActiveEntry] = useState<ScheduleEntry | null>(null)
 
   const currentDay = DAYS[currentDayIndex]
-  const timeColumnWidth = 100
-  const roomColumnWidth = 140
+  const isCompact = density === 'compact'
+  const { timeColumnWidth, roomColumnWidth } = SCHEDULE_DENSITY_DIMENSIONS[density]
+  const gridRowHeight = 70
 
   const rooms = Array.from(new Set(data.schedule.map((entry) => entry.room))).sort()
 
   const gridTemplateColumns = `${timeColumnWidth}px repeat(${rooms.length}, ${roomColumnWidth}px)`
-  const gridWidth = Math.max(1200, timeColumnWidth + rooms.length * roomColumnWidth)
+  const gridWidth = timeColumnWidth + rooms.length * roomColumnWidth
 
   const dayEntries = useMemo(
     () => data.schedule.filter((entry) => entry.timeSlot.day === currentDay),
@@ -491,7 +500,7 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
       <div className="w-full max-w-full overflow-hidden rounded-lg">
         <Card className="w-full bg-card" style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'top left' }}>
           <CardHeader className="flex flex-row items-center justify-between ">
-            <CardTitle className="text-xl">{currentDay}</CardTitle>
+            <CardTitle className={isCompact ? 'text-lg' : 'text-xl'}>{currentDay}</CardTitle>
             <div className="flex items-center gap-2">
               <Button variant="ghost" size="icon" onClick={() => navigateDay('prev')}>
                 <ChevronLeft className="h-5 w-5" />
@@ -506,9 +515,18 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
           <CardContent className="relative max-h-[calc(100vh-140px)] overflow-auto p-0 overscroll-contain">
             <div className="min-w-max" style={{ width: gridWidth }}>
               <div className="sticky top-0 z-30 grid border-y border-r bg-card" style={{ gridTemplateColumns }}>
-                <div className="sticky left-0 z-40 bg-card p-3 text-sm font-medium text-muted-foreground">Time</div>
+                <div
+                  className={`sticky left-0 z-40 bg-card font-medium text-muted-foreground ${
+                    isCompact ? 'px-1.5 py-2 text-[11px]' : 'p-3 text-sm'
+                  }`}
+                >
+                  Time
+                </div>
                 {rooms.map((room) => (
-                  <div key={room} className="border-l p-3 text-center text-sm font-medium">
+                  <div
+                    key={room}
+                    className={`border-l text-center font-medium ${isCompact ? 'px-1.5 py-2 text-[11px]' : 'p-3 text-sm'}`}
+                  >
                     {room}
                   </div>
                 ))}
@@ -523,7 +541,13 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
                     className={`grid border-b border-r ${timeIndex === 0 ? 'border-t' : ''}`}
                     style={{ gridTemplateColumns }}
                   >
-                    <div className="sticky left-0 z-20 bg-card p-2 text-xs text-muted-foreground">{timeSlot.label}</div>
+                    <div
+                      className={`sticky left-0 z-20 bg-card text-muted-foreground ${
+                        isCompact ? 'px-1.5 py-1.5 text-[10px]' : 'p-2 text-xs'
+                      }`}
+                    >
+                      {timeSlot.label}
+                    </div>
 
                     {rooms.map((room) => {
                       const key = `${room}|${timeSlot.start}`
@@ -533,7 +557,8 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
                           <div
                             key={key}
                             data-break-slot="true"
-                            className="pointer-events-none relative flex h-[70px] items-center justify-center border-l bg-muted/40 p-1 text-[11px] font-medium text-muted-foreground"
+                            className="pointer-events-none relative flex items-center justify-center border-l bg-muted/40 p-1 text-[11px] font-medium text-muted-foreground"
+                            style={{ height: gridRowHeight }}
                           >
                             Istirahat
                           </div>
@@ -548,7 +573,8 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
                         return (
                           <div
                             key={key}
-                            className="pointer-events-none relative h-[70px] border-l p-1"
+                            className="pointer-events-none relative border-l p-1"
+                            style={{ height: gridRowHeight }}
                             data-segment-continuation="true"
                           />
                         )
@@ -557,19 +583,26 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
                       const rowSpan = entrySegment ? calculateRowSpan(entrySegment.startTime, entrySegment.endTime) : 1
 
                       return (
-                        <DroppableCell key={key} id={key} className="relative h-[70px] border-l p-1" dropPreview={dropPreview}>
+                        <DroppableCell
+                          key={key}
+                          id={key}
+                          className="relative border-l p-1"
+                          dropPreview={dropPreview}
+                          style={{ height: gridRowHeight }}
+                        >
                           {entrySegment && (
                             <DraggableCard
                               id={entrySegment.segmentId}
                               entry={entrySegment.sourceEntry}
                               style={{
-                                height: `calc(${rowSpan * 70}px + ${Math.max(0, rowSpan)}px - 8px)`,
+                                height: `calc(${rowSpan * gridRowHeight}px + ${Math.max(0, rowSpan)}px - 8px)`,
                               }}
                             >
                               <ScheduleCard
                                 entry={entrySegment.sourceEntry}
                                 onEdit={handleEdit}
                                 onDelete={handleDelete}
+                                density={density}
                                 displayMode={entrySegment.isContinuation ? 'continuation' : 'full'}
                                 displayTimeRange={
                                   entrySegment.isContinuation
@@ -601,12 +634,13 @@ export function ScheduleGrid({ data, onDataChange, zoomLevel = 1 }: ScheduleGrid
       <DragOverlay>
         {activeEntry && (
           <div
-            className="w-[140px] opacity-80"
+            className="opacity-80"
             style={{
-              height: `calc(${calculateRowSpan(activeEntry.timeSlot.startTime, activeEntry.timeSlot.endTime) * 70}px + ${Math.max(0, calculateRowSpan(activeEntry.timeSlot.startTime, activeEntry.timeSlot.endTime))}px - 8px)`,
+              width: roomColumnWidth,
+              height: `calc(${calculateRowSpan(activeEntry.timeSlot.startTime, activeEntry.timeSlot.endTime) * gridRowHeight}px + ${Math.max(0, calculateRowSpan(activeEntry.timeSlot.startTime, activeEntry.timeSlot.endTime))}px - 8px)`,
             }}
           >
-            <ScheduleCard entry={activeEntry} onEdit={() => {}} onDelete={() => {}} isDragging />
+            <ScheduleCard entry={activeEntry} onEdit={() => {}} onDelete={() => {}} isDragging density={density} />
           </div>
         )}
       </DragOverlay>

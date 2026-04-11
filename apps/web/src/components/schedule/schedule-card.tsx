@@ -1,6 +1,7 @@
 'use client'
 
 import { MoreVertical, Clock, Users, AlertTriangle, DoorOpen } from 'lucide-react'
+import type { ScheduleDensity } from './schedule-density'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -27,6 +28,7 @@ interface ScheduleCardProps {
   isDragging?: boolean
   displayMode?: ScheduleCardDisplayMode
   displayTimeRange?: ScheduleCardTimeRange
+  density?: ScheduleDensity
 }
 
 export function ScheduleCard({
@@ -36,49 +38,67 @@ export function ScheduleCard({
   isDragging,
   displayMode = 'full',
   displayTimeRange,
+  density = 'default',
 }: ScheduleCardProps) {
   const colors = getProdiColor(entry.prodi)
   const startTime = displayTimeRange?.startTime ?? entry.timeSlot.startTime
   const endTime = displayTimeRange?.endTime ?? entry.timeSlot.endTime
   const hasOverlap = hasOverlapWithPrayerTime(startTime, endTime)
   const isContinuation = displayMode === 'continuation'
+  const isCompact = density === 'compact'
 
   return (
     <div
       className={cn(
-        `group relative flex h-full  flex-col rounded-md border border-l-4 shadow-sm z-10 overflow-hidden`,
+        `group relative z-10 flex h-full flex-col overflow-hidden rounded-md border border-l-4 shadow-sm`,
         'min-h-full',
         colors.border,
         colors.bg,
         isDragging && 'opacity-50 ring-2 ring-primary',
-        'hover:shadow-md hover:z-20'
+        'hover:z-20 hover:shadow-md',
       )}
     >
-      <div className="flex flex-col h-full p-2">
+      <div className={cn('flex h-full flex-col', isCompact ? 'p-1' : 'p-2')}>
         {isContinuation ? (
           <>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <p
+              className={cn(
+                'font-semibold uppercase tracking-wide text-muted-foreground',
+                isCompact ? 'text-[8.5px]' : 'text-[10px]',
+              )}
+            >
               Lanjutan setelah istirahat
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className={cn('text-muted-foreground', isCompact ? 'mt-0.5 text-[9.5px]' : 'mt-1 text-xs')}>
               {entry.classId} • {entry.class}
             </p>
-            <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-              <Clock className="h-3 w-3" />
+            <div className={cn('flex items-center gap-1 text-muted-foreground', isCompact ? 'mt-0.5 text-[9.5px]' : 'mt-1 text-xs')}>
+              <Clock className={cn(isCompact ? 'h-2.5 w-2.5' : 'h-3 w-3')} />
               <span>
                 {startTime}-{endTime} • Lanjutan
               </span>
             </div>
-            <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-              <Users className="h-3 w-3" />
-              <span className="truncate">{entry.lecturers.join(', ')}</span>
+            <div
+              className={cn(
+                'flex min-w-0 items-center gap-1 text-muted-foreground',
+                isCompact ? 'mt-0.5 text-[9.5px]' : 'mt-1 text-xs',
+              )}
+            >
+              <Users className={cn(isCompact ? 'h-2.5 w-2.5' : 'h-3 w-3')} />
+              <span className="min-w-0 truncate" title={entry.lecturers.join(', ')}>
+                {entry.lecturers.join(', ')}
+              </span>
             </div>
           </>
         ) : (
           <>
-            {/* Header with title and menu */}
             <div className="flex items-start justify-between gap-1">
-              <h4 className="line-clamp-2 text-sm font-semibold leading-tight text-foreground">
+              <h4
+                className={cn(
+                  'min-w-0 flex-1 line-clamp-2 font-semibold leading-tight text-foreground',
+                  isCompact ? 'text-[11.5px]' : 'text-sm',
+                )}
+              >
                 {entry.className}
               </h4>
               <DropdownMenu>
@@ -86,9 +106,12 @@ export function ScheduleCard({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100"
+                    className={cn(
+                      'shrink-0 opacity-0 group-hover:opacity-100',
+                      isCompact ? 'h-4.5 w-4.5' : 'h-6 w-6',
+                    )}
                   >
-                    <MoreVertical className="h-4 w-4" />
+                    <MoreVertical className={cn(isCompact ? 'h-3 w-3' : 'h-4 w-4')} />
                     <span className="sr-only">Actions</span>
                   </Button>
                 </DropdownMenuTrigger>
@@ -106,44 +129,50 @@ export function ScheduleCard({
               </DropdownMenu>
             </div>
 
-            {/* Class ID and Class */}
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p className={cn('text-muted-foreground', isCompact ? 'mt-0.5 text-[9.5px]' : 'mt-0.5 text-xs')}>
               {entry.classId} • {entry.class}
             </p>
 
-            {/* Time and SKS */}
-            <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-              <Clock className="h-3 w-3" />
+            <div className={cn('flex items-center gap-1 text-muted-foreground', isCompact ? 'mt-0.5 text-[9.5px]' : 'mt-1 text-xs')}>
+              <Clock className={cn(isCompact ? 'h-2.5 w-2.5' : 'h-3 w-3')} />
               <span>
                 {startTime}-{endTime} • {entry.sks}SKS
               </span>
             </div>
 
-            {/* Lecturer */}
-            <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-              <Users className="h-3 w-3" />
-              <span>{entry.lecturers.join(', ')}</span>
+            <div
+              className={cn(
+                'flex min-w-0 items-center gap-1 text-muted-foreground',
+                isCompact ? 'mt-0.5 text-[9.5px]' : 'mt-1 text-xs',
+              )}
+            >
+              <Users className={cn(isCompact ? 'h-2.5 w-2.5' : 'h-3 w-3')} />
+              <span className="min-w-0 truncate" title={entry.lecturers.join(', ')}>
+                {entry.lecturers.join(', ')}
+              </span>
             </div>
 
-            {/* Room */}
-            <div className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
-              <DoorOpen className="h-3 w-3" />
-              <span className="truncate" title={entry.room}>
+            <div
+              className={cn(
+                'flex min-w-0 items-center gap-1 text-muted-foreground',
+                isCompact ? 'mt-0.5 text-[9.5px]' : 'mt-1 text-[11px]',
+              )}
+            >
+              <DoorOpen className={cn(isCompact ? 'h-2.5 w-2.5' : 'h-3 w-3')} />
+              <span className="min-w-0 truncate" title={entry.room}>
                 Room: {entry.room}
               </span>
             </div>
 
-            {/* Prayer time overlap warning */}
             {hasOverlap && (
-              <div className="mt-1 flex items-center gap-1 text-xs text-warning">
-                <AlertTriangle className="h-3 w-3" />
+              <div className={cn('flex items-center gap-1 text-warning', isCompact ? 'mt-0.5 text-[9.5px]' : 'mt-1 text-xs')}>
+                <AlertTriangle className={cn(isCompact ? 'h-2.5 w-2.5' : 'h-3 w-3')} />
                 <span className="truncate">Overlaps with dzuhur pray...</span>
               </div>
             )}
 
-            {/* Participants badge */}
-            <div className="mt-auto pt-2 overflow-hidden">
-              <Badge variant="secondary" className="text-xs">
+            <div className={cn('mt-auto overflow-hidden', isCompact ? 'pt-1.5' : 'pt-2')}>
+              <Badge variant="secondary" className={cn(isCompact ? 'px-1 py-0 text-[9px]' : 'text-xs')}>
                 {entry.participants} peserta
               </Badge>
             </div>

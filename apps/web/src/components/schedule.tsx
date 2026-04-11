@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { AlertTriangle, Calendar, Info, Maximize, Minimize, MoveHorizontal, RefreshCw, RotateCcw, Save } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
+import type { ScheduleDensity } from '@/components/schedule/schedule-density'
 import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -28,6 +29,7 @@ import type {
 interface SchedulePageProps {
   data?: ScheduleData
   optimizationId?: string
+  density?: ScheduleDensity
 }
 
 type DraftCheckStatus = 'idle' | 'checking' | 'stale' | 'checked-valid' | 'checked-invalid'
@@ -99,7 +101,11 @@ function sumViolationCount(items: WorkerViolation[]): number {
   return items.reduce((total, item) => total + (item.count ?? 1), 0)
 }
 
-export default function SchedulePage({ data, optimizationId }: SchedulePageProps = {}) {
+export default function SchedulePage({
+  data,
+  optimizationId,
+  density = 'default',
+}: SchedulePageProps = {}) {
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
   const [scheduleState, setScheduleState] = useState<ScheduleData | undefined>(data)
@@ -567,6 +573,7 @@ export default function SchedulePage({ data, optimizationId }: SchedulePageProps
                   zoomLevel={isFullscreen ? zoomLevel : 1}
                   data={scheduleState}
                   onDataChange={setScheduleState}
+                  density={density}
                 />
               </CardContent>
             </Card>
