@@ -27,6 +27,7 @@ interface ScheduleCardProps {
   onEdit: (entry: ScheduleEntry) => void
   onDelete: (entry: ScheduleEntry) => void
   isDragging?: boolean
+  isFocused?: boolean
   displayMode?: ScheduleCardDisplayMode
   displayTimeRange?: ScheduleCardTimeRange
   density?: ScheduleDensity
@@ -38,6 +39,7 @@ export function ScheduleCard({
   onEdit,
   onDelete,
   isDragging,
+  isFocused = false,
   displayMode = 'full',
   displayTimeRange,
   density = 'default',
@@ -60,6 +62,7 @@ export function ScheduleCard({
         colors.border,
         colors.bg,
         isDragging && 'opacity-50 ring-2 ring-primary',
+        isFocused && 'ring-2 ring-primary/70 animate-pulse',
         'hover:z-20 hover:shadow-md',
       )}
     >

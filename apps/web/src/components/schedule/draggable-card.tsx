@@ -10,9 +10,17 @@ interface DraggableCardProps {
   entry: ScheduleEntry
   children: ReactNode
   style?: CSSProperties
+  entryIdentity?: string
+  segmentIndex?: number
 }
 
-export function DraggableCard({ id, children, style }: DraggableCardProps) {
+export function DraggableCard({
+  id,
+  children,
+  style,
+  entryIdentity,
+  segmentIndex,
+}: DraggableCardProps) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id,
   })
@@ -29,6 +37,8 @@ export function DraggableCard({ id, children, style }: DraggableCardProps) {
       ref={setNodeRef}
       style={dragStyle}
       className="relative z-30 h-full w-full"
+      data-entry-identity={entryIdentity}
+      data-entry-segment-index={segmentIndex}
       {...listeners}
       {...attributes}
     >

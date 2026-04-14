@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useMemo, useRef } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   DndContext,
   DragCancelEvent,
@@ -142,7 +142,16 @@ export function ScheduleGrid({
   const [editingEntry, setEditingEntry] = useState<ScheduleEntry | null>(null)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [activeEntry, setActiveEntry] = useState<ScheduleEntry | null>(null)
+  const [focusedEntryIdentity, setFocusedEntryIdentity] = useState<string | null>(null)
+  const [pendingFocusTarget, setPendingFocusTarget] = useState<{
+    entryIdentity: string
+    day: string
+    startTime: string
+    room: string
+  } | null>(null)
   const lastDragEndedAt = useRef(0)
+  const gridRootRef = useRef<HTMLDivElement>(null)
+  const clearFocusTimeoutRef = useRef<number | null>(null)
 
   const currentDay = DAYS[currentDayIndex]
   const isCompact = density === 'compact'
@@ -161,6 +170,99 @@ export function ScheduleGrid({
   )
 
   const daySegments = useMemo(() => buildScheduleGridSegments(dayEntries), [dayEntries])
+
+  const clearFocusedEntry = useCallback(() => {
+    if (clearFocusTimeoutRef.current) {
+      window.clearTimeout(clearFocusTimeoutRef.current)
+      clearFocusTimeoutRef.current = null
+    }
+    setFocusedEntryIdentity(null)
+  }, [])
+
+  const focusSavedEntry = useCallback(
+    (entry: ScheduleEntry) => {
+      const entryIdentity = getScheduleEntryIdentity(entry)
+      const targetDayIndex = DAYS.findIndex((day) => day === entry.timeSlot.day)
+
+      clearFocusedEntry()
+      setPendingFocusTarget({
+        entryIdentity,
+        day: entry.timeSlot.day,
+        startTime: entry.timeSlot.startTime,
+        room: entry.room,
+      })
+
+      if (targetDayIndex >= 0) {
+        setCurrentDayIndex(targetDayIndex)
+      }
+
+      toast.success(
+        `Saved to ${entry.timeSlot.day}, ${entry.timeSlot.startTime}-${entry.timeSlot.endTime}, room ${entry.room}.`,
+      )
+    },
+    [clearFocusedEntry],
+  )
+
+  useEffect(
+    () => () => {
+      if (clearFocusTimeoutRef.current) {
+        window.clearTimeout(clearFocusTimeoutRef.current)
+      }
+    },
+    [],
+  )
+
+  useEffect(() => {
+    if (!pendingFocusTarget || currentDay !== pendingFocusTarget.day) return
+
+    const targetEntry = data.schedule.find(
+      (entry) => getScheduleEntryIdentity(entry) === pendingFocusTarget.entryIdentity,
+    )
+    if (!targetEntry) {
+      setPendingFocusTarget(null)
+      return
+    }
+    if (
+      targetEntry.timeSlot.day !== pendingFocusTarget.day ||
+      targetEntry.timeSlot.startTime !== pendingFocusTarget.startTime ||
+      targetEntry.room !== pendingFocusTarget.room
+    ) {
+      return
+    }
+
+    const root = gridRootRef.current
+    if (!root) return
+
+    const candidates = Array.from(
+      root.querySelectorAll<HTMLElement>('[data-entry-identity]'),
+    )
+    const primaryTarget = candidates.find(
+      (element) =>
+        element.dataset.entryIdentity === pendingFocusTarget.entryIdentity &&
+        element.dataset.entrySegmentIndex === '0',
+    )
+    const fallbackTarget = candidates.find(
+      (element) => element.dataset.entryIdentity === pendingFocusTarget.entryIdentity,
+    )
+    const targetElement = primaryTarget ?? fallbackTarget
+    if (!targetElement) return
+
+    targetElement.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+      inline: 'center',
+    })
+    setFocusedEntryIdentity(pendingFocusTarget.entryIdentity)
+    setPendingFocusTarget(null)
+
+    if (clearFocusTimeoutRef.current) {
+      window.clearTimeout(clearFocusTimeoutRef.current)
+    }
+    clearFocusTimeoutRef.current = window.setTimeout(() => {
+      setFocusedEntryIdentity(null)
+      clearFocusTimeoutRef.current = null
+    }, 2500)
+  }, [currentDay, data.schedule, pendingFocusTarget])
 
   const segmentByStartKey = useMemo(() => {
     const map = new Map<string, ScheduleGridSegment>()
@@ -427,6 +529,7 @@ export function ScheduleGrid({
       const result = await onEntrySaveRequest(editingEntry, updatedEntry)
       if (result.ok) {
         setEditingEntry(null)
+        focusSavedEntry(updatedEntry)
       }
       return result
     }
@@ -442,6 +545,7 @@ export function ScheduleGrid({
       schedule: updatedSchedule,
     })
     setEditingEntry(null)
+    focusSavedEntry(updatedEntry)
     return { ok: true }
   }
 
@@ -461,7 +565,7 @@ export function ScheduleGrid({
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
-      <div className="w-full max-w-full overflow-hidden rounded-lg">
+      <div ref={gridRootRef} className="w-full max-w-full overflow-hidden rounded-lg">
         <Card className="w-full bg-card" style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'top left' }}>
           <CardHeader className="flex flex-row items-center justify-between ">
             <CardTitle className={isCompact ? 'text-lg' : 'text-xl'}>{currentDay}</CardTitle>
@@ -561,6 +665,8 @@ export function ScheduleGrid({
                             <DraggableCard
                               id={entrySegment.segmentId}
                               entry={entrySegment.sourceEntry}
+                              entryIdentity={entrySegment.entryIdentity}
+                              segmentIndex={entrySegment.segmentIndex}
                               style={{
                                 height: `calc(${rowSpan * gridRowHeight}px + ${Math.max(0, rowSpan)}px - 8px)`,
                               }}
@@ -585,6 +691,7 @@ export function ScheduleGrid({
                                     ? getScheduleEntryIdentity(activeEntry) === entrySegment.entryIdentity
                                     : false
                                 }
+                                isFocused={focusedEntryIdentity === entrySegment.entryIdentity}
                               />
                             </DraggableCard>
                           )}
