@@ -476,7 +476,7 @@ export function ScheduleGrid({
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="relative max-h-[calc(100vh-140px)] overflow-auto p-0 overscroll-contain">
+          <CardContent className="relative overflow-x-auto overflow-y-hidden p-0">
             <div className="min-w-max" style={{ width: gridWidth }}>
               <div className="sticky top-0 z-30 grid border-y border-r bg-card" style={{ gridTemplateColumns }}>
                 <div

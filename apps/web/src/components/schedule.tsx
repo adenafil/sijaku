@@ -7,6 +7,7 @@ import type { ScheduleEditSaveResult } from '@/components/schedule/schedule-edit
 import type { ScheduleDensity } from '@/components/schedule/schedule-density'
 import type { ScheduleInteractionMode } from '@/components/schedule/schedule-interaction'
 import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper'
+import { useAuth } from '@/hooks/use-auth'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -74,12 +75,19 @@ function sumViolationCount(items: WorkerViolation[]): number {
   return items.reduce((total, item) => total + (item.count ?? 1), 0)
 }
 
+const VIEW_COMPLEX_TIP_DISMISS_KEY_PREFIX = 'view-complex-tip-dismissed'
+
+function getTipDismissStorageKey(sessionId: string): string {
+  return `${VIEW_COMPLEX_TIP_DISMISS_KEY_PREFIX}:${sessionId}`
+}
+
 export default function SchedulePage({
   data,
   optimizationId,
   density = 'default',
   interactionMode = 'menu',
 }: SchedulePageProps = {}) {
+  const { session } = useAuth()
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
   const [scheduleState, setScheduleState] = useState<ScheduleData | undefined>(data)
@@ -89,6 +97,8 @@ export default function SchedulePage({
   const [baselineValidationResult, setBaselineValidationResult] = useState<WorkerConstraintValidationResult | null>(null)
   const [isCheckingBaseline, setIsCheckingBaseline] = useState(false)
   const [lastCheckedSignature, setLastCheckedSignature] = useState<string | null>(null)
+  const [isTipDismissed, setIsTipDismissed] = useState(false)
+  const [isTipDialogOpen, setIsTipDialogOpen] = useState(false)
   const timetableRef = useRef<HTMLDivElement>(null)
 
   const validateMutation = useValidateWithWorker()
@@ -118,6 +128,19 @@ export default function SchedulePage({
       document.removeEventListener('fullscreenchange', handleFullscreenChange)
     }
   }, [])
+
+  useEffect(() => {
+    if (!session?.id) {
+      setIsTipDismissed(false)
+      setIsTipDialogOpen(false)
+      return
+    }
+
+    const key = getTipDismissStorageKey(session.id)
+    const dismissed = window.localStorage.getItem(key) === '1'
+    setIsTipDismissed(dismissed)
+    setIsTipDialogOpen(!dismissed)
+  }, [session?.id, optimizationId])
 
   const effectiveOptimizationId =
     optimizationId ||
@@ -268,6 +291,14 @@ export default function SchedulePage({
 
   const handleResetZoom = () => {
     setZoomLevel(1)
+  }
+
+  const handleDismissTip = () => {
+    setIsTipDismissed(true)
+    setIsTipDialogOpen(false)
+
+    if (!session?.id) return
+    window.localStorage.setItem(getTipDismissStorageKey(session.id), '1')
   }
 
   const handleCheckConstraints = async () => {
@@ -488,25 +519,6 @@ export default function SchedulePage({
             </CardContent>
           </Card>
 
-          <Card className="border-border/60 bg-muted/30">
-            <CardContent className="py-4">
-              <div className="flex items-start gap-3">
-                <div className="p-1.5 rounded-lg bg-primary/10 mt-0.5">
-                  <Info className="h-4 w-4 text-primary" />
-                </div>
-                <div className="flex-1">
-                  <p className="text-sm text-muted-foreground">
-                    <span className="font-medium text-foreground">Tip:</span> Drag and drop course cards to reschedule.
-                    {interactionMode === 'direct-edit'
-                      ? ' Double-click a course card to edit time and room, then run Check Constraints before Save Changes.'
-                      : ' Click on any card to edit time and room, then run Check Constraints before Save Changes.'}
-                    If columns are cut off, scroll horizontally inside the timetable card.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
           <div
             ref={timetableRef}
             className={`relative isolate w-full max-w-full min-w-0 ${isFullscreen ? 'h-screen overflow-auto bg-background p-6' : ''}`}
@@ -568,6 +580,39 @@ export default function SchedulePage({
           </div>
         </div>
       </main>
+
+      <Dialog open={isTipDialogOpen} onOpenChange={setIsTipDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Info className="h-4 w-4 text-primary" />
+              Scheduling Tip
+            </DialogTitle>
+            <DialogDescription className="text-sm leading-relaxed text-muted-foreground">
+              Drag and drop course cards to reschedule.
+              {interactionMode === 'direct-edit'
+                ? ' Double-click a course card to edit time and room, then run Check Constraints before Save Changes.'
+                : ' Click on any card to edit time and room, then run Check Constraints before Save Changes.'}
+              {' '}If columns are cut off, scroll horizontally inside the timetable card.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => setIsTipDialogOpen(false)}>
+              Close
+            </Button>
+            {!isTipDismissed && (
+              <Button
+                type="button"
+                variant="link"
+                onClick={handleDismissTip}
+                className="h-auto p-0 text-xs text-muted-foreground"
+              >
+                Don&apos;t notify me again
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={isConstraintDialogOpen} onOpenChange={setIsConstraintDialogOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
