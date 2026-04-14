@@ -1022,6 +1022,7 @@ export function ScheduleSimple({
                         onDataChange={setScheduleState}
                         density="compact"
                         interactionMode="direct-edit"
+                        enableMobileDirectEditAssist
                         highlightedEntryIdentities={highlightedEntryIdentities}
                         dimNonHighlighted={!!selectedValue}
                         onEntrySaveRequest={handleGridEntrySaveRequest}
