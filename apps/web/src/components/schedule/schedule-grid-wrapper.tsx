@@ -11,6 +11,8 @@ interface ScheduleGridWrapperProps {
   onDataChange?: (next: ScheduleData) => void
   density?: ScheduleDensity
   interactionMode?: ScheduleInteractionMode
+  highlightedEntryIdentities?: Set<string>
+  dimNonHighlighted?: boolean
   onEntrySaveRequest?: (
     currentEntry: ScheduleEntry,
     updatedEntry: ScheduleEntry,
@@ -23,6 +25,8 @@ export function ScheduleGridWrapper({
   onDataChange,
   density = 'default',
   interactionMode = 'menu',
+  highlightedEntryIdentities,
+  dimNonHighlighted = false,
   onEntrySaveRequest,
 }: ScheduleGridWrapperProps) {
   const fallbackData = scheduleData as unknown as ScheduleData
@@ -34,6 +38,8 @@ export function ScheduleGridWrapper({
       zoomLevel={zoomLevel}
       density={density}
       interactionMode={interactionMode}
+      highlightedEntryIdentities={highlightedEntryIdentities}
+      dimNonHighlighted={dimNonHighlighted}
       onEntrySaveRequest={onEntrySaveRequest}
     />
   )

@@ -969,7 +969,7 @@ export default function OptimizationPage() {
                                 <Link to="/optimization/$id/view-complex" params={{ id: item.id }}>
                                   <DropdownMenuItem>
                                     <BarChart3 className="mr-2 size-4" />
-                                    Edit Detailed Schedule
+                                    Edit Schedules (Complex View)
                                   </DropdownMenuItem>
                                 </Link>
                                 <Link to="/optimization/$id/view-simple" params={{ id: item.id }} search={{ basis: "class" }}>

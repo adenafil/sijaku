@@ -46,6 +46,8 @@ interface ScheduleGridProps {
   zoomLevel?: number
   density?: ScheduleDensity
   interactionMode?: ScheduleInteractionMode
+  highlightedEntryIdentities?: Set<string>
+  dimNonHighlighted?: boolean
   onEntrySaveRequest?: (
     currentEntry: ScheduleEntry,
     updatedEntry: ScheduleEntry,
@@ -136,6 +138,8 @@ export function ScheduleGrid({
   zoomLevel = 1,
   density = 'default',
   interactionMode = 'menu',
+  highlightedEntryIdentities,
+  dimNonHighlighted = false,
   onEntrySaveRequest,
 }: ScheduleGridProps) {
   const [currentDayIndex, setCurrentDayIndex] = useState(0)
@@ -160,6 +164,7 @@ export function ScheduleGrid({
   const gridRowHeight = 70
 
   const rooms = Array.from(new Set(data.schedule.map((entry) => entry.room))).sort()
+  const highlightedSet = highlightedEntryIdentities ?? null
 
   const gridTemplateColumns = `${timeColumnWidth}px repeat(${rooms.length}, ${roomColumnWidth}px)`
   const gridWidth = timeColumnWidth + rooms.length * roomColumnWidth
@@ -677,6 +682,9 @@ export function ScheduleGrid({
                                 onDelete={handleDelete}
                                 density={density}
                                 interactionMode={interactionMode}
+                                isDimmed={
+                                  !!(dimNonHighlighted && highlightedSet && !highlightedSet.has(entrySegment.entryIdentity))
+                                }
                                 displayMode={entrySegment.isContinuation ? 'continuation' : 'full'}
                                 displayTimeRange={
                                   entrySegment.isContinuation
@@ -722,6 +730,13 @@ export function ScheduleGrid({
               isDragging
               density={density}
               interactionMode={interactionMode}
+              isDimmed={
+                !!(
+                  dimNonHighlighted &&
+                  highlightedSet &&
+                  !highlightedSet.has(getScheduleEntryIdentity(activeEntry))
+                )
+              }
             />
           </div>
         )}

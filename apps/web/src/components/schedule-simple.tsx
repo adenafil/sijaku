@@ -2,16 +2,6 @@
 
 import { useMemo, useState, useCallback, useEffect, useRef } from 'react'
 import {
-  DndContext,
-  DragEndEvent,
-  DragOverlay,
-  DragStartEvent,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  closestCenter,
-} from '@dnd-kit/core'
-import {
   AlertTriangle,
   Calendar,
   Grid3X3,
@@ -47,16 +37,12 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ScheduleCard } from '@/components/schedule/schedule-card'
+import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper'
 import type { ScheduleEditSaveResult } from '@/components/schedule/schedule-edit.types'
 import { ScheduleEditSheet } from '@/components/schedule/schedule-edit-sheet'
-import { DroppableCell } from '@/components/schedule/droppable-cell'
-import { DraggableCard } from '@/components/schedule/draggable-card'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS, getProdiColor } from '@/lib/schedule-types'
 import {
-  calculateEndTimeWithBreaks,
-  isBreakRange,
   isBreakStartTime,
   isTimeInsideBreak,
   splitEntryIntoNonBreakSegments,
@@ -68,6 +54,7 @@ import type {
   WorkerViolation,
 } from '@/integrations/api/schedules'
 import { buildValidateScheduleChanges } from '@/lib/schedule-validation-changes'
+import { getScheduleEntryIdentity } from '@/lib/schedule-placement'
 import scheduleDataRaw from '../../data-contoh.json'
 
 const scheduleData = scheduleDataRaw as ScheduleData
@@ -130,11 +117,6 @@ function getEntryIdentity(entry: ScheduleEntry): string {
   )
 }
 
-function getEntryIdentityFromDragId(dragId: string): string {
-  const [entryIdentity] = dragId.split(SEGMENT_ID_SEPARATOR)
-  return entryIdentity
-}
-
 export function buildScheduleSimpleSegments(entries: ScheduleEntry[]): ScheduleSimpleSegment[] {
   return entries.flatMap((entry) => {
     const entryIdentity = getEntryIdentity(entry)
@@ -151,11 +133,6 @@ export function buildScheduleSimpleSegments(entries: ScheduleEntry[]): ScheduleS
       isContinuation: index > 0,
     }))
   })
-}
-
-function startTimeToSlot(startTime: string): number {
-  const slot = TIME_SLOTS.find((it) => it.start === startTime)
-  return slot ? TIME_SLOTS.indexOf(slot) + 1 : 1
 }
 
 function groupViolations(items: WorkerViolation[]): GroupedViolation[] {
@@ -249,20 +226,6 @@ function filterScheduleByBasis(
   })
 }
 
-// Helper to convert time string to minutes
-const timeToMinutes = (time: string): number => {
-  const [hours, minutes] = time.split(':').map(Number)
-  return hours * 60 + minutes
-}
-
-// Calculate row span based on start and end time
-const calculateRowSpan = (startTime: string, endTime: string) => {
-  const startMinutes = timeToMinutes(startTime)
-  const endMinutes = timeToMinutes(endTime)
-  const durationMinutes = endMinutes - startMinutes
-  return Math.max(1, Math.ceil(durationMinutes / 50))
-}
-
 export function ScheduleSimple({
   data,
   optimizationId,
@@ -271,13 +234,12 @@ export function ScheduleSimple({
 }: ScheduleSimpleProps = {}) {
   const [viewBasis, setViewBasis] = useState<ScheduleViewBasis>(initialBasis)
   const [selectedValue, setSelectedValue] = useState<string>('')
-  const [viewMode, setViewMode] = useState<ViewMode>('grid')
+  const [viewMode, setViewMode] = useState<ViewMode>('list')
   const timetableRef = useRef<HTMLDivElement>(null)
   const [scheduleState, setScheduleState] = useState<ScheduleData>(data ?? scheduleData)
   const [baseScheduleState, setBaseScheduleState] = useState<ScheduleData>(data ?? scheduleData)
   const [editingEntry, setEditingEntry] = useState<ScheduleEntry | null>(null)
   const [isEditOpen, setIsEditOpen] = useState(false)
-  const [activeEntry, setActiveEntry] = useState<ScheduleEntry | null>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
   const [isConstraintDialogOpen, setIsConstraintDialogOpen] = useState(false)
@@ -353,29 +315,10 @@ export function ScheduleSimple({
     return filterScheduleByBasis(scheduleState.schedule, viewBasis, selectedValue)
   }, [scheduleState.schedule, selectedValue, viewBasis])
 
-  const gridSegments = useMemo(() => buildScheduleSimpleSegments(filteredSchedule), [filteredSchedule])
-
-  const segmentByStartKey = useMemo(() => {
-    const map = new Map<string, ScheduleSimpleSegment>()
-    for (const segment of gridSegments) {
-      map.set(`${segment.day}|${segment.startTime}`, segment)
-    }
-    return map
-  }, [gridSegments])
-
-  const occupantByCellKey = useMemo(() => {
-    const map = new Map<string, ScheduleSimpleSegment>()
-
-    for (const segment of gridSegments) {
-      for (const slot of TIME_SLOTS) {
-        if (isBreakRange(slot.start, slot.end)) continue
-        if (slot.start <= segment.startTime || slot.start >= segment.endTime) continue
-        map.set(`${segment.day}|${slot.start}`, segment)
-      }
-    }
-
-    return map
-  }, [gridSegments])
+  const highlightedEntryIdentities = useMemo(
+    () => new Set(filteredSchedule.map((entry) => getScheduleEntryIdentity(entry))),
+    [filteredSchedule],
+  )
 
   const pageTitle = viewBasis === 'class'
     ? 'View Schedules Based on Class'
@@ -384,7 +327,9 @@ export function ScheduleSimple({
       : 'View Schedules Based on Room'
 
   const viewDescription = selectedValue
-    ? `Viewing schedule for ${BASIS_LABELS[viewBasis].toLowerCase()} ${selectedValue}`
+    ? viewMode === 'grid'
+      ? `Highlighting ${BASIS_LABELS[viewBasis].toLowerCase()} ${selectedValue}. Semua jadwal tetap terlihat untuk swap fleksibel.`
+      : `Viewing schedule for ${BASIS_LABELS[viewBasis].toLowerCase()} ${selectedValue}`
     : `Select a ${BASIS_LABELS[viewBasis].toLowerCase()} to view schedule`
 
   // Group entries by day for list view
@@ -517,15 +462,6 @@ export function ScheduleSimple({
     return groupViolations(source)
   }, [isDraftViolationView, modalResult])
 
-  // Drag and drop sensors
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
-    })
-  )
-
   const clearFocusedEntry = useCallback(() => {
     if (clearFocusTimeoutRef.current) {
       window.clearTimeout(clearFocusTimeoutRef.current)
@@ -617,99 +553,26 @@ export function ScheduleSimple({
     }, 2500)
   }, [pendingFocusTarget, scheduleState.schedule])
 
-  const handleDragStart = (event: DragStartEvent) => {
-    const { active } = event
-    const activeId = String(active.id)
-    const entryIdentity = getEntryIdentityFromDragId(activeId)
-    const entry = filteredSchedule.find(
-      (e) => getEntryIdentity(e) === entryIdentity
-    )
-    setActiveEntry(entry || null)
-  }
-
-  const handleDragEnd = useCallback(
-    (event: DragEndEvent) => {
-      const { active, over } = event
-      setActiveEntry(null)
-
-      if (!over) return
-
-      const activeId = String(active.id)
-      const activeEntryIdentity = getEntryIdentityFromDragId(activeId)
-      const overId = String(over.id)
-
-      // Parse the over ID to get day and time slot
-      const [targetDay, targetTime] = overId.split('|')
-      if (!targetDay || !targetTime) return
-
-      if (isBreakDropTargetTime(targetTime)) {
-        toast.error('Tidak bisa memindahkan jadwal ke slot istirahat')
-        return
-      }
-
-      // Find the dragged entry
-      const entryIndex = scheduleState.schedule.findIndex(
-        (e) => getEntryIdentity(e) === activeEntryIdentity
-      )
-      if (entryIndex === -1) return
-
-      const entry = scheduleState.schedule[entryIndex]
-
-      if (entry.timeSlot.day === targetDay && entry.timeSlot.startTime === targetTime) {
-        return
-      }
-
-      const { endTime: newEndTime } = calculateEndTimeWithBreaks(targetTime, entry.sks)
-
-      // Update the schedule
-      const updatedSchedule = [...scheduleState.schedule]
-      updatedSchedule[entryIndex] = {
-        ...entry,
-        timeSlot: {
-          ...entry.timeSlot,
-          day: targetDay,
-          period: startTimeToSlot(targetTime),
-          startTime: targetTime,
-          endTime: newEndTime,
-        },
-      }
-
-      setScheduleState({
-        ...scheduleState,
-        schedule: updatedSchedule,
-      })
-    },
-    [scheduleState]
-  )
-
-  const handleEdit = (entry: ScheduleEntry) => {
+  const handleEdit = useCallback((entry: ScheduleEntry) => {
     setEditingEntry(entry)
     setIsEditOpen(true)
-  }
+  }, [])
 
-  const handleDelete = (entry: ScheduleEntry) => {
-    const identity = getEntryIdentity(entry)
-    setScheduleState({
-      ...scheduleState,
-      schedule: scheduleState.schedule.filter(
-        (e) => getEntryIdentity(e) !== identity
-      ),
-    })
-  }
+  const handleCardEditRequest = useCallback((entry: ScheduleEntry) => {
+    handleEdit(entry)
+  }, [handleEdit])
 
-  const handleSave = async (updatedEntry: ScheduleEntry): Promise<ScheduleEditSaveResult> => {
-    if (!editingEntry) {
-      return { ok: false, error: 'Jadwal yang sedang diedit tidak ditemukan.' }
-    }
-
+  const saveDraftEntryChange = useCallback(async (
+    currentEntry: ScheduleEntry,
+    updatedEntry: ScheduleEntry,
+  ): Promise<ScheduleEditSaveResult> => {
     const isNoopUpdate =
-      editingEntry.timeSlot.day === updatedEntry.timeSlot.day &&
-      editingEntry.timeSlot.startTime === updatedEntry.timeSlot.startTime &&
-      editingEntry.timeSlot.endTime === updatedEntry.timeSlot.endTime &&
-      editingEntry.room === updatedEntry.room
+      currentEntry.timeSlot.day === updatedEntry.timeSlot.day &&
+      currentEntry.timeSlot.startTime === updatedEntry.timeSlot.startTime &&
+      currentEntry.timeSlot.endTime === updatedEntry.timeSlot.endTime &&
+      currentEntry.room === updatedEntry.room
 
     if (isNoopUpdate) {
-      setEditingEntry(null)
       return { ok: true }
     }
 
@@ -717,14 +580,12 @@ export function ScheduleSimple({
       return { ok: false, error: 'Optimization ID tidak ditemukan untuk memvalidasi perubahan.' }
     }
 
-    const editingIdentity = getEntryIdentity(editingEntry)
+    const currentIdentity = getEntryIdentity(currentEntry)
 
     const proposedScheduleState: ScheduleData = {
       ...scheduleState,
-      schedule: scheduleState.schedule.map((e) =>
-        getEntryIdentity(e) === editingIdentity
-          ? updatedEntry
-          : e
+      schedule: scheduleState.schedule.map((entry) =>
+        getEntryIdentity(entry) === currentIdentity ? updatedEntry : entry,
       ),
     }
 
@@ -745,9 +606,6 @@ export function ScheduleSimple({
       setValidationResult(null)
       setBaselineValidationResult(null)
       setLastCheckedSignature(null)
-      setEditingEntry(null)
-      focusSavedEntry(updatedEntry)
-
       return { ok: true }
     } catch (error) {
       return {
@@ -755,6 +613,26 @@ export function ScheduleSimple({
         error: error instanceof Error ? error.message : 'Gagal memvalidasi perubahan jadwal.',
       }
     }
+  }, [baseScheduleState, effectiveOptimizationId, roomCodeToIdMap, scheduleState, validateMutation])
+
+  const handleGridEntrySaveRequest = useCallback(async (
+    currentEntry: ScheduleEntry,
+    updatedEntry: ScheduleEntry,
+  ): Promise<ScheduleEditSaveResult> => {
+    return saveDraftEntryChange(currentEntry, updatedEntry)
+  }, [saveDraftEntryChange])
+
+  const handleSave = async (updatedEntry: ScheduleEntry): Promise<ScheduleEditSaveResult> => {
+    if (!editingEntry) {
+      return { ok: false, error: 'Jadwal yang sedang diedit tidak ditemukan.' }
+    }
+
+    const result = await saveDraftEntryChange(editingEntry, updatedEntry)
+    if (!result.ok) return result
+
+    setEditingEntry(null)
+    focusSavedEntry(updatedEntry)
+    return { ok: true }
   }
 
   const runBaselineCheck = async (silent = false) => {
@@ -919,18 +797,12 @@ export function ScheduleSimple({
   }
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-    >
-      <>
-          <DashboardHeader
-            title={pageTitle}
-            description="Schedule view with drag and drop editing"
-          />
-          <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
+    <>
+      <DashboardHeader
+        title={pageTitle}
+        description="Schedule view with drag and drop editing"
+      />
+      <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
             <div className="mx-auto max-w-full space-y-6">
               {/* Page Header */}
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -1058,8 +930,8 @@ export function ScheduleSimple({
                       <p className="text-sm text-muted-foreground">
                         <span className="font-medium text-foreground">Tip:</span>{' '}
                         {viewMode === 'grid' 
-                          ? 'Drag and drop course cards to reschedule to different days or times. Click on any card to edit details.'
-                          : 'List view shows all schedules grouped by day. Switch to Grid view to edit with drag and drop.'}
+                          ? 'Drag and drop course cards to reschedule across rooms, days, or times. Kartu sesuai basis terpilih akan disorot.'
+                          : 'List view shows all schedules grouped by day. Gunakan tombol Edit pada kartu, atau pindah ke Grid untuk drag and drop.'}
                       </p>
                     </div>
                   </div>
@@ -1079,7 +951,11 @@ export function ScheduleSimple({
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-4">
                         <CardTitle className="text-lg">
-                          {selectedValue ? `${selectedValue} Schedule` : `Select ${BASIS_LABELS[viewBasis]}`}
+                          {selectedValue
+                            ? viewMode === 'grid'
+                              ? `Highlight: ${selectedValue}`
+                              : `${selectedValue} Schedule`
+                            : `Select ${BASIS_LABELS[viewBasis]}`}
                         </CardTitle>
                         {isFullscreen && viewMode === 'grid' && (
                           <div className="flex items-center gap-1">
@@ -1114,120 +990,24 @@ export function ScheduleSimple({
                         )}
                       </div>
                       <Badge variant="secondary">
-                        {filteredSchedule.length} Entries
+                        {viewMode === 'grid' ? scheduleState.schedule.length : filteredSchedule.length} Entries
                       </Badge>
                     </div>
                   </CardHeader>
                   <CardContent className="pt-0">
                     {viewMode === 'grid' ? (
-                      /* Grid View with DnD */
-                      <div 
-                        className="overflow-x-auto"
-                        style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'top left' }}
-                      >
-                      <div className="min-w-[900px]">
-                        <div className="grid grid-cols-7 gap-1">
-                          {/* Header */}
-                          <div className="p-2 text-xs font-medium text-muted-foreground sticky left-0 bg-card z-10">
-                            Jam
-                          </div>
-                          {DAYS.map((day) => (
-                            <div
-                              key={day}
-                              className="p-2 text-center text-xs font-medium text-muted-foreground bg-muted/50 rounded-t-md"
-                            >
-                              {fullDayLabels[day]}
-                            </div>
-                          ))}
-
-                          {/* Time slots */}
-                          {TIME_SLOTS.map((slot) => (
-                            <div key={`row-${slot.start}`} className="contents">
-                              <div className="flex items-center p-2 text-xs text-muted-foreground sticky left-0 bg-card z-10 border-r">
-                                {slot.start}
-                              </div>
-                              {DAYS.map((day) => {
-                                const key = `${day}|${slot.start}`
-                                const breakSlot = isBreakRange(slot.start, slot.end)
-
-                                if (breakSlot) {
-                                  return (
-                                    <div
-                                      key={key}
-                                      data-break-slot="true"
-                                      className="pointer-events-none flex min-h-[60px] items-center justify-center rounded-md border border-border/40 bg-muted/40 p-1 text-[11px] font-medium text-muted-foreground"
-                                    >
-                                      Istirahat
-                                    </div>
-                                  )
-                                }
-
-                                const entrySegment = segmentByStartKey.get(key)
-                                const cellOccupant = occupantByCellKey.get(key)
-
-                                if (cellOccupant && !entrySegment) {
-                                  const colors = getProdiColor(cellOccupant.sourceEntry.prodi)
-                                  return (
-                                    <div
-                                      key={key}
-                                      className={`pointer-events-none min-h-[60px] rounded-md border border-border/30 p-1 ${colors.bg}`}
-                                      data-segment-continuation="true"
-                                    />
-                                  )
-                                }
-
-                                const rowSpan = entrySegment
-                                  ? calculateRowSpan(entrySegment.startTime, entrySegment.endTime)
-                                  : 1
-
-                                return (
-                                  <DroppableCell
-                                    key={key}
-                                    id={key}
-                                    className="relative min-h-[60px] rounded-md border border-border/50 p-1"
-                                  >
-                                    {entrySegment && (
-                                      <DraggableCard
-                                        id={entrySegment.segmentId}
-                                        entry={entrySegment.sourceEntry}
-                                        entryIdentity={entrySegment.entryIdentity}
-                                        segmentIndex={entrySegment.segmentIndex}
-                                        style={{
-                                          height: `calc(${rowSpan * 60}px - 4px)`,
-                                        }}
-                                      >
-                                        <ScheduleCard
-                                          entry={entrySegment.sourceEntry}
-                                          onEdit={handleEdit}
-                                          onDelete={handleDelete}
-                                          displayMode={entrySegment.isContinuation ? 'continuation' : 'full'}
-                                          displayTimeRange={
-                                            entrySegment.isContinuation
-                                              ? {
-                                                  startTime: entrySegment.startTime,
-                                                  endTime: entrySegment.endTime,
-                                                }
-                                              : undefined
-                                          }
-                                          isDragging={
-                                            activeEntry
-                                              ? getEntryIdentity(activeEntry) === entrySegment.entryIdentity
-                                              : false
-                                          }
-                                          isFocused={focusedEntryIdentity === entrySegment.entryIdentity}
-                                        />
-                                      </DraggableCard>
-                                    )}
-                                  </DroppableCell>
-                                )
-                              })}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    /* List View (Read-only) */
+                      <ScheduleGridWrapper
+                        zoomLevel={isFullscreen ? zoomLevel : 1}
+                        data={scheduleState}
+                        onDataChange={setScheduleState}
+                        density="compact"
+                        interactionMode="direct-edit"
+                        highlightedEntryIdentities={highlightedEntryIdentities}
+                        dimNonHighlighted={!!selectedValue}
+                        onEntrySaveRequest={handleGridEntrySaveRequest}
+                      />
+                    ) : (
+                    /* List View */
                     <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
                       {DAYS.map((day) => {
                         const dayEntries = entriesByDay[day]
@@ -1245,7 +1025,7 @@ export function ScheduleSimple({
                                   <div
                                     key={getEntryIdentity(entry)}
                                     data-list-entry-identity={getEntryIdentity(entry)}
-                                    className={`flex items-start gap-3 rounded-lg border p-3 border-l-4 ${colors.bg} ${colors.border} ${
+                                    className={`flex items-start gap-3 rounded-lg border p-3 border-l-4 transition-colors ${colors.bg} ${colors.border} ${
                                       focusedEntryIdentity === getEntryIdentity(entry)
                                         ? 'ring-2 ring-primary/70 animate-pulse'
                                         : ''
@@ -1270,10 +1050,10 @@ export function ScheduleSimple({
                                           <p className={`text-xs ${colors.text}`}>{entry.prodi}</p>
                                         </div>
                                         <Button
-                                          variant="ghost"
+                                          variant="outline"
                                           size="sm"
-                                          onClick={() => handleEdit(entry)}
-                                          className="h-7 px-2"
+                                          onClick={() => handleCardEditRequest(entry)}
+                                          className="h-7 px-2 text-xs"
                                         >
                                           Edit
                                         </Button>
@@ -1348,8 +1128,7 @@ export function ScheduleSimple({
               </Card>
               </div>
             </div>
-          </main>
-      </>
+      </main>
 
       <div className="fixed bottom-4 right-4 z-30 sm:bottom-6 sm:right-6">
         <Button
@@ -1614,25 +1393,6 @@ export function ScheduleSimple({
         </DialogContent>
       </Dialog>
 
-      {/* Drag overlay */}
-      <DragOverlay>
-        {activeEntry && (
-          <div
-            className="w-full opacity-90"
-            style={{
-              height: `calc(${calculateRowSpan(activeEntry.timeSlot.startTime, activeEntry.timeSlot.endTime) * 60}px - 4px)`,
-            }}
-          >
-            <ScheduleCard
-              entry={activeEntry}
-              onEdit={() => {}}
-              onDelete={() => {}}
-              isDragging
-            />
-          </div>
-        )}
-      </DragOverlay>
-
       {/* Edit sheet */}
       <ScheduleEditSheet
         entry={editingEntry}
@@ -1641,7 +1401,8 @@ export function ScheduleSimple({
         onSave={handleSave}
         availableRooms={rooms}
         scheduleEntries={scheduleState.schedule}
+        interactionMode="direct-edit"
       />
-    </DndContext>
+    </>
   )
 }
