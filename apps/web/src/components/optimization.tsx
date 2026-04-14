@@ -954,7 +954,7 @@ export default function OptimizationPage() {
                                 <Link to="/optimization/detail/$id" params={{ id: item.id }}>
                                   <DropdownMenuItem>
                                     <Eye className="mr-2 size-4" />
-                                    View Details
+                                    View Details Optimization
                                   </DropdownMenuItem>
                                 </Link>
                                 {item.status === OptimizationStatus.RUNNING && (
@@ -966,28 +966,28 @@ export default function OptimizationPage() {
                                   </Link>
                                 )}
                                 <DropdownMenuSeparator />
+                                <Link to="/optimization/$id/view-complex" params={{ id: item.id }}>
+                                  <DropdownMenuItem>
+                                    <BarChart3 className="mr-2 size-4" />
+                                    Edit Detailed Schedule
+                                  </DropdownMenuItem>
+                                </Link>
                                 <Link to="/optimization/$id/view-simple" params={{ id: item.id }} search={{ basis: "class" }}>
                                   <DropdownMenuItem>
                                     <Calendar className="mr-2 size-4" />
-                                    View Schedules Based on Class
+                                    Edit Schedules Based on Class
                                   </DropdownMenuItem>
                                 </Link>
                                 <Link to="/optimization/$id/view-simple" params={{ id: item.id }} search={{ basis: "lecturer" }}>
                                   <DropdownMenuItem>
                                     <Users className="mr-2 size-4" />
-                                    View Schedules Based on Lecturer
+                                    Edit Schedules Based on Lecturer
                                   </DropdownMenuItem>
                                 </Link>
                                 <Link to="/optimization/$id/view-simple" params={{ id: item.id }} search={{ basis: "room" }}>
                                   <DropdownMenuItem>
                                     <MapPin className="mr-2 size-4" />
-                                    View Schedules Based on Room
-                                  </DropdownMenuItem>
-                                </Link>
-                                <Link to="/optimization/$id/view-complex" params={{ id: item.id }}>
-                                  <DropdownMenuItem>
-                                    <BarChart3 className="mr-2 size-4" />
-                                    View Detailed Schedule
+                                    Edit Schedules Based on Room
                                   </DropdownMenuItem>
                                 </Link>
                                 <DropdownMenuSeparator />
