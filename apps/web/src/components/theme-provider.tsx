@@ -38,6 +38,35 @@ export function resolveAppliedTheme(theme: Theme, prefersDark: boolean): "light"
   return theme
 }
 
+function applyThemeToRoot(root: HTMLElement, theme: Theme, prefersDark: boolean): void {
+  const appliedTheme = resolveAppliedTheme(theme, prefersDark)
+  root.classList.remove("light", "dark")
+  root.classList.add(appliedTheme)
+  root.style.colorScheme = appliedTheme
+}
+
+export function getThemeInitScript(storageKey: string, defaultTheme: Theme): string {
+  const safeStorageKey = JSON.stringify(storageKey)
+  const safeDefaultTheme = JSON.stringify(defaultTheme)
+
+  return `
+;(() => {
+  try {
+    const storageKey = ${safeStorageKey}
+    const defaultTheme = ${safeDefaultTheme}
+    const raw = window.localStorage.getItem(storageKey)
+    const storedTheme = raw === 'light' || raw === 'dark' || raw === 'system' ? raw : defaultTheme
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+    const appliedTheme = storedTheme === 'system' ? (prefersDark ? 'dark' : 'light') : storedTheme
+    const root = document.documentElement
+    root.classList.remove('light', 'dark')
+    root.classList.add(appliedTheme)
+    root.style.colorScheme = appliedTheme
+  } catch (_) {}
+})()
+`.trim()
+}
+
 export function ThemeProvider({
   children,
   defaultTheme = "light",
@@ -57,9 +86,8 @@ export function ThemeProvider({
     if (typeof window === "undefined") return
 
     const root = window.document.documentElement
-    root.classList.remove("light", "dark")
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches
-    root.classList.add(resolveAppliedTheme(theme, prefersDark))
+    applyThemeToRoot(root, theme, prefersDark)
   }, [theme])
 
   useEffect(() => {
@@ -69,8 +97,7 @@ export function ThemeProvider({
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)")
     const handleChange = () => {
       const root = window.document.documentElement
-      root.classList.remove("light", "dark")
-      root.classList.add(resolveAppliedTheme("system", mediaQuery.matches))
+      applyThemeToRoot(root, "system", mediaQuery.matches)
     }
 
     mediaQuery.addEventListener?.("change", handleChange)

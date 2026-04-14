@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getStoredTheme, resolveAppliedTheme } from '@/components/theme-provider'
+import { getStoredTheme, getThemeInitScript, resolveAppliedTheme } from '@/components/theme-provider'
 
 function createStorage(valueByKey: Record<string, string | null>): Pick<Storage, 'getItem'> {
   return {
@@ -33,5 +33,14 @@ describe('theme-provider helpers', () => {
   it('keeps explicit light/dark theme unchanged', () => {
     expect(resolveAppliedTheme('light', true)).toBe('light')
     expect(resolveAppliedTheme('dark', false)).toBe('dark')
+  })
+
+  it('generates init script that uses provided storage key and fallback theme', () => {
+    const script = getThemeInitScript('uctp-theme', 'system')
+
+    expect(script).toContain('uctp-theme')
+    expect(script).toContain('system')
+    expect(script).toContain("prefers-color-scheme: dark")
+    expect(script).toContain("root.style.colorScheme = appliedTheme")
   })
 })

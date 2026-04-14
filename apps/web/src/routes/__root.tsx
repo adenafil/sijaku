@@ -7,7 +7,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
-import { ThemeProvider } from '@/components/theme-provider'
+import { ThemeProvider, getThemeInitScript } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/toaster'
 
 import appCss from '../styles.css?url'
@@ -17,6 +17,10 @@ import type { QueryClient } from '@tanstack/react-query'
 interface MyRouterContext {
   queryClient: QueryClient
 }
+
+const THEME_STORAGE_KEY = 'uctp-theme'
+const THEME_DEFAULT = 'system' as const
+const THEME_INIT_SCRIPT = getThemeInitScript(THEME_STORAGE_KEY, THEME_DEFAULT)
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
   head: () => ({
@@ -47,10 +51,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
-        <ThemeProvider defaultTheme="system" storageKey="uctp-theme">
+        <ThemeProvider defaultTheme={THEME_DEFAULT} storageKey={THEME_STORAGE_KEY}>
           {children}
         </ThemeProvider>
         <Toaster position="top-right" richColors />
