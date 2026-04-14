@@ -99,6 +99,8 @@ export default function SchedulePage({
   const [lastCheckedSignature, setLastCheckedSignature] = useState<string | null>(null)
   const [isTipDismissed, setIsTipDismissed] = useState(false)
   const [isTipDialogOpen, setIsTipDialogOpen] = useState(false)
+  const [isQuickActionsDialogOpen, setIsQuickActionsDialogOpen] = useState(false)
+  const [returnToQuickActionsAfterConstraint, setReturnToQuickActionsAfterConstraint] = useState(false)
   const timetableRef = useRef<HTMLDivElement>(null)
 
   const validateMutation = useValidateWithWorker()
@@ -208,6 +210,30 @@ export default function SchedulePage({
           : hasPendingChanges
             ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
             : 'bg-muted/50 border-border/60 text-muted-foreground'
+
+  const isQuickActionLoading =
+    bulkSaveMutation.isPending || validateMutation.isPending || isCheckingBaseline
+  const QuickActionIcon = isQuickActionLoading
+    ? RefreshCw
+    : canSaveChanges
+      ? Save
+      : hasPendingChanges
+        ? AlertTriangle
+        : Save
+  const quickActionButtonClass = canSaveChanges
+    ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+    : draftCheckStatus === 'checked-invalid'
+      ? 'bg-red-600 text-white hover:bg-red-700'
+      : hasPendingChanges
+        ? 'bg-blue-600 text-white hover:bg-blue-700'
+        : 'border border-border/60 bg-background text-foreground hover:bg-muted'
+  const quickActionButtonLabel = isQuickActionLoading
+    ? 'Checking or saving schedule changes'
+    : canSaveChanges
+      ? 'Ready to save changes'
+      : hasPendingChanges
+        ? 'Draft has pending validation actions'
+        : 'Open validation and save actions'
 
   const modalResult =
     hasPendingChanges && validationResult
@@ -342,14 +368,14 @@ export default function SchedulePage({
     toast.success('Draft changes discarded')
   }
 
-  const handleSaveChanges = async () => {
+  const handleSaveChanges = async (): Promise<boolean> => {
     if (!effectiveOptimizationId) {
       toast.error('Optimization ID not found for saving changes')
-      return
+      return false
     }
     if (!canSaveChanges) {
       toast.error('Run constraint validation first and ensure there are no hard violations')
-      return
+      return false
     }
 
     try {
@@ -366,9 +392,42 @@ export default function SchedulePage({
       setLastCheckedSignature(null)
       toast.success('Schedule changes saved successfully')
       await runBaselineCheck(true)
+      return true
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to save schedule changes')
+      return false
     }
+  }
+
+  const handleOpenConstraintsFromQuickActions = () => {
+    setReturnToQuickActionsAfterConstraint(true)
+    setIsQuickActionsDialogOpen(false)
+    setIsConstraintDialogOpen(true)
+  }
+
+  const handleDiscardFromQuickActions = () => {
+    handleDiscardChanges()
+    setIsQuickActionsDialogOpen(false)
+  }
+
+  const handleSaveFromQuickActions = async () => {
+    const didSave = await handleSaveChanges()
+    if (didSave) {
+      setIsQuickActionsDialogOpen(false)
+    }
+  }
+
+  const handleConstraintDialogOpenChange = (open: boolean) => {
+    setIsConstraintDialogOpen(open)
+
+    if (!open && returnToQuickActionsAfterConstraint) {
+      setReturnToQuickActionsAfterConstraint(false)
+      setIsQuickActionsDialogOpen(true)
+    }
+  }
+
+  const handleCloseConstraintDialog = () => {
+    handleConstraintDialogOpenChange(false)
   }
 
   const handleEntrySaveRequest = async (
@@ -457,68 +516,6 @@ export default function SchedulePage({
             </div>
           </div>
 
-          <Card className="sticky top-4 z-20 border-border/70 bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/90">
-            <CardContent className="py-4">
-              <div className="flex flex-col gap-3">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Validation State</p>
-                    <p className="mt-1 text-sm font-semibold text-foreground">{draftStatusLabel}</p>
-                  </div>
-                  <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Hard Violations</p>
-                    <p className="mt-1 text-sm font-semibold text-red-600 dark:text-red-400">{hardViolationCount}</p>
-                  </div>
-                  <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Ready To Save</p>
-                    <p className="mt-1 text-sm font-semibold text-foreground">{canSaveChanges ? 'Yes' : 'Not yet'}</p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleCheckConstraints}
-                  disabled={!effectiveOptimizationId || validateMutation.isPending || isCheckingBaseline}
-                  className="gap-2"
-                >
-                  <RefreshCw className={`h-4 w-4 ${validateMutation.isPending || isCheckingBaseline ? 'animate-spin' : ''}`} />
-                  {hasPendingChanges ? 'Check Constraints' : 'Check Baseline'}
-                </Button>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsConstraintDialogOpen(true)}
-                  disabled={!modalResult}
-                  className="gap-2"
-                >
-                  <AlertTriangle className="h-4 w-4" />
-                  Show Constraints
-                </Button>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDiscardChanges}
-                  disabled={!hasPendingChanges || bulkSaveMutation.isPending}
-                  className="gap-2"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  Discard
-                </Button>
-
-                <Button size="sm" onClick={handleSaveChanges} disabled={!canSaveChanges} className="gap-2">
-                  {bulkSaveMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  {bulkSaveMutation.isPending ? 'Saving...' : 'Save Changes'}
-                </Button>
-
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
           <div
             ref={timetableRef}
             className={`relative isolate w-full max-w-full min-w-0 ${isFullscreen ? 'h-screen overflow-auto bg-background p-6' : ''}`}
@@ -581,6 +578,99 @@ export default function SchedulePage({
         </div>
       </main>
 
+      <div className="fixed bottom-4 right-4 z-30 sm:bottom-6 sm:right-6">
+        <Button
+          type="button"
+          size="icon"
+          className={`relative h-14 w-14 rounded-full shadow-lg ${quickActionButtonClass}`}
+          onClick={() => setIsQuickActionsDialogOpen(true)}
+          aria-label={quickActionButtonLabel}
+        >
+          <QuickActionIcon className={`h-5 w-5 ${isQuickActionLoading ? 'animate-spin' : ''}`} />
+        </Button>
+        {hasPendingChanges && (
+          <span className="pointer-events-none absolute -right-1 -top-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
+            {draftChanges.length}
+          </span>
+        )}
+      </div>
+
+      <Dialog open={isQuickActionsDialogOpen} onOpenChange={setIsQuickActionsDialogOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Save className="h-4 w-4 text-primary" />
+              Quick Save Actions
+            </DialogTitle>
+            <DialogDescription>
+              Check constraints and save schedule updates from one focused action panel.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Validation State</p>
+                <p className="mt-1 text-sm font-semibold text-foreground">{draftStatusLabel}</p>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Hard Violations</p>
+                <p className="mt-1 text-sm font-semibold text-red-600 dark:text-red-400">{hardViolationCount}</p>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Ready To Save</p>
+                <p className="mt-1 text-sm font-semibold text-foreground">{canSaveChanges ? 'Yes' : 'Not yet'}</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Button
+                variant="outline"
+                onClick={() => { void handleCheckConstraints() }}
+                disabled={!effectiveOptimizationId || validateMutation.isPending || isCheckingBaseline}
+                className="gap-2 justify-start sm:justify-center"
+              >
+                <RefreshCw className={`h-4 w-4 ${validateMutation.isPending || isCheckingBaseline ? 'animate-spin' : ''}`} />
+                {hasPendingChanges ? 'Check Constraints' : 'Check Baseline'}
+              </Button>
+
+              <Button onClick={() => { void handleSaveFromQuickActions() }} disabled={!canSaveChanges} className="gap-2 justify-start sm:justify-center">
+                {bulkSaveMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {bulkSaveMutation.isPending ? 'Saving...' : 'Save Changes'}
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Button
+                variant="ghost"
+                onClick={handleOpenConstraintsFromQuickActions}
+                disabled={!modalResult}
+                className="gap-2 justify-start sm:justify-center"
+              >
+                <AlertTriangle className="h-4 w-4" />
+                Show Constraints
+              </Button>
+
+              <Button
+                variant="ghost"
+                onClick={handleDiscardFromQuickActions}
+                disabled={!hasPendingChanges || bulkSaveMutation.isPending}
+                className="gap-2 justify-start sm:justify-center"
+              >
+                <RotateCcw className="h-4 w-4" />
+                Discard Draft
+              </Button>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsQuickActionsDialogOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={isTipDialogOpen} onOpenChange={setIsTipDialogOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -614,7 +704,7 @@ export default function SchedulePage({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isConstraintDialogOpen} onOpenChange={setIsConstraintDialogOpen}>
+      <Dialog open={isConstraintDialogOpen} onOpenChange={handleConstraintDialogOpenChange}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -776,7 +866,7 @@ export default function SchedulePage({
           )}
 
           <DialogFooter className="border-t pt-4">
-            <Button variant="outline" onClick={() => setIsConstraintDialogOpen(false)}>
+            <Button variant="outline" onClick={handleCloseConstraintDialog}>
               Close
             </Button>
           </DialogFooter>

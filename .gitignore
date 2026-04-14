@@ -91,3 +91,5 @@ prisma/migrations/*/migrate.lock
 .vercel
 .netlify
 .agent
+.codex
+.claude
