@@ -11,7 +11,20 @@ import {
   useSensors,
   closestCenter,
 } from '@dnd-kit/core'
-import { AlertTriangle, Calendar, Grid3X3, Info, List, MapPin, Maximize, Minimize, Users } from 'lucide-react'
+import {
+  AlertTriangle,
+  Calendar,
+  Grid3X3,
+  Info,
+  List,
+  MapPin,
+  Maximize,
+  Minimize,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Users,
+} from 'lucide-react'
 import { toast } from 'sonner'
 
 import { DashboardHeader } from '@/components/dashboard-header'
@@ -268,8 +281,21 @@ export function ScheduleSimple({
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
   const [isConstraintDialogOpen, setIsConstraintDialogOpen] = useState(false)
+  const [isQuickActionsDialogOpen, setIsQuickActionsDialogOpen] = useState(false)
+  const [returnToQuickActionsAfterConstraint, setReturnToQuickActionsAfterConstraint] = useState(false)
   const [validationResult, setValidationResult] = useState<WorkerConstraintValidationResult | null>(null)
+  const [baselineValidationResult, setBaselineValidationResult] = useState<WorkerConstraintValidationResult | null>(null)
+  const [isCheckingBaseline, setIsCheckingBaseline] = useState(false)
   const [lastCheckedSignature, setLastCheckedSignature] = useState<string | null>(null)
+  const [focusedEntryIdentity, setFocusedEntryIdentity] = useState<string | null>(null)
+  const [pendingFocusTarget, setPendingFocusTarget] = useState<{
+    entryIdentity: string
+    day: string
+    startTime: string
+    room: string
+  } | null>(null)
+  const clearFocusTimeoutRef = useRef<number | null>(null)
+  const focusContainerRef = useRef<HTMLDivElement>(null)
 
   const validateMutation = useValidateWithWorker()
   const bulkSaveMutation = useBulkSaveWithWorker()
@@ -280,7 +306,10 @@ export function ScheduleSimple({
       setScheduleState(data)
       setBaseScheduleState(data)
       setValidationResult(null)
+      setBaselineValidationResult(null)
       setLastCheckedSignature(null)
+      setPendingFocusTarget(null)
+      setFocusedEntryIdentity(null)
     }
   }, [data])
 
@@ -417,23 +446,76 @@ export function ScheduleSimple({
     !!validationResult?.canSave &&
     !bulkSaveMutation.isPending
 
+  const draftStatusLabel =
+    draftCheckStatus === 'checking'
+      ? 'Checking constraints...'
+      : draftCheckStatus === 'checked-valid'
+        ? 'Checked: Valid'
+        : draftCheckStatus === 'checked-invalid'
+          ? `Checked: ${hardViolationCount} Hard Violation`
+          : draftCheckStatus === 'stale'
+            ? 'Draft Changed (Needs Re-check)'
+            : 'No Pending Changes'
+
+  const draftStatusClass =
+    draftCheckStatus === 'checked-valid'
+      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+      : draftCheckStatus === 'checked-invalid'
+        ? 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400'
+        : draftCheckStatus === 'checking'
+          ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
+          : hasPendingChanges
+            ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
+            : 'bg-muted/50 border-border/60 text-muted-foreground'
+
+  const isQuickActionLoading =
+    bulkSaveMutation.isPending || validateMutation.isPending || isCheckingBaseline
+  const QuickActionIcon = isQuickActionLoading
+    ? RefreshCw
+    : canSaveChanges
+      ? Save
+      : hasPendingChanges
+        ? AlertTriangle
+        : Save
+  const quickActionButtonClass = canSaveChanges
+    ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+    : draftCheckStatus === 'checked-invalid'
+      ? 'bg-red-600 text-white hover:bg-red-700'
+      : hasPendingChanges
+        ? 'bg-blue-600 text-white hover:bg-blue-700'
+        : 'border border-border/60 bg-background text-foreground hover:bg-muted'
+  const quickActionButtonLabel = isQuickActionLoading
+    ? 'Checking or saving schedule changes'
+    : canSaveChanges
+      ? 'Ready to save changes'
+      : hasPendingChanges
+        ? 'Draft has pending validation actions'
+        : 'Open validation and save actions'
+
+  const modalResult =
+    hasPendingChanges && validationResult
+      ? validationResult
+      : baselineValidationResult ?? validationResult
+
+  const isDraftViolationView = hasPendingChanges && validationResult === modalResult
+
   const groupedHardViolations = useMemo(() => {
-    if (!validationResult) return []
+    if (!modalResult) return []
     const source =
-      validationResult.diff && validationResult.diff.addedHardViolations.length >= 0
-        ? validationResult.diff.addedHardViolations
-        : validationResult.hardViolations
+      isDraftViolationView
+        ? modalResult.diff?.addedHardViolations ?? modalResult.hardViolations
+        : modalResult.hardViolations
     return groupViolations(source)
-  }, [validationResult])
+  }, [isDraftViolationView, modalResult])
 
   const groupedSoftViolations = useMemo(() => {
-    if (!validationResult) return []
+    if (!modalResult) return []
     const source =
-      validationResult.diff && validationResult.diff.addedSoftViolations.length >= 0
-        ? validationResult.diff.addedSoftViolations
-        : validationResult.softViolations
+      isDraftViolationView
+        ? modalResult.diff?.addedSoftViolations ?? modalResult.softViolations
+        : modalResult.softViolations
     return groupViolations(source)
-  }, [validationResult])
+  }, [isDraftViolationView, modalResult])
 
   // Drag and drop sensors
   const sensors = useSensors(
@@ -443,6 +525,97 @@ export function ScheduleSimple({
       },
     })
   )
+
+  const clearFocusedEntry = useCallback(() => {
+    if (clearFocusTimeoutRef.current) {
+      window.clearTimeout(clearFocusTimeoutRef.current)
+      clearFocusTimeoutRef.current = null
+    }
+    setFocusedEntryIdentity(null)
+  }, [])
+
+  const focusSavedEntry = useCallback(
+    (entry: ScheduleEntry) => {
+      clearFocusedEntry()
+
+      if (viewBasis === 'room' && selectedValue !== entry.room) {
+        setSelectedValue(entry.room)
+      }
+
+      setPendingFocusTarget({
+        entryIdentity: getEntryIdentity(entry),
+        day: entry.timeSlot.day,
+        startTime: entry.timeSlot.startTime,
+        room: entry.room,
+      })
+
+      toast.success(
+        `Perubahan tersimpan di ${entry.timeSlot.day}, ${entry.timeSlot.startTime}-${entry.timeSlot.endTime}, ruang ${entry.room}.`,
+      )
+    },
+    [clearFocusedEntry, selectedValue, viewBasis],
+  )
+
+  useEffect(
+    () => () => {
+      if (clearFocusTimeoutRef.current) {
+        window.clearTimeout(clearFocusTimeoutRef.current)
+      }
+    },
+    [],
+  )
+
+  useEffect(() => {
+    if (!pendingFocusTarget) return
+
+    const targetEntry = scheduleState.schedule.find(
+      (entry) => getEntryIdentity(entry) === pendingFocusTarget.entryIdentity,
+    )
+    if (!targetEntry) {
+      setPendingFocusTarget(null)
+      return
+    }
+    if (
+      targetEntry.timeSlot.day !== pendingFocusTarget.day ||
+      targetEntry.timeSlot.startTime !== pendingFocusTarget.startTime ||
+      targetEntry.room !== pendingFocusTarget.room
+    ) {
+      return
+    }
+
+    const root = focusContainerRef.current
+    if (!root) return
+
+    const primaryGridTarget = root.querySelector<HTMLElement>(
+      `[data-entry-identity="${pendingFocusTarget.entryIdentity}"][data-entry-segment-index="0"]`,
+    )
+    const fallbackGridTarget = root.querySelector<HTMLElement>(
+      `[data-entry-identity="${pendingFocusTarget.entryIdentity}"]`,
+    )
+    const listTarget = root.querySelector<HTMLElement>(
+      `[data-list-entry-identity="${pendingFocusTarget.entryIdentity}"]`,
+    )
+
+    const targetElement = primaryGridTarget ?? fallbackGridTarget ?? listTarget
+    if (!targetElement) return
+
+    targetElement.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+      inline: 'center',
+    })
+
+    setFocusedEntryIdentity(pendingFocusTarget.entryIdentity)
+    setPendingFocusTarget(null)
+
+    if (clearFocusTimeoutRef.current) {
+      window.clearTimeout(clearFocusTimeoutRef.current)
+    }
+    clearFocusTimeoutRef.current = window.setTimeout(() => {
+      setFocusedEntryIdentity(null)
+      clearFocusTimeoutRef.current = null
+    }, 2500)
+  }, [pendingFocusTarget, scheduleState.schedule])
 
   const handleDragStart = (event: DragStartEvent) => {
     const { active } = event
@@ -570,8 +743,10 @@ export function ScheduleSimple({
 
       setScheduleState(proposedScheduleState)
       setValidationResult(null)
+      setBaselineValidationResult(null)
       setLastCheckedSignature(null)
       setEditingEntry(null)
+      focusSavedEntry(updatedEntry)
 
       return { ok: true }
     } catch (error) {
@@ -582,6 +757,41 @@ export function ScheduleSimple({
     }
   }
 
+  const runBaselineCheck = async (silent = false) => {
+    if (!effectiveOptimizationId) {
+      if (!silent) {
+        toast.error('Optimization ID tidak ditemukan untuk baseline validation')
+      }
+      return
+    }
+
+    setIsCheckingBaseline(true)
+    try {
+      const result = await validateMutation.mutateAsync({
+        optimizationId: effectiveOptimizationId,
+        changes: [],
+      })
+      setBaselineValidationResult(result)
+      if (!silent) {
+        toast.success(
+          `Baseline checked: ${result.summary.hardViolationCount} hard, ${result.summary.softViolationCount} soft violation.`,
+        )
+      }
+    } catch (error) {
+      if (!silent) {
+        toast.error(error instanceof Error ? error.message : 'Gagal validasi baseline constraints')
+      }
+    } finally {
+      setIsCheckingBaseline(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!effectiveOptimizationId || baselineValidationResult || isCheckingBaseline) return
+    void runBaselineCheck(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveOptimizationId, baselineValidationResult, isCheckingBaseline])
+
   const handleCheckConstraints = async () => {
     if (!effectiveOptimizationId) {
       toast.error('Optimization ID tidak ditemukan untuk validasi')
@@ -589,7 +799,7 @@ export function ScheduleSimple({
     }
 
     if (!hasPendingChanges) {
-      toast.info('Belum ada perubahan untuk divalidasi')
+      await runBaselineCheck()
       return
     }
 
@@ -621,15 +831,15 @@ export function ScheduleSimple({
     toast.success('Perubahan draft dibatalkan')
   }
 
-  const handleSaveChanges = async () => {
+  const handleSaveChanges = async (): Promise<boolean> => {
     if (!effectiveOptimizationId) {
       toast.error('Optimization ID tidak ditemukan untuk menyimpan perubahan')
-      return
+      return false
     }
 
     if (!canSaveChanges) {
       toast.error('Periksa constraint terlebih dahulu dan pastikan tidak ada hard violation')
-      return
+      return false
     }
 
     try {
@@ -640,10 +850,41 @@ export function ScheduleSimple({
 
       setBaseScheduleState(scheduleState)
       setValidationResult(null)
+      setBaselineValidationResult(null)
       setLastCheckedSignature(null)
       toast.success('Perubahan jadwal berhasil disimpan')
+      await runBaselineCheck(true)
+      return true
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Gagal menyimpan perubahan jadwal')
+      return false
+    }
+  }
+
+  const handleOpenConstraintsFromQuickActions = () => {
+    setReturnToQuickActionsAfterConstraint(true)
+    setIsQuickActionsDialogOpen(false)
+    setIsConstraintDialogOpen(true)
+  }
+
+  const handleDiscardFromQuickActions = () => {
+    handleDiscardChanges()
+    setIsQuickActionsDialogOpen(false)
+  }
+
+  const handleSaveFromQuickActions = async () => {
+    const didSave = await handleSaveChanges()
+    if (didSave) {
+      setIsQuickActionsDialogOpen(false)
+    }
+  }
+
+  const handleConstraintDialogOpenChange = (open: boolean) => {
+    setIsConstraintDialogOpen(open)
+
+    if (!open && returnToQuickActionsAfterConstraint) {
+      setReturnToQuickActionsAfterConstraint(false)
+      setIsQuickActionsDialogOpen(true)
     }
   }
 
@@ -760,65 +1001,29 @@ export function ScheduleSimple({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <Badge
-                        variant="outline"
-                        className={
-                          draftCheckStatus === 'checked-valid'
-                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
-                            : draftCheckStatus === 'checked-invalid'
-                              ? 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400'
-                              : draftCheckStatus === 'checking'
-                                ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
-                                : hasPendingChanges
-                                  ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
-                                  : 'bg-muted/50'
-                        }
-                      >
-                        {draftCheckStatus === 'checking' && 'Checking...'}
-                        {draftCheckStatus === 'checked-valid' && 'Checked: Valid'}
-                        {draftCheckStatus === 'checked-invalid' && `Checked: ${hardViolationCount} Hard Violation`}
-                        {draftCheckStatus === 'stale' && 'Draft Changed (Stale)'}
-                        {draftCheckStatus === 'idle' && 'No Pending Changes'}
+                      <Badge variant="outline" className={draftStatusClass}>
+                        {draftStatusLabel}
                       </Badge>
 
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleCheckConstraints}
-                        disabled={!effectiveOptimizationId || !hasPendingChanges || validateMutation.isPending}
-                      >
-                        Check Constraints
-                      </Button>
+                      {hasPendingChanges && (
+                        <Badge variant="outline" className="bg-primary/10 border-primary/20 text-primary">
+                          {draftChanges.length} Draft Change{draftChanges.length > 1 ? 's' : ''}
+                        </Badge>
+                      )}
 
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setIsConstraintDialogOpen(true)}
-                        disabled={!validationResult}
-                        className="gap-2"
-                      >
-                        <AlertTriangle className="h-4 w-4" />
-                        Show Constraints
-                      </Button>
+                      {baselineValidationResult && !hasPendingChanges && (
+                        <Badge
+                          variant="outline"
+                          className={
+                            baselineValidationResult.summary.hardViolationCount > 0
+                              ? 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400'
+                              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                          }
+                        >
+                          Baseline: {baselineValidationResult.summary.hardViolationCount} hard
+                        </Badge>
+                      )}
 
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleDiscardChanges}
-                        disabled={!hasPendingChanges || bulkSaveMutation.isPending}
-                      >
-                        Discard
-                      </Button>
-
-                      <Button
-                        size="sm"
-                        onClick={handleSaveChanges}
-                        disabled={!canSaveChanges}
-                      >
-                        {bulkSaveMutation.isPending ? 'Saving...' : 'Save Changes'}
-                      </Button>
-
-                      {/* Fullscreen Toggle */}
                       <Button
                         variant="outline"
                         size="sm"
@@ -862,8 +1067,11 @@ export function ScheduleSimple({
               </Card>
 
               {/* Schedule Content */}
-              <div 
-                ref={timetableRef}
+              <div
+                ref={(node) => {
+                  timetableRef.current = node
+                  focusContainerRef.current = node
+                }}
                 className={`relative ${isFullscreen ? 'h-screen w-screen overflow-auto bg-background p-6' : ''}`}
               >
                 <Card className={`border-border/60 shadow-sm ${isFullscreen ? 'min-h-full' : ''}`}>
@@ -982,6 +1190,8 @@ export function ScheduleSimple({
                                       <DraggableCard
                                         id={entrySegment.segmentId}
                                         entry={entrySegment.sourceEntry}
+                                        entryIdentity={entrySegment.entryIdentity}
+                                        segmentIndex={entrySegment.segmentIndex}
                                         style={{
                                           height: `calc(${rowSpan * 60}px - 4px)`,
                                         }}
@@ -1004,6 +1214,7 @@ export function ScheduleSimple({
                                               ? getEntryIdentity(activeEntry) === entrySegment.entryIdentity
                                               : false
                                           }
+                                          isFocused={focusedEntryIdentity === entrySegment.entryIdentity}
                                         />
                                       </DraggableCard>
                                     )}
@@ -1033,7 +1244,12 @@ export function ScheduleSimple({
                                 return (
                                   <div
                                     key={getEntryIdentity(entry)}
-                                    className={`flex items-start gap-3 rounded-lg border p-3 border-l-4 ${colors.bg} ${colors.border}`}
+                                    data-list-entry-identity={getEntryIdentity(entry)}
+                                    className={`flex items-start gap-3 rounded-lg border p-3 border-l-4 ${colors.bg} ${colors.border} ${
+                                      focusedEntryIdentity === getEntryIdentity(entry)
+                                        ? 'ring-2 ring-primary/70 animate-pulse'
+                                        : ''
+                                    }`}
                                   >
                                     <div className="flex flex-col items-center min-w-[70px] text-center">
                                       <span className="text-xs font-medium text-muted-foreground">
@@ -1135,47 +1351,168 @@ export function ScheduleSimple({
           </main>
       </>
 
-      <Dialog open={isConstraintDialogOpen} onOpenChange={setIsConstraintDialogOpen}>
-        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="fixed bottom-4 right-4 z-30 sm:bottom-6 sm:right-6">
+        <Button
+          type="button"
+          size="icon"
+          className={`relative h-14 w-14 rounded-full shadow-lg ${quickActionButtonClass}`}
+          onClick={() => setIsQuickActionsDialogOpen(true)}
+          aria-label={quickActionButtonLabel}
+        >
+          <QuickActionIcon className={`h-5 w-5 ${isQuickActionLoading ? 'animate-spin' : ''}`} />
+        </Button>
+        {hasPendingChanges && (
+          <span className="pointer-events-none absolute -right-1 -top-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
+            {draftChanges.length}
+          </span>
+        )}
+      </div>
+
+      <Dialog open={isQuickActionsDialogOpen} onOpenChange={setIsQuickActionsDialogOpen}>
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Constraint Validation Result</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <Save className="h-4 w-4 text-primary" />
+              Quick Save Actions
+            </DialogTitle>
             <DialogDescription>
-              {lastCheckedSignature === draftSignature
-                ? 'Menampilkan violation yang ditambahkan oleh draft perubahan saat ini.'
-                : 'Hasil validasi ini mungkin stale. Klik Check Constraints untuk memperbarui.'}
+              Check constraints and save schedule updates from one focused action panel.
             </DialogDescription>
           </DialogHeader>
 
-          {validationResult ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Validation State</p>
+                <p className="mt-1 text-sm font-semibold text-foreground">{draftStatusLabel}</p>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Hard Violations</p>
+                <p className="mt-1 text-sm font-semibold text-red-600 dark:text-red-400">{hardViolationCount}</p>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Ready To Save</p>
+                <p className="mt-1 text-sm font-semibold text-foreground">{canSaveChanges ? 'Yes' : 'Not yet'}</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Button
+                variant="outline"
+                onClick={() => { void handleCheckConstraints() }}
+                disabled={!effectiveOptimizationId || validateMutation.isPending || isCheckingBaseline}
+                className="gap-2 justify-start sm:justify-center"
+              >
+                <RefreshCw className={`h-4 w-4 ${validateMutation.isPending || isCheckingBaseline ? 'animate-spin' : ''}`} />
+                {hasPendingChanges ? 'Check Constraints' : 'Check Baseline'}
+              </Button>
+
+              <Button
+                onClick={() => { void handleSaveFromQuickActions() }}
+                disabled={!canSaveChanges}
+                className="gap-2 justify-start sm:justify-center"
+              >
+                {bulkSaveMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {bulkSaveMutation.isPending ? 'Saving...' : 'Save Changes'}
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Button
+                variant="ghost"
+                onClick={handleOpenConstraintsFromQuickActions}
+                disabled={!modalResult}
+                className="gap-2 justify-start sm:justify-center"
+              >
+                <AlertTriangle className="h-4 w-4" />
+                Show Constraints
+              </Button>
+
+              <Button
+                variant="ghost"
+                onClick={handleDiscardFromQuickActions}
+                disabled={!hasPendingChanges || bulkSaveMutation.isPending}
+                className="gap-2 justify-start sm:justify-center"
+              >
+                <RotateCcw className="h-4 w-4" />
+                Discard Draft
+              </Button>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsQuickActionsDialogOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isConstraintDialogOpen} onOpenChange={handleConstraintDialogOpenChange}>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle>Constraint Validation Result</DialogTitle>
+            <DialogDescription>
+              {isDraftViolationView
+                ? lastCheckedSignature === draftSignature
+                  ? 'Menampilkan violation yang ditambahkan oleh draft perubahan saat ini.'
+                  : 'Hasil validasi draft ini mungkin stale. Klik Check Constraints untuk memperbarui.'
+                : 'Menampilkan baseline violation pada jadwal tersimpan saat ini.'}
+            </DialogDescription>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="bg-muted/40 border-border/60">
+                {isDraftViolationView ? 'Draft Diff View' : 'Baseline View'}
+              </Badge>
+              {isDraftViolationView && lastCheckedSignature !== draftSignature && (
+                <Badge variant="outline" className="bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400">
+                  Stale Result
+                </Badge>
+              )}
+            </div>
+          </DialogHeader>
+
+          {modalResult ? (
             <div className="space-y-4 overflow-y-auto pr-1">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Card className="border-border/60">
                   <CardContent className="py-3">
-                    <p className="text-xs text-muted-foreground">Added Hard Violations</p>
+                    <p className="text-xs text-muted-foreground">
+                      {isDraftViolationView ? 'Added Hard Violations' : 'Current Hard Violations'}
+                    </p>
                     <p className="text-xl font-semibold text-red-600 dark:text-red-400">
-                      {validationResult.diff
-                        ? sumViolationCount(validationResult.diff.addedHardViolations)
-                        : validationResult.summary.hardViolationCount}
+                      {isDraftViolationView
+                        ? modalResult.diff
+                          ? sumViolationCount(modalResult.diff.addedHardViolations)
+                          : modalResult.summary.hardViolationCount
+                        : modalResult.summary.hardViolationCount}
                     </p>
                   </CardContent>
                 </Card>
                 <Card className="border-border/60">
                   <CardContent className="py-3">
-                    <p className="text-xs text-muted-foreground">Added Soft Violations</p>
+                    <p className="text-xs text-muted-foreground">
+                      {isDraftViolationView ? 'Added Soft Violations' : 'Current Soft Violations'}
+                    </p>
                     <p className="text-xl font-semibold text-amber-600 dark:text-amber-400">
-                      {validationResult.diff
-                        ? sumViolationCount(validationResult.diff.addedSoftViolations)
-                        : validationResult.summary.softViolationCount}
+                      {isDraftViolationView
+                        ? modalResult.diff
+                          ? sumViolationCount(modalResult.diff.addedSoftViolations)
+                          : modalResult.summary.softViolationCount
+                        : modalResult.summary.softViolationCount}
                     </p>
                   </CardContent>
                 </Card>
                 <Card className="border-border/60">
                   <CardContent className="py-3">
-                    <p className="text-xs text-muted-foreground">Score Delta</p>
+                    <p className="text-xs text-muted-foreground">
+                      {isDraftViolationView ? 'Score Delta' : 'Current Score'}
+                    </p>
                     <p className="text-xl font-semibold">
-                      {validationResult.diff
-                        ? `${(validationResult.diff.scoreDelta * 100).toFixed(1)}%`
-                        : `${(validationResult.summary.score * 100).toFixed(1)}%`}
+                      {isDraftViolationView
+                        ? modalResult.diff
+                          ? `${(modalResult.diff.scoreDelta * 100).toFixed(1)}%`
+                          : `${(modalResult.summary.score * 100).toFixed(1)}%`
+                        : `${(modalResult.summary.score * 100).toFixed(1)}%`}
                     </p>
                   </CardContent>
                 </Card>
@@ -1184,7 +1521,9 @@ export function ScheduleSimple({
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <Card className="border-red-500/20">
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm text-red-600 dark:text-red-400">Added Hard Constraints</CardTitle>
+                    <CardTitle className="text-sm text-red-600 dark:text-red-400">
+                      {isDraftViolationView ? 'Added Hard Constraints' : 'Current Hard Constraints'}
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2 max-h-[300px] overflow-y-auto">
                     {groupedHardViolations.length > 0 ? (
@@ -1206,14 +1545,20 @@ export function ScheduleSimple({
                         </div>
                       ))
                     ) : (
-                      <p className="text-sm text-muted-foreground">Tidak ada hard violation baru dari perubahan ini.</p>
+                      <p className="text-sm text-muted-foreground">
+                        {isDraftViolationView
+                          ? 'Tidak ada hard violation baru dari perubahan ini.'
+                          : 'Tidak ada hard violation pada kondisi saat ini.'}
+                      </p>
                     )}
                   </CardContent>
                 </Card>
 
                 <Card className="border-amber-500/20">
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm text-amber-600 dark:text-amber-400">Added Soft Constraints</CardTitle>
+                    <CardTitle className="text-sm text-amber-600 dark:text-amber-400">
+                      {isDraftViolationView ? 'Added Soft Constraints' : 'Current Soft Constraints'}
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2 max-h-[300px] overflow-y-auto">
                     {groupedSoftViolations.length > 0 ? (
@@ -1235,18 +1580,22 @@ export function ScheduleSimple({
                         </div>
                       ))
                     ) : (
-                      <p className="text-sm text-muted-foreground">Tidak ada soft violation baru dari perubahan ini.</p>
+                      <p className="text-sm text-muted-foreground">
+                        {isDraftViolationView
+                          ? 'Tidak ada soft violation baru dari perubahan ini.'
+                          : 'Tidak ada soft violation pada kondisi saat ini.'}
+                      </p>
                     )}
                   </CardContent>
                 </Card>
               </div>
 
-              {validationResult.diff && (
+              {isDraftViolationView && modalResult.diff && (
                 <Card className="border-border/60">
                   <CardContent className="py-3 text-xs text-muted-foreground">
-                    Baseline hard/soft: {validationResult.baselineSummary?.hardViolationCount ?? 0}/
-                    {validationResult.baselineSummary?.softViolationCount ?? 0} | Simulated hard/soft: {validationResult.summary.hardViolationCount}/
-                    {validationResult.summary.softViolationCount}
+                    Baseline hard/soft: {modalResult.baselineSummary?.hardViolationCount ?? 0}/
+                    {modalResult.baselineSummary?.softViolationCount ?? 0} | Simulated hard/soft: {modalResult.summary.hardViolationCount}/
+                    {modalResult.summary.softViolationCount}
                   </CardContent>
                 </Card>
               )}
@@ -1257,8 +1606,8 @@ export function ScheduleSimple({
             </div>
           )}
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsConstraintDialogOpen(false)}>
+          <DialogFooter className="border-t pt-4">
+            <Button variant="outline" onClick={() => handleConstraintDialogOpenChange(false)}>
               Close
             </Button>
           </DialogFooter>
