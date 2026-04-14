@@ -5,7 +5,6 @@ import {
   QueryClientProvider,
 } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { ThemeProvider } from '@/components/theme-provider';
 import {
   AUTH_SESSION_QUERY_KEY,
   isAuthExpiredError,
@@ -57,7 +56,7 @@ export function Provider({
 }) {
   return (
     <QueryClientProvider client={_queryClient}>
-      <ThemeProvider defaultTheme="light">{children}</ThemeProvider>
+      {children}
       <ReactQueryDevtools />
     </QueryClientProvider>
   );
