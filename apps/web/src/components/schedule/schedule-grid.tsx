@@ -46,6 +46,7 @@ interface ScheduleGridProps {
   zoomLevel?: number
   density?: ScheduleDensity
   interactionMode?: ScheduleInteractionMode
+  enableMobileDirectEditAssist?: boolean
   highlightedEntryIdentities?: Set<string>
   dimNonHighlighted?: boolean
   onEntrySaveRequest?: (
@@ -138,6 +139,7 @@ export function ScheduleGrid({
   zoomLevel = 1,
   density = 'default',
   interactionMode = 'menu',
+  enableMobileDirectEditAssist = false,
   highlightedEntryIdentities,
   dimNonHighlighted = false,
   onEntrySaveRequest,
@@ -589,7 +591,7 @@ export function ScheduleGrid({
             <div className="min-w-max" style={{ width: gridWidth }}>
               <div className="sticky top-0 z-30 grid border-y border-r bg-card" style={{ gridTemplateColumns }}>
                 <div
-                  className={`sticky left-0 z-40 bg-card font-medium text-muted-foreground ${
+                  className={`sticky left-0 z-40 flex items-center bg-card font-medium text-muted-foreground ${
                     isCompact ? 'px-1.5 py-2 text-[11px]' : 'p-3 text-sm'
                   }`}
                 >
@@ -598,7 +600,7 @@ export function ScheduleGrid({
                 {rooms.map((room) => (
                   <div
                     key={room}
-                    className={`border-l text-center font-medium ${isCompact ? 'px-1.5 py-2 text-[11px]' : 'p-3 text-sm'}`}
+                    className={`border-l flex items-center justify-center text-center font-medium ${isCompact ? 'px-1.5 py-2 text-[11px]' : 'p-3 text-sm'}`}
                   >
                     {room}
                   </div>
@@ -682,6 +684,7 @@ export function ScheduleGrid({
                                 onDelete={handleDelete}
                                 density={density}
                                 interactionMode={interactionMode}
+                                enableMobileDirectEditAssist={enableMobileDirectEditAssist}
                                 isDimmed={
                                   !!(dimNonHighlighted && highlightedSet && !highlightedSet.has(entrySegment.entryIdentity))
                                 }
@@ -730,6 +733,7 @@ export function ScheduleGrid({
               isDragging
               density={density}
               interactionMode={interactionMode}
+              enableMobileDirectEditAssist={enableMobileDirectEditAssist}
               isDimmed={
                 !!(
                   dimNonHighlighted &&

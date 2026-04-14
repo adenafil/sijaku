@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ScheduleCard } from '@/components/schedule/schedule-card'
 import type { ScheduleEntry } from '@/lib/schedule-types'
+
+afterEach(() => {
+  cleanup()
+})
 
 function createEntry(): ScheduleEntry {
   return {
@@ -77,5 +81,45 @@ describe('ScheduleCard', () => {
     fireEvent.doubleClick(screen.getByText('Pengolahan dan Pengelolaan Material Limbah'))
     expect(onEdit).toHaveBeenCalledWith(entry)
     expect(onDelete).not.toHaveBeenCalled()
+  })
+
+  it('shows mobile quick-edit CTA in direct-edit assist mode and opens edit on tap', () => {
+    const entry = createEntry()
+    const onEdit = vi.fn()
+
+    render(
+      <ScheduleCard
+        entry={entry}
+        onEdit={onEdit}
+        onDelete={() => {}}
+        interactionMode="direct-edit"
+        enableMobileDirectEditAssist
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quick edit' }))
+    expect(onEdit).toHaveBeenCalledWith(entry)
+  })
+
+  it('opens edit on touch double tap in direct-edit assist mode', () => {
+    const entry = createEntry()
+    const onEdit = vi.fn()
+
+    render(
+      <ScheduleCard
+        entry={entry}
+        onEdit={onEdit}
+        onDelete={() => {}}
+        interactionMode="direct-edit"
+        enableMobileDirectEditAssist
+      />,
+    )
+
+    const title = screen.getAllByText('Pengolahan dan Pengelolaan Material Limbah')[0]
+    fireEvent.touchEnd(title)
+    expect(onEdit).not.toHaveBeenCalled()
+
+    fireEvent.touchEnd(title)
+    expect(onEdit).toHaveBeenCalledWith(entry)
   })
 })

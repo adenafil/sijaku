@@ -11,6 +11,7 @@ interface ScheduleGridWrapperProps {
   onDataChange?: (next: ScheduleData) => void
   density?: ScheduleDensity
   interactionMode?: ScheduleInteractionMode
+  enableMobileDirectEditAssist?: boolean
   highlightedEntryIdentities?: Set<string>
   dimNonHighlighted?: boolean
   onEntrySaveRequest?: (
@@ -25,6 +26,7 @@ export function ScheduleGridWrapper({
   onDataChange,
   density = 'default',
   interactionMode = 'menu',
+  enableMobileDirectEditAssist = false,
   highlightedEntryIdentities,
   dimNonHighlighted = false,
   onEntrySaveRequest,
@@ -38,6 +40,7 @@ export function ScheduleGridWrapper({
       zoomLevel={zoomLevel}
       density={density}
       interactionMode={interactionMode}
+      enableMobileDirectEditAssist={enableMobileDirectEditAssist}
       highlightedEntryIdentities={highlightedEntryIdentities}
       dimNonHighlighted={dimNonHighlighted}
       onEntrySaveRequest={onEntrySaveRequest}

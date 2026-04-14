@@ -34,6 +34,7 @@ interface SchedulePageProps {
   optimizationId?: string
   density?: ScheduleDensity
   interactionMode?: ScheduleInteractionMode
+  enableMobileDirectEditAssist?: boolean
 }
 
 type DraftCheckStatus = 'idle' | 'checking' | 'stale' | 'checked-valid' | 'checked-invalid'
@@ -86,6 +87,7 @@ export default function SchedulePage({
   optimizationId,
   density = 'default',
   interactionMode = 'menu',
+  enableMobileDirectEditAssist = false,
 }: SchedulePageProps = {}) {
   const { session } = useAuth()
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -570,6 +572,7 @@ export default function SchedulePage({
                   onDataChange={setScheduleState}
                   density={density}
                   interactionMode={interactionMode}
+                  enableMobileDirectEditAssist={enableMobileDirectEditAssist}
                   onEntrySaveRequest={handleEntrySaveRequest}
                 />
               </CardContent>
@@ -681,7 +684,7 @@ export default function SchedulePage({
             <DialogDescription className="text-sm leading-relaxed text-muted-foreground">
               Drag and drop course cards to reschedule.
               {interactionMode === 'direct-edit'
-                ? ' Double-click a course card to edit time and room, then run Check Constraints before Save Changes.'
+                ? ' Double-click a course card to edit time and room. On mobile, double-tap a card or use the three-dot quick edit button. Then run Check Constraints before Save Changes.'
                 : ' Click on any card to edit time and room, then run Check Constraints before Save Changes.'}
               {' '}If columns are cut off, scroll horizontally inside the timetable card.
             </DialogDescription>

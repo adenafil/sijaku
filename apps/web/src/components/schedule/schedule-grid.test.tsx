@@ -91,4 +91,42 @@ describe('ScheduleGrid helpers', () => {
     expect(markup).toContain('data-droppable-id="R-101|08:20"')
     expect(markup).toContain('data-segment-continuation="true"')
   })
+
+  it('vertically centers time and room labels in the header row', () => {
+    const data: ScheduleData = {
+      fitness: 0,
+      hardViolations: 0,
+      softViolations: 0,
+      iterations: 0,
+      schedule: [createTwoSlotEntry()],
+    }
+
+    const markup = renderToStaticMarkup(
+      <ScheduleGrid data={data} onDataChange={() => {}} />,
+    )
+
+    expect(markup).toContain('sticky left-0 z-40 flex items-center bg-card')
+    expect(markup).toContain('border-l flex items-center justify-center text-center font-medium')
+  })
+
+  it('renders quick-edit CTA when mobile direct-edit assist is enabled', () => {
+    const data: ScheduleData = {
+      fitness: 0,
+      hardViolations: 0,
+      softViolations: 0,
+      iterations: 0,
+      schedule: [createTwoSlotEntry()],
+    }
+
+    const markup = renderToStaticMarkup(
+      <ScheduleGrid
+        data={data}
+        onDataChange={() => {}}
+        interactionMode="direct-edit"
+        enableMobileDirectEditAssist
+      />,
+    )
+
+    expect(markup).toContain('aria-label="Quick edit"')
+  })
 })

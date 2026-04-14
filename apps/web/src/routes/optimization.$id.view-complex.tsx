@@ -84,7 +84,13 @@ function ViewComplexPage() {
 
   return (
     <AuthenticatedLayout>
-      <SchedulePage data={scheduleData} optimizationId={id} density="compact" interactionMode="direct-edit" />
+      <SchedulePage
+        data={scheduleData}
+        optimizationId={id}
+        density="compact"
+        interactionMode="direct-edit"
+        enableMobileDirectEditAssist
+      />
     </AuthenticatedLayout>
   )
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import type { TouchEvent } from 'react'
 import { MoreVertical, Clock, Users, AlertTriangle, DoorOpen } from 'lucide-react'
 import type { ScheduleDensity } from './schedule-density'
 import type { ScheduleInteractionMode } from './schedule-interaction'
@@ -33,7 +34,10 @@ interface ScheduleCardProps {
   displayTimeRange?: ScheduleCardTimeRange
   density?: ScheduleDensity
   interactionMode?: ScheduleInteractionMode
+  enableMobileDirectEditAssist?: boolean
 }
+
+const TOUCH_DOUBLE_TAP_THRESHOLD_MS = 320
 
 export function ScheduleCard({
   entry,
@@ -46,6 +50,7 @@ export function ScheduleCard({
   displayTimeRange,
   density = 'default',
   interactionMode = 'menu',
+  enableMobileDirectEditAssist = false,
 }: ScheduleCardProps) {
   const colors = getProdiColor(entry.prodi)
   const startTime = displayTimeRange?.startTime ?? entry.timeSlot.startTime
@@ -54,10 +59,28 @@ export function ScheduleCard({
   const isContinuation = displayMode === 'continuation'
   const isCompact = density === 'compact'
   const isDirectEdit = interactionMode === 'direct-edit'
+  const isMobileDirectEditAssist = isDirectEdit && enableMobileDirectEditAssist
+
+  const handleTouchEndForEdit = (event: TouchEvent<HTMLDivElement>) => {
+    if (!isMobileDirectEditAssist) return
+
+    const root = event.currentTarget
+    const now = Date.now()
+    const lastTouchAt = Number(root.dataset.lastTouchAt ?? '0')
+
+    if (now - lastTouchAt <= TOUCH_DOUBLE_TAP_THRESHOLD_MS) {
+      root.dataset.lastTouchAt = '0'
+      onEdit(entry)
+      return
+    }
+
+    root.dataset.lastTouchAt = String(now)
+  }
 
   return (
     <div
       onDoubleClick={isDirectEdit ? () => onEdit(entry) : undefined}
+      onTouchEnd={handleTouchEndForEdit}
       className={cn(
         `group relative z-10 flex h-full flex-col overflow-hidden rounded-md border border-l-4 shadow-sm`,
         'min-h-full',
@@ -103,7 +126,12 @@ export function ScheduleCard({
           </>
         ) : (
           <>
-            <div className={cn('flex items-start gap-1', !isDirectEdit && 'justify-between')}>
+            <div
+              className={cn(
+                'flex items-start gap-1',
+                (!isDirectEdit || isMobileDirectEditAssist) && 'justify-between',
+              )}
+            >
               <h4
                 className={cn(
                   'min-w-0 flex-1 line-clamp-2 font-semibold leading-tight text-foreground',
@@ -139,6 +167,23 @@ export function ScheduleCard({
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+              )}
+              {isMobileDirectEditAssist && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Quick edit"
+                  className={cn('shrink-0 md:hidden', isCompact ? 'h-4.5 w-4.5' : 'h-6 w-6')}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onTouchEnd={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onEdit(entry)
+                  }}
+                >
+                  <MoreVertical className={cn(isCompact ? 'h-3 w-3' : 'h-4 w-4')} />
+                </Button>
               )}
             </div>
 
