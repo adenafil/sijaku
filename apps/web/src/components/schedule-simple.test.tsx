@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { buildScheduleSimpleSegments, isBreakDropTargetTime } from '@/components/schedule-simple'
+import {
+  VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX,
+  buildScheduleSimpleSegments,
+  getTipDialogState,
+  getTipDismissStorageKey,
+  isBreakDropTargetTime,
+  persistTipDismissForSession,
+} from '@/components/schedule-simple'
 import type { ScheduleEntry } from '@/lib/schedule-types'
 
 function createCrossBreakEntry(): ScheduleEntry {
@@ -22,6 +29,17 @@ function createCrossBreakEntry(): ScheduleEntry {
     classType: 'pagi',
     prayerTimeAdded: 50,
     isOverflowToLab: false,
+  }
+}
+
+function createStorage(initial: Record<string, string> = {}): Pick<Storage, 'getItem' | 'setItem'> {
+  const entries = new Map(Object.entries(initial))
+
+  return {
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      entries.set(key, value)
+    },
   }
 }
 
@@ -48,5 +66,55 @@ describe('ScheduleSimple helpers', () => {
     expect(segments[1]?.segmentIndex).toBe(1)
     expect(segments[0]?.segmentCount).toBe(2)
     expect(segments[1]?.segmentCount).toBe(2)
+  })
+})
+
+describe('ScheduleSimple tip state helpers', () => {
+  it('uses a dedicated localStorage key prefix for view-simple', () => {
+    expect(getTipDismissStorageKey('session-a')).toBe(`${VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX}:session-a`)
+    expect(getTipDismissStorageKey('session-a')).not.toBe('view-complex-tip-dismissed:session-a')
+  })
+
+  it('opens tip by default for active session when no dismiss flag exists', () => {
+    const storage = createStorage()
+    const state = getTipDialogState('session-a', storage)
+
+    expect(state.isTipDismissed).toBe(false)
+    expect(state.isTipDialogOpen).toBe(true)
+  })
+
+  it('keeps tip closed when session already dismissed it', () => {
+    const storage = createStorage({ [getTipDismissStorageKey('session-a')]: '1' })
+    const state = getTipDialogState('session-a', storage)
+
+    expect(state.isTipDismissed).toBe(true)
+    expect(state.isTipDialogOpen).toBe(false)
+  })
+
+  it('reopens tip on next mount if user only closes dialog without dismissing', () => {
+    const storage = createStorage()
+    const stateAfterFirstMount = getTipDialogState('session-a', storage)
+    const stateAfterNextMount = getTipDialogState('session-a', storage)
+
+    expect(stateAfterFirstMount.isTipDialogOpen).toBe(true)
+    expect(stateAfterNextMount.isTipDialogOpen).toBe(true)
+  })
+
+  it('persists dismiss flag only for the active session id', () => {
+    const storage = createStorage()
+
+    expect(persistTipDismissForSession('session-a', storage)).toBe(true)
+    expect(getTipDialogState('session-a', storage).isTipDialogOpen).toBe(false)
+    expect(getTipDialogState('session-b', storage).isTipDialogOpen).toBe(true)
+  })
+
+  it('does not persist dismiss flag when session is missing', () => {
+    const storage = createStorage()
+
+    expect(persistTipDismissForSession(null, storage)).toBe(false)
+    expect(getTipDialogState(null, storage)).toEqual({
+      isTipDismissed: false,
+      isTipDialogOpen: false,
+    })
   })
 })

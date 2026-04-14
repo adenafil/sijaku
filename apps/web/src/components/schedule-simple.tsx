@@ -55,6 +55,7 @@ import type {
 } from '@/integrations/api/schedules'
 import { buildValidateScheduleChanges } from '@/lib/schedule-validation-changes'
 import { getScheduleEntryIdentity } from '@/lib/schedule-placement'
+import { useAuth } from '@/hooks/use-auth'
 import scheduleDataRaw from '../../data-contoh.json'
 
 const scheduleData = scheduleDataRaw as ScheduleData
@@ -90,6 +91,32 @@ export interface ScheduleSimpleSegment {
 }
 
 const SEGMENT_ID_SEPARATOR = '::segment::'
+export const VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX = 'view-simple-tip-dismissed'
+
+export function getTipDismissStorageKey(sessionId: string): string {
+  return `${VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX}:${sessionId}`
+}
+
+export function getTipDialogState(
+  sessionId: string | null | undefined,
+  storage: Pick<Storage, 'getItem'>,
+): { isTipDismissed: boolean; isTipDialogOpen: boolean } {
+  if (!sessionId) {
+    return { isTipDismissed: false, isTipDialogOpen: false }
+  }
+
+  const dismissed = storage.getItem(getTipDismissStorageKey(sessionId)) === '1'
+  return { isTipDismissed: dismissed, isTipDialogOpen: !dismissed }
+}
+
+export function persistTipDismissForSession(
+  sessionId: string | null | undefined,
+  storage: Pick<Storage, 'setItem'>,
+): boolean {
+  if (!sessionId) return false
+  storage.setItem(getTipDismissStorageKey(sessionId), '1')
+  return true
+}
 
 export function isBreakDropTargetTime(startTime: string): boolean {
   return isBreakStartTime(startTime) || isTimeInsideBreak(startTime)
@@ -232,6 +259,7 @@ export function ScheduleSimple({
   initialBasis = 'class',
   onBasisChange,
 }: ScheduleSimpleProps = {}) {
+  const { session } = useAuth()
   const [viewBasis, setViewBasis] = useState<ScheduleViewBasis>(initialBasis)
   const [selectedValue, setSelectedValue] = useState<string>('')
   const [viewMode, setViewMode] = useState<ViewMode>('list')
@@ -249,6 +277,8 @@ export function ScheduleSimple({
   const [baselineValidationResult, setBaselineValidationResult] = useState<WorkerConstraintValidationResult | null>(null)
   const [isCheckingBaseline, setIsCheckingBaseline] = useState(false)
   const [lastCheckedSignature, setLastCheckedSignature] = useState<string | null>(null)
+  const [isTipDismissed, setIsTipDismissed] = useState(false)
+  const [isTipDialogOpen, setIsTipDialogOpen] = useState(false)
   const [focusedEntryIdentity, setFocusedEntryIdentity] = useState<string | null>(null)
   const [pendingFocusTarget, setPendingFocusTarget] = useState<{
     entryIdentity: string
@@ -283,6 +313,15 @@ export function ScheduleSimple({
     document.addEventListener('fullscreenchange', handleFullscreenChange)
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange)
   }, [])
+
+  useEffect(() => {
+    const { isTipDismissed: dismissed, isTipDialogOpen: open } = getTipDialogState(
+      session?.id,
+      window.localStorage,
+    )
+    setIsTipDismissed(dismissed)
+    setIsTipDialogOpen(open)
+  }, [session?.id, optimizationId])
 
   const selectionOptions = useMemo(() => {
     if (viewBasis === 'lecturer') return extractUniqueLecturers(scheduleState.schedule)
@@ -790,6 +829,12 @@ export function ScheduleSimple({
     setZoomLevel(1)
   }
 
+  const handleDismissTip = () => {
+    setIsTipDismissed(true)
+    setIsTipDialogOpen(false)
+    persistTipDismissForSession(session?.id, window.localStorage)
+  }
+
   const handleBasisChange = (value: string) => {
     const basis = value as ScheduleViewBasis
     setViewBasis(basis)
@@ -817,13 +862,7 @@ export function ScheduleSimple({
                     </p>
                   </div>
                 </div>
-                
-                <div className="flex items-center gap-3">
-                  <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
-                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5" />
-                    {viewMode === 'grid' ? 'Edit Mode' : 'View Mode'}
-                  </Badge>
-                </div>
+
               </div>
 
               {/* Controls Bar */}
@@ -914,25 +953,6 @@ export function ScheduleSimple({
                           </>
                         )}
                       </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Info Banner */}
-              <Card className="border-border/60 bg-muted/30">
-                <CardContent className="py-4">
-                  <div className="flex items-start gap-3">
-                    <div className="p-1.5 rounded-lg bg-primary/10 mt-0.5">
-                      <Info className="h-4 w-4 text-primary" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-sm text-muted-foreground">
-                        <span className="font-medium text-foreground">Tip:</span>{' '}
-                        {viewMode === 'grid' 
-                          ? 'Drag and drop course cards to reschedule across rooms, days, or times. Kartu sesuai basis terpilih akan disorot.'
-                          : 'List view shows all schedules grouped by day. Gunakan tombol Edit pada kartu, atau pindah ke Grid untuk drag and drop.'}
-                      </p>
                     </div>
                   </div>
                 </CardContent>
@@ -1223,6 +1243,38 @@ export function ScheduleSimple({
             <Button variant="outline" onClick={() => setIsQuickActionsDialogOpen(false)}>
               Close
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isTipDialogOpen} onOpenChange={setIsTipDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Info className="h-4 w-4 text-primary" />
+              Scheduling Tip
+            </DialogTitle>
+            <DialogDescription className="text-sm leading-relaxed text-muted-foreground">
+              {viewMode === 'grid'
+                ? 'Drag and drop course cards to reschedule across rooms, days, or times. Cards matching the selected basis are highlighted.'
+                : 'List view shows all schedules grouped by day. Use the Edit button on each card, or switch to Grid for drag and drop.'}
+              {' '}Run Check Constraints before Save Changes after every edit.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => setIsTipDialogOpen(false)}>
+              Close
+            </Button>
+            {!isTipDismissed && (
+              <Button
+                type="button"
+                variant="link"
+                onClick={handleDismissTip}
+                className="h-auto p-0 text-xs text-muted-foreground"
+              >
+                Don&apos;t notify me again
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
