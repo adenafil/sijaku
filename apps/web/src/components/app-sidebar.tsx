@@ -21,6 +21,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from '@/components/ui/sidebar'
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import {
@@ -90,15 +91,19 @@ export function AppSidebar({ user }: AppSidebarProps) {
   const location = useLocation()
   const pathname = location.pathname
   const navigate = useNavigate()
-  const { signOut } = useAuth()
+  const { signOut, isSigningOut } = useAuth()
+  const { isMobile, setOpenMobile } = useSidebar()
 
   const handleLogout = async () => {
     try {
+      if (isMobile) {
+        setOpenMobile(false)
+      }
       markLogoutRedirectIntent()
       await signOut();
       toast.success('Berhasil logout');
       navigate({ to: '/login', search: buildLoginSearch(), replace: true });
-    } catch (error) {
+    } catch {
       clearLogoutRedirectIntent()
       toast.error('Gagal logout');
     }
@@ -123,15 +128,15 @@ export function AppSidebar({ user }: AppSidebarProps) {
       <SidebarHeader className="border-b border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
-              <Link to="/dashboard">
+            <SidebarMenuButton size="lg" asChild tooltip="SIJAKU">
+              <Link to="/dashboard" className="group-data-[collapsible=icon]:justify-center">
                 <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <GraduationCap className="size-5" />
                 </div>
-                <div className="flex flex-col gap-0.5 leading-none">
+                <div className="flex flex-col gap-0.5 leading-none group-data-[collapsible=icon]:hidden">
                   <span className="font-semibold">SIJAKU</span>
                   <span className="text-xs text-muted-foreground">
-                    Sistem Penjadwalan
+                    Sistem Penjadwalan Kuliah
                   </span>
                 </div>
               </Link>
@@ -200,6 +205,16 @@ export function AppSidebar({ user }: AppSidebarProps) {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  onClick={() => { void handleLogout() }}
+                  disabled={isSigningOut}
+                  tooltip="Logout"
+                >
+                  <LogOut className="size-4" />
+                  <span>{isSigningOut ? 'Logging out...' : 'Logout'}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -209,11 +224,15 @@ export function AppSidebar({ user }: AppSidebarProps) {
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg">
+                <SidebarMenuButton
+                  size="lg"
+                  tooltip="Profile"
+                  className="group-data-[collapsible=icon]:justify-center"
+                >
                   <div className="flex size-8 items-center justify-center rounded-full bg-muted text-muted-foreground text-xs font-medium">
                     {userInitials}
                   </div>
-                  <div className="flex flex-col gap-0.5 leading-none">
+                  <div className="flex flex-col gap-0.5 leading-none group-data-[collapsible=icon]:hidden">
                     <span className="text-sm font-medium">{userName}</span>
                     <span className="text-xs text-muted-foreground">
                       {userEmail}
@@ -221,10 +240,10 @@ export function AppSidebar({ user }: AppSidebarProps) {
                   </div>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-[--radix-dropdown-menu-trigger-width]">
-                <DropdownMenuItem onClick={handleLogout}>
+              <DropdownMenuContent align="start" className="w-[--radix-dropdown-menu-trigger-width] min-w-44">
+                <DropdownMenuItem onClick={() => { void handleLogout() }} disabled={isSigningOut}>
                   <LogOut className="mr-2 h-4 w-4" />
-                  <span>Logout</span>
+                  <span>{isSigningOut ? 'Logging out...' : 'Logout'}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
