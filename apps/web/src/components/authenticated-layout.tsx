@@ -9,9 +9,13 @@ import { buildLoginSearch, getAuthRedirectTarget } from '@/lib/route-auth';
 
 interface AuthenticatedLayoutProps {
   children: React.ReactNode;
+  defaultSidebarOpen?: boolean;
 }
 
-export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
+export function AuthenticatedLayout({
+  children,
+  defaultSidebarOpen = true,
+}: AuthenticatedLayoutProps) {
   const { user, isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -49,7 +53,7 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
   }
 
   return (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={defaultSidebarOpen}>
       <AppSidebar user={user} />
       <SidebarInset className="bg-background min-w-0 overflow-x-hidden">
         {children}

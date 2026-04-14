@@ -22,7 +22,7 @@ function ViewComplexPage() {
 
   if (isLoading) {
     return (
-      <AuthenticatedLayout>
+      <AuthenticatedLayout defaultSidebarOpen={false}>
         <DashboardHeader title="View Detailed Schedule" description="Loading schedule data..." />
         <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-full space-y-6">
@@ -51,7 +51,7 @@ function ViewComplexPage() {
 
   if (error || !schedules) {
     return (
-      <AuthenticatedLayout>
+      <AuthenticatedLayout defaultSidebarOpen={false}>
         <DashboardHeader title="View Detailed Schedule" description="Failed to load" />
         <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-full">
@@ -83,7 +83,7 @@ function ViewComplexPage() {
   const scheduleData = transformSchedulesToScheduleData(schedules)
 
   return (
-    <AuthenticatedLayout>
+    <AuthenticatedLayout defaultSidebarOpen={false}>
       <SchedulePage
         data={scheduleData}
         optimizationId={id}
