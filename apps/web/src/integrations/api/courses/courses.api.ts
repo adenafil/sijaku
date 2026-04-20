@@ -205,7 +205,7 @@ export const removeRoom = createServerFn({ method: 'POST' })
 
 export const exportCourses = createServerFn({ method: 'GET' })
   .handler(async (): Promise<{ data: string; contentType: string }> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/export`, {
+    const response = await fetch(`${API_URL}/import/courses/export`, {
       headers: getAuthHeaders(),
     });
 

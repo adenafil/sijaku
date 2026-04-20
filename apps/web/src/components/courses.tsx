@@ -10,6 +10,7 @@ import { TableSkeleton } from '@/components/ui/table-skeleton'
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
 import { ExcelImportDialog } from '@/components/excel-import-dialog'
 import { CourseFormDialog, CourseDeleteDialog } from '@/components/courses/index'
+import { courseRequiredFields } from '@/components/course-import-contract'
 import {
   Select,
   SelectContent,
@@ -40,19 +41,6 @@ const STATIC_PROGRAM_STUDI = [
   { id: 'desain-komunikasi-visual', name: 'Desain Komunikasi Visual' },
   { id: 'informatika', name: 'Informatika' },
   { id: 'sistem-informasi', name: 'Sistem Informasi' },
-]
-
-const courseRequiredFields = [
-  { name: 'prodiId', description: 'Program studi ID', example: 'uuid-string' },
-  { name: 'kelas', description: 'Class name', example: 'IF-3A' },
-  { name: 'code', description: 'Course code', example: 'IF13KA14' },
-  { name: 'name', description: 'Course name', example: 'Kalkulus' },
-  { name: 'sks', description: 'Credits', example: '3' },
-  { name: 'jenis', description: 'Type (WAJIB/PILIHAN)', example: 'WAJIB' },
-  { name: 'peserta', description: 'Number of students', example: '35' },
-  { name: 'classType', description: 'Class type (PAGI/SORE)', example: 'PAGI' },
-  { name: 'shouldOnTheLab', description: 'Should be in lab (true/false)', example: 'false' },
-  { name: 'rooms', description: 'Preferred rooms (comma separated)', example: 'CM-101, CM-102' },
 ]
 
 interface CourseDisplay {
@@ -550,7 +538,7 @@ export default function CoursesPage() {
         isOpen={isImportDialogOpen}
         onOpenChange={setIsImportDialogOpen}
         title="Import Courses from Excel"
-        description="Import course data from an Excel file. Make sure your file includes all required fields."
+        description="Import course data from an Excel workbook (.xlsx/.xls). The operational file stays in Excel, but the column structure follows the official CSV-style example and template."
         requiredFields={courseRequiredFields}
         sheetName="Courses"
         onImport={handleImport}

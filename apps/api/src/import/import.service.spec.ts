@@ -11,6 +11,12 @@ jest.mock('./helpers/excel.helper', () => ({
   parseRoomType: jest.fn((type) => type?.toUpperCase() || 'THEORY'),
   parseCourseType: jest.fn((type) => type?.toUpperCase() || 'WAJIB'),
   parseClassType: jest.fn((type) => type?.toUpperCase() || 'PAGI'),
+  parseLabFlag: jest.fn((value) => {
+    const normalized = String(value ?? '').toLowerCase().trim();
+    if (['yes', 'true', '1', 'ya'].includes(normalized)) return true;
+    if (['no', 'false', '0', 'tidak', ''].includes(normalized)) return false;
+    throw new Error('invalid lab flag');
+  }),
   normalizeProdiName: jest.fn((name) => name),
   parseKelasToClasses: jest.fn(
     (kelas) => kelas?.split(',').map((c: string) => c.trim()) || [],
@@ -380,6 +386,59 @@ describe('ImportService', () => {
 
       expect(result.failed).toBe(1);
       expect(result.errors[0].message).toContain('Lecturer not found');
+      expect(prisma.course.create).not.toHaveBeenCalled();
+    });
+
+    it('should throw error when room not found', async () => {
+      const mockExcelBuffer = Buffer.from('mock excel data');
+
+      (parseExcelFile as jest.Mock).mockReturnValue([
+        {
+          prodi: 'Informatika',
+          kelas: 'IF-3A',
+          kodeMatakuliah: 'IF13KA14',
+          mataKuliah: 'Kalkulus',
+          sks: 3,
+          rooms: 'CM-404',
+        },
+      ]);
+
+      const result = await service.importCourses(mockExcelBuffer);
+
+      expect(result.failed).toBe(1);
+      expect(result.errors[0].message).toContain('Room not found: CM-404');
+      expect(prisma.course.create).not.toHaveBeenCalled();
+    });
+
+    it('should preserve lecturer slots when middle slots are empty', async () => {
+      const mockExcelBuffer = Buffer.from('mock excel data');
+
+      (prisma.lecturer.findMany as jest.Mock).mockResolvedValue([
+        { id: '1', code: 'NGT', name: 'Dr. Nama' },
+        { id: '2', code: 'EXT01', name: 'Dosen Eksternal' },
+      ]);
+
+      (parseExcelFile as jest.Mock).mockReturnValue([
+        {
+          prodi: 'Informatika',
+          kelas: 'IF-3A',
+          kodeMatakuliah: 'IF13KA14',
+          mataKuliah: 'Kalkulus',
+          sks: 3,
+          kodeDosen1: 'NGT',
+          kodeDosenProdiLain1: 'EXT01',
+        },
+      ]);
+
+      await service.importCourses(mockExcelBuffer);
+
+      expect(prisma.courseLecturer.createMany).toHaveBeenCalledWith({
+        data: [
+          { courseId: '1', lecturerId: '1', lecturerType: 'PRIMARY_1' },
+          { courseId: '1', lecturerId: '2', lecturerType: 'EXTERNAL_1' },
+        ],
+        skipDuplicates: true,
+      });
     });
   });
 
@@ -445,7 +504,7 @@ describe('ImportService', () => {
   });
 
   describe('exportCourses', () => {
-    it('should export courses with lecturers and rooms', async () => {
+    it('should export courses with the import/export contract shape', async () => {
       (prisma.course.findMany as jest.Mock).mockResolvedValue([
         {
           id: '1',
@@ -458,15 +517,51 @@ describe('ImportService', () => {
           classType: 'PAGI',
           shouldOnTheLab: false,
           prodi: { name: 'Informatika' },
-          lecturers: [{ lecturerType: 'PRIMARY_1', lecturer: { code: 'NGT' } }],
-          rooms: [{ room: { code: 'CM-101' } }],
+          lecturers: [
+            { lecturerType: 'PRIMARY_1', lecturer: { code: 'NGT' } },
+            { lecturerType: 'EXTERNAL_1', lecturer: { code: 'EXT01' } },
+          ],
+          rooms: [{ priority: 2, room: { code: 'CM-101' } }],
         },
       ]);
 
       const buffer = await service.exportCourses({});
+      const data = JSON.parse(buffer.toString());
 
       expect(buffer).toBeInstanceOf(Buffer);
       expect(prisma.course.findMany).toHaveBeenCalled();
+      expect(Object.keys(data[0])).toEqual([
+        'Prodi',
+        'Kelas',
+        'Kode_Matakuliah',
+        'Mata_Kuliah',
+        'SKS',
+        'Jenis',
+        'Peserta',
+        'Kode_Dosen1',
+        'Kode_Dosen2',
+        'Kode_Dosen_Prodi_Lain1',
+        'Kode_Dosen_Prodi_Lain2',
+        'Class_Type',
+        'should_on_the_lab',
+        'rooms',
+      ]);
+      expect(data[0]).toEqual({
+        Prodi: 'Informatika',
+        Kelas: 'IF-3A',
+        Kode_Matakuliah: 'IF13KA14',
+        Mata_Kuliah: 'Kalkulus',
+        SKS: 3,
+        Jenis: 'wajib',
+        Peserta: 35,
+        Kode_Dosen1: 'NGT',
+        Kode_Dosen2: '',
+        Kode_Dosen_Prodi_Lain1: 'EXT01',
+        Kode_Dosen_Prodi_Lain2: '',
+        Class_Type: 'pagi',
+        should_on_the_lab: 'no',
+        rooms: 'CM-101',
+      });
     });
   });
 
@@ -487,10 +582,27 @@ describe('ImportService', () => {
   });
 
   describe('getCoursesTemplate', () => {
-    it('should return courses template buffer', () => {
+    it('should return courses template buffer using the official column order', () => {
       const buffer = service.getCoursesTemplate();
+      const data = JSON.parse(buffer.toString());
 
       expect(buffer).toBeInstanceOf(Buffer);
+      expect(Object.keys(data[0])).toEqual([
+        'Prodi',
+        'Kelas',
+        'Kode_Matakuliah',
+        'Mata_Kuliah',
+        'SKS',
+        'Jenis',
+        'Peserta',
+        'Kode_Dosen1',
+        'Kode_Dosen2',
+        'Kode_Dosen_Prodi_Lain1',
+        'Kode_Dosen_Prodi_Lain2',
+        'Class_Type',
+        'should_on_the_lab',
+        'rooms',
+      ]);
     });
   });
 });

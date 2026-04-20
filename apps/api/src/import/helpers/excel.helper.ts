@@ -108,31 +108,66 @@ export function parseClassType(type: string): string {
   return normalized === 'sore' ? 'SORE' : 'PAGI';
 }
 
+export function parseLabFlag(value: unknown): boolean {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+
+  if (typeof value === 'number') {
+    if (value === 1) return true;
+    if (value === 0) return false;
+  }
+
+  const normalized = String(value ?? '')
+    .toLowerCase()
+    .trim();
+
+  if (!normalized) {
+    return false;
+  }
+
+  if (['yes', 'true', '1', 'ya'].includes(normalized)) {
+    return true;
+  }
+
+  if (['no', 'false', '0', 'tidak'].includes(normalized)) {
+    return false;
+  }
+
+  throw new Error(
+    'should_on_the_lab must use yes/no, true/false, 1/0, or ya/tidak',
+  );
+}
+
 export function normalizeProdiName(name: string): string {
   if (!name) return '';
 
   const normalized = name.toLowerCase().trim();
 
   const mappings: Record<string, string> = {
-    management: 'Management',
-    manajemen: 'Management',
-    'magister management': 'Magister Management',
-    'magister manajemen': 'Magister Management',
+    management: 'Manajemen',
+    manajemen: 'Manajemen',
+    'magister management': 'Magister Manajemen',
+    'magister manajemen': 'Magister Manajemen',
     akuntansi: 'Akuntansi',
     akuntanasi: 'Akuntansi',
+    'ekonomi syariah': 'Ekonomi Syariah',
     'manajemen rekayasa': 'Manajemen Rekayasa',
     'manajemen rekayasa industri': 'Manajemen Rekayasa',
     'manajemen rekayasa (mr)': 'Manajemen Rekayasa',
     mr: 'Manajemen Rekayasa',
     'teknik logistik': 'Teknik Logistik',
     'teknik kimia': 'Teknik Kimia',
+    'teknologi industri pertanian': 'Teknologi Industri Pertanian',
     'desain komunikasi visual': 'Desain Komunikasi Visual',
+    dkv: 'Desain Komunikasi Visual',
     'teknik industri': 'Teknik Industri',
     informatika: 'Informatika',
     'sistem informasi': 'Sistem Informasi',
     'teknik elektro': 'Teknik Elektro',
     'teknik mesin': 'Teknik Mesin',
     'teknik sipil': 'Teknik Sipil',
+    lb: 'Luar Biasa',
   };
 
   if (mappings[normalized]) {
@@ -227,8 +262,9 @@ export function normalizeRowKeys(row: ExcelRow): ExcelRow {
 export function generateExcelBuffer(
   data: any[],
   sheetName: string = 'Data',
+  headers?: string[],
 ): Buffer {
-  const worksheet = XLSX.utils.json_to_sheet(data);
+  const worksheet = XLSX.utils.json_to_sheet(data, headers ? { header: headers } : undefined);
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
 

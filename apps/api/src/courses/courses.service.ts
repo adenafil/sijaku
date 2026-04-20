@@ -12,6 +12,11 @@ import {
   GetCoursesQueryDto,
 } from './dto/course.dto';
 import { generateExcelBuffer } from '../import/helpers/excel.helper';
+import {
+  COURSE_IMPORT_EXPORT_HEADERS,
+  createCourseImportExportRow,
+  type CourseImportExportRow,
+} from '../import/helpers/course-import-export.helper';
 import { createPaginatedResponse, calculateSkip } from '../common/helpers/pagination.helper';
 import { PaginatedResponse } from '../common/dto/pagination.dto';
 
@@ -320,20 +325,14 @@ export class CoursesService {
     const response = await this.findAll({ page: 1, limit: 10000 });
     const courses = response.data;
 
-    const data = courses.map((course) => ({
-      prodi: course.prodi?.name || '',
-      kelas: course.kelas,
-      kodeMatakuliah: course.code,
-      mataKuliah: course.name,
-      sks: course.sks,
-      jenis: course.jenis,
-      peserta: course.peserta,
-      classType: course.classType,
-      shouldOnTheLab: course.shouldOnTheLab ? 'yes' : 'no',
-      lecturers: course.lecturers?.map((l) => l.lecturer.code).join(', ') || '',
-      rooms: course.rooms?.map((r) => r.room.code).join(', ') || '',
-    }));
+    const data: CourseImportExportRow[] = courses.map((course) =>
+      createCourseImportExportRow(course),
+    );
 
-    return generateExcelBuffer(data, 'Courses Backup');
+    return generateExcelBuffer(
+      data,
+      'Courses Backup',
+      [...COURSE_IMPORT_EXPORT_HEADERS],
+    );
   }
 }

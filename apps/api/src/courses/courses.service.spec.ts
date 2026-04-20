@@ -2,6 +2,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { CoursesService } from './courses.service';
 import { NotFoundException, ConflictException } from '@nestjs/common';
 
+jest.mock('../import/helpers/excel.helper', () => ({
+  generateExcelBuffer: jest.fn(() => Buffer.from('excel')),
+}));
+
 jest.mock('@sijaku/database', () => ({
   prisma: {
     course: {
@@ -27,6 +31,7 @@ jest.mock('@sijaku/database', () => ({
 }));
 
 import { prisma } from '@sijaku/database';
+import { generateExcelBuffer } from '../import/helpers/excel.helper';
 import {
   CreateCourseDto,
   UpdateCourseDto,
@@ -205,6 +210,72 @@ describe('CoursesService', () => {
       const result = await service.assignRoom(courseId, assignDto);
 
       expect(result).toEqual(mockAssignment);
+    });
+  });
+
+  describe('exportToExcel', () => {
+    it('should export the official import/export contract shape', async () => {
+      (prisma.course.findMany as jest.Mock).mockResolvedValue([
+        {
+          id: '1',
+          code: 'IF13KA14',
+          name: 'Kalkulus',
+          kelas: 'IF-3A',
+          sks: 3,
+          jenis: 'WAJIB',
+          peserta: 35,
+          classType: 'PAGI',
+          shouldOnTheLab: false,
+          prodi: { name: 'Informatika' },
+          lecturers: [
+            { lecturerType: 'PRIMARY_1', lecturer: { code: 'NGT' } },
+            { lecturerType: 'EXTERNAL_1', lecturer: { code: 'EXT01' } },
+          ],
+          rooms: [{ priority: 1, room: { code: 'CM-101' } }],
+        },
+      ]);
+      (prisma.course.count as jest.Mock).mockResolvedValue(1);
+
+      const buffer = await service.exportToExcel();
+
+      expect(buffer).toEqual(Buffer.from('excel'));
+      expect(generateExcelBuffer).toHaveBeenCalledWith(
+        [
+          {
+            Prodi: 'Informatika',
+            Kelas: 'IF-3A',
+            Kode_Matakuliah: 'IF13KA14',
+            Mata_Kuliah: 'Kalkulus',
+            SKS: 3,
+            Jenis: 'wajib',
+            Peserta: 35,
+            Kode_Dosen1: 'NGT',
+            Kode_Dosen2: '',
+            Kode_Dosen_Prodi_Lain1: 'EXT01',
+            Kode_Dosen_Prodi_Lain2: '',
+            Class_Type: 'pagi',
+            should_on_the_lab: 'no',
+            rooms: 'CM-101',
+          },
+        ],
+        'Courses Backup',
+        [
+          'Prodi',
+          'Kelas',
+          'Kode_Matakuliah',
+          'Mata_Kuliah',
+          'SKS',
+          'Jenis',
+          'Peserta',
+          'Kode_Dosen1',
+          'Kode_Dosen2',
+          'Kode_Dosen_Prodi_Lain1',
+          'Kode_Dosen_Prodi_Lain2',
+          'Class_Type',
+          'should_on_the_lab',
+          'rooms',
+        ],
+      );
     });
   });
 });

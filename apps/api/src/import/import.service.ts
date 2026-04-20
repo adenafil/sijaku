@@ -9,11 +9,18 @@ import {
   parseRoomType,
   parseCourseType,
   parseClassType,
+  parseLabFlag,
   normalizeProdiName,
   parseKelasToClasses,
   generateExcelBuffer,
   getFieldValue,
 } from './helpers/excel.helper';
+import {
+  COURSE_IMPORT_EXPORT_HEADERS,
+  createCourseImportExportRow,
+  getCoursesTemplateRows,
+  type CourseImportExportRow,
+} from './helpers/course-import-export.helper';
 
 @Injectable()
 export class ImportService {
@@ -106,10 +113,14 @@ export class ImportService {
         const classType: ClassType = parseClassType(
           getFieldValue(row, 'classType', 'Class_Type', 'class_type'),
         ) as ClassType;
-        const shouldOnTheLab =
-          String(
-            getFieldValue(row, 'shouldOnTheLab', 'should_on_the_lab') || '',
-          ).toLowerCase() === 'yes';
+        const shouldOnTheLab = parseLabFlag(
+          getFieldValue(
+            row,
+            'shouldOnTheLab',
+            'should_on_the_lab',
+            'Should_On_The_Lab',
+          ),
+        );
 
         // Find prodi
         let prodi = prodiCache.get(prodiName.toLowerCase());
@@ -154,33 +165,72 @@ export class ImportService {
           continue;
         }
 
-        // Prepare lecturer codes
-        const lecturerCodes = [
-          getFieldValue(row, 'kodeDosen1', 'Kode_Dosen1', 'kode_dosen1'),
-          getFieldValue(row, 'kodeDosen2', 'Kode_Dosen2', 'kode_dosen2'),
-          getFieldValue(
-            row,
-            'kodeDosenProdiLain1',
-            'Kode_Dosen_Prodi_Lain1',
-            'kode_dosen_prodi_lain1',
-          ),
-          getFieldValue(
-            row,
-            'kodeDosenProdiLain2',
-            'Kode_Dosen_Prodi_Lain2',
-            'kode_dosen_prodi_lain2',
-          ),
-        ].filter(Boolean);
+        const lecturerAssignments = [
+          {
+            lecturerType: 'PRIMARY_1' as const,
+            code: getFieldValue(row, 'kodeDosen1', 'Kode_Dosen1', 'kode_dosen1'),
+          },
+          {
+            lecturerType: 'PRIMARY_2' as const,
+            code: getFieldValue(row, 'kodeDosen2', 'Kode_Dosen2', 'kode_dosen2'),
+          },
+          {
+            lecturerType: 'EXTERNAL_1' as const,
+            code: getFieldValue(
+              row,
+              'kodeDosenProdiLain1',
+              'Kode_Dosen_Prodi_Lain1',
+              'kode_dosen_prodi_lain1',
+            ),
+          },
+          {
+            lecturerType: 'EXTERNAL_2' as const,
+            code: getFieldValue(
+              row,
+              'kodeDosenProdiLain2',
+              'Kode_Dosen_Prodi_Lain2',
+              'kode_dosen_prodi_lain2',
+            ),
+          },
+        ];
 
-        // Validate lecturers exist
-        const validLecturers: any[] = [];
-        for (const code of lecturerCodes) {
-          const lecturer = lecturerCache.get(code.toString().toLowerCase());
-          if (!lecturer) {
-            throw new Error(`Lecturer not found: ${code}`);
+        const validLecturers = lecturerAssignments.flatMap((assignment) => {
+          const lecturerCode = String(assignment.code || '').trim();
+          if (!lecturerCode) {
+            return [];
           }
-          validLecturers.push(lecturer);
-        }
+
+          const lecturer = lecturerCache.get(lecturerCode.toLowerCase());
+          if (!lecturer) {
+            throw new Error(`Lecturer not found: ${lecturerCode}`);
+          }
+
+          return [
+            {
+              lecturerId: lecturer.id,
+              lecturerType: assignment.lecturerType,
+            },
+          ];
+        });
+
+        const roomsStr = String(getFieldValue(row, 'rooms', 'Rooms') || '').trim();
+        const roomCodes = roomsStr
+          ? roomsStr
+              .split(',')
+              .map((roomCode: string) => roomCode.trim())
+              .filter(Boolean)
+          : [];
+        const validRooms = roomCodes.map((roomCode, index) => {
+          const room = roomCache.get(roomCode.toLowerCase());
+          if (!room) {
+            throw new Error(`Room not found: ${roomCode}`);
+          }
+
+          return {
+            roomId: room.id,
+            priority: Math.min(index + 1, 5),
+          };
+        });
 
         // Upsert course
         let course;
@@ -214,91 +264,41 @@ export class ImportService {
           stats.imported++;
         }
 
-        // Create CourseClass entries - BATCH INSERT
         const individualClasses = parseKelasToClasses(kelasStr);
+        await prisma.courseClass.deleteMany({ where: { courseId: course.id } });
+        await prisma.courseLecturer.deleteMany({ where: { courseId: course.id } });
+        await prisma.courseRoom.deleteMany({ where: { courseId: course.id } });
+
         if (individualClasses.length > 0) {
-          const courseClassData = individualClasses.map(
-            (className: string) => ({
+          await prisma.courseClass.createMany({
+            data: individualClasses.map((className: string) => ({
               courseId: course.id,
-              className: className,
-            }),
-          );
-
-          await prisma.$transaction([
-            prisma.courseClass.deleteMany({ where: { courseId: course.id } }),
-            prisma.courseClass.createMany({
-              data: courseClassData,
-              skipDuplicates: true,
-            }),
-          ]);
-        }
-
-        // Delete existing lecturer assignments if updating
-        if (existingCourse) {
-          await prisma.courseLecturer.deleteMany({
-            where: { courseId: course.id },
-          });
-        }
-
-        // Add lecturers to course - BATCH INSERT
-        const lecturerTypes = [
-          'PRIMARY_1',
-          'PRIMARY_2',
-          'EXTERNAL_1',
-          'EXTERNAL_2',
-        ] as const;
-
-        if (validLecturers.length > 0) {
-          const lecturerData = validLecturers.map(
-            (lecturer: any, idx: number) => ({
-              courseId: course.id,
-              lecturerId: lecturer.id,
-              lecturerType: lecturerTypes[idx],
-            }),
-          );
-
-          await prisma.courseLecturer.createMany({
-            data: lecturerData,
+              className,
+            })),
             skipDuplicates: true,
           });
         }
 
-        // Handle preferred rooms - BATCH INSERT
-        const roomsStr = getFieldValue(row, 'rooms', 'Rooms') || '';
-        if (roomsStr) {
-          // Delete existing room assignments if updating
-          if (existingCourse) {
-            await prisma.courseRoom.deleteMany({
-              where: { courseId: course.id },
-            });
-          }
+        if (validLecturers.length > 0) {
+          await prisma.courseLecturer.createMany({
+            data: validLecturers.map((lecturer) => ({
+              courseId: course.id,
+              lecturerId: lecturer.lecturerId,
+              lecturerType: lecturer.lecturerType,
+            })),
+            skipDuplicates: true,
+          });
+        }
 
-          const roomCodes = roomsStr
-            .toString()
-            .split(',')
-            .map((r: string) => r.trim());
-
-          const roomData: any[] = [];
-          let priority = 1;
-
-          for (const roomCode of roomCodes) {
-            const room = roomCache.get(roomCode.toLowerCase());
-            if (room) {
-              roomData.push({
-                courseId: course.id,
-                roomId: room.id,
-                priority: Math.min(priority, 5),
-              });
-              priority++;
-            }
-          }
-
-          if (roomData.length > 0) {
-            await prisma.courseRoom.createMany({
-              data: roomData,
-              skipDuplicates: true,
-            });
-          }
+        if (validRooms.length > 0) {
+          await prisma.courseRoom.createMany({
+            data: validRooms.map((room) => ({
+              courseId: course.id,
+              roomId: room.roomId,
+              priority: room.priority,
+            })),
+            skipDuplicates: true,
+          });
         }
       } catch (error: any) {
         stats.failed++;
@@ -636,32 +636,11 @@ export class ImportService {
       },
     });
 
-    const data = courses.map((course) => ({
-      prodi: course.prodi.name,
-      kelas: course.kelas,
-      kodeMatakuliah: course.code,
-      mataKuliah: course.name,
-      sks: course.sks,
-      jenis: course.jenis,
-      peserta: course.peserta,
-      classType: course.classType,
-      shouldOnTheLab: course.shouldOnTheLab ? 'yes' : 'no',
-      kodeDosen1:
-        course.lecturers.find((l) => l.lecturerType === 'PRIMARY_1')?.lecturer
-          .code || '',
-      kodeDosen2:
-        course.lecturers.find((l) => l.lecturerType === 'PRIMARY_2')?.lecturer
-          .code || '',
-      kodeDosenProdiLain1:
-        course.lecturers.find((l) => l.lecturerType === 'EXTERNAL_1')?.lecturer
-          .code || '',
-      kodeDosenProdiLain2:
-        course.lecturers.find((l) => l.lecturerType === 'EXTERNAL_2')?.lecturer
-          .code || '',
-      rooms: course.rooms.map((r) => r.room.code).join(', '),
-    }));
+    const data: CourseImportExportRow[] = courses.map((course) =>
+      createCourseImportExportRow(course),
+    );
 
-    return generateExcelBuffer(data, 'Courses');
+    return generateExcelBuffer(data, 'Courses', [...COURSE_IMPORT_EXPORT_HEADERS]);
   }
 
   async exportLecturers(query: ExportQueryDto): Promise<Buffer> {
@@ -731,42 +710,13 @@ export class ImportService {
 
   // ==================== TEMPLATES ====================
   getCoursesTemplate(): Buffer {
-    const data = [
-      {
-        prodi: 'Informatika',
-        kelas: 'IF-3A',
-        kodeMatakuliah: 'IF13KA14',
-        mataKuliah: 'Kalkulus',
-        sks: 3,
-        jenis: 'wajib',
-        peserta: 35,
-        classType: 'pagi',
-        shouldOnTheLab: 'no',
-        kodeDosen1: 'NGT',
-        kodeDosen2: 'PAY',
-        kodeDosenProdiLain1: '',
-        kodeDosenProdiLain2: '',
-        rooms: 'CM-101, CM-102',
-      },
-      {
-        prodi: 'Informatika',
-        kelas: 'IF-3B',
-        kodeMatakuliah: 'IF13KA15',
-        mataKuliah: 'Algoritma',
-        sks: 3,
-        jenis: 'wajib',
-        peserta: 30,
-        classType: 'sore',
-        shouldOnTheLab: 'yes',
-        kodeDosen1: 'NGT',
-        kodeDosen2: '',
-        kodeDosenProdiLain1: 'EXT01',
-        kodeDosenProdiLain2: '',
-        rooms: 'Lab-1, Lab-2',
-      },
-    ];
+    const data: CourseImportExportRow[] = getCoursesTemplateRows();
 
-    return generateExcelBuffer(data, 'Courses Template');
+    return generateExcelBuffer(
+      data,
+      'Courses Template',
+      [...COURSE_IMPORT_EXPORT_HEADERS],
+    );
   }
 
   getLecturersTemplate(): Buffer {
