@@ -36,6 +36,11 @@ export interface Lecturer {
   }>;
 }
 
+export type {
+  BulkDeleteDto,
+  BulkDeleteResult,
+} from '../bulk-delete.types';
+
 export interface CreateLecturerDto {
   code: string;
   name: string;

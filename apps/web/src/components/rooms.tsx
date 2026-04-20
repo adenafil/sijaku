@@ -19,12 +19,14 @@ import {
 } from '@/components/ui/select'
 import {
   useRooms,
+  useBulkDeleteRoom,
   useDeleteRoom,
   useExportRooms,
 } from '@/integrations/api/rooms'
 import { useImportRooms, useDownloadTemplate } from '@/integrations/api/import'
-import type { Room as ApiRoom } from '@/integrations/api/rooms'
+import type { BulkDeleteResult, Room as ApiRoom } from '@/integrations/api/rooms'
 import { toast } from 'sonner'
+import { getBulkDeleteSummary } from '@/components/ui/data-table.helpers'
 
 const roomRequiredFields = [
   { name: 'code', description: 'Room code/identifier', example: 'CM-101' },
@@ -91,6 +93,7 @@ export default function RoomsPage() {
     search: debouncedSearchQuery || undefined,
   })
   const deleteRoom = useDeleteRoom()
+  const bulkDeleteRoom = useBulkDeleteRoom()
   const exportRooms = useExportRooms()
   const importRooms = useImportRooms()
   const downloadTemplate = useDownloadTemplate()
@@ -195,14 +198,14 @@ export default function RoomsPage() {
     }
   }
 
-  const handleBulkDelete = async (ids: string[]) => {
+  const handleBulkDelete = async (ids: string[]): Promise<BulkDeleteResult> => {
     try {
-      for (const id of ids) {
-        await deleteRoom.mutateAsync(id)
-      }
-      toast.success(`${ids.length} rooms deleted successfully`)
+      const result = await bulkDeleteRoom.mutateAsync(ids)
+      toast.success(getBulkDeleteSummary(result, 'rooms'))
+      return result
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to delete rooms')
+      throw error
     }
   }
 
@@ -371,7 +374,7 @@ export default function RoomsPage() {
                           size="icon"
                           onClick={() => handleDelete(room)}
                           className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          disabled={deleteRoom.isPending}
+                          disabled={deleteRoom.isPending || bulkDeleteRoom.isPending}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>

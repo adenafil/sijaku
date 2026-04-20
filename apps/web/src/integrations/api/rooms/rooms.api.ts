@@ -1,7 +1,12 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
 import { throwApiError } from '@/lib/auth-state';
-import type { Room, PaginatedRooms, RoomFilters } from './rooms.types';
+import type {
+  BulkDeleteResult,
+  PaginatedRooms,
+  Room,
+  RoomFilters,
+} from './rooms.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/rooms';
@@ -116,6 +121,24 @@ export const deleteRoom = createServerFn({ method: 'POST' })
     if (!response.ok) {
       await throwApiError(response, 'Failed to delete room');
     }
+  });
+
+export const bulkDeleteRooms = createServerFn({ method: 'POST' })
+  .inputValidator((data: { ids: string[] }) => data)
+  .handler(async ({ data }): Promise<BulkDeleteResult> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/bulk-delete`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
+
+    forwardCookies(response);
+
+    if (!response.ok) {
+      await throwApiError(response, 'Failed to delete rooms');
+    }
+
+    return response.json();
   });
 
 export const getAvailableRooms = createServerFn({ method: 'GET' })

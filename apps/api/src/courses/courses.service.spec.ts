@@ -1,6 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { CoursesService } from './courses.service';
-import { NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 
 jest.mock('../import/helpers/excel.helper', () => ({
   generateExcelBuffer: jest.fn(() => Buffer.from('excel')),
@@ -210,6 +213,62 @@ describe('CoursesService', () => {
       const result = await service.assignRoom(courseId, assignDto);
 
       expect(result).toEqual(mockAssignment);
+    });
+  });
+
+  describe('bulkDelete', () => {
+    it('should delete all requested courses', async () => {
+      const mockCourse = { id: '1', code: 'INF101', name: 'Programming' };
+      (prisma.course.findUnique as jest.Mock).mockResolvedValue(mockCourse);
+      (prisma.course.delete as jest.Mock).mockResolvedValue(mockCourse);
+
+      const result = await service.bulkDelete(['1', '2']);
+
+      expect(result).toEqual({
+        requested: 2,
+        processed: 2,
+        deleted: 2,
+        failed: 0,
+        results: [
+          { id: '1', success: true },
+          { id: '2', success: true },
+        ],
+      });
+    });
+
+    it('should preserve partial success when some ids are missing', async () => {
+      (prisma.course.findUnique as jest.Mock)
+        .mockResolvedValueOnce({ id: '1', code: 'INF101' })
+        .mockResolvedValueOnce(null);
+      (prisma.course.delete as jest.Mock).mockResolvedValue({ id: '1' });
+
+      const result = await service.bulkDelete(['1', 'missing']);
+
+      expect(result.deleted).toBe(1);
+      expect(result.failed).toBe(1);
+      expect(result.results).toEqual([
+        { id: '1', success: true },
+        { id: 'missing', success: false, message: 'Record not found' },
+      ]);
+    });
+
+    it('should map foreign key failures to a safe message', async () => {
+      (prisma.course.findUnique as jest.Mock).mockResolvedValue({
+        id: '1',
+        code: 'INF101',
+      });
+      (prisma.course.delete as jest.Mock).mockRejectedValue({ code: 'P2003' });
+
+      const result = await service.bulkDelete(['1']);
+
+      expect(result.failed).toBe(1);
+      expect(result.results).toEqual([
+        {
+          id: '1',
+          success: false,
+          message: 'Record is still referenced by related data',
+        },
+      ]);
     });
   });
 

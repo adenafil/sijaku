@@ -3,6 +3,11 @@ export enum RoomType {
   LAB_MULTIMEDIA = 'LAB_MULTIMEDIA',
 }
 
+export type {
+  BulkDeleteDto,
+  BulkDeleteResult,
+} from '../bulk-delete.types';
+
 // Pagination Types
 export interface PaginationMeta {
   page: number;

@@ -8,6 +8,8 @@ import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
 import { generateExcelBuffer } from '../import/helpers/excel.helper';
 import { createPaginatedResponse, calculateSkip } from '../common/helpers/pagination.helper';
 import { PaginationQueryDto, PaginatedResponse } from '../common/dto/pagination.dto';
+import type { BulkDeleteResultDto } from '../common/dto/bulk-delete.dto';
+import { runBulkDelete } from '../common/helpers/bulk-delete.helper';
 
 @Injectable()
 export class RoomsService {
@@ -172,6 +174,10 @@ export class RoomsService {
   async remove(id: string) {
     await this.findOne(id);
     return prisma.room.delete({ where: { id } });
+  }
+
+  async bulkDelete(ids: string[]): Promise<BulkDeleteResultDto> {
+    return runBulkDelete(ids, (id) => this.remove(id));
   }
 
   async toggleActive(id: string) {

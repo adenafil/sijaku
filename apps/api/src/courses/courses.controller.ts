@@ -26,7 +26,9 @@ import {
   AssignLecturerDto,
   AssignRoomDto,
   GetCoursesQueryDto,
+  BulkDeleteDto,
 } from './dto/course.dto';
+import { normalizeBulkDeleteIds } from '../common/helpers/bulk-delete.helper';
 
 @ApiTags('Courses')
 @Controller('courses')
@@ -104,6 +106,13 @@ export class CoursesController {
   @ApiResponse({ status: 404, description: 'Course not found' })
   async remove(@Param('id') id: string) {
     await this.coursesService.remove(id);
+  }
+
+  @Post('bulk-delete')
+  @ApiOperation({ summary: 'Bulk delete courses' })
+  @ApiResponse({ status: 200, description: 'Bulk delete completed' })
+  bulkDelete(@Body() dto: BulkDeleteDto) {
+    return this.coursesService.bulkDelete(normalizeBulkDeleteIds(dto));
   }
 
   @Post(':id/lecturers')

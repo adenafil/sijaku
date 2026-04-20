@@ -151,4 +151,51 @@ describe('LecturersService', () => {
       });
     });
   });
+
+  describe('bulkDelete', () => {
+    it('should delete all requested lecturers', async () => {
+      (prisma.lecturer.findUnique as jest.Mock).mockResolvedValue({
+        id: '1',
+        code: 'D001',
+      });
+      (prisma.lecturer.delete as jest.Mock).mockResolvedValue({ id: '1' });
+
+      const result = await service.bulkDelete(['1', '2']);
+
+      expect(result.deleted).toBe(2);
+      expect(result.failed).toBe(0);
+    });
+
+    it('should preserve partial success when some lecturers are missing', async () => {
+      (prisma.lecturer.findUnique as jest.Mock)
+        .mockResolvedValueOnce({ id: '1', code: 'D001' })
+        .mockResolvedValueOnce(null);
+      (prisma.lecturer.delete as jest.Mock).mockResolvedValue({ id: '1' });
+
+      const result = await service.bulkDelete(['1', 'missing']);
+
+      expect(result.results).toEqual([
+        { id: '1', success: true },
+        { id: 'missing', success: false, message: 'Record not found' },
+      ]);
+    });
+
+    it('should map foreign key failures to a safe message', async () => {
+      (prisma.lecturer.findUnique as jest.Mock).mockResolvedValue({
+        id: '1',
+        code: 'D001',
+      });
+      (prisma.lecturer.delete as jest.Mock).mockRejectedValue({ code: 'P2003' });
+
+      const result = await service.bulkDelete(['1']);
+
+      expect(result.results).toEqual([
+        {
+          id: '1',
+          success: false,
+          message: 'Record is still referenced by related data',
+        },
+      ]);
+    });
+  });
 });

@@ -1,15 +1,8 @@
 import * as React from "react"
-import { ChevronLeft, ChevronRight, Trash2, ChevronFirst, ChevronLast } from "lucide-react"
+import { Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   Table,
   TableBody,
@@ -29,6 +22,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import type { BulkDeleteResult } from "@/integrations/api/bulk-delete.types"
+import { resolveBulkDeleteSelection } from "./data-table.helpers"
 
 export interface DataTableColumn<T> {
   key: string
@@ -41,7 +36,7 @@ export interface DataTableProps<T extends { id: string }> {
   data: T[]
   columns: DataTableColumn<T>[]
   rowActions?: (item: T) => React.ReactNode
-  onDeleteItems?: (ids: string[]) => void
+  onDeleteItems?: (ids: string[]) => Promise<BulkDeleteResult>
   defaultRowsPerPage?: number
   className?: string
 }
@@ -58,6 +53,7 @@ export function DataTable<T extends { id: string }>({
   const [rowsPerPage, setRowsPerPage] = React.useState(defaultRowsPerPage)
   const [selectedItems, setSelectedItems] = React.useState<Set<string>>(new Set())
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false)
+  const [isDeleting, setIsDeleting] = React.useState(false)
 
   const totalPages = Math.ceil(data.length / rowsPerPage)
   const startIndex = (currentPage - 1) * rowsPerPage
@@ -104,26 +100,25 @@ export function DataTable<T extends { id: string }>({
     setSelectedItems(new Set())
   }
 
-  const handleDeleteSelected = () => {
-    if (onDeleteItems && totalSelected > 0) {
-      onDeleteItems(Array.from(selectedItems))
-      setSelectedItems(new Set())
+  const handleDeleteSelected = async () => {
+    if (!onDeleteItems || totalSelected === 0 || isDeleting) {
+      return
     }
-    setShowDeleteDialog(false)
+
+    setIsDeleting(true)
+
+    try {
+      const { remainingIds } = await resolveBulkDeleteSelection(
+        selectedItems,
+        onDeleteItems,
+      )
+      setSelectedItems(new Set(remainingIds))
+      setShowDeleteDialog(false)
+    } finally {
+      setIsDeleting(false)
+    }
   }
 
-  const handleRowsPerPageChange = (value: string) => {
-    const newRowsPerPage = parseInt(value, 10)
-    setRowsPerPage(newRowsPerPage)
-    setCurrentPage(1)
-  }
-
-  const goToFirstPage = () => setCurrentPage(1)
-  const goToLastPage = () => setCurrentPage(totalPages)
-  const goToPreviousPage = () => setCurrentPage((p) => Math.max(1, p - 1))
-  const goToNextPage = () => setCurrentPage((p) => Math.min(totalPages, p + 1))
-
-  const showPagination = data.length > 10
   const showBulkActions = totalSelected > 0
 
   return (
@@ -154,7 +149,7 @@ export function DataTable<T extends { id: string }>({
           </div>
           <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
             <AlertDialogTrigger asChild>
-              <Button variant="destructive" size="sm">
+              <Button variant="destructive" size="sm" disabled={isDeleting}>
                 <Trash2 className="mr-2 h-4 w-4" />
                 Delete Selected
               </Button>
@@ -173,9 +168,10 @@ export function DataTable<T extends { id: string }>({
                 </AlertDialogCancel>
                 <AlertDialogAction
                   onClick={handleDeleteSelected}
+                  disabled={isDeleting}
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 >
-                  Delete {totalSelected} Items
+                  {isDeleting ? "Deleting..." : `Delete ${totalSelected} Items`}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

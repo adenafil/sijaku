@@ -201,6 +201,53 @@ describe('RoomsService', () => {
     });
   });
 
+  describe('bulkDelete', () => {
+    it('should delete all requested rooms', async () => {
+      (prisma.room.findUnique as jest.Mock).mockResolvedValue({
+        id: '1',
+        code: 'R101',
+      });
+      (prisma.room.delete as jest.Mock).mockResolvedValue({ id: '1' });
+
+      const result = await service.bulkDelete(['1', '2']);
+
+      expect(result.deleted).toBe(2);
+      expect(result.failed).toBe(0);
+    });
+
+    it('should preserve partial success when some rooms are missing', async () => {
+      (prisma.room.findUnique as jest.Mock)
+        .mockResolvedValueOnce({ id: '1', code: 'R101' })
+        .mockResolvedValueOnce(null);
+      (prisma.room.delete as jest.Mock).mockResolvedValue({ id: '1' });
+
+      const result = await service.bulkDelete(['1', 'missing']);
+
+      expect(result.results).toEqual([
+        { id: '1', success: true },
+        { id: 'missing', success: false, message: 'Record not found' },
+      ]);
+    });
+
+    it('should map foreign key failures to a safe message', async () => {
+      (prisma.room.findUnique as jest.Mock).mockResolvedValue({
+        id: '1',
+        code: 'R101',
+      });
+      (prisma.room.delete as jest.Mock).mockRejectedValue({ code: 'P2003' });
+
+      const result = await service.bulkDelete(['1']);
+
+      expect(result.results).toEqual([
+        {
+          id: '1',
+          success: false,
+          message: 'Record is still referenced by related data',
+        },
+      ]);
+    });
+  });
+
   describe('exportToExcel', () => {
     it('should export rooms to Excel buffer', async () => {
       const mockRooms = [

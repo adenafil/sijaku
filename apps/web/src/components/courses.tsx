@@ -20,13 +20,15 @@ import {
 } from '@/components/ui/select'
 import {
   useCourses,
+  useBulkDeleteCourse,
   useDeleteCourse,
   useExportCourses,
 } from '@/integrations/api/courses'
 import { useImportCourses, useDownloadTemplate } from '@/integrations/api/import'
-import type { Course as ApiCourse } from '@/integrations/api/courses'
+import type { BulkDeleteResult, Course as ApiCourse } from '@/integrations/api/courses'
 import { toast } from 'sonner'
 import { GraduationCap, Users } from 'lucide-react'
+import { getBulkDeleteSummary } from '@/components/ui/data-table.helpers'
 
 // Static Program Studi list for display
 const STATIC_PROGRAM_STUDI = [
@@ -101,6 +103,7 @@ export default function CoursesPage() {
     search: debouncedSearchQuery || undefined,
   })
   const deleteCourse = useDeleteCourse()
+  const bulkDeleteCourse = useBulkDeleteCourse()
   const exportCourses = useExportCourses()
   const importCourses = useImportCourses()
   const downloadTemplate = useDownloadTemplate()
@@ -252,14 +255,14 @@ export default function CoursesPage() {
     }
   }
 
-  const handleBulkDelete = async (ids: string[]) => {
+  const handleBulkDelete = async (ids: string[]): Promise<BulkDeleteResult> => {
     try {
-      for (const id of ids) {
-        await deleteCourse.mutateAsync(id)
-      }
-      toast.success(`${ids.length} courses deleted successfully`)
+      const result = await bulkDeleteCourse.mutateAsync(ids)
+      toast.success(getBulkDeleteSummary(result, 'courses'))
+      return result
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to delete courses')
+      throw error
     }
   }
 
@@ -428,7 +431,7 @@ export default function CoursesPage() {
                           size="icon"
                           onClick={() => handleDelete(course)}
                           className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          disabled={deleteCourse.isPending}
+                          disabled={deleteCourse.isPending || bulkDeleteCourse.isPending}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>

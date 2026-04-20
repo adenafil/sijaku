@@ -3,6 +3,11 @@ export enum CourseJenis {
   PILIHAN = 'PILIHAN',
 }
 
+export type {
+  BulkDeleteDto,
+  BulkDeleteResult,
+} from '../bulk-delete.types';
+
 export enum ClassType {
   PAGI = 'PAGI',
   SORE = 'SORE',

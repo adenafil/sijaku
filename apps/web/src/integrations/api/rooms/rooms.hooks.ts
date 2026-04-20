@@ -4,6 +4,7 @@ import {
   getRoomById,
   createRoom,
   updateRoom,
+  bulkDeleteRooms,
   deleteRoom,
   getAvailableRooms,
   toggleRoomActive,
@@ -58,6 +59,18 @@ export function useDeleteRoom() {
 
   return useMutation({
     mutationFn: (id: string) => deleteRoom({ data: { id } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [ROOMS_KEY] });
+    },
+  });
+}
+
+export function useBulkDeleteRoom() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (ids: string[]) =>
+      bulkDeleteRooms({ data: { ids } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [ROOMS_KEY] });
     },

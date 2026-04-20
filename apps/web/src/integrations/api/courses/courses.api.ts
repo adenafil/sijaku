@@ -1,7 +1,12 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
 import { throwApiError } from '@/lib/auth-state';
-import type { Course, PaginatedCourses, CourseFilters } from './courses.types';
+import type {
+  BulkDeleteResult,
+  Course,
+  CourseFilters,
+  PaginatedCourses,
+} from './courses.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/courses';
@@ -136,6 +141,24 @@ export const deleteCourse = createServerFn({ method: 'POST' })
     if (!response.ok) {
       await throwApiError(response, 'Failed to delete course');
     }
+  });
+
+export const bulkDeleteCourses = createServerFn({ method: 'POST' })
+  .inputValidator((data: { ids: string[] }) => data)
+  .handler(async ({ data }): Promise<BulkDeleteResult> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/bulk-delete`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
+
+    forwardCookies(response);
+
+    if (!response.ok) {
+      await throwApiError(response, 'Failed to delete courses');
+    }
+
+    return response.json();
   });
 
 export const assignLecturer = createServerFn({ method: 'POST' })

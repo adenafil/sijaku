@@ -15,12 +15,17 @@ import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { DayOfWeek } from '@prisma/client';
 import { LecturersService } from './lecturers.service';
-import { CreateLecturerDto, UpdateLecturerDto } from './dto/lecturer.dto';
+import {
+  CreateLecturerDto,
+  UpdateLecturerDto,
+  BulkDeleteDto,
+} from './dto/lecturer.dto';
 import {
   AddResearchDayDto,
   AddPreferredTimeDto,
 } from './dto/lecturer-preferences.dto';
 import { PaginationQueryDto } from '../common/dto/pagination.dto';
+import { normalizeBulkDeleteIds } from '../common/helpers/bulk-delete.helper';
 
 @ApiTags('Lecturers')
 @Controller('lecturers')
@@ -107,6 +112,13 @@ export class LecturersController {
   @ApiResponse({ status: 404, description: 'Lecturer not found' })
   async remove(@Param('id') id: string) {
     await this.lecturersService.remove(id);
+  }
+
+  @Post('bulk-delete')
+  @ApiOperation({ summary: 'Bulk delete lecturers' })
+  @ApiResponse({ status: 200, description: 'Bulk delete completed' })
+  bulkDelete(@Body() dto: BulkDeleteDto) {
+    return this.lecturersService.bulkDelete(normalizeBulkDeleteIds(dto));
   }
 
   @Get(':id/courses')

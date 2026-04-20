@@ -20,8 +20,13 @@ import {
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { RoomsService } from './rooms.service';
-import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
+import {
+  CreateRoomDto,
+  UpdateRoomDto,
+  BulkDeleteDto,
+} from './dto/room.dto';
 import { PaginationQueryDto } from '../common/dto/pagination.dto';
+import { normalizeBulkDeleteIds } from '../common/helpers/bulk-delete.helper';
 
 @ApiTags('Rooms')
 @Controller('rooms')
@@ -123,6 +128,13 @@ export class RoomsController {
   @ApiResponse({ status: 404, description: 'Room not found' })
   async remove(@Param('id') id: string) {
     await this.roomsService.remove(id);
+  }
+
+  @Post('bulk-delete')
+  @ApiOperation({ summary: 'Bulk delete rooms' })
+  @ApiResponse({ status: 200, description: 'Bulk delete completed' })
+  bulkDelete(@Body() dto: BulkDeleteDto) {
+    return this.roomsService.bulkDelete(normalizeBulkDeleteIds(dto));
   }
 
   @Post(':id/toggle-active')

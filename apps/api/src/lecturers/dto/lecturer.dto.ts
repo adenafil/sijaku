@@ -1,5 +1,9 @@
 import { IsString, IsOptional, IsInt, Min, Max } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+export {
+  BulkDeleteDto,
+  BulkDeleteResultDto,
+} from '../../common/dto/bulk-delete.dto';
 
 export class CreateLecturerDto {
   @ApiProperty({ description: 'Lecturer code/NIP', example: 'D001' })

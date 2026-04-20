@@ -7,6 +7,10 @@ import {
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+export {
+  BulkDeleteDto,
+  BulkDeleteResultDto,
+} from '../../common/dto/bulk-delete.dto';
 
 export enum RoomType {
   THEORY = 'THEORY',

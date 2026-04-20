@@ -19,6 +19,7 @@ describe('CoursesController', () => {
     create: jest.fn(),
     update: jest.fn(),
     remove: jest.fn(),
+    bulkDelete: jest.fn(),
     assignLecturer: jest.fn(),
     removeLecturer: jest.fn(),
     assignRoom: jest.fn(),
@@ -120,6 +121,27 @@ describe('CoursesController', () => {
       await controller.remove('1');
 
       expect(service.remove).toHaveBeenCalledWith('1');
+    });
+  });
+
+  describe('bulkDelete', () => {
+    it('should bulk delete courses with deduplicated ids', async () => {
+      const mockResult = {
+        requested: 2,
+        processed: 2,
+        deleted: 2,
+        failed: 0,
+        results: [
+          { id: '1', success: true },
+          { id: '2', success: true },
+        ],
+      };
+      mockCoursesService.bulkDelete.mockResolvedValue(mockResult);
+
+      const result = await controller.bulkDelete({ ids: ['1', '2', '1'] });
+
+      expect(result).toEqual(mockResult);
+      expect(service.bulkDelete).toHaveBeenCalledWith(['1', '2']);
     });
   });
 

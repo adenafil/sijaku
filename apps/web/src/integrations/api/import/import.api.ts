@@ -1,22 +1,12 @@
 import { createServerFn } from '@tanstack/react-start';
-import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
+import { getRequestHeaders } from '@tanstack/react-start/server';
 import { throwApiError } from '@/lib/auth-state';
+import { apiClient } from '@/lib/api-client';
+import { AxiosError } from 'axios';
 import type { ImportResult } from './import.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/import';
-
-// Helper to forward cookies from backend to client
-function forwardCookies(response: Response) {
-  const setCookieHeader = response.headers.get('set-cookie');
-  if (setCookieHeader) {
-    const resHeaders = getResponseHeaders();
-    const cookies = setCookieHeader.split(',');
-    cookies.forEach(cookie => {
-      resHeaders.append('set-cookie', cookie.trim());
-    });
-  }
-}
 
 // Helper to get auth headers with cookies
 function getAuthHeaders() {
@@ -27,97 +17,72 @@ function getAuthHeaders() {
   };
 }
 
-// Helper to convert base64 to Blob
-function base64ToBlob(base64: string, contentType: string = 'application/octet-stream'): Blob {
-  const byteCharacters = atob(base64);
-  const byteNumbers = new Array(byteCharacters.length);
-  for (let i = 0; i < byteCharacters.length; i++) {
-    byteNumbers[i] = byteCharacters.charCodeAt(i);
+function getImportErrorMessage(error: unknown, fallbackMessage: string) {
+  if (error instanceof AxiosError) {
+    const message =
+      typeof error.response?.data === 'object' &&
+      error.response?.data &&
+      'message' in error.response.data
+        ? String(error.response.data.message)
+        : undefined
+
+    return message || fallbackMessage
   }
-  const byteArray = new Uint8Array(byteNumbers);
-  return new Blob([byteArray], { type: contentType });
+
+  if (error instanceof Error) {
+    return error.message
+  }
+
+  return fallbackMessage
 }
 
-export const importCourses = createServerFn({ method: 'POST' })
-  .inputValidator((data: { fileData: string; filename: string; contentType: string; options?: any }) => data)
-  .handler(async ({ data }): Promise<ImportResult> => {
-    const blob = base64ToBlob(data.fileData, data.contentType);
-    const file = new File([blob], data.filename, { type: data.contentType });
-    
-    const formData = new FormData();
-    formData.append('file', file);
-    if (data.options?.overwrite !== undefined) {
-      formData.append('overwrite', String(data.options.overwrite));
-    }
+async function uploadImportFile(
+  endpoint: 'courses' | 'lecturers' | 'rooms',
+  file: File,
+  options?: { overwrite?: boolean },
+): Promise<ImportResult> {
+  const formData = new FormData()
+  formData.append('file', file)
 
-    const response = await fetch(`${API_URL}${BASE_URL}/courses`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: formData,
-    });
+  if (options?.overwrite !== undefined) {
+    formData.append('overwrite', String(options.overwrite))
+  }
 
-    forwardCookies(response);
+  try {
+    const response = await apiClient.post<ImportResult>(`${BASE_URL}/${endpoint}`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    })
 
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to import courses');
-    }
+    return response.data
+  } catch (error) {
+    throw new Error(
+      getImportErrorMessage(error, `Failed to import ${endpoint}`),
+    )
+  }
+}
 
-    return response.json();
-  });
+export function importCourses(
+  file: File,
+  options?: { overwrite?: boolean },
+) {
+  return uploadImportFile('courses', file, options)
+}
 
-export const importLecturers = createServerFn({ method: 'POST' })
-  .inputValidator((data: { fileData: string; filename: string; contentType: string; options?: any }) => data)
-  .handler(async ({ data }): Promise<ImportResult> => {
-    const blob = base64ToBlob(data.fileData, data.contentType);
-    const file = new File([blob], data.filename, { type: data.contentType });
-    
-    const formData = new FormData();
-    formData.append('file', file);
-    if (data.options?.overwrite !== undefined) {
-      formData.append('overwrite', String(data.options.overwrite));
-    }
+export function importLecturers(
+  file: File,
+  options?: { overwrite?: boolean },
+) {
+  return uploadImportFile('lecturers', file, options)
+}
 
-    const response = await fetch(`${API_URL}${BASE_URL}/lecturers`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: formData,
-    });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to import lecturers');
-    }
-
-    return response.json();
-  });
-
-export const importRooms = createServerFn({ method: 'POST' })
-  .inputValidator((data: { fileData: string; filename: string; contentType: string; options?: any }) => data)
-  .handler(async ({ data }): Promise<ImportResult> => {
-    const blob = base64ToBlob(data.fileData, data.contentType);
-    const file = new File([blob], data.filename, { type: data.contentType });
-    
-    const formData = new FormData();
-    formData.append('file', file);
-    if (data.options?.overwrite !== undefined) {
-      formData.append('overwrite', String(data.options.overwrite));
-    }
-
-    const response = await fetch(`${API_URL}${BASE_URL}/rooms`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: formData,
-    });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to import rooms');
-    }
-
-    return response.json();
-  });
+export function importRooms(
+  file: File,
+  options?: { overwrite?: boolean },
+) {
+  return uploadImportFile('rooms', file, options)
+}
 
 export const downloadTemplate = createServerFn({ method: 'GET' })
   .inputValidator((data: { type: 'courses' | 'lecturers' | 'rooms' }) => data)

@@ -5,6 +5,7 @@ import {
   getCourseByCode,
   createCourse,
   updateCourse,
+  bulkDeleteCourses,
   deleteCourse,
   assignLecturer,
   removeLecturer,
@@ -12,7 +13,14 @@ import {
   removeRoom,
   exportCourses,
 } from './courses.api';
-import type { CreateCourseDto, UpdateCourseDto, AssignLecturerDto, AssignRoomDto, CourseFilters, PaginatedCourses } from './courses.types';
+import type {
+  AssignLecturerDto,
+  AssignRoomDto,
+  CourseFilters,
+  CreateCourseDto,
+  PaginatedCourses,
+  UpdateCourseDto,
+} from './courses.types';
 
 const COURSES_KEY = 'courses';
 
@@ -69,6 +77,18 @@ export function useDeleteCourse() {
 
   return useMutation({
     mutationFn: (id: string) => deleteCourse({ data: { id } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [COURSES_KEY] });
+    },
+  });
+}
+
+export function useBulkDeleteCourse() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (ids: string[]) =>
+      bulkDeleteCourses({ data: { ids } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [COURSES_KEY] });
     },

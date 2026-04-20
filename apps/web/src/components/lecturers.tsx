@@ -20,12 +20,14 @@ import {
 } from '@/components/ui/select'
 import {
   useLecturers,
+  useBulkDeleteLecturer,
   useDeleteLecturer,
   useExportLecturers,
 } from '@/integrations/api/lecturers'
 import { useImportLecturers, useDownloadTemplate } from '@/integrations/api/import'
-import type { Lecturer as ApiLecturer } from '@/integrations/api/lecturers'
+import type { BulkDeleteResult, Lecturer as ApiLecturer } from '@/integrations/api/lecturers'
 import { toast } from 'sonner'
+import { getBulkDeleteSummary } from '@/components/ui/data-table.helpers'
 
 // Static Program Studi list for display
 const STATIC_PROGRAM_STUDI = [
@@ -121,6 +123,7 @@ export default function LecturersPage() {
     search: debouncedSearchQuery || undefined,
   })
   const deleteLecturer = useDeleteLecturer()
+  const bulkDeleteLecturer = useBulkDeleteLecturer()
   const exportLecturers = useExportLecturers()
   const importLecturers = useImportLecturers()
   const downloadTemplate = useDownloadTemplate()
@@ -272,14 +275,14 @@ export default function LecturersPage() {
     }
   }
 
-  const handleBulkDelete = async (ids: string[]) => {
+  const handleBulkDelete = async (ids: string[]): Promise<BulkDeleteResult> => {
     try {
-      for (const id of ids) {
-        await deleteLecturer.mutateAsync(id)
-      }
-      toast.success(`${ids.length} lecturers deleted successfully`)
+      const result = await bulkDeleteLecturer.mutateAsync(ids)
+      toast.success(getBulkDeleteSummary(result, 'lecturers'))
+      return result
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to delete lecturers')
+      throw error
     }
   }
 
@@ -448,7 +451,7 @@ export default function LecturersPage() {
                           size="icon"
                           onClick={() => handleDelete(lecturer)}
                           className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          disabled={deleteLecturer.isPending}
+                          disabled={deleteLecturer.isPending || bulkDeleteLecturer.isPending}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>

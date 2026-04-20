@@ -54,19 +54,16 @@ jest.mock('@sijaku/database', () => ({
     },
     lecturer: {
       findMany: jest.fn(),
-      findUnique: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
     },
     room: {
       findMany: jest.fn(),
-      findUnique: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
     },
     course: {
       findMany: jest.fn(),
-      findUnique: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
     },
@@ -119,7 +116,7 @@ describe('ImportService', () => {
 
   describe('importRooms', () => {
     beforeEach(() => {
-      (prisma.room.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.room.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.room.create as jest.Mock).mockImplementation((data: any) =>
         Promise.resolve({ id: '1', ...data.data }),
       );
@@ -153,11 +150,13 @@ describe('ImportService', () => {
     it('should skip existing rooms when overwrite is false', async () => {
       const mockExcelBuffer = Buffer.from('mock excel data');
 
-      (prisma.room.findUnique as jest.Mock).mockResolvedValue({
-        id: '1',
-        code: 'CM-101',
-        name: 'Existing Room',
-      });
+      (prisma.room.findMany as jest.Mock).mockResolvedValue([
+        {
+          id: '1',
+          code: 'CM-101',
+          name: 'Existing Room',
+        },
+      ]);
 
       (parseExcelFile as jest.Mock).mockReturnValue([
         {
@@ -178,11 +177,13 @@ describe('ImportService', () => {
     it('should update existing rooms when overwrite is true', async () => {
       const mockExcelBuffer = Buffer.from('mock excel data');
 
-      (prisma.room.findUnique as jest.Mock).mockResolvedValue({
-        id: '1',
-        code: 'CM-101',
-        name: 'Old Name',
-      });
+      (prisma.room.findMany as jest.Mock).mockResolvedValue([
+        {
+          id: '1',
+          code: 'CM-101',
+          name: 'Old Name',
+        },
+      ]);
       (prisma.room.update as jest.Mock).mockResolvedValue({
         id: '1',
         code: 'CM-101',
@@ -227,7 +228,7 @@ describe('ImportService', () => {
       (prisma.programStudi.findMany as jest.Mock).mockResolvedValue([
         { id: '1', name: 'Informatika', code: 'INF' },
       ]);
-      (prisma.lecturer.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.lecturer.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.lecturer.create as jest.Mock).mockImplementation((data: any) =>
         Promise.resolve({ id: '1', ...data.data }),
       );
@@ -277,6 +278,37 @@ describe('ImportService', () => {
       expect(prisma.lecturerPreferredTime.createMany).toHaveBeenCalled();
     });
 
+    it('should bulk reset lecturer relations for overwritten lecturer ids', async () => {
+      const mockExcelBuffer = Buffer.from('mock excel data');
+
+      (prisma.lecturer.findMany as jest.Mock).mockResolvedValue([
+        { id: '1', code: 'NGT', name: 'Old Name' },
+      ]);
+      (prisma.lecturer.update as jest.Mock).mockResolvedValue({
+        id: '1',
+        code: 'NGT',
+        name: 'Updated Name',
+      });
+      (parseExcelFile as jest.Mock).mockReturnValue([
+        {
+          prodi: 'Informatika',
+          code: 'NGT',
+          name: 'Updated Name',
+          researchDay: 'Friday',
+          preferredTime: '07.30 - 17.00 Monday',
+        },
+      ]);
+
+      await service.importLecturers(mockExcelBuffer, true);
+
+      expect(prisma.lecturerResearchDay.deleteMany).toHaveBeenCalledWith({
+        where: { lecturerId: { in: ['1'] } },
+      });
+      expect(prisma.lecturerPreferredTime.deleteMany).toHaveBeenCalledWith({
+        where: { lecturerId: { in: ['1'] } },
+      });
+    });
+
     it('should throw error when prodi not found', async () => {
       const mockExcelBuffer = Buffer.from('mock excel data');
 
@@ -310,7 +342,7 @@ describe('ImportService', () => {
         { id: '1', code: 'CM-101' },
         { id: '2', code: 'CM-102' },
       ]);
-      (prisma.course.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.course.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.course.create as jest.Mock).mockImplementation((data: any) =>
         Promise.resolve({ id: '1', ...data.data }),
       );
@@ -368,6 +400,34 @@ describe('ImportService', () => {
       expect(prisma.courseClass.createMany).toHaveBeenCalled();
     });
 
+    it('should bulk reset course relations once per chunk', async () => {
+      const mockExcelBuffer = Buffer.from('mock excel data');
+
+      (parseExcelFile as jest.Mock).mockReturnValue([
+        {
+          prodi: 'Informatika',
+          kelas: 'IF-3A',
+          kodeMatakuliah: 'IF13KA14',
+          mataKuliah: 'Kalkulus',
+          sks: 3,
+          kodeDosen1: 'NGT',
+          rooms: 'CM-101',
+        },
+      ]);
+
+      await service.importCourses(mockExcelBuffer);
+
+      expect(prisma.courseClass.deleteMany).toHaveBeenCalledWith({
+        where: { courseId: { in: ['1'] } },
+      });
+      expect(prisma.courseLecturer.deleteMany).toHaveBeenCalledWith({
+        where: { courseId: { in: ['1'] } },
+      });
+      expect(prisma.courseRoom.deleteMany).toHaveBeenCalledWith({
+        where: { courseId: { in: ['1'] } },
+      });
+    });
+
     it('should throw error when lecturer not found', async () => {
       const mockExcelBuffer = Buffer.from('mock excel data');
 
@@ -408,6 +468,34 @@ describe('ImportService', () => {
       expect(result.failed).toBe(1);
       expect(result.errors[0].message).toContain('Room not found: CM-404');
       expect(prisma.course.create).not.toHaveBeenCalled();
+    });
+
+    it('should keep processing after an invalid row', async () => {
+      const mockExcelBuffer = Buffer.from('mock excel data');
+
+      (parseExcelFile as jest.Mock).mockReturnValue([
+        {
+          prodi: 'Informatika',
+          kelas: 'IF-3A',
+          kodeMatakuliah: 'IF13KA14',
+          mataKuliah: 'Kalkulus',
+          sks: 3,
+          kodeDosen1: 'UNKNOWN',
+        },
+        {
+          prodi: 'Informatika',
+          kelas: 'IF-3B',
+          kodeMatakuliah: 'IF13KA15',
+          mataKuliah: 'Aljabar',
+          sks: 3,
+          kodeDosen1: 'NGT',
+        },
+      ]);
+
+      const result = await service.importCourses(mockExcelBuffer);
+
+      expect(result.failed).toBe(1);
+      expect(result.imported).toBe(1);
     });
 
     it('should preserve lecturer slots when middle slots are empty', async () => {

@@ -5,6 +5,7 @@ import {
   getLecturerById,
   createLecturer,
   updateLecturer,
+  bulkDeleteLecturers,
   deleteLecturer,
   addResearchDay,
   removeResearchDay,
@@ -12,7 +13,15 @@ import {
   removePreferredTime,
   exportLecturers,
 } from './lecturers.api';
-import type { Lecturer, CreateLecturerDto, UpdateLecturerDto, AddResearchDayDto, AddPreferredTimeDto, LecturerFilters, PaginatedLecturers } from './lecturers.types';
+import type {
+  AddPreferredTimeDto,
+  AddResearchDayDto,
+  CreateLecturerDto,
+  Lecturer,
+  LecturerFilters,
+  PaginatedLecturers,
+  UpdateLecturerDto,
+} from './lecturers.types';
 
 const LECTURERS_KEY = 'lecturers';
 
@@ -70,6 +79,18 @@ export function useDeleteLecturer() {
 
   return useMutation({
     mutationFn: (id: string) => deleteLecturer({ data: { id } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [LECTURERS_KEY] });
+    },
+  });
+}
+
+export function useBulkDeleteLecturer() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (ids: string[]) =>
+      bulkDeleteLecturers({ data: { ids } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [LECTURERS_KEY] });
     },
