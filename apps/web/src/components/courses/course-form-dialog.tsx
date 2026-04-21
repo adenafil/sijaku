@@ -60,7 +60,7 @@ interface FormData {
   lecturerId2: string
   externalLecturerId1: string
   externalLecturerId2: string
-  preferredRooms: string[]
+  rooms: string[]
 }
 
 type LecturerType = 'PRIMARY_1' | 'PRIMARY_2' | 'EXTERNAL_1' | 'EXTERNAL_2'
@@ -111,7 +111,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
     lecturerId2: '',
     externalLecturerId1: '',
     externalLecturerId2: '',
-    preferredRooms: [],
+    rooms: [],
   })
   const [roomSearchQuery, setRoomSearchQuery] = useState('')
 
@@ -130,7 +130,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
       lecturerId2: '',
       externalLecturerId1: '',
       externalLecturerId2: '',
-      preferredRooms: [],
+      rooms: [],
     })
     setRoomSearchQuery('')
   }
@@ -216,7 +216,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
       }
       
       const courseRooms = course.rooms ?? course.preferredRooms ?? []
-      const preferredRooms = [...courseRooms]
+      const rooms = [...courseRooms]
         .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))
         .map((assignment) => assignment.room?.id?.trim())
         .filter((roomId): roomId is string => Boolean(roomId))
@@ -235,7 +235,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
         lecturerId2,
         externalLecturerId1,
         externalLecturerId2,
-        preferredRooms,
+        rooms,
       })
     }
   }, [course, lecturersList])
@@ -315,10 +315,10 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
 
   async function syncRooms(
     targetCourseId: string,
-    preferredRoomIds: string[],
+    roomIds: string[],
     currentCourse?: Course
   ) {
-    const targetAssignments = preferredRoomIds.map((roomId, index) => ({
+    const targetAssignments = roomIds.map((roomId, index) => ({
       roomId,
       priority: Math.min(index + 1, 5),
     }))
@@ -372,7 +372,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
         lecturerId2, 
         externalLecturerId1, 
         externalLecturerId2, 
-        preferredRooms,
+        rooms,
         ...courseData 
       } = formData
       
@@ -398,8 +398,8 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
         EXTERNAL_2: externalLecturerId2,
       }, course || undefined)
 
-      // Step 2b: Sync preferred rooms
-      await syncRooms(targetCourseId, preferredRooms, course || undefined)
+      // Step 2b: Sync rooms
+      await syncRooms(targetCourseId, rooms, course || undefined)
 
       // Step 3: Invalidate queries to refresh data
       queryClient.invalidateQueries({ queryKey: [COURSES_KEY] })
@@ -562,20 +562,20 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
             <Label className="cursor-pointer">Should be in the lab</Label>
           </div>
 
-          {/* Preferred Rooms */}
+          {/* Rooms */}
           <div className="space-y-2 border-t pt-4">
-            <Label htmlFor="preferredRooms">Preferred Rooms</Label>
+            <Label htmlFor="rooms">Rooms</Label>
             <Input
-              id="preferredRooms"
+              id="rooms"
               value={roomSearchQuery}
               onChange={(e) => setRoomSearchQuery(e.target.value)}
               placeholder="Search rooms by code or name"
               disabled={isSubmitting || isLoadingRooms}
             />
 
-            {formData.preferredRooms.length > 0 && (
+            {formData.rooms.length > 0 && (
               <div className="flex flex-wrap gap-2 rounded-md border border-border/60 bg-muted/20 p-2">
-                {formData.preferredRooms.map((roomId, index) => {
+                {formData.rooms.map((roomId, index) => {
                   const room = roomsList.find((item) => item.id === roomId)
                   const label = room?.code ?? selectedRoomCodeMap.get(roomId) ?? roomId
                   return (
@@ -587,7 +587,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
                         onClick={() => {
                           setFormData((prev) => ({
                             ...prev,
-                            preferredRooms: prev.preferredRooms.filter((id) => id !== roomId),
+                            rooms: prev.rooms.filter((id) => id !== roomId),
                           }))
                         }}
                         disabled={isSubmitting}
@@ -610,7 +610,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
                     return room.code.toLowerCase().includes(query) || room.name.toLowerCase().includes(query)
                   })
                   .map((room) => {
-                    const selected = formData.preferredRooms.includes(room.id)
+                    const selected = formData.rooms.includes(room.id)
                     return (
                       <button
                         key={room.id}
@@ -619,9 +619,9 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
                         onClick={() => {
                           setFormData((prev) => ({
                             ...prev,
-                            preferredRooms: selected
-                              ? prev.preferredRooms.filter((id) => id !== room.id)
-                              : [...prev.preferredRooms, room.id],
+                            rooms: selected
+                              ? prev.rooms.filter((id) => id !== room.id)
+                              : [...prev.rooms, room.id],
                           }))
                         }}
                         disabled={isSubmitting}
@@ -650,7 +650,9 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
               </div>
             </ScrollArea>
 
-            <p className="text-xs text-muted-foreground">Select one or more rooms. Selection order sets priority.</p>
+            <p className="text-xs text-muted-foreground">
+              Select one or more rooms allowed for this course. Selection order sets assignment priority.
+            </p>
             {isRoomsError && (
               <p className="text-xs text-destructive">
                 Failed to load rooms: {roomsError instanceof Error ? roomsError.message : 'Unknown error'}
