@@ -13,7 +13,14 @@
 
 import type { MoveGenerator } from '../../../src/index.js';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
-import { calculateEndTime, isValidFridayStartTime, canUseExclusiveRoom, isRoomAvailable } from '../utils/index.js';
+import {
+  calculateEndTime,
+  isValidFridayStartTime,
+  canUseExclusiveRoom,
+  isRoomAvailable,
+  canUseFallbackRoom,
+  partitionRoomsByWhitelist,
+} from '../utils/index.js';
 
 export class SwapFridayWithNonFriday implements MoveGenerator<TimetableState> {
   name = 'Swap Friday with Non-Friday';
@@ -128,7 +135,7 @@ export class SwapFridayWithNonFriday implements MoveGenerator<TimetableState> {
   /**
    * Check if a class can use a specific room at a specific day
    */
-  private canSwapRoom(state: TimetableState, entry: ScheduleEntry, newRoom: string, newDay: string): boolean {
+  private canSwapRoom(state: TimetableState, entry: ScheduleEntry, newRoom: string, _newDay: string): boolean {
     // Check exclusive room constraints
     if (!canUseExclusiveRoom(newRoom, entry.className, entry.prodi)) {
       return false;
@@ -145,7 +152,16 @@ export class SwapFridayWithNonFriday implements MoveGenerator<TimetableState> {
       return false;
     }
 
-    return true;
+    const validRoomCodes = state.rooms
+      .filter((candidateRoom) => {
+        if (candidateRoom.Capacity < entry.participants) return false;
+        if (entry.needsLab && !candidateRoom.Type.toLowerCase().includes('lab')) return false;
+        if (!canUseExclusiveRoom(candidateRoom.Code, entry.className, entry.prodi)) return false;
+        return true;
+      })
+      .map((candidateRoom) => candidateRoom.Code);
+
+    return canUseFallbackRoom(entry, newRoom, validRoomCodes);
   }
 
   /**
@@ -173,9 +189,18 @@ export class SwapFridayWithNonFriday implements MoveGenerator<TimetableState> {
 
     if (suitableRooms.length === 0) return null;
 
+    const { preferred, fallback } = partitionRoomsByWhitelist(
+      entry,
+      suitableRooms,
+      (room) => room.Code,
+    );
+    const prioritizedRooms = preferred.length > 0 ? preferred : fallback;
+
+    if (prioritizedRooms.length === 0) return null;
+
     // Return smallest suitable room (to save larger rooms)
-    suitableRooms.sort((a, b) => a.Capacity - b.Capacity);
-    return suitableRooms[0].Code;
+    prioritizedRooms.sort((a, b) => a.Capacity - b.Capacity);
+    return prioritizedRooms[0].Code;
   }
 
   /**

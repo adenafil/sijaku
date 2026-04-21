@@ -39,7 +39,19 @@ export class FixMaxDailyPeriods implements MoveGenerator<TimetableState> {
     const { preferred, acceptable, all } = getValidTimeSlotAndRoomCombinationsWithPriority(state, entry);
 
     // Filter out the current overloaded day (we want to move to a different day)
-    const validDifferentDayCombos = all.filter(c => c.timeSlot.day !== day);
+    const preferredDifferentDayCombos = preferred.filter(
+      (combo) => combo.timeSlot.day !== day,
+    );
+    const acceptableDifferentDayCombos = acceptable.filter(
+      (combo) => combo.timeSlot.day !== day,
+    );
+    const allDifferentDayCombos = all.filter((combo) => combo.timeSlot.day !== day);
+    const validDifferentDayCombos =
+      preferredDifferentDayCombos.length > 0
+        ? preferredDifferentDayCombos
+        : acceptableDifferentDayCombos.length > 0
+          ? acceptableDifferentDayCombos
+          : allDifferentDayCombos;
 
     if (validDifferentDayCombos.length === 0) {
       return state; // No valid combinations on different days

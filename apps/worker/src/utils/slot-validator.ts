@@ -15,6 +15,7 @@ import {
   isStartingDuringPrayerTime,
   isValidFridayStartTime,
 } from './index.js';
+import { partitionRoomsByWhitelist } from './room-whitelist.js';
 import {
   buildLecturerDayIndex,
   buildRoomDayIndex,
@@ -673,8 +674,15 @@ export function getValidTimeSlotAndRoomCombinations(
       return true;
     });
 
-    // Add all combinations of this time slot with suitable rooms
-    for (const room of suitableRooms) {
+    const { preferred, fallback } = partitionRoomsByWhitelist(
+      entry,
+      suitableRooms,
+      (room) => room.Code,
+    );
+    const prioritizedRooms = preferred.length > 0 ? preferred : fallback;
+
+    // Add all combinations of this time slot with prioritized rooms
+    for (const room of prioritizedRooms) {
       validCombinations.push({
         timeSlot: {
           day: timeSlot.day,
@@ -728,13 +736,24 @@ export function getValidTimeSlotAndRoomCombinationsWithPriority(
 } {
   const allCombinations = getValidTimeSlotAndRoomCombinations(state, entry);
 
-  const preferred = allCombinations.filter(combo => combo.timeSlot.day !== 'Friday');
-  const acceptable = allCombinations.filter(combo => combo.timeSlot.day === 'Friday');
+  const { preferred: whitelistCombinations, fallback: fallbackCombinations } =
+    partitionRoomsByWhitelist(entry, allCombinations, (combo) => combo.room);
+
+  // Whitelist-first globally, then fallback.
+  // Keep non-Friday before Friday inside each bucket.
+  const preferred = [
+    ...whitelistCombinations.filter((combo) => combo.timeSlot.day !== 'Friday'),
+    ...whitelistCombinations.filter((combo) => combo.timeSlot.day === 'Friday'),
+  ];
+  const acceptable = [
+    ...fallbackCombinations.filter((combo) => combo.timeSlot.day !== 'Friday'),
+    ...fallbackCombinations.filter((combo) => combo.timeSlot.day === 'Friday'),
+  ];
 
   return {
     preferred,
     acceptable,
-    all: allCombinations,
+    all: [...preferred, ...acceptable],
   };
 }
 

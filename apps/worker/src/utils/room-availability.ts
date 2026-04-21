@@ -5,6 +5,7 @@
 import type { Room, ClassRequirement, ScheduleEntry, TimeSlot } from "../types/index.js";
 import { LAB_ROOMS, NON_LAB_ROOMS, EXCLUSIVE_ROOMS } from "./room-constants.js";
 import { calculateEndTime, timeToMinutes } from "./time.js";
+import { normalizeAllowedRooms } from './room-whitelist.js';
 
 /**
  * Check if a course can use an exclusive room
@@ -91,14 +92,14 @@ export function getAvailableRooms(
   let roomCodes: string[] = [];
 
   // Priority 2: Specific rooms from requirement
-  if (classReq.rooms) {
-    roomCodes = classReq.rooms
-      .split(",")
-      .map((r) => r.trim())
-      .filter((r) => {
-        const room = allRooms.find((room) => room.Code === r);
+  const allowedRooms = normalizeAllowedRooms(classReq.rooms);
+  if (allowedRooms.length > 0) {
+    roomCodes = allowedRooms
+      .filter((roomCode) => roomCode.length > 0)
+      .filter((roomCode) => {
+        const room = allRooms.find((candidateRoom) => candidateRoom.Code === roomCode);
         if (!room || room.Capacity < participants) return false;
-        return isRoomAvailable(schedule, r, timeSlot, sks);
+        return isRoomAvailable(schedule, roomCode, timeSlot, sks);
       });
   }
 

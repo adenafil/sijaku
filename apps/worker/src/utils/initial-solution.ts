@@ -12,6 +12,8 @@ import {
   timeToMinutes,
   hasClassOverlap,
   isValidFridayStartTime,
+  normalizeAllowedRooms,
+  partitionRoomsByWhitelist,
 } from './index.js';
 import fs from 'fs';
 
@@ -142,6 +144,7 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
     const classType = classReq.Class_Type?.toLowerCase() || 'pagi';
     const prodi = classReq.Prodi || 'Unknown';
     const sks = classReq.SKS || 3;
+    const allowedRooms = normalizeAllowedRooms(classReq.rooms);
 
     // Filter time slots
     let slots = classType === 'sore' ? [...TIME_SLOTS_SORE] : [...TIME_SLOTS_PAGI];
@@ -181,10 +184,18 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
 
       if (suitableRooms.length === 0) continue;
 
+      const { preferred, fallback } = partitionRoomsByWhitelist(
+        { allowedRooms },
+        suitableRooms,
+        (room) => room.Code,
+      );
+      const prioritizedRooms = preferred.length > 0 ? preferred : fallback;
+      if (prioritizedRooms.length === 0) continue;
+
       // Try each suitable room until find one without conflict
       let roomPlaced = false;
 
-      for (const room of suitableRooms) {
+      for (const room of prioritizedRooms) {
         // Create schedule entry
         const entry: ScheduleEntry = {
           classId: classReq.Kode_Matakuliah,
@@ -192,6 +203,7 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
           class: classReq.Kelas || 'A',
           prodi: prodi,
           lecturers: lecturerCodes,
+          allowedRooms,
           room: room.Code,
           timeSlot: {
             period: slot.period,

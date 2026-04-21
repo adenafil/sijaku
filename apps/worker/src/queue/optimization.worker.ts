@@ -588,7 +588,7 @@ function buildConstraints(): Constraint<TimetableState>[] {
     new PrayerTimeOverlap(20),
     new EveningClassPriority(20),
     new ResearchDay(10),
-    new OverflowPenalty(10),
+    new OverflowPenalty(1),
     new ClassDailyCourseLoadPreference(35),
   ];
 }
@@ -741,7 +741,12 @@ function transformCoursesData(courses: any[]) {
       Kode_Dosen_Prodi_Lain2: externalLecturers[1]?.lecturer?.code || '',
       Class_Type: course.classType?.toLowerCase() || 'pagi',
       should_on_the_lab: course.shouldOnTheLab ? 'yes' : 'no',
-      rooms: course.rooms?.map((r: any) => r.room?.code).filter(Boolean).join(', ') || '',
+      rooms:
+        [...(course.rooms ?? [])]
+          .sort((a: any, b: any) => (a?.priority ?? 999) - (b?.priority ?? 999))
+          .map((assignment: any) => assignment.room?.code)
+          .filter(Boolean)
+          .join(', ') || '',
       // Keep original data for reference
       _id: course.id,
       _prodiId: course.prodiId,
@@ -1103,6 +1108,24 @@ async function processOptimizationJob(job: Job) {
     console.log(`   Soft violations: ${solution.softViolations}`);
     console.log(`   Total iterations: ${totalIterations}`);
     console.log(`   Execution time: ${(executionTime / 1000).toFixed(2)}s`);
+
+    const whitelistStats = solution.state.schedule.reduce(
+      (acc, entry) => {
+        const allowedRooms = entry.allowedRooms ?? [];
+        if (allowedRooms.length === 0) return acc;
+
+        if (allowedRooms.includes(entry.room)) {
+          acc.preferred += 1;
+        } else {
+          acc.fallback += 1;
+        }
+        return acc;
+      },
+      { preferred: 0, fallback: 0 },
+    );
+    console.log(
+      `   Room whitelist usage: preferred=${whitelistStats.preferred}, fallback=${whitelistStats.fallback}`,
+    );
     summarizeDiagnostics(solution.diagnostics, resolvedParameters.enableIntensification);
 
     // Cleanup

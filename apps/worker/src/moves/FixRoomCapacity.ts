@@ -13,7 +13,11 @@
 
 import type { MoveGenerator } from '../../../src/index.js';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
-import { getValidTimeSlotAndRoomCombinationsWithPriority, canUseExclusiveRoom } from '../utils/index.js';
+import {
+  getValidTimeSlotAndRoomCombinationsWithPriority,
+  canUseExclusiveRoom,
+  partitionRoomsByWhitelist,
+} from '../utils/index.js';
 
 export class FixRoomCapacity implements MoveGenerator<TimetableState> {
   name = 'Fix Room Capacity';
@@ -102,7 +106,13 @@ export class FixRoomCapacity implements MoveGenerator<TimetableState> {
     // Sort by capacity (prefer smaller rooms that still fit, to save larger rooms)
     suitableRooms.sort((a, b) => a.capacity - b.capacity);
 
-    return suitableRooms;
+    const { preferred, fallback } = partitionRoomsByWhitelist(
+      entry,
+      suitableRooms,
+      (room) => room.code,
+    );
+
+    return preferred.length > 0 ? preferred : fallback;
   }
 
   generate(state: TimetableState, temperature: number): TimetableState {
@@ -146,17 +156,14 @@ export class FixRoomCapacity implements MoveGenerator<TimetableState> {
     const filterByCapacity = (combos: typeof all) =>
       combos.filter(c => c.capacity >= entry.participants);
 
-    let validCombos = filterByCapacity(preferred);
+    const targetPool =
+      preferred.length > 0
+        ? preferred
+        : acceptable.length > 0
+          ? acceptable
+          : all;
 
-    // If no preferred combos, try acceptable (Friday slots)
-    if (validCombos.length === 0) {
-      validCombos = filterByCapacity(acceptable);
-    }
-
-    // If still no combos, use all valid ones
-    if (validCombos.length === 0) {
-      validCombos = filterByCapacity(all);
-    }
+    let validCombos = filterByCapacity(targetPool);
 
     if (validCombos.length === 0) {
       return state; // Cannot fix this violation

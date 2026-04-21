@@ -34,9 +34,14 @@ export class ChangeTimeSlotAndRoom implements MoveGenerator<TimetableState> {
       entry
     );
 
-    const allCombinations = [...preferred, ...acceptable];
-    
-    if (allCombinations.length === 0 && all.length === 0) {
+    const targetPool =
+      preferred.length > 0
+        ? preferred
+        : acceptable.length > 0
+          ? acceptable
+          : all;
+
+    if (targetPool.length === 0) {
       return state; // No valid combinations available
     }
 
@@ -45,22 +50,20 @@ export class ChangeTimeSlotAndRoom implements MoveGenerator<TimetableState> {
     // Temperature-dependent combination selection
     if (temperature > 10000) {
       // HIGH TEMPERATURE: Exploration - any valid combination
-      const pool = allCombinations.length > 0 ? allCombinations : all;
-      selectedCombo = pool[Math.floor(Math.random() * pool.length)]!;
+      selectedCombo = targetPool[Math.floor(Math.random() * targetPool.length)]!;
     } else if (temperature > 1000) {
       // MEDIUM TEMPERATURE: Prefer different days for diversity
-      const differentDayCombos = allCombinations.filter(
+      const differentDayCombos = targetPool.filter(
         c => c.timeSlot.day !== entry.timeSlot.day
       );
       if (differentDayCombos.length > 0 && Math.random() < 0.7) {
         selectedCombo = differentDayCombos[Math.floor(Math.random() * differentDayCombos.length)]!;
       } else {
-        const pool = allCombinations.length > 0 ? allCombinations : all;
-        selectedCombo = pool[Math.floor(Math.random() * pool.length)]!;
+        selectedCombo = targetPool[Math.floor(Math.random() * targetPool.length)]!;
       }
     } else {
       // LOW TEMPERATURE: Prefer nearby time slots on same day
-      const sameDayCombos = allCombinations.filter(
+      const sameDayCombos = targetPool.filter(
         c => c.timeSlot.day === entry.timeSlot.day
       );
       const nearbyCombos = sameDayCombos.filter(
@@ -71,11 +74,8 @@ export class ChangeTimeSlotAndRoom implements MoveGenerator<TimetableState> {
         selectedCombo = nearbyCombos[Math.floor(Math.random() * nearbyCombos.length)]!;
       } else if (sameDayCombos.length > 0 && Math.random() < 0.5) {
         selectedCombo = sameDayCombos[Math.floor(Math.random() * sameDayCombos.length)]!;
-      } else if (preferred.length > 0) {
-        selectedCombo = preferred[Math.floor(Math.random() * preferred.length)]!;
       } else {
-        const pool = allCombinations.length > 0 ? allCombinations : all;
-        selectedCombo = pool[Math.floor(Math.random() * pool.length)]!;
+        selectedCombo = targetPool[Math.floor(Math.random() * targetPool.length)]!;
       }
     }
 

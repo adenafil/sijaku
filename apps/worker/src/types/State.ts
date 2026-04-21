@@ -16,6 +16,7 @@ export interface ScheduleEntry {
   class: string | string[];     // Class section(s)
   prodi: string;                // Study program
   lecturers: string[];          // Lecturer codes
+  allowedRooms?: string[];      // Preferred/allowed room codes from admin config
   room: string;                 // Room code
   timeSlot: TimeSlot;          // Scheduled time slot
   sks: number;                  // Credit hours

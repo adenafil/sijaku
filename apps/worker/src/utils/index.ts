@@ -18,6 +18,13 @@ export {
 } from './room-availability.js';
 
 export {
+  normalizeAllowedRooms,
+  partitionRoomsByWhitelist,
+  pickRoomWithWhitelistPriority,
+  canUseFallbackRoom,
+} from './room-whitelist.js';
+
+export {
   hasClassOverlap,
 } from './class-helper.js';
 

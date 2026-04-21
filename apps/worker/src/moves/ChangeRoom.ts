@@ -8,7 +8,11 @@
 
 import type { MoveGenerator } from '../../../src/index.js';
 import type { TimetableState } from '../types/index.js';
-import { isRoomAvailable, canUseExclusiveRoom } from '../utils/index.js';
+import {
+  isRoomAvailable,
+  canUseExclusiveRoom,
+  partitionRoomsByWhitelist,
+} from '../utils/index.js';
 
 export class ChangeRoom implements MoveGenerator<TimetableState> {
   name = 'Change Room';
@@ -60,25 +64,35 @@ export class ChangeRoom implements MoveGenerator<TimetableState> {
       return state;
     }
 
+    const { preferred, fallback } = partitionRoomsByWhitelist(
+      entry,
+      availableRooms,
+      (room) => room.Code,
+    );
+    const roomPool = preferred.length > 0 ? preferred : fallback;
+    if (roomPool.length === 0) {
+      return state;
+    }
+
     let selectedRoom;
 
     // Temperature-dependent room selection
     if (temperature > 10000) {
       // HIGH TEMPERATURE: Exploration - pick any valid room
-      selectedRoom = availableRooms[Math.floor(Math.random() * availableRooms.length)]!;
+      selectedRoom = roomPool[Math.floor(Math.random() * roomPool.length)]!;
     } else if (temperature > 1000) {
       // MEDIUM TEMPERATURE: Balanced - slight preference for same type
-      const sameTypeRooms = availableRooms.filter(
+      const sameTypeRooms = roomPool.filter(
         r => r.Type === currentRoom?.Type
       );
       if (sameTypeRooms.length > 0 && Math.random() < 0.5) {
         selectedRoom = sameTypeRooms[Math.floor(Math.random() * sameTypeRooms.length)]!;
       } else {
-        selectedRoom = availableRooms[Math.floor(Math.random() * availableRooms.length)]!;
+        selectedRoom = roomPool[Math.floor(Math.random() * roomPool.length)]!;
       }
     } else {
       // LOW TEMPERATURE: Exploitation - prefer similar capacity rooms (minimize waste)
-      const sortedByCapacity = [...availableRooms].sort((a, b) => 
+      const sortedByCapacity = [...roomPool].sort((a, b) => 
         Math.abs(a.Capacity - entry.participants) - Math.abs(b.Capacity - entry.participants)
       );
       
@@ -87,7 +101,7 @@ export class ChangeRoom implements MoveGenerator<TimetableState> {
       if (Math.random() < 0.8) {
         selectedRoom = topRooms[Math.floor(Math.random() * topRooms.length)]!;
       } else {
-        selectedRoom = availableRooms[Math.floor(Math.random() * availableRooms.length)]!;
+        selectedRoom = roomPool[Math.floor(Math.random() * roomPool.length)]!;
       }
     }
 

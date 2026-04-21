@@ -12,6 +12,7 @@ import type { TimetableState, ScheduleEntry } from '../types/index.js';
 import {
   timeToMinutes,
   canUseExclusiveRoom,
+  partitionRoomsByWhitelist,
   groupScheduleByKey,
   sortEntriesByStartTime,
   getEndTimeInMinutes,
@@ -131,9 +132,19 @@ export class FixRoomConflict implements MoveGenerator<TimetableState> {
       return state; // No suitable rooms available
     }
 
+    const { preferred, fallback } = partitionRoomsByWhitelist(
+      entry,
+      suitableRooms,
+      (room) => room.Code,
+    );
+    const prioritizedRooms = preferred.length > 0 ? preferred : fallback;
+    if (prioritizedRooms.length === 0) {
+      return state;
+    }
+
     // Pick random room (different from current if possible)
-    const otherRooms = suitableRooms.filter(r => r.Code !== entry.room);
-    const roomsToChooseFrom = otherRooms.length > 0 ? otherRooms : suitableRooms;
+    const otherRooms = prioritizedRooms.filter(r => r.Code !== entry.room);
+    const roomsToChooseFrom = otherRooms.length > 0 ? otherRooms : prioritizedRooms;
 
     const newRoom = roomsToChooseFrom[Math.floor(Math.random() * roomsToChooseFrom.length)]!;
 
