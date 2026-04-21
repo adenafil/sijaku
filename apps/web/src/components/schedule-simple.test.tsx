@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX,
   buildScheduleSimpleSegments,
+  getNextFindIndex,
+  getOrderedFindMatches,
   getTipDialogState,
   getTipDismissStorageKey,
   isBreakDropTargetTime,
@@ -43,6 +45,43 @@ function createStorage(initial: Record<string, string> = {}): Pick<Storage, 'get
   }
 }
 
+function createFindEntry({
+  classId,
+  className,
+  day,
+  startTime,
+  endTime,
+  room,
+}: {
+  classId: string
+  className: string
+  day: string
+  startTime: string
+  endTime: string
+  room: string
+}): ScheduleEntry {
+  return {
+    classId,
+    className,
+    class: 'IF-1A',
+    prodi: 'S1 Informatika',
+    lecturers: ['Dr. Test'],
+    room,
+    timeSlot: {
+      period: 1,
+      day,
+      startTime,
+      endTime,
+    },
+    sks: 2,
+    needsLab: false,
+    participants: 30,
+    classType: 'pagi',
+    prayerTimeAdded: 0,
+    isOverflowToLab: false,
+  }
+}
+
 describe('ScheduleSimple helpers', () => {
   it('marks break start times as invalid drop targets', () => {
     expect(isBreakDropTargetTime('11:40')).toBe(true)
@@ -66,6 +105,71 @@ describe('ScheduleSimple helpers', () => {
     expect(segments[1]?.segmentIndex).toBe(1)
     expect(segments[0]?.segmentCount).toBe(2)
     expect(segments[1]?.segmentCount).toBe(2)
+  })
+
+  it('orders find matches by day, start time, room, and stable fallbacks', () => {
+    const entries = [
+      createFindEntry({
+        classId: 'CLS-3',
+        className: 'Zoologi',
+        day: 'Tuesday',
+        startTime: '08:20',
+        endTime: '10:00',
+        room: 'R-202',
+      }),
+      createFindEntry({
+        classId: 'CLS-2',
+        className: 'Algoritma B',
+        day: 'Monday',
+        startTime: '07:30',
+        endTime: '09:10',
+        room: 'R-102',
+      }),
+      createFindEntry({
+        classId: 'CLS-1',
+        className: 'Algoritma A',
+        day: 'Monday',
+        startTime: '07:30',
+        endTime: '09:10',
+        room: 'R-102',
+      }),
+      createFindEntry({
+        classId: 'CLS-4',
+        className: 'Basis Data',
+        day: 'Monday',
+        startTime: '09:10',
+        endTime: '10:50',
+        room: 'R-101',
+      }),
+      createFindEntry({
+        classId: 'CLS-5',
+        className: 'Kalkulus',
+        day: 'Monday',
+        startTime: '07:30',
+        endTime: '09:10',
+        room: 'R-101',
+      }),
+    ]
+
+    const ordered = getOrderedFindMatches(entries)
+
+    expect(
+      ordered.map((entry) => `${entry.timeSlot.day}|${entry.timeSlot.startTime}|${entry.room}|${entry.classId}`),
+    ).toEqual([
+      'Monday|07:30|R-101|CLS-5',
+      'Monday|07:30|R-102|CLS-1',
+      'Monday|07:30|R-102|CLS-2',
+      'Monday|09:10|R-101|CLS-4',
+      'Tuesday|08:20|R-202|CLS-3',
+    ])
+  })
+
+  it('wraps find navigation back to the first item after the last match', () => {
+    expect(getNextFindIndex(0, 3)).toBe(1)
+    expect(getNextFindIndex(1, 3)).toBe(2)
+    expect(getNextFindIndex(2, 3)).toBe(0)
+    expect(getNextFindIndex(0, 1)).toBe(0)
+    expect(getNextFindIndex(0, 0)).toBe(0)
   })
 })
 

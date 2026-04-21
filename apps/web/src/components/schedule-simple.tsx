@@ -40,6 +40,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper'
 import type { ScheduleEditSaveResult } from '@/components/schedule/schedule-edit.types'
 import { ScheduleEditSheet } from '@/components/schedule/schedule-edit-sheet'
+import type { ScheduleGridFocusRequest } from '@/components/schedule/schedule-grid'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS, getProdiColor } from '@/lib/schedule-types'
 import {
@@ -142,6 +143,36 @@ function getEntryIdentity(entry: ScheduleEntry): string {
     entry._meta?.scheduleId ??
     `${entry.classId}-${entry.class}-${entry.timeSlot.day}-${entry.timeSlot.startTime}-${entry.room}`
   )
+}
+
+export function getOrderedFindMatches(entries: ScheduleEntry[]): ScheduleEntry[] {
+  const dayOrder = new Map<string, number>(DAYS.map((day, index) => [day, index]))
+
+  return [...entries].sort((left, right) => {
+    const byDay =
+      (dayOrder.get(left.timeSlot.day) ?? Number.MAX_SAFE_INTEGER) -
+      (dayOrder.get(right.timeSlot.day) ?? Number.MAX_SAFE_INTEGER)
+    if (byDay !== 0) return byDay
+
+    const byStartTime = left.timeSlot.startTime.localeCompare(right.timeSlot.startTime)
+    if (byStartTime !== 0) return byStartTime
+
+    const byRoom = left.room.localeCompare(right.room)
+    if (byRoom !== 0) return byRoom
+
+    const byClassId = left.classId.localeCompare(right.classId)
+    if (byClassId !== 0) return byClassId
+
+    const byClassName = left.className.localeCompare(right.className)
+    if (byClassName !== 0) return byClassName
+
+    return getEntryIdentity(left).localeCompare(getEntryIdentity(right))
+  })
+}
+
+export function getNextFindIndex(currentIndex: number, totalMatches: number): number {
+  if (totalMatches <= 0) return 0
+  return (currentIndex + 1) % totalMatches
 }
 
 export function buildScheduleSimpleSegments(entries: ScheduleEntry[]): ScheduleSimpleSegment[] {
@@ -280,6 +311,8 @@ export function ScheduleSimple({
   const [isTipDismissed, setIsTipDismissed] = useState(false)
   const [isTipDialogOpen, setIsTipDialogOpen] = useState(false)
   const [focusedEntryIdentity, setFocusedEntryIdentity] = useState<string | null>(null)
+  const [findNextIndex, setFindNextIndex] = useState(0)
+  const [gridFocusRequest, setGridFocusRequest] = useState<ScheduleGridFocusRequest | null>(null)
   const [pendingFocusTarget, setPendingFocusTarget] = useState<{
     entryIdentity: string
     day: string
@@ -288,6 +321,7 @@ export function ScheduleSimple({
   } | null>(null)
   const clearFocusTimeoutRef = useRef<number | null>(null)
   const focusContainerRef = useRef<HTMLDivElement>(null)
+  const nextGridFocusRequestIdRef = useRef(0)
 
   const validateMutation = useValidateWithWorker()
   const bulkSaveMutation = useBulkSaveWithWorker()
@@ -359,6 +393,11 @@ export function ScheduleSimple({
     [filteredSchedule],
   )
 
+  const orderedFindMatches = useMemo(
+    () => getOrderedFindMatches(filteredSchedule),
+    [filteredSchedule],
+  )
+
   const pageTitle = viewBasis === 'class'
     ? 'View Schedules Based on Class'
     : viewBasis === 'lecturer'
@@ -381,6 +420,11 @@ export function ScheduleSimple({
     })
     return grouped
   }, [filteredSchedule])
+
+  useEffect(() => {
+    setFindNextIndex(0)
+    setGridFocusRequest(null)
+  }, [orderedFindMatches, scheduleState.schedule, selectedValue, viewBasis, viewMode])
 
   // Get unique rooms for edit sheet
   const rooms = useMemo(() => {
@@ -541,6 +585,7 @@ export function ScheduleSimple({
   )
 
   useEffect(() => {
+    if (viewMode === 'grid') return
     if (!pendingFocusTarget) return
 
     const targetEntry = scheduleState.schedule.find(
@@ -590,7 +635,7 @@ export function ScheduleSimple({
       setFocusedEntryIdentity(null)
       clearFocusTimeoutRef.current = null
     }, 2500)
-  }, [pendingFocusTarget, scheduleState.schedule])
+  }, [pendingFocusTarget, scheduleState.schedule, viewMode])
 
   const handleEdit = useCallback((entry: ScheduleEntry) => {
     setEditingEntry(entry)
@@ -841,6 +886,27 @@ export function ScheduleSimple({
     onBasisChange?.(basis)
   }
 
+  const handleFindNext = useCallback(() => {
+    if (orderedFindMatches.length === 0) return
+
+    const targetEntry = orderedFindMatches[findNextIndex]
+    if (!targetEntry) return
+
+    clearFocusedEntry()
+    setGridFocusRequest({
+      requestId: nextGridFocusRequestIdRef.current + 1,
+      entryIdentity: getEntryIdentity(targetEntry),
+      day: targetEntry.timeSlot.day,
+      startTime: targetEntry.timeSlot.startTime,
+      room: targetEntry.room,
+    })
+    nextGridFocusRequestIdRef.current += 1
+    setFindNextIndex((current) => getNextFindIndex(current, orderedFindMatches.length))
+  }, [clearFocusedEntry, findNextIndex, orderedFindMatches])
+
+  const nextFindPositionLabel =
+    orderedFindMatches.length > 0 ? `${findNextIndex + 1}/${orderedFindMatches.length}` : null
+
   return (
     <>
       <DashboardHeader
@@ -935,6 +1001,18 @@ export function ScheduleSimple({
                         </Badge>
                       )}
 
+                      {viewMode === 'grid' && selectedValue && orderedFindMatches.length > 0 && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleFindNext}
+                          aria-label="Find next matching schedule card"
+                          title="Find next matching schedule card"
+                        >
+                          Find Next ({nextFindPositionLabel})
+                        </Button>
+                      )}
+
                       <Button
                         variant="outline"
                         size="sm"
@@ -1025,6 +1103,7 @@ export function ScheduleSimple({
                         enableMobileDirectEditAssist
                         highlightedEntryIdentities={highlightedEntryIdentities}
                         dimNonHighlighted={!!selectedValue}
+                        focusRequest={gridFocusRequest}
                         onEntrySaveRequest={handleGridEntrySaveRequest}
                       />
                     ) : (

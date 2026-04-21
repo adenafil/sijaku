@@ -2,6 +2,7 @@ import { ScheduleGrid } from './schedule-grid'
 import type { ScheduleEditSaveResult } from './schedule-edit.types'
 import type { ScheduleDensity } from './schedule-density'
 import type { ScheduleInteractionMode } from './schedule-interaction'
+import type { ScheduleGridFocusRequest } from './schedule-grid'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
 import scheduleData from 'data-contoh.json'
 
@@ -14,6 +15,7 @@ interface ScheduleGridWrapperProps {
   enableMobileDirectEditAssist?: boolean
   highlightedEntryIdentities?: Set<string>
   dimNonHighlighted?: boolean
+  focusRequest?: ScheduleGridFocusRequest | null
   onEntrySaveRequest?: (
     currentEntry: ScheduleEntry,
     updatedEntry: ScheduleEntry,
@@ -29,6 +31,7 @@ export function ScheduleGridWrapper({
   enableMobileDirectEditAssist = false,
   highlightedEntryIdentities,
   dimNonHighlighted = false,
+  focusRequest,
   onEntrySaveRequest,
 }: ScheduleGridWrapperProps) {
   const fallbackData = scheduleData as unknown as ScheduleData
@@ -43,6 +46,7 @@ export function ScheduleGridWrapper({
       enableMobileDirectEditAssist={enableMobileDirectEditAssist}
       highlightedEntryIdentities={highlightedEntryIdentities}
       dimNonHighlighted={dimNonHighlighted}
+      focusRequest={focusRequest}
       onEntrySaveRequest={onEntrySaveRequest}
     />
   )

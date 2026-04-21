@@ -49,10 +49,19 @@ interface ScheduleGridProps {
   enableMobileDirectEditAssist?: boolean
   highlightedEntryIdentities?: Set<string>
   dimNonHighlighted?: boolean
+  focusRequest?: ScheduleGridFocusRequest | null
   onEntrySaveRequest?: (
     currentEntry: ScheduleEntry,
     updatedEntry: ScheduleEntry,
   ) => Promise<ScheduleEditSaveResult> | ScheduleEditSaveResult
+}
+
+export interface ScheduleGridFocusRequest {
+  requestId: number
+  entryIdentity: string
+  day: string
+  startTime: string
+  room: string
 }
 
 export interface ScheduleGridSegment {
@@ -142,6 +151,7 @@ export function ScheduleGrid({
   enableMobileDirectEditAssist = false,
   highlightedEntryIdentities,
   dimNonHighlighted = false,
+  focusRequest,
   onEntrySaveRequest,
 }: ScheduleGridProps) {
   const [currentDayIndex, setCurrentDayIndex] = useState(0)
@@ -158,6 +168,7 @@ export function ScheduleGrid({
   const lastDragEndedAt = useRef(0)
   const gridRootRef = useRef<HTMLDivElement>(null)
   const clearFocusTimeoutRef = useRef<number | null>(null)
+  const lastHandledFocusRequestIdRef = useRef<number | null>(null)
 
   const currentDay = DAYS[currentDayIndex]
   const isCompact = density === 'compact'
@@ -218,6 +229,24 @@ export function ScheduleGrid({
     },
     [],
   )
+
+  useEffect(() => {
+    if (!focusRequest || lastHandledFocusRequestIdRef.current === focusRequest.requestId) return
+
+    lastHandledFocusRequestIdRef.current = focusRequest.requestId
+    clearFocusedEntry()
+    setPendingFocusTarget({
+      entryIdentity: focusRequest.entryIdentity,
+      day: focusRequest.day,
+      startTime: focusRequest.startTime,
+      room: focusRequest.room,
+    })
+
+    const targetDayIndex = DAYS.findIndex((day) => day === focusRequest.day)
+    if (targetDayIndex >= 0) {
+      setCurrentDayIndex(targetDayIndex)
+    }
+  }, [clearFocusedEntry, focusRequest])
 
   useEffect(() => {
     if (!pendingFocusTarget || currentDay !== pendingFocusTarget.day) return
