@@ -11,6 +11,10 @@ import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
 import { ExcelImportDialog } from '@/components/excel-import-dialog'
 import { RoomFormDialog, RoomDeleteDialog } from '@/components/rooms/index'
 import {
+  ROOM_REQUIRED_FIELDS,
+  ROOMS_IMPORT_DIALOG_DESCRIPTION,
+} from '@/components/rooms-import-export'
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -27,13 +31,6 @@ import { useImportRooms, useDownloadTemplate } from '@/integrations/api/import'
 import type { BulkDeleteResult, Room as ApiRoom } from '@/integrations/api/rooms'
 import { toast } from 'sonner'
 import { getBulkDeleteSummary } from '@/components/ui/data-table.helpers'
-
-const roomRequiredFields = [
-  { name: 'code', description: 'Room code/identifier', example: 'CM-101' },
-  { name: 'name', description: 'Room name', example: 'Cendekia Merdeka 101' },
-  { name: 'type', description: 'Room type (THEORY/LAB_MULTIMEDIA)', example: 'THEORY' },
-  { name: 'capacity', description: 'Room capacity', example: '40' },
-]
 
 interface RoomDisplay {
   id: string
@@ -223,7 +220,7 @@ export default function RoomsPage() {
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `rooms-export-${new Date().toISOString().split('T')[0]}.xlsx`
+      a.download = `rooms_${new Date().toISOString().split('T')[0]}.xlsx`
       document.body.appendChild(a)
       a.click()
       window.URL.revokeObjectURL(url)
@@ -483,8 +480,8 @@ export default function RoomsPage() {
         isOpen={isImportDialogOpen}
         onOpenChange={setIsImportDialogOpen}
         title="Import Rooms from Excel"
-        description="Import classroom and facility data from an Excel file. Make sure your file includes all required fields."
-        requiredFields={roomRequiredFields}
+        description={ROOMS_IMPORT_DIALOG_DESCRIPTION}
+        requiredFields={ROOM_REQUIRED_FIELDS}
         sheetName="Rooms"
         onImport={handleImport}
         onDownloadTemplate={handleDownloadTemplate}

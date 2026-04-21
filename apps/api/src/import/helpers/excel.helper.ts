@@ -1,6 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 
+import { parseRoomTypeContract } from './room-import-export.helper';
+
 export interface ExcelRow {
   [key: string]: any;
 }
@@ -88,14 +90,7 @@ export function parsePreferredTime(
 }
 
 export function parseRoomType(type: string): string {
-  const typeMap: Record<string, string> = {
-    theory: 'THEORY',
-    lab_multimedia: 'LAB_MULTIMEDIA',
-    'lab multimedia': 'LAB_MULTIMEDIA',
-    lab: 'LAB_MULTIMEDIA',
-    laboratory: 'LAB_MULTIMEDIA',
-  };
-  return typeMap[type?.toLowerCase().trim()] || 'THEORY';
+  return parseRoomTypeContract(type);
 }
 
 export function parseCourseType(type: string): string {

@@ -10,6 +10,7 @@ import type {
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/rooms';
+export const ROOMS_EXPORT_ENDPOINT = '/import/rooms/export';
 
 // Helper to forward cookies from backend to client
 function forwardCookies(response: Response) {
@@ -182,7 +183,7 @@ export const toggleRoomActive = createServerFn({ method: 'POST' })
 
 export const exportRooms = createServerFn({ method: 'GET' })
   .handler(async (): Promise<{ data: string; contentType: string }> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/export`, {
+    const response = await fetch(`${API_URL}${ROOMS_EXPORT_ENDPOINT}`, {
       headers: getAuthHeaders(),
     });
 

@@ -8,7 +8,19 @@ jest.mock('./helpers/excel.helper', () => ({
   parsePreferredTime: jest.fn(() => [
     { day: 'SENIN', startSlot: 1, endSlot: 11 },
   ]),
-  parseRoomType: jest.fn((type) => type?.toUpperCase() || 'THEORY'),
+  parseRoomType: jest.fn((type) => {
+    const normalized = String(type ?? '').toLowerCase().trim();
+
+    if (
+      ['lab_multimedia', 'lab multimedia', 'lab', 'laboratory'].includes(
+        normalized,
+      )
+    ) {
+      return 'LAB_MULTIMEDIA';
+    }
+
+    return 'THEORY';
+  }),
   parseCourseType: jest.fn((type) => type?.toUpperCase() || 'WAJIB'),
   parseClassType: jest.fn((type) => type?.toUpperCase() || 'PAGI'),
   parseLabFlag: jest.fn((value) => {
@@ -145,6 +157,56 @@ describe('ImportService', () => {
       expect(result.imported).toBe(2);
       expect(result.failed).toBe(0);
       expect(prisma.room.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('should accept the official room contract headers and type labels', async () => {
+      const mockExcelBuffer = Buffer.from('mock excel data');
+
+      (parseExcelFile as jest.Mock).mockReturnValue([
+        {
+          Code: 'Lab-1',
+          Name: 'Laboratorium Multimedia 1',
+          Type: 'Lab Multimedia',
+          Capacity: 30,
+        },
+      ]);
+
+      const result = await service.importRooms(mockExcelBuffer);
+
+      expect(result.imported).toBe(1);
+      expect(prisma.room.create).toHaveBeenCalledWith({
+        data: {
+          code: 'Lab-1',
+          name: 'Laboratorium Multimedia 1',
+          type: 'LAB_MULTIMEDIA',
+          capacity: 30,
+        },
+      });
+    });
+
+    it('should keep supporting legacy lowercase headers and room types', async () => {
+      const mockExcelBuffer = Buffer.from('mock excel data');
+
+      (parseExcelFile as jest.Mock).mockReturnValue([
+        {
+          code: 'Lab-2',
+          name: 'Laboratorium Multimedia 2',
+          type: 'lab_multimedia',
+          capacity: 24,
+        },
+      ]);
+
+      const result = await service.importRooms(mockExcelBuffer);
+
+      expect(result.imported).toBe(1);
+      expect(prisma.room.create).toHaveBeenCalledWith({
+        data: {
+          code: 'Lab-2',
+          name: 'Laboratorium Multimedia 2',
+          type: 'LAB_MULTIMEDIA',
+          capacity: 24,
+        },
+      });
     });
 
     it('should skip existing rooms when overwrite is false', async () => {
@@ -531,7 +593,7 @@ describe('ImportService', () => {
   });
 
   describe('exportRooms', () => {
-    it('should export rooms to Excel buffer', async () => {
+    it('should export rooms using the official import-ready contract', async () => {
       (prisma.room.findMany as jest.Mock).mockResolvedValue([
         {
           id: '1',
@@ -550,9 +612,25 @@ describe('ImportService', () => {
       ]);
 
       const buffer = await service.exportRooms({});
+      const data = JSON.parse(buffer.toString());
 
       expect(buffer).toBeInstanceOf(Buffer);
       expect(prisma.room.findMany).toHaveBeenCalled();
+      expect(Object.keys(data[0])).toEqual(['Code', 'Name', 'Type', 'Capacity']);
+      expect(data).toEqual([
+        {
+          Code: 'CM-101',
+          Name: 'Cendekia Merdeka 101',
+          Type: 'theory',
+          Capacity: 40,
+        },
+        {
+          Code: 'Lab-1',
+          Name: 'Laboratorium 1',
+          Type: 'Lab Multimedia',
+          Capacity: 30,
+        },
+      ]);
     });
 
     it('should filter by room type', async () => {
@@ -654,10 +732,26 @@ describe('ImportService', () => {
   });
 
   describe('getRoomsTemplate', () => {
-    it('should return rooms template buffer', () => {
+    it('should return rooms template buffer with the official contract', () => {
       const buffer = service.getRoomsTemplate();
+      const data = JSON.parse(buffer.toString());
 
       expect(buffer).toBeInstanceOf(Buffer);
+      expect(Object.keys(data[0])).toEqual(['Code', 'Name', 'Type', 'Capacity']);
+      expect(data).toEqual([
+        {
+          Code: 'CM-101',
+          Name: 'Cendekia Merdeka 101',
+          Type: 'theory',
+          Capacity: 40,
+        },
+        {
+          Code: 'Lab-1',
+          Name: 'Laboratorium Multimedia 1',
+          Type: 'Lab Multimedia',
+          Capacity: 30,
+        },
+      ]);
     });
   });
 

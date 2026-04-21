@@ -22,6 +22,11 @@ import {
   getCoursesTemplateRows,
   type CourseImportExportRow,
 } from './helpers/course-import-export.helper';
+import {
+  createRoomImportExportRow,
+  getRoomsTemplateRows,
+  ROOM_IMPORT_EXPORT_HEADERS,
+} from './helpers/room-import-export.helper';
 
 const IMPORT_CHUNK_SIZE = 100;
 
@@ -936,14 +941,9 @@ export class ImportService {
       where,
     });
 
-    const data = rooms.map((room) => ({
-      code: room.code,
-      name: room.name,
-      type: room.type.toLowerCase(),
-      capacity: room.capacity,
-    }));
+    const data = rooms.map((room) => createRoomImportExportRow(room));
 
-    return generateExcelBuffer(data, 'Rooms');
+    return generateExcelBuffer(data, 'Rooms', [...ROOM_IMPORT_EXPORT_HEADERS]);
   }
 
   getCoursesTemplate(): Buffer {
@@ -984,21 +984,12 @@ export class ImportService {
   }
 
   getRoomsTemplate(): Buffer {
-    const data = [
-      {
-        code: 'CM-101',
-        name: 'Cendekia Merdeka 101',
-        type: 'theory',
-        capacity: 40,
-      },
-      {
-        code: 'Lab-1',
-        name: 'Laboratorium Multimedia 1',
-        type: 'lab_multimedia',
-        capacity: 30,
-      },
-    ];
+    const data = getRoomsTemplateRows();
 
-    return generateExcelBuffer(data, 'Rooms Template');
+    return generateExcelBuffer(
+      data,
+      'Rooms Template',
+      [...ROOM_IMPORT_EXPORT_HEADERS],
+    );
   }
 }
