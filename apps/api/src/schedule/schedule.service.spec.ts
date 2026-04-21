@@ -51,6 +51,7 @@ describe('ScheduleService (worker validation)', () => {
   const rooms = [
     { id: 'room-1', code: 'G3-R1', name: 'G3-R1', type: 'THEORY', capacity: 40 },
     { id: 'room-2', code: 'G3-R2', name: 'G3-R2', type: 'THEORY', capacity: 40 },
+    { id: 'room-3', code: 'CM-206', name: 'CM-206', type: 'THEORY', capacity: 40 },
   ];
 
   const lecturers = [
@@ -252,5 +253,36 @@ describe('ScheduleService (worker validation)', () => {
     for (const constraintName of ALL_CONSTRAINT_NAMES) {
       expect(result.scores).toHaveProperty(constraintName);
     }
+  });
+
+  it('should not flag preferred room when assigned room exists in lecturer CSV preference list', async () => {
+    (prisma.lecturer.findMany as jest.Mock).mockResolvedValue([
+      {
+        ...lecturers[0],
+        preferredRoom: 'G5-Lab2, G5-Lab1, CM-206, CM-207, CM-LabVirtual',
+      },
+      lecturers[1],
+    ]);
+
+    const result = await service.validateWithWorker({
+      optimizationId,
+      changes: [
+        {
+          action: 'update',
+          scheduleId: 'schedule-1',
+          data: {
+            roomId: 'room-3',
+            day: 'MONDAY' as any,
+            startSlot: 1,
+          },
+        },
+      ],
+    });
+
+    expect(
+      result.softViolations.some(
+        (violation) => violation.constraintName === 'Preferred Room',
+      ),
+    ).toBe(false);
   });
 });

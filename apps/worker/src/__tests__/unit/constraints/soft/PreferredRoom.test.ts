@@ -131,6 +131,68 @@ describe('PreferredRoom', () => {
       const result = constraint.evaluate(state);
       expect(result).toBe(0); // Strict equality, case sensitive
     });
+
+    test('returns 1 when class is in any preferred room from CSV list', () => {
+      const state = createMockState(
+        [
+          createMockScheduleEntry({
+            classId: 'IF13IT23',
+            lecturers: ['YIR'],
+            room: 'CM-206',
+          }),
+        ],
+        [
+          createMockLecturer({
+            Code: 'YIR',
+            Prefered_Room: 'G5-Lab2, G5-Lab1, CM-206, CM-207, CM-LabVirtual',
+          }),
+        ]
+      );
+
+      const result = constraint.evaluate(state);
+      expect(result).toBe(1);
+    });
+
+    test('trims CSV preferred rooms before matching', () => {
+      const state = createMockState(
+        [
+          createMockScheduleEntry({
+            lecturers: ['D001'],
+            room: 'G5-Lab1',
+          }),
+        ],
+        [
+          createMockLecturer({
+            Code: 'D001',
+            Prefered_Room: ' G5-Lab2 ,  G5-Lab1 , CM-206 ',
+          }),
+        ]
+      );
+
+      const result = constraint.evaluate(state);
+      expect(result).toBe(1);
+      expect(constraint.getViolations(state)).toEqual([]);
+    });
+
+    test('ignores duplicate and empty preferred room tokens', () => {
+      const state = createMockState(
+        [
+          createMockScheduleEntry({
+            lecturers: ['D001'],
+            room: 'CM-207',
+          }),
+        ],
+        [
+          createMockLecturer({
+            Code: 'D001',
+            Prefered_Room: 'CM-207, , CM-207,   ,G5-Lab2',
+          }),
+        ]
+      );
+
+      const result = constraint.evaluate(state);
+      expect(result).toBe(1);
+    });
   });
 
   describe('evaluate - Partial Match', () => {
@@ -431,6 +493,32 @@ describe('PreferredRoom', () => {
       expect(violations.length).toBe(2);
       expect(violations[0]).toContain('D001');
       expect(violations[1]).toContain('D002');
+    });
+
+    test('returns violation when assigned room is not in preferred room CSV list', () => {
+      const state = createMockState(
+        [
+          createMockScheduleEntry({
+            classId: 'IF13KS13',
+            lecturers: ['YIR'],
+            room: 'G2-R2',
+          }),
+        ],
+        [
+          createMockLecturer({
+            Code: 'YIR',
+            Prefered_Room: 'G5-Lab2, G5-Lab1, CM-206, CM-207, CM-LabVirtual',
+          }),
+        ]
+      );
+
+      const result = constraint.evaluate(state);
+      const violations = constraint.getViolations(state);
+
+      expect(result).toBe(0);
+      expect(violations).toHaveLength(1);
+      expect(violations[0]).toContain('G2-R2');
+      expect(violations[0]).toContain('G5-Lab2, G5-Lab1, CM-206, CM-207, CM-LabVirtual');
     });
   });
 });
