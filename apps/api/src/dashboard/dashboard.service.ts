@@ -8,9 +8,12 @@ import {
   WeeklyDistributionDto,
   RecentActivityDto,
 } from './dto/dashboard.dto';
+import { SettingsService } from '../settings/settings.service';
 
 @Injectable()
 export class DashboardService {
+  constructor(private readonly settingsService: SettingsService) {}
+
   private readonly activityLogMaxRows = Number.parseInt(
     process.env.ACTIVITY_LOG_MAX_ROWS ?? '1000',
     10,
@@ -28,6 +31,7 @@ export class DashboardService {
       scheduledSessions,
       conflictsCount,
       latestOptimization,
+      generalSettings,
     ] = await Promise.all([
       prisma.course.count(),
       prisma.lecturer.count(),
@@ -44,6 +48,7 @@ export class DashboardService {
           softViolations: true,
         },
       }),
+      this.settingsService.getGeneralSettings(),
     ]);
 
     // Calculate fitness score (inverse of cost, normalized to percentage)
@@ -61,7 +66,7 @@ export class DashboardService {
       scheduledSessions,
       conflictsCount,
       latestFitnessScore,
-      semester: 'Semester Genap 2025/2026', // This could come from a config table
+      semester: generalSettings.semesterLabel,
     };
   }
 

@@ -1,16 +1,85 @@
-
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
-import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Switch } from '@/components/ui/switch'
-import { Separator } from '@/components/ui/separator'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useTheme } from '@/components/theme-provider'
-import { Moon, Sun, Monitor, Settings2, Bell, Shield } from 'lucide-react'
+import { useGeneralSettings, useUpdateGeneralSettings, type SemesterType } from '@/integrations/api/settings'
+import { toast } from 'sonner'
+import { useEffect, useMemo, useState } from 'react'
+import { Moon, Sun, Monitor, Settings2, Save } from 'lucide-react'
+
+const SEMESTER_OPTIONS: Array<{ value: SemesterType; label: string }> = [
+  { value: 'GANJIL', label: 'Ganjil' },
+  { value: 'GENAP', label: 'Genap' },
+]
+
+function toSemesterLabel(academicYear: string, semesterType: SemesterType) {
+  const semesterLabel = semesterType === 'GANJIL' ? 'Ganjil' : 'Genap'
+  return `Semester ${semesterLabel} ${academicYear}`
+}
+
+function toPdfTitle(academicYear: string, semesterType: SemesterType) {
+  const semesterLabel = semesterType === 'GANJIL' ? 'Ganjil' : 'Genap'
+  return `Jadwal Perkuliahan TA ${academicYear.replace('/', '-')} ${semesterLabel}`
+}
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme()
+  const { data, isLoading } = useGeneralSettings()
+  const updateGeneralSettings = useUpdateGeneralSettings()
+  const [academicYear, setAcademicYear] = useState('')
+  const [semesterType, setSemesterType] = useState<SemesterType>('GENAP')
+
+  useEffect(() => {
+    if (!data) return
+    setAcademicYear(data.academicYear)
+    setSemesterType(data.semesterType)
+  }, [data])
+
+  const academicYearOptions = useMemo(() => {
+    const currentYear = new Date().getFullYear()
+    const generated = Array.from({ length: 8 }, (_, index) => {
+      const year = currentYear - 2 + index
+      return `${year}/${year + 1}`
+    })
+
+    if (data?.academicYear && !generated.includes(data.academicYear)) {
+      generated.push(data.academicYear)
+    }
+
+    return generated.sort((left, right) => left.localeCompare(right))
+  }, [data?.academicYear])
+
+  const previewSemesterLabel = academicYear
+    ? toSemesterLabel(academicYear, semesterType)
+    : data?.semesterLabel ?? 'Semester Aktif'
+  const previewPdfTitle = academicYear
+    ? toPdfTitle(academicYear, semesterType)
+    : data?.pdfTitle ?? 'Jadwal Perkuliahan'
+
+  async function handleSave() {
+    if (!academicYear) {
+      toast.error('Pilih tahun ajaran terlebih dahulu')
+      return
+    }
+
+    try {
+      const result = await updateGeneralSettings.mutateAsync({
+        academicYear,
+        semesterType,
+      })
+      toast.success(`General settings disimpan: ${result.semesterLabel}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Gagal menyimpan general settings')
+    }
+  }
 
   return (
     <>
@@ -96,138 +165,59 @@ export default function SettingsPage() {
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="semester">Current Semester</Label>
-                  <Input
-                    id="semester"
-                    defaultValue="Genap 2025/2026"
-                    className="max-w-sm bg-secondary/50 border-border/60"
-                  />
+                  <Label htmlFor="academic-year">Tahun Ajaran</Label>
+                  <Select value={academicYear} onValueChange={setAcademicYear} disabled={isLoading}>
+                    <SelectTrigger id="academic-year" className="w-full max-w-sm bg-secondary/50 border-border/60">
+                      <SelectValue placeholder="Pilih tahun ajaran" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {academicYearOptions.map((option) => (
+                        <SelectItem key={option} value={option}>
+                          {option}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="institution">Institution Name</Label>
-                  <Input
-                    id="institution"
-                    defaultValue="Universitas Internasional Semen Indonesia"
-                    className="max-w-sm bg-secondary/50 border-border/60"
-                  />
+                  <Label htmlFor="semester-type">Tipe Semester</Label>
+                  <Select
+                    value={semesterType}
+                    onValueChange={(value) => setSemesterType(value as SemesterType)}
+                    disabled={isLoading}
+                  >
+                    <SelectTrigger id="semester-type" className="w-full max-w-sm bg-secondary/50 border-border/60">
+                      <SelectValue placeholder="Pilih tipe semester" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SEMESTER_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="rounded-xl border border-border/60 bg-secondary/30 p-4">
+                  <p className="text-sm font-medium text-foreground">
+                    {previewSemesterLabel}
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    PDF title: {previewPdfTitle}
+                  </p>
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    onClick={handleSave}
+                    disabled={updateGeneralSettings.isPending || !academicYear}
+                    className="bg-gradient-to-r from-primary to-primary/90 hover:opacity-90 shadow-lg shadow-primary/20"
+                  >
+                    <Save className="h-4 w-4" />
+                    {updateGeneralSettings.isPending ? 'Saving...' : 'Save Changes'}
+                  </Button>
                 </div>
               </CardContent>
             </Card>
-
-            {/* Notifications */}
-            <Card className="border-border/60 shadow-sm">
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-chart-2/10 border border-chart-2/20">
-                    <Bell className="h-5 w-5 text-chart-2" />
-                  </div>
-                  <div>
-                    <CardTitle>Notifications</CardTitle>
-                    <CardDescription>
-                      Manage notification preferences
-                    </CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label>Auto-save Schedule</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Automatically save schedule changes
-                    </p>
-                  </div>
-                  <Switch defaultChecked className="data-[state=checked]:bg-primary" />
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label>Email Notifications</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Receive notifications about optimization results
-                    </p>
-                  </div>
-                  <Switch className="data-[state=checked]:bg-primary" />
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label>Optimization Alerts</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Get notified when optimization completes
-                    </p>
-                  </div>
-                  <Switch defaultChecked className="data-[state=checked]:bg-primary" />
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Schedule Constraints */}
-            <Card className="border-border/60 shadow-sm">
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-chart-3/10 border border-chart-3/20">
-                    <Shield className="h-5 w-5 text-chart-3" />
-                  </div>
-                  <div>
-                    <CardTitle>Schedule Constraints</CardTitle>
-                    <CardDescription>
-                      Define hard and soft constraints for scheduling
-                    </CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="startTime">Earliest Start Time</Label>
-                    <Input
-                      id="startTime"
-                      type="time"
-                      defaultValue="08:00"
-                      className="bg-secondary/50 border-border/60"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="endTime">Latest End Time</Label>
-                    <Input
-                      id="endTime"
-                      type="time"
-                      defaultValue="18:00"
-                      className="bg-secondary/50 border-border/60"
-                    />
-                  </div>
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label>Allow Back-to-Back Classes</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Lecturers can have consecutive sessions
-                    </p>
-                  </div>
-                  <Switch defaultChecked className="data-[state=checked]:bg-primary" />
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label>Prefer Morning Sessions</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Prioritize morning time slots when possible
-                    </p>
-                  </div>
-                  <Switch defaultChecked className="data-[state=checked]:bg-primary" />
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Actions */}
-            <div className="flex justify-end gap-3 pt-4">
-              <Button variant="outline" className="border-border/60">Reset to Defaults</Button>
-              <Button className="bg-gradient-to-r from-primary to-primary/90 hover:opacity-90 shadow-lg shadow-primary/20">
-                Save Changes
-              </Button>
-            </div>
           </div>
         </main>
     </>

@@ -24,6 +24,7 @@ import { getScheduleEntryIdentity } from '@/lib/schedule-placement'
 import { transformSchedulesToScheduleData } from '@/lib/schedule-transformer'
 import { buildValidateScheduleChanges } from '@/lib/schedule-validation-changes'
 import { useBulkSaveWithWorker, useValidateWithWorker } from '@/integrations/api/schedules'
+import { useGeneralSettings } from '@/integrations/api/settings'
 import type {
   WorkerConstraintValidationResult,
   WorkerViolation,
@@ -107,6 +108,7 @@ export default function SchedulePage({
 
   const validateMutation = useValidateWithWorker()
   const bulkSaveMutation = useBulkSaveWithWorker()
+  const { data: generalSettings } = useGeneralSettings()
 
   useEffect(() => {
     if (data) {
@@ -490,7 +492,9 @@ export default function SchedulePage({
               </div>
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Weekly Schedule</h2>
-                <p className="text-sm text-muted-foreground">Semester Genap 2025/2026</p>
+                <p className="text-sm text-muted-foreground">
+                  {generalSettings?.semesterLabel ?? 'Semester Aktif'}
+                </p>
               </div>
             </div>
 

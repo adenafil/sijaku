@@ -253,6 +253,20 @@ async function seedAdminUser() {
   console.log(`       Run 'bun scripts/create-admin.ts' after API server is running.`);
 }
 
+async function seedAppSettings() {
+  console.log('⚙️  Seeding application settings...');
+
+  await prisma.appSetting.upsert({
+    where: { id: 'general' },
+    update: {},
+    create: {
+      id: 'general',
+      academicYear: '2025/2026',
+      semesterType: 'GENAP',
+    },
+  });
+}
+
 /**
  * Seed rooms
  */
@@ -686,6 +700,7 @@ async function main() {
     console.log('🏗️  Seeding database...\n');
     
     // Seed in order: Rooms → Prodi & Lecturers → Placeholder Lecturers → Courses
+    await seedAppSettings();
     await seedRooms(rooms);
     const { prodiRecords, lecturerMap } = await seedProdiAndLecturers(lecturers, courses);
     

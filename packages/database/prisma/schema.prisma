@@ -89,6 +89,16 @@ model Verification {
   @@map("verifications")
 }
 
+model AppSetting {
+  id           String       @id @db.VarChar(50)
+  academicYear String       @db.VarChar(9)
+  semesterType SemesterType
+  createdAt    DateTime     @default(now()) @db.DateTime(0)
+  updatedAt    DateTime     @updatedAt @db.DateTime(0)
+
+  @@map("app_settings")
+}
+
 // ============================================
 // MASTER DATA TABLES
 // ============================================
@@ -602,4 +612,9 @@ enum OptimizationStatus {
   COMPLETED
   FAILED
   CANCELLED
+}
+
+enum SemesterType {
+  GANJIL
+  GENAP
 }

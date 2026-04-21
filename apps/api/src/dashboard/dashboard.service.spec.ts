@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardService } from './dashboard.service';
 import { ActivityType } from '@prisma/client';
+import { SettingsService } from '../settings/settings.service';
 
 jest.mock('@sijaku/database', () => ({
   prisma: {
@@ -41,14 +42,29 @@ import { prisma } from '@sijaku/database';
 
 describe('DashboardService', () => {
   let service: DashboardService;
+  const mockSettingsService = {
+    getGeneralSettings: jest.fn(),
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [DashboardService],
+      providers: [
+        DashboardService,
+        {
+          provide: SettingsService,
+          useValue: mockSettingsService,
+        },
+      ],
     }).compile();
 
     service = module.get<DashboardService>(DashboardService);
     jest.clearAllMocks();
+    mockSettingsService.getGeneralSettings.mockResolvedValue({
+      academicYear: '2025/2026',
+      semesterType: 'GENAP',
+      semesterLabel: 'Semester Genap 2025/2026',
+      pdfTitle: 'Jadwal Perkuliahan TA 2025-2026 Genap',
+    });
 
     (prisma.$transaction as jest.Mock).mockImplementation(async (callback: any) =>
       callback(prisma),
@@ -98,6 +114,7 @@ describe('DashboardService', () => {
         latestFitnessScore: expect.any(Number),
         semester: 'Semester Genap 2025/2026',
       });
+      expect(mockSettingsService.getGeneralSettings).toHaveBeenCalled();
 
       expect(result.latestFitnessScore).toBeGreaterThanOrEqual(0);
       expect(result.latestFitnessScore).toBeLessThanOrEqual(100);

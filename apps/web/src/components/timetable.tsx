@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react'
 
 import { useSchedules } from '@/integrations/api/schedules'
+import { useGeneralSettings } from '@/integrations/api/settings'
 import { transformSchedulesToScheduleData } from '@/lib/schedule-transformer'
 import type { ScheduleEntry as ScheduleDataEntry } from '@/lib/schedule-types'
 
@@ -384,6 +385,7 @@ export default function Timetable({
   optimizationId,
   enforceBreakEmpty = true,
 }: TimetableProps) {
+  const { data: generalSettings } = useGeneralSettings()
   const scheduleFilters = useMemo(() => {
     if (!optimizationId) return undefined
     return { optimizationId }
@@ -459,7 +461,9 @@ export default function Timetable({
           </div>
 
           <div className="text-center text-black">
-            <h1 className="text-[22px] font-semibold leading-none">Jadwal Perkuliahan TA 2025-2026 Genap</h1>
+            <h1 className="text-[22px] font-semibold leading-none">
+              {generalSettings?.pdfTitle ?? 'Jadwal Perkuliahan'}
+            </h1>
             <h2 className="text-[30px] font-normal leading-none">{effectiveClass || '-'}</h2>
             <p className="text-[12px] font-normal leading-none">UISI1</p>
           </div>

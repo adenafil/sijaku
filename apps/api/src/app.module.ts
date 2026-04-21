@@ -15,6 +15,7 @@ import { OptimizationModule } from './optimization/optimization.module';
 import { ImportModule } from './import/import.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { MonitorModule } from './monitor/monitor.module';
+import { SettingsModule } from './settings/settings.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { MonitorModule } from './monitor/monitor.module';
     ImportModule,
     DashboardModule,
     MonitorModule,
+    SettingsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

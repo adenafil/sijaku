@@ -826,9 +826,9 @@ function formatDate(date: Date): string {
 
 export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
   const generatedAt = formatDate(input.generatedAt);
-  const title = input.title || 'Jadwal Perkuliahan TA 2025-2026 Genap';
-  const subtitle = input.subtitle || 'UISI1';
-  const cardMode = input.cardMode || 'color';
+  const title = input.title ?? '';
+  const subtitle = input.subtitle ?? 'UISI1';
+  const cardMode = input.cardMode ?? 'color';
 
   const pages = input.classes.map((classPage) =>
     renderClassPage(classPage, {

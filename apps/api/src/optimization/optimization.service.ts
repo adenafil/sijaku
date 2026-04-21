@@ -23,6 +23,7 @@ import {
   type TimetablePdfClassPage,
   type TimetablePdfEntry,
 } from './pdf/timetable-pdf.renderer';
+import { SettingsService } from '../settings/settings.service';
 
 // Redis client for real-time progress access
 const redisClient = new Redis({
@@ -454,6 +455,7 @@ function normalizeOptimizationParameters(
 export class OptimizationService {
   constructor(
     @InjectQueue('optimization') private readonly optimizationQueue: Queue,
+    private readonly settingsService: SettingsService,
   ) {}
 
   /**
@@ -1247,6 +1249,7 @@ export class OptimizationService {
 
     const logoDataUri = await resolveUisiLogoDataUri();
     const variant = options.variant === 'plain' ? 'plain' : 'color';
+    const generalSettings = await this.settingsService.getGeneralSettings();
 
     const html = renderTimetablePdfHtml({
       optimizationId: optimization.id,
@@ -1254,7 +1257,7 @@ export class OptimizationService {
       generatedAt: new Date(),
       classes: classPages,
       logoDataUri,
-      title: 'Jadwal Perkuliahan TA 2025-2026 Genap',
+      title: generalSettings.pdfTitle,
       subtitle: 'UISI1',
       cardMode: variant,
     });
