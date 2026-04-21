@@ -9,14 +9,12 @@ import {
   Eye,
   Calendar,
   BarChart3,
-  FileText,
   MoreHorizontal,
   CheckCircle2,
   XCircle,
   Loader2,
   Clock,
   AlertCircle,
-  Edit3,
   Sparkles,
   Settings2,
   ChevronDown,
@@ -29,7 +27,6 @@ import {
   Activity,
   Users,
   MapPin,
-  Download,
 } from 'lucide-react'
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -119,6 +116,10 @@ import {
 } from '@/integrations/api/optimization/optimization-websocket.hooks'
 import { useExportOptimizationTimetablePdf } from '@/integrations/api/optimization/optimization.hooks'
 import { ActiveOptimizationCard } from '@/components/optimization/active-optimization-card'
+import {
+  OptimizationDownloadMenuItems,
+  type TimetablePdfDownloadState,
+} from '@/components/optimization/optimization-download-menu-items'
 
 interface OptimizationListItem {
   id: string
@@ -156,9 +157,8 @@ export default function OptimizationPage() {
     string | null
   >(null)
   const [isStartingOptimization, setIsStartingOptimization] = useState(false)
-  const [downloadingTimetablePdfId, setDownloadingTimetablePdfId] = useState<
-    string | null
-  >(null)
+  const [downloadingTimetablePdf, setDownloadingTimetablePdf] =
+    useState<TimetablePdfDownloadState>(null)
   const navigate = useNavigate()
 
   // Pagination state
@@ -347,21 +347,25 @@ export default function OptimizationPage() {
     setNewName('')
   }
 
-  const openRenameDialog = (id: string, name: string) => {
-    setItemToRename({ id, name })
-    setNewName(name)
-    setRenameDialogOpen(true)
-  }
-
   const handleDownloadTimetablePdf = async (
     item: OptimizationListItem,
     variant: 'color' | 'plain' = 'color',
     basis: 'class' | 'lecturer' = 'class',
   ) => {
     if (item.status !== OptimizationStatus.COMPLETED) return
-    if (downloadingTimetablePdfId === item.id) return
+    if (
+      downloadingTimetablePdf?.optimizationId === item.id &&
+      downloadingTimetablePdf.variant === variant &&
+      downloadingTimetablePdf.basis === basis
+    ) {
+      return
+    }
 
-    setDownloadingTimetablePdfId(item.id)
+    setDownloadingTimetablePdf({
+      optimizationId: item.id,
+      variant,
+      basis,
+    })
 
     try {
       const result = await exportTimetablePdfMutation.mutateAsync({
@@ -404,7 +408,7 @@ export default function OptimizationPage() {
           : 'Failed to download timetable PDF',
       )
     } finally {
-      setDownloadingTimetablePdfId(null)
+      setDownloadingTimetablePdf(null)
     }
   }
 
@@ -991,23 +995,17 @@ export default function OptimizationPage() {
                                   </DropdownMenuItem>
                                 </Link>
                                 <DropdownMenuSeparator />
-
-                                <DropdownMenuItem disabled={item.status !== OptimizationStatus.COMPLETED || downloadingTimetablePdfId === item.id} onClick={() => handleDownloadTimetablePdf(item, "color", "class")}>
-                                  {downloadingTimetablePdfId === item.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Download className="mr-2 size-4" />}
-                                  {downloadingTimetablePdfId === item.id ? "Downloading Timetable PDF..." : "Download Timetable PDF (Color)"}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem disabled={item.status !== OptimizationStatus.COMPLETED || downloadingTimetablePdfId === item.id} onClick={() => handleDownloadTimetablePdf(item, "plain", "class")}>
-                                  {downloadingTimetablePdfId === item.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Download className="mr-2 size-4" />}
-                                  {downloadingTimetablePdfId === item.id ? "Downloading Timetable PDF..." : "Download Timetable PDF (White)"}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem disabled={item.status !== OptimizationStatus.COMPLETED || downloadingTimetablePdfId === item.id} onClick={() => handleDownloadTimetablePdf(item, "color", "lecturer")}>
-                                  {downloadingTimetablePdfId === item.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Users className="mr-2 size-4" />}
-                                  {downloadingTimetablePdfId === item.id ? "Downloading Timetable PDF..." : "Download Timetable PDF by Lecturer (Color)"}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem disabled={item.status !== OptimizationStatus.COMPLETED || downloadingTimetablePdfId === item.id} onClick={() => handleDownloadTimetablePdf(item, "plain", "lecturer")}>
-                                  {downloadingTimetablePdfId === item.id ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Users className="mr-2 size-4" />}
-                                  {downloadingTimetablePdfId === item.id ? "Downloading Timetable PDF..." : "Download Timetable PDF by Lecturer (White)"}
-                                </DropdownMenuItem>
+                                <OptimizationDownloadMenuItems
+                                  item={item}
+                                  downloadState={downloadingTimetablePdf}
+                                  onDownload={(variant, basis) =>
+                                    handleDownloadTimetablePdf(
+                                      item,
+                                      variant,
+                                      basis,
+                                    )
+                                  }
+                                />
                                 {item.status === OptimizationStatus.RUNNING && (
                                   <DropdownMenuItem onClick={() => handleStopOptimization(item.id)}>
                                     <Pause className="mr-2 size-4" />
