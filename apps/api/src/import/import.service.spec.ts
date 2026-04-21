@@ -319,6 +319,58 @@ describe('ImportService', () => {
       expect(prisma.lecturer.create).toHaveBeenCalled();
     });
 
+    it('should accept the official dosen contract headers', async () => {
+      const mockExcelBuffer = Buffer.from('mock excel data');
+
+      (parseExcelFile as jest.Mock).mockReturnValue([
+        {
+          Prodi: 'Informatika',
+          Code: 'NGT',
+          Name: 'Dr. Nama Lengkap',
+          Prefered_Time: '07.30 - 17.00 Monday',
+          Research_Day: 'Wednesday',
+          Transit_Time: 15,
+          Max_Daily_Periods: 9,
+          Prefered_Room: 'CM-206',
+        },
+      ]);
+
+      const result = await service.importLecturers(mockExcelBuffer);
+
+      expect(result.imported).toBe(1);
+      expect(prisma.lecturer.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          code: 'NGT',
+          name: 'Dr. Nama Lengkap',
+          transitTime: 15,
+          maxDailyPeriods: 9,
+          preferredRoom: 'CM-206',
+        }),
+      });
+    });
+
+    it('should keep supporting legacy camelCase lecturer headers', async () => {
+      const mockExcelBuffer = Buffer.from('mock excel data');
+
+      (parseExcelFile as jest.Mock).mockReturnValue([
+        {
+          prodi: 'Informatika',
+          code: 'NGT',
+          name: 'Dr. Nama Lengkap',
+          preferredTime: '07.30 - 17.00 Monday',
+          researchDay: 'Wednesday',
+          transitTime: 15,
+          maxDailyPeriods: 9,
+          preferredRoom: 'CM-206',
+        },
+      ]);
+
+      const result = await service.importLecturers(mockExcelBuffer);
+
+      expect(result.imported).toBe(1);
+      expect(prisma.lecturer.create).toHaveBeenCalled();
+    });
+
     it('should create research days and preferred times', async () => {
       const mockExcelBuffer = Buffer.from('mock excel data');
 
@@ -647,7 +699,7 @@ describe('ImportService', () => {
   });
 
   describe('exportLecturers', () => {
-    it('should export lecturers with research days and preferred times', async () => {
+    it('should export lecturers with the official dosen contract', async () => {
       (prisma.lecturer.findMany as jest.Mock).mockResolvedValue([
         {
           id: '1',
@@ -663,9 +715,30 @@ describe('ImportService', () => {
       ]);
 
       const buffer = await service.exportLecturers({});
+      const data = JSON.parse(buffer.toString());
 
       expect(buffer).toBeInstanceOf(Buffer);
       expect(prisma.lecturer.findMany).toHaveBeenCalled();
+      expect(Object.keys(data[0])).toEqual([
+        'Prodi',
+        'Code',
+        'Name',
+        'Prefered_Time',
+        'Research_Day',
+        'Transit_Time',
+        'Max_Daily_Periods',
+        'Prefered_Room',
+      ]);
+      expect(data[0]).toEqual({
+        Prodi: 'Informatika',
+        Code: 'NGT',
+        Name: 'Dr. Nama',
+        Prefered_Time: '07.30 - 17.00 Monday',
+        Research_Day: 'Friday',
+        Transit_Time: 15,
+        Max_Daily_Periods: 4,
+        Prefered_Room: 'CM-101',
+      });
     });
   });
 
@@ -756,10 +829,31 @@ describe('ImportService', () => {
   });
 
   describe('getLecturersTemplate', () => {
-    it('should return lecturers template buffer', () => {
+    it('should return lecturers template buffer using the official dosen contract', () => {
       const buffer = service.getLecturersTemplate();
+      const data = JSON.parse(buffer.toString());
 
       expect(buffer).toBeInstanceOf(Buffer);
+      expect(Object.keys(data[0])).toEqual([
+        'Prodi',
+        'Code',
+        'Name',
+        'Prefered_Time',
+        'Research_Day',
+        'Transit_Time',
+        'Max_Daily_Periods',
+        'Prefered_Room',
+      ]);
+      expect(data[0]).toEqual({
+        Prodi: 'Informatika',
+        Code: 'NGT',
+        Name: 'Dr. Nama Lengkap',
+        Prefered_Time: '07.30 - 17.00 Monday, 07.30 - 17.00 Tuesday',
+        Research_Day: 'Friday',
+        Transit_Time: 15,
+        Max_Daily_Periods: 9,
+        Prefered_Room: 'CM-206, CM-207, CM-Lab3',
+      });
     });
   });
 

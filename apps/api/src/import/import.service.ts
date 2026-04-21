@@ -27,6 +27,12 @@ import {
   getRoomsTemplateRows,
   ROOM_IMPORT_EXPORT_HEADERS,
 } from './helpers/room-import-export.helper';
+import {
+  createLecturerImportExportRow,
+  getLecturerImportFieldAliases,
+  getLecturersTemplateRows,
+  LECTURER_IMPORT_EXPORT_HEADERS,
+} from './helpers/lecturer-import-export.helper';
 
 const IMPORT_CHUNK_SIZE = 100;
 
@@ -550,6 +556,7 @@ export class ImportService {
   ): Promise<ImportStats> {
     const rows = parseExcelFile(buffer);
     const stats = createEmptyStats(rows.length);
+    const lecturerFieldAliases = getLecturerImportFieldAliases();
 
     const allProdi = await prisma.programStudi.findMany();
     const prodiLookup = buildLookupMap(allProdi);
@@ -561,9 +568,21 @@ export class ImportService {
       const rowNum = index + 2;
 
       try {
-        const codeValue = getRequiredField(row, 'code is required', 'code', 'Code');
-        const nameValue = getRequiredField(row, 'name is required', 'name', 'Name');
-        const prodiValue = getRequiredField(row, 'prodi is required', 'prodi', 'Prodi');
+        const codeValue = getRequiredField(
+          row,
+          'code is required',
+          ...lecturerFieldAliases.code,
+        );
+        const nameValue = getRequiredField(
+          row,
+          'name is required',
+          ...lecturerFieldAliases.name,
+        );
+        const prodiValue = getRequiredField(
+          row,
+          'prodi is required',
+          ...lecturerFieldAliases.prodi,
+        );
 
         const prodi = findProgramStudi(
           prodiLookup,
@@ -585,33 +604,18 @@ export class ImportService {
           prodiId: prodi.id,
           transitTime:
             parseInt(
-              getFieldValue(row, 'transitTime', 'Transit_Time', 'transit_time'),
+              getFieldValue(row, ...lecturerFieldAliases.transitTime),
               10,
             ) || 0,
           maxDailyPeriods:
             parseInt(
-              getFieldValue(
-                row,
-                'maxDailyPeriods',
-                'Max_Daily_Periods',
-                'max_daily_periods',
-              ),
+              getFieldValue(row, ...lecturerFieldAliases.maxDailyPeriods),
               10,
             ) || 8,
           preferredRoom:
-            getFieldValue(
-              row,
-              'preferredRoom',
-              'Prefered_Room',
-              'preferred_room',
-            ) || null,
+            getFieldValue(row, ...lecturerFieldAliases.preferredRoom) || null,
           researchDays: (() => {
-            const researchDay = getFieldValue(
-              row,
-              'researchDay',
-              'Research_Day',
-              'research_day',
-            );
+            const researchDay = getFieldValue(row, ...lecturerFieldAliases.researchDay);
 
             if (!researchDay) {
               return [];
@@ -622,12 +626,7 @@ export class ImportService {
           })(),
           preferredTimes: parsePreferredTime(
             String(
-              getFieldValue(
-                row,
-                'preferredTime',
-                'Prefered_Time',
-                'preferred_time',
-              ) || '',
+              getFieldValue(row, ...lecturerFieldAliases.preferredTime) || '',
             ),
           ).map((time) => ({
             day: time.day as any,
@@ -902,32 +901,15 @@ export class ImportService {
       },
     });
 
-    const data = lecturers.map((lecturer) => ({
-      prodi: lecturer.prodi.name,
-      code: lecturer.code,
-      name: lecturer.name,
-      transitTime: lecturer.transitTime,
-      maxDailyPeriods: lecturer.maxDailyPeriods,
-      preferredRoom: lecturer.preferredRoom || '',
-      researchDay: lecturer.researchDays.map((d) => d.day).join(', '),
-      preferredTime: lecturer.preferredTimes
-        .map(
-          (t) =>
-            `${String(
-              Math.floor(((t.startSlot - 1) * 50) / 60 + 7.5).toFixed(0),
-            ).padStart(2, '0')}.${String(
-              ((t.startSlot - 1) * 50) % 60,
-            ).padStart(2, '0')} - ${String(
-              Math.floor((t.endSlot * 50) / 60 + 7.5).toFixed(0),
-            ).padStart(2, '0')}.${String((t.endSlot * 50) % 60).padStart(
-              2,
-              '0',
-            )} ${t.day}`,
-        )
-        .join(', '),
-    }));
+    const data = lecturers.map((lecturer) =>
+      createLecturerImportExportRow(lecturer),
+    );
 
-    return generateExcelBuffer(data, 'Lecturers');
+    return generateExcelBuffer(
+      data,
+      'Lecturers',
+      [...LECTURER_IMPORT_EXPORT_HEADERS],
+    );
   }
 
   async exportRooms(query: ExportQueryDto): Promise<Buffer> {
@@ -957,30 +939,13 @@ export class ImportService {
   }
 
   getLecturersTemplate(): Buffer {
-    const data = [
-      {
-        prodi: 'INFORMATIKA',
-        code: 'NGT',
-        name: 'Dr. Nama Lengkap',
-        transitTime: 15,
-        maxDailyPeriods: 4,
-        preferredRoom: 'CM-206, CM-207, CM-Lab3',
-        researchDay: 'Friday',
-        preferredTime: '07.30 - 17.00 Monday, 07.30 - 17.00 Tuesday',
-      },
-      {
-        prodi: 'INFORMATIKA',
-        code: 'PAY',
-        name: 'Prof. Nama Lengkap 2',
-        transitTime: 10,
-        maxDailyPeriods: 6,
-        preferredRoom: 'CM-101',
-        researchDay: 'Wednesday',
-        preferredTime: '08.30 - 16.00 Wednesday',
-      },
-    ];
+    const data = getLecturersTemplateRows();
 
-    return generateExcelBuffer(data, 'Lecturers Template');
+    return generateExcelBuffer(
+      data,
+      'Lecturers Template',
+      [...LECTURER_IMPORT_EXPORT_HEADERS],
+    );
   }
 
   getRoomsTemplate(): Buffer {

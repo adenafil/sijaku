@@ -12,6 +12,12 @@ describe('excel.helper', () => {
         'Magister Manajemen',
       );
     });
+
+    it('normalizes official dosen sample aliases', () => {
+      expect(normalizeProdiName('Akuntanasi')).toBe('Akuntansi');
+      expect(normalizeProdiName('DKV')).toBe('Desain Komunikasi Visual');
+      expect(normalizeProdiName('LB')).toBe('Luar Biasa');
+    });
   });
 
   describe('parseLabFlag', () => {

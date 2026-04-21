@@ -46,14 +46,14 @@ const STATIC_PROGRAM_STUDI = [
 ]
 
 const lecturerRequiredFields = [
-  { name: 'prodi', description: 'Program Studi', example: 'INFORMATIKA' },
-  { name: 'code', description: 'Lecturer code', example: 'NGT' },
-  { name: 'name', description: 'Full name', example: 'Dr. Nama Lengkap' },
-  { name: 'preferredTime', description: 'Preferred time slots', example: '07.30 - 17.00 Monday, 07.30 - 17.00 Tuesday' },
-  { name: 'researchDay', description: 'Research day', example: 'Friday' },
-  { name: 'transitTime', description: 'Transit time in minutes', example: '15' },
-  { name: 'maxDailyPeriods', description: 'Max periods per day', example: '4' },
-  { name: 'preferredRoom', description: 'Preferred rooms (comma separated)', example: 'CM-206, CM-207, CM-Lab3' },
+  { name: 'Prodi', description: 'Program Studi', example: 'Informatika' },
+  { name: 'Code', description: 'Lecturer code', example: 'NGT' },
+  { name: 'Name', description: 'Full name', example: 'Dr. Nama Lengkap' },
+  { name: 'Prefered_Time', description: 'Preferred time slots', example: '07.30 - 17.00 Monday, 07.30 - 17.00 Tuesday' },
+  { name: 'Research_Day', description: 'Research day', example: 'Friday' },
+  { name: 'Transit_Time', description: 'Transit time in minutes', example: '15' },
+  { name: 'Max_Daily_Periods', description: 'Max periods per day', example: '9' },
+  { name: 'Prefered_Room', description: 'Preferred rooms (comma separated)', example: 'CM-206, CM-207, CM-Lab3' },
 ]
 
 interface LecturerDisplay {
@@ -300,7 +300,7 @@ export default function LecturersPage() {
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `lecturers-export-${new Date().toISOString().split('T')[0]}.xlsx`
+      a.download = `lecturers_${new Date().toISOString().split('T')[0]}.xlsx`
       document.body.appendChild(a)
       a.click()
       window.URL.revokeObjectURL(url)
@@ -560,7 +560,7 @@ export default function LecturersPage() {
         isOpen={isImportDialogOpen}
         onOpenChange={setIsImportDialogOpen}
         title="Import Lecturers from Excel"
-        description="Import faculty member data from an Excel file. Make sure your file includes all required fields."
+        description="Import lecturer data using an Excel file (.xlsx or .xls). Upload remains Excel-based, but the column structure must follow the official dosen template contract."
         requiredFields={lecturerRequiredFields}
         sheetName="Lecturers"
         onImport={handleImport}
