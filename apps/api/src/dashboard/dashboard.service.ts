@@ -29,7 +29,6 @@ export class DashboardService {
       totalLecturers,
       totalRooms,
       scheduledSessions,
-      conflictsCount,
       latestOptimization,
       generalSettings,
     ] = await Promise.all([
@@ -37,12 +36,13 @@ export class DashboardService {
       prisma.lecturer.count(),
       prisma.room.count(),
       prisma.scheduleEntry.count(),
-      this.countConflicts(),
       prisma.optimizationResult.findFirst({
         where: { status: OptimizationStatus.COMPLETED },
         orderBy: { createdAt: 'desc' },
         select: {
-          improvement: true,
+          id: true,
+          name: true,
+          createdAt: true,
           finalCost: true,
           hardViolations: true,
           softViolations: true,
@@ -51,21 +51,28 @@ export class DashboardService {
       this.settingsService.getGeneralSettings(),
     ]);
 
-    // Calculate fitness score (inverse of cost, normalized to percentage)
-    let latestFitnessScore: number | undefined;
-    if (latestOptimization?.finalCost) {
-      const cost = Number(latestOptimization.finalCost);
-      // Fitness = 100 - (normalized cost), assuming max cost around 50000
-      latestFitnessScore = Math.max(0, Math.min(100, 100 - cost / 500));
-    }
+    const latestBestCost = latestOptimization?.finalCost
+      ? Number(latestOptimization.finalCost)
+      : undefined;
+    const latestHardViolations = latestOptimization?.hardViolations ?? undefined;
+    const latestSoftViolations = latestOptimization?.softViolations ?? undefined;
+    const latestTotalViolations =
+      latestOptimization
+        ? (latestOptimization.hardViolations ?? 0) +
+          (latestOptimization.softViolations ?? 0)
+        : undefined;
 
     return {
       totalCourses,
       totalLecturers,
       totalRooms,
       scheduledSessions,
-      conflictsCount,
-      latestFitnessScore,
+      latestBestCost,
+      latestHardViolations,
+      latestSoftViolations,
+      latestTotalViolations,
+      latestOptimizationName: latestOptimization?.name,
+      latestOptimizationCreatedAt: latestOptimization?.createdAt,
       semester: generalSettings.semesterLabel,
     };
   }

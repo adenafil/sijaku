@@ -85,6 +85,9 @@ describe('DashboardService', () => {
       };
 
       const mockOptimization = {
+        id: 'opt-1',
+        name: 'Optimization 21/4/2026 - 2',
+        createdAt: new Date('2026-04-21T03:02:27Z'),
         finalCost: 2500,
         hardViolations: 0,
         softViolations: 5,
@@ -110,14 +113,15 @@ describe('DashboardService', () => {
         totalLecturers: mockCounts.lecturers,
         totalRooms: mockCounts.rooms,
         scheduledSessions: mockCounts.sessions,
-        conflictsCount: 0,
-        latestFitnessScore: expect.any(Number),
+        latestBestCost: 2500,
+        latestHardViolations: 0,
+        latestSoftViolations: 5,
+        latestTotalViolations: 5,
+        latestOptimizationName: 'Optimization 21/4/2026 - 2',
+        latestOptimizationCreatedAt: new Date('2026-04-21T03:02:27Z'),
         semester: 'Semester Genap 2025/2026',
       });
       expect(mockSettingsService.getGeneralSettings).toHaveBeenCalled();
-
-      expect(result.latestFitnessScore).toBeGreaterThanOrEqual(0);
-      expect(result.latestFitnessScore).toBeLessThanOrEqual(100);
     });
 
     it('should handle case when no optimization exists', async () => {
@@ -132,7 +136,54 @@ describe('DashboardService', () => {
 
       const result = await service.getStats();
 
-      expect(result.latestFitnessScore).toBeUndefined();
+      expect(result.latestBestCost).toBeUndefined();
+      expect(result.latestHardViolations).toBeUndefined();
+      expect(result.latestSoftViolations).toBeUndefined();
+      expect(result.latestTotalViolations).toBeUndefined();
+    });
+
+    it('should expose total violations when latest optimization has only hard violations', async () => {
+      (prisma.course.count as jest.Mock).mockResolvedValue(10);
+      (prisma.lecturer.count as jest.Mock).mockResolvedValue(5);
+      (prisma.room.count as jest.Mock).mockResolvedValue(3);
+      (prisma.scheduleEntry.count as jest.Mock).mockResolvedValue(20);
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue({
+        id: 'opt-hard',
+        name: 'Latest hard-only run',
+        createdAt: new Date('2026-04-22T00:00:00Z'),
+        finalCost: 42.1234,
+        hardViolations: 1,
+        softViolations: 0,
+      });
+
+      const result = await service.getStats();
+
+      expect(result.latestBestCost).toBe(42.1234);
+      expect(result.latestHardViolations).toBe(1);
+      expect(result.latestSoftViolations).toBe(0);
+      expect(result.latestTotalViolations).toBe(1);
+    });
+
+    it('should expose zero total violations when latest optimization is clean', async () => {
+      (prisma.course.count as jest.Mock).mockResolvedValue(10);
+      (prisma.lecturer.count as jest.Mock).mockResolvedValue(5);
+      (prisma.room.count as jest.Mock).mockResolvedValue(3);
+      (prisma.scheduleEntry.count as jest.Mock).mockResolvedValue(20);
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue({
+        id: 'opt-clean',
+        name: 'Latest clean run',
+        createdAt: new Date('2026-04-23T00:00:00Z'),
+        finalCost: 13.9585,
+        hardViolations: 0,
+        softViolations: 0,
+      });
+
+      const result = await service.getStats();
+
+      expect(result.latestBestCost).toBe(13.9585);
+      expect(result.latestHardViolations).toBe(0);
+      expect(result.latestSoftViolations).toBe(0);
+      expect(result.latestTotalViolations).toBe(0);
     });
   });
 

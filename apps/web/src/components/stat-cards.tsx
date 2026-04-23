@@ -16,6 +16,43 @@ interface StatCardsProps {
 }
 
 export function StatCards({ stats }: StatCardsProps) {
+  const hasCompletedOptimization =
+    stats.latestBestCost !== undefined ||
+    stats.latestTotalViolations !== undefined ||
+    Boolean(stats.latestOptimizationName)
+  const hardViolations = stats.latestHardViolations ?? 0
+  const softViolations = stats.latestSoftViolations ?? 0
+  const totalViolations = stats.latestTotalViolations ?? hardViolations + softViolations
+  const conflictTrend = !hasCompletedOptimization
+    ? 'No completed optimization yet'
+    : totalViolations === 0
+      ? 'No conflicts'
+      : `Hard: ${hardViolations}, Soft: ${softViolations}`
+  const conflictColor =
+    !hasCompletedOptimization || totalViolations === 0
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : hardViolations > 0
+        ? 'text-destructive'
+        : 'text-amber-600 dark:text-amber-400'
+  const conflictBgColor =
+    !hasCompletedOptimization || totalViolations === 0
+      ? 'bg-emerald-500/10'
+      : hardViolations > 0
+        ? 'bg-destructive/10'
+        : 'bg-amber-500/10'
+  const conflictBorderColor =
+    !hasCompletedOptimization || totalViolations === 0
+      ? 'border-emerald-500/20'
+      : hardViolations > 0
+        ? 'border-destructive/20'
+        : 'border-amber-500/20'
+  const bestCostValue = hasCompletedOptimization && stats.latestBestCost !== undefined
+    ? stats.latestBestCost.toFixed(4).replace(/\.?0+$/, '')
+    : '-'
+  const bestCostTrend = hasCompletedOptimization
+    ? stats.latestOptimizationName || 'Last optimization result'
+    : 'No completed optimization yet'
+
   const cards = [
     {
       title: 'Total Courses',
@@ -59,20 +96,20 @@ export function StatCards({ stats }: StatCardsProps) {
     },
     {
       title: 'Conflicts',
-      value: stats.conflictCount,
+      value: hasCompletedOptimization ? totalViolations : '-',
       icon: AlertTriangle,
       description: 'Schedule conflicts detected',
-      trend: stats.conflictCount > 0 ? 'Needs attention' : 'No conflicts',
-      color: stats.conflictCount > 0 ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400',
-      bgColor: stats.conflictCount > 0 ? 'bg-destructive/10' : 'bg-emerald-500/10',
-      borderColor: stats.conflictCount > 0 ? 'border-destructive/20' : 'border-emerald-500/20',
+      trend: conflictTrend,
+      color: conflictColor,
+      bgColor: conflictBgColor,
+      borderColor: conflictBorderColor,
     },
     {
-      title: 'Fitness Score',
-      value: `${Math.round(stats.lastOptimizationFitness * 100)}%`,
+      title: 'Best Cost',
+      value: bestCostValue,
       icon: TrendingUp,
       description: 'Optimization quality',
-      trend: 'Last optimization result',
+      trend: bestCostTrend,
       color: 'text-chart-5',
       bgColor: 'bg-chart-5/10',
       borderColor: 'border-chart-5/20',

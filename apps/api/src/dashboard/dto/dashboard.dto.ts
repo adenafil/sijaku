@@ -67,14 +67,41 @@ export class DashboardStatsDto {
   @ApiProperty({ description: 'Total number of scheduled sessions' })
   scheduledSessions: number;
 
-  @ApiProperty({ description: 'Number of schedule conflicts' })
-  conflictsCount: number;
-
   @ApiProperty({
-    description: 'Latest fitness score from optimization',
+    description: 'Latest best/final cost from optimization',
     required: false,
   })
-  latestFitnessScore?: number;
+  latestBestCost?: number;
+
+  @ApiProperty({
+    description: 'Hard violations count from the latest completed optimization',
+    required: false,
+  })
+  latestHardViolations?: number;
+
+  @ApiProperty({
+    description: 'Soft violations count from the latest completed optimization',
+    required: false,
+  })
+  latestSoftViolations?: number;
+
+  @ApiProperty({
+    description: 'Total violations from the latest completed optimization',
+    required: false,
+  })
+  latestTotalViolations?: number;
+
+  @ApiProperty({
+    description: 'Name of the latest completed optimization',
+    required: false,
+  })
+  latestOptimizationName?: string;
+
+  @ApiProperty({
+    description: 'Creation timestamp of the latest completed optimization',
+    required: false,
+  })
+  latestOptimizationCreatedAt?: Date;
 
   @ApiProperty({ description: 'Current semester info', required: false })
   semester?: string;

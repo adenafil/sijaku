@@ -40,8 +40,12 @@ describe('DashboardController', () => {
         totalLecturers: 25,
         totalRooms: 15,
         scheduledSessions: 120,
-        conflictsCount: 2,
-        latestFitnessScore: 87,
+        latestBestCost: 13.9585,
+        latestHardViolations: 0,
+        latestSoftViolations: 183,
+        latestTotalViolations: 183,
+        latestOptimizationName: 'Optimization 21/4/2026 - 2',
+        latestOptimizationCreatedAt: new Date('2026-04-21T03:02:27Z'),
         semester: 'Semester Genap 2025/2026',
       };
 
@@ -59,7 +63,6 @@ describe('DashboardController', () => {
         totalLecturers: 25,
         totalRooms: 15,
         scheduledSessions: 120,
-        conflictsCount: 0,
         semester: 'Semester Genap 2025/2026',
       };
 
@@ -67,7 +70,7 @@ describe('DashboardController', () => {
 
       const result = await controller.getStats();
 
-      expect(result.latestFitnessScore).toBeUndefined();
+      expect(result.latestBestCost).toBeUndefined();
     });
   });
 

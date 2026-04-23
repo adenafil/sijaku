@@ -26,8 +26,12 @@ export interface DashboardStats {
   totalLecturers: number;
   totalRooms: number;
   scheduledSessions: number;
-  conflictsCount: number;
-  latestFitnessScore?: number;
+  latestBestCost?: number;
+  latestHardViolations?: number;
+  latestSoftViolations?: number;
+  latestTotalViolations?: number;
+  latestOptimizationName?: string;
+  latestOptimizationCreatedAt?: Date | string;
   semester?: string;
 }
 

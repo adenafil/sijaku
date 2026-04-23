@@ -24,9 +24,13 @@ export default function DashboardPage() {
     totalLecturers: statsData?.totalLecturers ?? 0,
     totalRooms: statsData?.totalRooms ?? 0,
     scheduledSessions: statsData?.scheduledSessions ?? 0,
-    conflictCount: statsData?.conflictsCount ?? 0,
     utilizationRate: (roomData?.averageUtilization ?? 0) / 100,
-    lastOptimizationFitness: (statsData?.latestFitnessScore ?? 0) / 100,
+    latestBestCost: statsData?.latestBestCost,
+    latestHardViolations: statsData?.latestHardViolations,
+    latestSoftViolations: statsData?.latestSoftViolations,
+    latestTotalViolations: statsData?.latestTotalViolations,
+    latestOptimizationName: statsData?.latestOptimizationName,
+    latestOptimizationCreatedAt: statsData?.latestOptimizationCreatedAt,
   }
 
   const roomChartData =

@@ -168,7 +168,11 @@ export interface DashboardStats {
   totalLecturers: number
   totalRooms: number
   scheduledSessions: number
-  conflictCount: number
   utilizationRate: number
-  lastOptimizationFitness: number
+  latestBestCost?: number
+  latestHardViolations?: number
+  latestSoftViolations?: number
+  latestTotalViolations?: number
+  latestOptimizationName?: string
+  latestOptimizationCreatedAt?: Date | string
 }

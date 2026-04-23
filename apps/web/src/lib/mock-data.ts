@@ -256,9 +256,13 @@ export const mockDashboardStats: DashboardStats = {
   totalLecturers: mockLecturers.length,
   totalRooms: mockRooms.length,
   scheduledSessions: mockScheduleEntries.length,
-  conflictCount: 2,
   utilizationRate: 0.73,
-  lastOptimizationFitness: 0.87,
+  latestBestCost: 13.9585,
+  latestHardViolations: 0,
+  latestSoftViolations: 2,
+  latestTotalViolations: 2,
+  latestOptimizationName: 'Optimization 21/4/2026 - 2',
+  latestOptimizationCreatedAt: new Date('2026-04-21T03:02:27Z'),
 }
 
 export const mockOptimizationProgress: OptimizationProgress = {
