@@ -228,12 +228,6 @@ function OptimizationDetailPage() {
                   {isCancelling ? 'Stopping...' : 'Stop'}
                 </Button>
               )}
-              {(optimization.status === OptimizationStatus.COMPLETED || optimization.status === OptimizationStatus.FAILED) && (
-                <Button variant="outline">
-                  <RotateCcw className="mr-2 h-4 w-4" />
-                  Rerun
-                </Button>
-              )}
               {optimization.status === OptimizationStatus.RUNNING && (
                 <Link to="/optimization/monitor/$id" params={{ id }}>
                   <Button variant="outline">
