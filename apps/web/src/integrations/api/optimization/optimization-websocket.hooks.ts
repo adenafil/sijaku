@@ -1,7 +1,8 @@
 import { useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { socketClient } from '@/integrations/websocket/socket-client';
-import type { OptimizationProgress, RunOptimizationDto } from './optimization.types';
+import type { OptimizationProgressView, RunOptimizationDto } from './optimization.types';
+import { buildCompletedOptimizationProgressView } from './optimization-websocket.progress';
 
 const OPTIMIZATION_KEY = 'optimization';
 
@@ -88,9 +89,9 @@ export function useOptimizationWS(id: string) {
 export function useOptimizationProgressWS(optimizationId: string, enabled: boolean = true) {
   const queryClient = useQueryClient();
   const unsubscribeRef = useRef<(() => void) | null>(null);
-  const lastProgressRef = useRef<OptimizationProgress | null>(null);
+  const lastProgressRef = useRef<OptimizationProgressView | null>(null);
 
-  const query = useQuery<OptimizationProgress>({
+  const query = useQuery<OptimizationProgressView>({
     queryKey: [OPTIMIZATION_KEY, 'progress', optimizationId],
     queryFn: async () => {
       if (lastProgressRef.current) {
@@ -112,21 +113,17 @@ export function useOptimizationProgressWS(optimizationId: string, enabled: boole
       (data) => {
         if ('type' in data) {
           if (data.type === 'completed') {
-            console.log("data wss");
-            console.log(data);
-            
-            
-            queryClient.setQueryData(
+            queryClient.setQueryData<OptimizationProgressView>(
               [OPTIMIZATION_KEY, 'progress', optimizationId],
-              (prev: OptimizationProgress | undefined) => ({
-                ...prev,
-                optimizationId,
-                progress: 1,
-                iteration: data.data.totalIterations ?? prev?.iteration ?? 0,
-                currentCost: data.data.finalCost ?? prev?.currentCost ?? 0,
-                bestCost: data.data.finalCost ?? prev?.bestCost ?? 0,
-                timestamp: Date.now(),
-              } as OptimizationProgress)
+              (prev) => {
+                const nextData = buildCompletedOptimizationProgressView(
+                  optimizationId,
+                  data.data,
+                  prev,
+                );
+                lastProgressRef.current = nextData;
+                return nextData;
+              }
             );
             queryClient.invalidateQueries({
               queryKey: [OPTIMIZATION_KEY, optimizationId]

@@ -39,6 +39,10 @@ import {
   useOptimizationProgressWS,
   useOptimizationWS,
 } from "@/integrations/api/optimization/optimization-websocket.hooks";
+import {
+  deriveOptimizationMonitorPresentation,
+  type ChartDataPoint,
+} from "./-optimization-monitor.presentation";
 import { requireAuthBeforeLoad } from "@/lib/route-auth";
 
 export const Route = createFileRoute("/optimization/monitor/$id")({
@@ -46,24 +50,11 @@ export const Route = createFileRoute("/optimization/monitor/$id")({
   component: RouteComponent,
 });
 
-interface ChartDataPoint {
-  iteration: number;
-  currentCost: number;
-  bestCost: number;
-  temperature: number;
-  hardViolations: number;
-  softViolations: number;
-  tabuHits: number;
-  tabuListSize: number;
-  isReheating: boolean;
-}
-
 type ChartTab = "cost" | "temperature" | "violations" | "tabu";
 
 function RouteComponent() {
   const { id } = useParams({ from: "/optimization/monitor/$id" });
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
-  const [optimizationStatus, setOptimizationStatus] = useState<"RUNNING" | "COMPLETED" | "FAILED" | "IDLE">("IDLE");
   const [activeTab, setActiveTab] = useState<ChartTab>("cost");
   const lastIterationRef = useRef<number>(-1);
 
@@ -75,6 +66,9 @@ function RouteComponent() {
   // Accumulate chart data from WS progress updates
   useEffect(() => {
     if (!progressData || progressData.iteration <= 0) return;
+    if (progressData.status === "COMPLETED" || progressData.status === "FAILED" || progressData.status === "CANCELLED") {
+      return;
+    }
 
     // Deduplicate: skip if we already recorded this iteration
     if (progressData.iteration <= lastIterationRef.current) return;
@@ -98,56 +92,12 @@ function RouteComponent() {
     });
   }, [progressData]);
 
-  // Derive optimization status from WS data
-  useEffect(() => {
-    if (optimizationConfig?.status === "FAILED") {
-      setOptimizationStatus("FAILED");
-      return;
-    }
-    if (optimizationConfig?.status === "CANCELLED") {
-      setOptimizationStatus("FAILED");
-      return;
-    }
-    if (progressData) {
-      if (progressData.progress >= 1) {
-        setOptimizationStatus("COMPLETED");
-      } else {
-        setOptimizationStatus("RUNNING");
-      }
-    }
-  }, [progressData, optimizationConfig]);
-
-  // Calculate stats from chart data
-  const latestData = chartData[chartData.length - 1];
-  const initialData = chartData[0];
-
-  const maxIterations =
-    optimizationConfig?.parameters?.maxIterations ??
-    optimizationConfig?.config?.maxIterations ??
-    20000;
-
-  const progress =
-    latestData && initialData
-      ? {
-          currentIteration: latestData.iteration,
-          maxIterations,
-          percentage: Math.min((latestData.iteration / maxIterations) * 100, 100),
-          currentCost: latestData.currentCost,
-          bestCost: latestData.bestCost,
-          temperature: latestData.temperature,
-          hardViolations: latestData.hardViolations,
-          softViolations: latestData.softViolations,
-          tabuHits: latestData.tabuHits,
-          tabuListSize: latestData.tabuListSize,
-        }
-      : null;
-
-  const improvement =
-    initialData && latestData
-      ? (((initialData.currentCost - latestData.bestCost) / initialData.currentCost) * 100).toFixed(1)
-      : "0";
-
-  const isRunning = optimizationStatus === "RUNNING";
+  const monitorView = deriveOptimizationMonitorPresentation({
+    optimizationConfig,
+    progressData,
+    chartData,
+  });
+  const isRunning = monitorView.isRunning;
 
   // Connection status
   const ConnectionIcon = isConnected ? Wifi : WifiOff;
@@ -215,13 +165,13 @@ function RouteComponent() {
                     className={`
                       px-3 py-1 h-8 text-sm font-medium
                       ${isRunning ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 animate-pulse" : ""}
-                      ${optimizationStatus === "COMPLETED" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" : ""}
-                      ${optimizationStatus === "FAILED" ? "bg-destructive/10 text-destructive border-destructive/20" : ""}
+                      ${monitorView.status === "COMPLETED" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" : ""}
+                      ${(monitorView.status === "FAILED" || monitorView.status === "CANCELLED") ? "bg-destructive/10 text-destructive border-destructive/20" : ""}
                     `}
                   >
                     {isRunning && <div className="w-2 h-2 rounded-full bg-amber-500 mr-2 animate-pulse" />}
-                    {optimizationStatus === "COMPLETED" && <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />}
-                    {optimizationStatus}
+                    {monitorView.status === "COMPLETED" && <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />}
+                    {monitorView.status}
                   </Badge>
 
                   {isRunning && (
@@ -240,33 +190,31 @@ function RouteComponent() {
                 <div className="flex items-end justify-between">
                   <div>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-3xl font-bold tracking-tight">{progress?.percentage.toFixed(1) ?? "0.0"}%</span>
-                      <span className="text-sm text-muted-foreground mb-1">Complete</span>
+                      <span className="text-3xl font-bold tracking-tight">{monitorView.displayProgressPercent.toFixed(1)}%</span>
+                      <span className="text-sm text-muted-foreground mb-1">{monitorView.status === "COMPLETED" ? "Done" : "Progress"}</span>
                     </div>
                     <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
                       <Hash className="h-4 w-4" />
-                      <span>
-                        Iteration <span className="font-medium text-foreground">{progress?.currentIteration.toLocaleString() ?? 0}</span>
-                        <span className="text-muted-foreground"> / {progress?.maxIterations.toLocaleString() ?? maxIterations.toLocaleString()}</span>
-                      </span>
+                      <span>{monitorView.progressDetail}</span>
                     </div>
+                    <div className="mt-1 text-sm text-muted-foreground">{monitorView.progressLabel}</div>
                   </div>
                   <div className="text-right">
-                    <div className="text-xs text-muted-foreground">Estimated time remaining</div>
+                    <div className="text-xs text-muted-foreground">{monitorView.timeLabel}</div>
                     <div className="text-sm font-medium flex items-center gap-1.5 justify-end">
                       <Clock className="h-3.5 w-3.5" />
-                      ~5 minutes
+                      {monitorView.timeValue}
                     </div>
                   </div>
                 </div>
 
                 {/* Progress bar with milestones */}
                 <div className="relative">
-                  <Progress value={progress?.percentage || 0} className="h-3" />
+                  <Progress value={monitorView.displayProgressPercent} className="h-3" />
                   {/* Milestone markers */}
                   <div className="absolute top-0 left-0 right-0 h-3 flex justify-between px-0">
                     {[25, 50, 75].map((milestone) => (
-                      <div key={milestone} className={`w-0.5 h-full transition-colors duration-300 ${(progress?.percentage || 0) >= milestone ? "bg-primary/30" : "bg-transparent"}`} style={{ marginLeft: `${milestone}%` }} />
+                      <div key={milestone} className={`w-0.5 h-full transition-colors duration-300 ${monitorView.displayProgressPercent >= milestone ? "bg-primary/30" : "bg-transparent"}`} style={{ marginLeft: `${milestone}%` }} />
                     ))}
                   </div>
                 </div>
@@ -288,11 +236,11 @@ function RouteComponent() {
                 {/* Best Cost */}
                 <StatCard
                   title="Best Cost"
-                  value={progress?.bestCost.toLocaleString() ?? "—"}
-                  subtitle={progress ? `↓ ${improvement}% from initial` : undefined}
+                  value={monitorView.bestCost?.toLocaleString() ?? "—"}
+                  subtitle={monitorView.bestCost !== null ? `↓ ${monitorView.improvement}% from initial` : undefined}
                   icon={Target}
-                  trend={Number(improvement) > 0 ? "down" : undefined}
-                  trendValue={`${improvement}%`}
+                  trend={Number(monitorView.improvement) > 0 ? "down" : undefined}
+                  trendValue={`${monitorView.improvement}%`}
                   color="chart-1"
                   isLive={isRunning}
                 />
@@ -300,23 +248,27 @@ function RouteComponent() {
                 {/* Current Cost */}
                 <StatCard
                   title="Current Cost"
-                  value={progress?.currentCost.toLocaleString() ?? "—"}
-                  subtitle={progress ? `Δ ${Math.abs(progress.currentCost - progress.bestCost).toFixed(0)}` : undefined}
+                  value={monitorView.currentCost?.toLocaleString() ?? "—"}
+                  subtitle={
+                    monitorView.currentCost !== null && monitorView.bestCost !== null
+                      ? `Δ ${Math.abs(monitorView.currentCost - monitorView.bestCost).toFixed(0)}`
+                      : undefined
+                  }
                   icon={Gauge}
                   color="chart-2"
                   isLive={isRunning}
                 />
 
                 {/* Temperature */}
-                <StatCard title="Temperature" value={progress ? progress.temperature.toExponential(2) : "—"} subtitle="Cooling schedule" icon={Thermometer} color="chart-4" isLive={isRunning} />
+                <StatCard title="Temperature" value={monitorView.temperature !== null ? monitorView.temperature.toExponential(2) : "—"} subtitle="Cooling schedule" icon={Thermometer} color="chart-4" isLive={isRunning} />
 
                 {/* Hard Violations */}
                 <StatCard
                   title="Hard Violations"
-                  value={progress?.hardViolations?.toString() ?? "—"}
-                  subtitle={progress?.hardViolations === 0 ? "All constraints satisfied" : "Constraints violated"}
+                  value={monitorView.hardViolations?.toString() ?? "—"}
+                  subtitle={monitorView.hardViolations === 0 ? "All constraints satisfied" : monitorView.hardViolations !== null ? "Constraints violated" : undefined}
                   icon={AlertTriangle}
-                  status={progress?.hardViolations === 0 ? "success" : progress?.hardViolations ? "error" : "neutral"}
+                  status={monitorView.hardViolations === 0 ? "success" : monitorView.hardViolations ? "error" : "neutral"}
                   color="chart-5"
                   isLive={isRunning}
                 />
@@ -324,16 +276,16 @@ function RouteComponent() {
                 {/* Soft Violations */}
                 <StatCard
                   title="Soft Violations"
-                  value={progress?.softViolations?.toString() ?? "—"}
+                  value={monitorView.softViolations?.toString() ?? "—"}
                   subtitle="Preference violations"
                   icon={Zap}
-                  status={progress?.softViolations === 0 ? "success" : progress?.softViolations && progress.softViolations < 50 ? "warning" : "neutral"}
+                  status={monitorView.softViolations === 0 ? "success" : monitorView.softViolations && monitorView.softViolations < 50 ? "warning" : "neutral"}
                   color="chart-3"
                   isLive={isRunning}
                 />
 
                 {/* Tabu Hits */}
-                <StatCard title="Tabu Hits" value={progress?.tabuHits.toLocaleString() ?? "—"} subtitle={progress ? `List size: ${progress.tabuListSize}` : undefined} icon={ListX} color="primary" isLive={isRunning} />
+                <StatCard title="Tabu Hits" value={monitorView.tabuHits?.toLocaleString() ?? "—"} subtitle={monitorView.tabuListSize !== null ? `List size: ${monitorView.tabuListSize}` : undefined} icon={ListX} color="primary" isLive={isRunning} />
               </div>
             </CardContent>
           </Card>

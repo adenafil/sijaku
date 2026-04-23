@@ -141,6 +141,24 @@ export interface OptimizationProgress {
   timestamp?: number;
 }
 
+export interface OptimizationProgressView extends OptimizationProgress {
+  status?: OptimizationStatus | 'IDLE';
+  totalIterations?: number;
+  configuredMaxIterations?: number | null;
+  completedEarly?: boolean | null;
+  duration?: number | string;
+}
+
+export interface OptimizationCompletionEvent {
+  optimizationId: string;
+  finalCost?: number;
+  duration?: number;
+  totalIterations?: number | null;
+  configuredMaxIterations?: number | null;
+  completedEarly?: boolean | null;
+  timestamp: number;
+}
+
 export interface QueueStatus {
   waiting: number;
   active: number;

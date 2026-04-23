@@ -1,6 +1,7 @@
 import { io, Socket } from 'socket.io-client';
 import type {
-  OptimizationProgress,
+  OptimizationCompletionEvent,
+  OptimizationProgressView,
   OptimizationResult,
   PaginatedOptimizationResponse,
   RunOptimizationDto,
@@ -10,7 +11,7 @@ import type { SystemMetrics, PerformanceMetrics } from '@/integrations/api/monit
 const WS_URL = import.meta.env.VITE_WS_URL || 'http://localhost:3000';
 const WS_TIMEOUT = 10_000; // 10s timeout for request-response
 
-type OptimizationCallback = (data: OptimizationProgress | { type: 'completed' | 'error'; data: any }) => void;
+type OptimizationCallback = (data: OptimizationProgressView | { type: 'completed' | 'error'; data: OptimizationCompletionEvent | any }) => void;
 type SystemMetricsCallback = (data: SystemMetrics) => void;
 type PerformanceMetricsCallback = (data: PerformanceMetrics) => void;
 type ListUpdateCallback = () => void;
@@ -57,12 +58,12 @@ class SocketClient {
       this.isConnecting = false;
     });
 
-    this.socket.on('optimization-progress', (data: OptimizationProgress) => {
+    this.socket.on('optimization-progress', (data: OptimizationProgressView) => {
       const callbacks = this.optimizationCallbacks.get(data.optimizationId);
       callbacks?.forEach((cb) => cb(data));
     });
 
-    this.socket.on('optimization-completed', (data: { optimizationId: string; finalCost: number; duration: number; totalIterations: number }) => {
+    this.socket.on('optimization-completed', (data: OptimizationCompletionEvent) => {
       const callbacks = this.optimizationCallbacks.get(data.optimizationId);
       callbacks?.forEach((cb) => cb({ type: 'completed', data }));
     });

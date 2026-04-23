@@ -71,6 +71,7 @@ import Redis from 'ioredis';
 import { readdirSync, unlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { calculateOptimizationProgress } from './optimization-progress';
 
 // Redis connection
 const connection = {
@@ -640,6 +641,7 @@ async function saveProgressToRedis(
 async function onProgress(
   job: Job,
   batchWriter: ReturnType<typeof createIterationBatchWriter> | null,
+  maxIterations: number,
   iteration: number,
   cost: number,
   temperature: number,
@@ -650,7 +652,7 @@ async function onProgress(
   bestCost?: number
 ) {
   console.log(`[onProgress] Called with iteration: ${iteration}, cost: ${cost.toFixed(2)}`);
-  const progress = Math.min((iteration / 20000), 1); // 0-1 fraction
+  const progress = calculateOptimizationProgress(iteration, maxIterations);
   const startTime = Date.now();
 
   // Update job progress with proper data structure
@@ -1329,6 +1331,7 @@ async function processOptimizationJob(job: Job) {
       hardViolations: solution.hardViolations,
       softViolations: solution.softViolations,
       iterations: totalIterations,
+      maxIterations: resolvedParameters.maxIterations,
       executionTime,
       schedule: solution.state.schedule,
       validationReport: saveResult.validationReport,

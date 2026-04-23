@@ -411,11 +411,21 @@ export class OptimizationGateway
    */
   private broadcastCompletion(jobId: string, result: any) {
     const room = `optimization:${jobId}`;
+    const totalIterations =
+      typeof result?.iterations === 'number' ? result.iterations : null;
+    const configuredMaxIterations =
+      typeof result?.maxIterations === 'number' ? result.maxIterations : null;
+    const completedEarly =
+      totalIterations !== null && configuredMaxIterations !== null
+        ? totalIterations < configuredMaxIterations
+        : null;
 
     this.server.to(room).emit('optimization-completed', {
       optimizationId: jobId,
       finalCost: result?.fitness,
-      totalIterations: result?.iterations,
+      totalIterations,
+      configuredMaxIterations,
+      completedEarly,
       duration: result?.executionTime,
       timestamp: Date.now(),
     });
