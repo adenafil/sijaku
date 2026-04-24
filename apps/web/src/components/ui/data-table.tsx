@@ -1,4 +1,4 @@
-import * as React from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -27,8 +27,8 @@ import { resolveBulkDeleteSelection } from "./data-table.helpers"
 
 export interface DataTableColumn<T> {
   key: string
-  header: React.ReactNode
-  cell: (item: T) => React.ReactNode
+  header: ReactNode
+  cell: (item: T) => ReactNode
   className?: string
 }
 
@@ -49,11 +49,11 @@ export function DataTable<T extends { id: string }>({
   defaultRowsPerPage = 25,
   className,
 }: DataTableProps<T>) {
-  const [currentPage, setCurrentPage] = React.useState(1)
-  const [rowsPerPage, setRowsPerPage] = React.useState(defaultRowsPerPage)
-  const [selectedItems, setSelectedItems] = React.useState<Set<string>>(new Set())
-  const [showDeleteDialog, setShowDeleteDialog] = React.useState(false)
-  const [isDeleting, setIsDeleting] = React.useState(false)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set())
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const rowsPerPage = defaultRowsPerPage
 
   const totalPages = Math.ceil(data.length / rowsPerPage)
   const startIndex = (currentPage - 1) * rowsPerPage
@@ -65,7 +65,11 @@ export function DataTable<T extends { id: string }>({
   const someSelectedOnPage = selectedOnPage.length > 0 && selectedOnPage.length < currentData.length
   const totalSelected = selectedItems.size
 
-  React.useEffect(() => {
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [defaultRowsPerPage])
+
+  useEffect(() => {
     if (currentPage > totalPages && totalPages > 0) {
       setCurrentPage(totalPages)
     }
