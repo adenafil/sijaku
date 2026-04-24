@@ -117,7 +117,7 @@ export default function LecturersPage() {
   const [editingLecturerId, setEditingLecturerId] = useState<string | null>(null)
   const [deletingLecturer, setDeletingLecturer] = useState<LecturerDisplay | null>(null)
 
-  const { data: response, isPending, isError, error } = useLecturers({
+  const { data: response, isPending, isFetching, isError, error } = useLecturers({
     page: currentPage,
     limit: pageSize,
     search: debouncedSearchQuery || undefined,
@@ -133,6 +133,10 @@ export default function LecturersPage() {
   }, [response])
 
   const paginationMeta = response?.meta
+  const isInitialLoading = isPending && !response
+  const isUpdatingList = isFetching && !isInitialLoading
+  const isSearchSettling = searchQuery !== debouncedSearchQuery
+  const isSearchBusy = isSearchSettling || isUpdatingList
 
   // Debounce search query to avoid API calls on every keystroke
   useEffect(() => {
@@ -366,7 +370,7 @@ export default function LecturersPage() {
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Faculty Members</h2>
                 <p className="text-sm text-muted-foreground">
-                  {isPending ? 'Loading...' : `${paginationMeta?.total || 0} lecturers registered`}
+                  {isInitialLoading ? 'Loading...' : `${paginationMeta?.total || 0} lecturers registered`}
                 </p>
               </div>
             </div>
@@ -376,7 +380,7 @@ export default function LecturersPage() {
                 variant="outline"
                 onClick={() => setIsImportDialogOpen(true)}
                 className="border-chart-2/30 text-chart-2"
-                disabled={isPending}
+                disabled={isInitialLoading}
               >
                 <Upload className="mr-2 h-4 w-4" />
                 Import
@@ -385,7 +389,7 @@ export default function LecturersPage() {
                 variant="outline"
                 onClick={handleExport}
                 className="border-chart-4/30 text-chart-4"
-                disabled={isPending || exportLecturers.isPending}
+                disabled={isInitialLoading || exportLecturers.isPending}
               >
                 {exportLecturers.isPending ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -397,7 +401,7 @@ export default function LecturersPage() {
               <Button 
                 onClick={handleAdd}
                 className="bg-gradient-to-r from-chart-2 to-chart-2/90 hover:opacity-90 shadow-lg shadow-chart-2/20"
-                disabled={isPending}
+                disabled={isInitialLoading}
               >
                 <Plus className="mr-2 h-4 w-4" />
                 Add Lecturer
@@ -411,53 +415,58 @@ export default function LecturersPage() {
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <CardTitle className="text-lg">All Lecturers</CardTitle>
                 <div className="relative max-w-sm">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  {isSearchBusy ? (
+                    <Loader2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+                  ) : (
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  )}
                   <Input
                     type="search"
                     placeholder="Search lecturers..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-10 bg-secondary/50 border-border/60 focus:bg-background"
-                    disabled={isPending}
                   />
                 </div>
               </div>
             </CardHeader>
             
             <CardContent className="pt-0">
-              {isPending ? (
+              {isInitialLoading ? (
                 <TableSkeleton columns={7} rows={8} />
               ) : (
                 <>
-                  <DataTable
-                    data={lecturers}
-                    columns={lecturerColumns}
-                    onDeleteItems={handleBulkDelete}
-                    defaultRowsPerPage={pageSize}
-                    rowActions={(lecturer) => (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleEdit(lecturer)}
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          disabled={deleteLecturer.isPending}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDelete(lecturer)}
-                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          disabled={deleteLecturer.isPending || bulkDeleteLecturer.isPending}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </>
-                    )}
-                  />
+                  <div aria-busy={isUpdatingList}>
+                    <DataTable
+                      data={lecturers}
+                      columns={lecturerColumns}
+                      onDeleteItems={handleBulkDelete}
+                      defaultRowsPerPage={pageSize}
+                      rowActions={(lecturer) => (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEdit(lecturer)}
+                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                            disabled={deleteLecturer.isPending}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete(lecturer)}
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            disabled={deleteLecturer.isPending || bulkDeleteLecturer.isPending}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </>
+                      )}
+                    />
+                  </div>
                   
                   {/* Server-side Pagination Controls */}
                   {paginationMeta && (
@@ -492,7 +501,7 @@ export default function LecturersPage() {
                             variant="outline"
                             size="icon"
                             onClick={() => setCurrentPage(1)}
-                            disabled={!paginationMeta.hasPrevPage || isPending}
+                            disabled={!paginationMeta.hasPrevPage || isUpdatingList}
                           >
                             <ChevronsLeft className="h-4 w-4" />
                           </Button>
@@ -500,7 +509,7 @@ export default function LecturersPage() {
                             variant="outline"
                             size="icon"
                             onClick={() => setCurrentPage(currentPage - 1)}
-                            disabled={!paginationMeta.hasPrevPage || isPending}
+                            disabled={!paginationMeta.hasPrevPage || isUpdatingList}
                           >
                             <ChevronLeft className="h-4 w-4" />
                           </Button>
@@ -513,7 +522,7 @@ export default function LecturersPage() {
                             variant="outline"
                             size="icon"
                             onClick={() => setCurrentPage(currentPage + 1)}
-                            disabled={!paginationMeta.hasNextPage || isPending}
+                            disabled={!paginationMeta.hasNextPage || isUpdatingList}
                           >
                             <ChevronRight className="h-4 w-4" />
                           </Button>
@@ -521,7 +530,7 @@ export default function LecturersPage() {
                             variant="outline"
                             size="icon"
                             onClick={() => setCurrentPage(paginationMeta.totalPages)}
-                            disabled={!paginationMeta.hasNextPage || isPending}
+                            disabled={!paginationMeta.hasNextPage || isUpdatingList}
                           >
                             <ChevronsRight className="h-4 w-4" />
                           </Button>

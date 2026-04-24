@@ -35,6 +35,7 @@ export function useLecturers(filters?: LecturerFilters) {
   return useQuery<PaginatedLecturers>({
     queryKey: [LECTURERS_KEY, filters],
     queryFn: () => getLecturers({ data: filters }),
+    placeholderData: (previousData) => previousData,
     staleTime: 1000 * 60 * 5,
   });
 }

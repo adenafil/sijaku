@@ -84,7 +84,7 @@ export default function RoomsPage() {
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null)
   const [deletingRoom, setDeletingRoom] = useState<RoomDisplay | null>(null)
 
-  const { data: response, isPending, isError, error } = useRooms({
+  const { data: response, isPending, isFetching, isError, error } = useRooms({
     page: currentPage,
     limit: pageSize,
     search: debouncedSearchQuery || undefined,
@@ -100,6 +100,10 @@ export default function RoomsPage() {
   }, [response])
 
   const paginationMeta = response?.meta
+  const isInitialLoading = isPending && !response
+  const isUpdatingList = isFetching && !isInitialLoading
+  const isSearchSettling = searchQuery !== debouncedSearchQuery
+  const isSearchBusy = isSearchSettling || isUpdatingList
 
   // Debounce search query to avoid API calls on every keystroke
   useEffect(() => {
@@ -286,7 +290,7 @@ export default function RoomsPage() {
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Classrooms & Facilities</h2>
                 <p className="text-sm text-muted-foreground">
-                  {isPending ? 'Loading...' : `${paginationMeta?.total || 0} rooms available`}
+                  {isInitialLoading ? 'Loading...' : `${paginationMeta?.total || 0} rooms available`}
                 </p>
               </div>
             </div>
@@ -296,7 +300,7 @@ export default function RoomsPage() {
                 variant="outline"
                 onClick={() => setIsImportDialogOpen(true)}
                 className="border-chart-2/30 text-chart-2"
-                disabled={isPending}
+                disabled={isInitialLoading}
               >
                 <Upload className="mr-2 h-4 w-4" />
                 Import
@@ -305,7 +309,7 @@ export default function RoomsPage() {
                 variant="outline"
                 onClick={handleExport}
                 className="border-chart-4/30 text-chart-4"
-                disabled={isPending || exportRooms.isPending}
+                disabled={isInitialLoading || exportRooms.isPending}
               >
                 {exportRooms.isPending ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -317,7 +321,7 @@ export default function RoomsPage() {
               <Button 
                 onClick={handleAdd}
                 className="bg-gradient-to-r from-chart-3 to-chart-3/90 hover:opacity-90 shadow-lg shadow-chart-3/20"
-                disabled={isPending}
+                disabled={isInitialLoading}
               >
                 <Plus className="mr-2 h-4 w-4" />
                 Add Room
@@ -331,53 +335,58 @@ export default function RoomsPage() {
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <CardTitle className="text-lg">All Rooms</CardTitle>
                 <div className="relative max-w-sm">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  {isSearchBusy ? (
+                    <Loader2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+                  ) : (
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  )}
                   <Input
                     type="search"
                     placeholder="Search rooms..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-10 bg-secondary/50 border-border/60 focus:bg-background"
-                    disabled={isPending}
                   />
                 </div>
               </div>
             </CardHeader>
             
             <CardContent className="pt-0">
-              {isPending ? (
+              {isInitialLoading ? (
                 <TableSkeleton columns={5} rows={8} />
               ) : (
                 <>
-                  <DataTable
-                    data={rooms}
-                    columns={roomColumns}
-                    onDeleteItems={handleBulkDelete}
-                    defaultRowsPerPage={pageSize}
-                    rowActions={(room) => (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleEdit(room)}
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          disabled={deleteRoom.isPending}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDelete(room)}
-                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          disabled={deleteRoom.isPending || bulkDeleteRoom.isPending}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </>
-                    )}
-                  />
+                  <div aria-busy={isUpdatingList}>
+                    <DataTable
+                      data={rooms}
+                      columns={roomColumns}
+                      onDeleteItems={handleBulkDelete}
+                      defaultRowsPerPage={pageSize}
+                      rowActions={(room) => (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEdit(room)}
+                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                            disabled={deleteRoom.isPending}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete(room)}
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            disabled={deleteRoom.isPending || bulkDeleteRoom.isPending}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </>
+                      )}
+                    />
+                  </div>
                   
                   {/* Server-side Pagination Controls */}
                   {paginationMeta && (
@@ -412,7 +421,7 @@ export default function RoomsPage() {
                             variant="outline"
                             size="icon"
                             onClick={() => setCurrentPage(1)}
-                            disabled={!paginationMeta.hasPrevPage || isPending}
+                            disabled={!paginationMeta.hasPrevPage || isUpdatingList}
                           >
                             <ChevronsLeft className="h-4 w-4" />
                           </Button>
@@ -420,7 +429,7 @@ export default function RoomsPage() {
                             variant="outline"
                             size="icon"
                             onClick={() => setCurrentPage(currentPage - 1)}
-                            disabled={!paginationMeta.hasPrevPage || isPending}
+                            disabled={!paginationMeta.hasPrevPage || isUpdatingList}
                           >
                             <ChevronLeft className="h-4 w-4" />
                           </Button>
@@ -433,7 +442,7 @@ export default function RoomsPage() {
                             variant="outline"
                             size="icon"
                             onClick={() => setCurrentPage(currentPage + 1)}
-                            disabled={!paginationMeta.hasNextPage || isPending}
+                            disabled={!paginationMeta.hasNextPage || isUpdatingList}
                           >
                             <ChevronRight className="h-4 w-4" />
                           </Button>
@@ -441,7 +450,7 @@ export default function RoomsPage() {
                             variant="outline"
                             size="icon"
                             onClick={() => setCurrentPage(paginationMeta.totalPages)}
-                            disabled={!paginationMeta.hasNextPage || isPending}
+                            disabled={!paginationMeta.hasNextPage || isUpdatingList}
                           >
                             <ChevronsRight className="h-4 w-4" />
                           </Button>

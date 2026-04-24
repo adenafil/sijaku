@@ -23,6 +23,7 @@ export function useRooms(filters?: RoomFilters) {
   return useQuery<PaginatedRooms>({
     queryKey: [ROOMS_KEY, filters],
     queryFn: () => getRooms({ data: filters }),
+    placeholderData: (previousData) => previousData,
     staleTime: 1000 * 60 * 5,
   });
 }

@@ -33,6 +33,7 @@ export function useCourses(filters?: CourseFilters) {
   return useQuery<PaginatedCourses>({
     queryKey: [COURSES_KEY, filters],
     queryFn: () => getCourses({ data: filters }),
+    placeholderData: (previousData) => previousData,
     staleTime: 1000 * 60 * 5,
   });
 }
