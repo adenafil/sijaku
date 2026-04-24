@@ -36,6 +36,8 @@ export interface IterationData {
 export interface BatchWriterConfig {
   batchSize?: number
   flushIntervalMs?: number
+  maxBufferSize?: number
+  dropOnOverflow?: boolean
   onFlush?: (data: IterationData[]) => Promise<void>
   onError?: (error: Error, data: IterationData[]) => void
 }
@@ -44,6 +46,8 @@ export class BatchWriter {
   private buffer: IterationData[] = []
   private readonly batchSize: number
   private readonly flushIntervalMs: number
+  private readonly maxBufferSize: number
+  private readonly dropOnOverflow: boolean
   private flushTimer: ReturnType<typeof setInterval> | null = null
   private flushPromise: Promise<void> | null = null
   private isDestroyed = false
@@ -56,6 +60,8 @@ export class BatchWriter {
   constructor(private config: BatchWriterConfig = {}) {
     this.batchSize = config.batchSize || 100
     this.flushIntervalMs = config.flushIntervalMs || 5000
+    this.maxBufferSize = config.maxBufferSize ?? this.batchSize * 10
+    this.dropOnOverflow = config.dropOnOverflow ?? false
 
     // Start periodic flush timer
     this.flushTimer = setInterval(() => {
@@ -71,6 +77,10 @@ export class BatchWriter {
   add(data: IterationData): void {
     if (this.isDestroyed) {
       throw new Error('BatchWriter has been destroyed')
+    }
+
+    if (this.buffer.length + 1 > this.maxBufferSize) {
+      this.handleAddOverflow()
     }
 
     this.buffer.push(data)
@@ -121,6 +131,7 @@ export class BatchWriter {
       
       // Put data back in buffer for retry
       this.buffer.unshift(...dataToFlush)
+      this.enforceBufferLimit()
       
       if (this.config.onError) {
         this.config.onError(error as Error, dataToFlush)
@@ -128,6 +139,34 @@ export class BatchWriter {
       
       throw error
     }
+  }
+
+  private handleAddOverflow(): void {
+    if (this.dropOnOverflow) {
+      this.buffer.shift()
+      return
+    }
+
+    throw new Error(
+      `BatchWriter buffer exceeded maxBufferSize (${this.buffer.length + 1}/${this.maxBufferSize})`
+    )
+  }
+
+  private enforceBufferLimit(): void {
+    if (this.buffer.length <= this.maxBufferSize) {
+      return
+    }
+
+    const error = new Error(
+      `BatchWriter buffer exceeded maxBufferSize (${this.buffer.length}/${this.maxBufferSize})`
+    )
+
+    if (this.dropOnOverflow) {
+      this.buffer.splice(0, this.buffer.length - this.maxBufferSize)
+      return
+    }
+
+    throw error
   }
 
   /**
@@ -138,6 +177,9 @@ export class BatchWriter {
       ...this.stats,
       bufferSize: this.buffer.length,
       isFlushing: this.flushPromise !== null,
+      maxBufferSize: this.maxBufferSize,
+      flushIntervalMs: this.flushIntervalMs,
+      isDestroyed: this.isDestroyed,
     }
   }
 
@@ -145,8 +187,6 @@ export class BatchWriter {
    * Destroy the batch writer and cleanup resources
    */
   async destroy(): Promise<void> {
-    this.isDestroyed = true
-
     if (this.flushTimer) {
       clearInterval(this.flushTimer)
       this.flushTimer = null
@@ -154,6 +194,7 @@ export class BatchWriter {
 
     // Final flush
     await this.flush()
+    this.isDestroyed = true
   }
 }
 

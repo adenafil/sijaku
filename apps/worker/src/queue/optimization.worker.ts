@@ -36,6 +36,8 @@ import {
   PrayerTimeOverlap,
   PreferredRoom,
   PreferredTime,
+  clearPreferredTimeCache,
+  getPreferredTimeCacheStats,
   ResearchDay,
   TransitTime,
   ClassDailyCourseLoadPreference,
@@ -68,6 +70,7 @@ import {
   PerformanceCollector,
   type IterationData,
 } from '../utils/performance/index.js';
+import { clearAllCaches, getCacheStats } from '../utils/cache.js';
 import Redis from 'ioredis';
 import { readdirSync, unlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -128,6 +131,13 @@ const DEFAULT_SOLVER_PARAMETERS = {
 };
 
 type SolverOperatorSelectionMode = 'hybrid' | 'roulette-wheel';
+
+class OptimizationCancelledError extends Error {
+  constructor(public optimizationId: string) {
+    super(`Optimization ${optimizationId} cancelled`);
+    this.name = 'OptimizationCancelledError';
+  }
+}
 
 interface SolverParameterInput {
   initialTemperature?: unknown;
@@ -497,7 +507,7 @@ function cleanupOldSALogFiles(logDir: string, retentionDays: number): void {
         continue;
       }
 
-      const fileSerial = ymdToDaySerial(match[1]);
+      const fileSerial = ymdToDaySerial(match[1]!);
       if (fileSerial === null) {
         continue;
       }
@@ -868,7 +878,7 @@ async function processOptimizationJob(job: Job) {
   // BullMQ requires periodic lock extension for long-running jobs
   const lockExtensionInterval = setInterval(async () => {
     try {
-      await job.extendLock(600000); // Extend lock by 10 minutes
+      await (job as any).extendLock(600000); // Extend lock by 10 minutes
       console.log(`🔒 Extended job lock for ${job.id}`);
     } catch (error) {
       console.error(`❌ Failed to extend lock for job ${job.id}:`, error);
@@ -888,8 +898,35 @@ async function processOptimizationJob(job: Job) {
     100 // Batch size
   );
 
+  let cleanupComplete = false;
+  let optimization: Awaited<ReturnType<typeof getOptimizationResult>> | null = null;
+
+  async function cleanupWorkerResources(reason: 'completed' | 'failed' | 'cancelled' | 'finally') {
+    if (cleanupComplete) return;
+    cleanupComplete = true;
+
+    clearInterval(lockExtensionInterval);
+
+    try {
+      await batchWriter.destroy();
+    } catch (error) {
+      console.error('Error destroying batch writer:', error);
+    }
+
+    memoryProfiler.destroy();
+    performanceCollector.destroy();
+    clearAllCaches();
+    clearPreferredTimeCache();
+
+    console.log('Worker resource cleanup complete', {
+      reason,
+      cacheStats: getCacheStats(),
+      preferredTimeCache: getPreferredTimeCacheStats(),
+    });
+  }
+
   try {
-    const optimization = await getOptimizationResult(optimizationId);
+    optimization = await getOptimizationResult(optimizationId);
     if (!optimization) {
       throw new Error(`Optimization result ${optimizationId} not found`);
     }
@@ -900,6 +937,11 @@ async function processOptimizationJob(job: Job) {
     
     // Log initial memory state
     console.log(memoryProfiler.getFormattedStats());
+    console.log('Worker Runtime Stats:', {
+      batchWriter: batchWriter.getStats(),
+      caches: getCacheStats(),
+      preferredTimeCache: getPreferredTimeCacheStats(),
+    });
 
     // Transform data
     const optimizationData = {
@@ -987,7 +1029,7 @@ async function processOptimizationJob(job: Job) {
         enabled: true,
         output: resolvedSALogging.output,
         level: resolvedSALogging.level,
-        logInterval: 2000,
+        logInterval: 100,
         filePath: resolvedSALogging.filePath,
       },
       onProgress: async (
@@ -1006,14 +1048,11 @@ async function processOptimizationJob(job: Job) {
               `🛑 Cancellation detected for ${optimizationId} at iteration ${iteration} — halting solver`,
             );
 
-            clearInterval(lockExtensionInterval);
             await batchWriter.flush();
-            await batchWriter.destroy();
-            memoryProfiler.destroy();
             await redisClient.del(`optimization:cancel:${optimizationId}`);
 
             if (signalCancelled) signalCancelled();
-            await new Promise(() => {});
+            throw new OptimizationCancelledError(optimizationId);
           }
         }
 
@@ -1094,6 +1133,11 @@ async function processOptimizationJob(job: Job) {
         if (iteration % 1000 === 0) {
           console.log(`\n📊 Iteration ${iteration}:`);
           console.log(memoryProfiler.getFormattedStats());
+          console.log('Cache Stats:', {
+            ...getCacheStats(),
+            preferredTimeCache: getPreferredTimeCacheStats(),
+          });
+          console.log('Batch Writer Stats:', batchWriter.getStats());
         }
 
         if (iteration % 2000 === 0 && iteration > 0) {
@@ -1118,6 +1162,11 @@ async function processOptimizationJob(job: Job) {
 
     if (raceResult.type === 'cancelled') {
       console.log(`\n🛑 Optimization ${optimizationId} cancelled — solver halted via Promise.race`);
+      await updateOptimizationResult(optimizationId, {
+        status: OptimizationStatus.CANCELLED,
+        errorMessage: null,
+      });
+      await cleanupWorkerResources('cancelled');
       return { success: false, cancelled: true, optimizationId };
     }
 
@@ -1159,10 +1208,6 @@ async function processOptimizationJob(job: Job) {
       `   Room whitelist usage: preferred=${whitelistStats.preferred}, fallback=${whitelistStats.fallback}`,
     );
     summarizeDiagnostics(solution.diagnostics, resolvedParameters.enableIntensification);
-
-    // Cleanup
-    await batchWriter.destroy();
-    memoryProfiler.destroy();
 
     // Update optimization result
     const finalStats = latestStats as {
@@ -1261,7 +1306,7 @@ async function processOptimizationJob(job: Job) {
       
       // Helper function to convert time to slot number
       const timeToSlot = (timeStr: string): number => {
-        const [hours, minutes] = timeStr.split(':').map(Number);
+        const [hours = 0, minutes = 0] = timeStr.split(':').map(Number);
         const totalMinutes = hours * 60 + minutes;
         const firstSlotMinutes = 7 * 60 + 30; // 07:30
         const slotDuration = 50;
@@ -1285,7 +1330,7 @@ async function processOptimizationJob(job: Job) {
       // Debug: Check schedule content
       console.log(`   📊 Schedule has ${solution.state.schedule.length} entries`);
       if (solution.state.schedule.length > 0) {
-        const sample = solution.state.schedule[0];
+        const sample = solution.state.schedule[0]!;
         console.log(`   📋 Sample entry:`, {
           classId: sample.classId,
           lecturers: sample.lecturers?.length,
@@ -1369,9 +1414,7 @@ async function processOptimizationJob(job: Job) {
 
       console.log(`✅ Saved ${saveResult.result.count} schedule entries to database`);
 
-    // Clear lock extension timer before completing
-    clearInterval(lockExtensionInterval);
-    console.log(`🔓 Cleared lock extension timer for job ${job.id}`);
+    await cleanupWorkerResources('completed');
 
     // Return result
     return {
@@ -1389,6 +1432,16 @@ async function processOptimizationJob(job: Job) {
     };
 
   } catch (error) {
+    if (error instanceof OptimizationCancelledError) {
+      console.log(`\n🛑 Optimization ${optimizationId} cancelled`);
+      await updateOptimizationResult(optimizationId, {
+        status: OptimizationStatus.CANCELLED,
+        errorMessage: null,
+      });
+      await cleanupWorkerResources('cancelled');
+      return { success: false, cancelled: true, optimizationId };
+    }
+
     const mappedErrorMessage = mapOptimizationErrorMessage(error);
     console.error('\n❌ OPTIMIZATION FAILED:', {
       mappedErrorMessage,
@@ -1396,13 +1449,7 @@ async function processOptimizationJob(job: Job) {
       error,
     });
     
-    // Cleanup resources
-    try {
-      await batchWriter.destroy();
-      memoryProfiler.destroy();
-    } catch (cleanupError) {
-      console.error('Error during cleanup:', cleanupError);
-    }
+    await cleanupWorkerResources('failed');
     
     // Update optimization result with error
     await updateOptimizationResult(optimizationId, {
@@ -1411,18 +1458,18 @@ async function processOptimizationJob(job: Job) {
     });
 
     await logActivity(
-      optimization.userId ?? null,
+      optimization?.userId ?? null,
       ActivityType.OPTIMIZATION_FAILED,
-      `Optimization failed: ${optimization.name}`,
+      `Optimization failed: ${optimization?.name ?? optimizationId}`,
       {
         entityType: 'optimization',
         entityId: optimizationId,
-        entityLabel: optimization.name,
+        entityLabel: optimization?.name ?? optimizationId,
         action: 'fail',
         details: {
           optimizationId,
-          name: optimization.name,
-          algorithmType: optimization.algorithmType,
+          name: optimization?.name ?? optimizationId,
+          algorithmType: optimization?.algorithmType ?? algorithmType,
           errorMessage: mappedErrorMessage,
         },
       },
@@ -1430,9 +1477,7 @@ async function processOptimizationJob(job: Job) {
 
     throw error instanceof Error ? error : new Error(mappedErrorMessage);
   } finally {
-    // Clear lock extension timer
-    clearInterval(lockExtensionInterval);
-    console.log(`🔓 Cleared lock extension timer for job ${job.id}`);
+    await cleanupWorkerResources('finally');
   }
 }
 
@@ -1456,7 +1501,7 @@ export function createOptimizationWorker() {
 
   const worker = new Worker('optimization', processOptimizationJob, {
     connection,
-    concurrency: 3, // Process one optimization at a time
+    concurrency: 1, // Process one optimization at a time
     limiter: {
       max: 1,
       duration: 1000,
@@ -1477,7 +1522,8 @@ export function createOptimizationWorker() {
 
   worker.on('progress', (job, progress) => {
     if (typeof progress === 'object') {
-      console.log(`📊 Job ${job.id} progress: ${progress.progress?.toFixed(2)}% (Iteration ${progress.iteration})`);
+      const progressData = progress as { progress?: number; iteration?: number };
+      console.log(`📊 Job ${job.id} progress: ${progressData.progress?.toFixed(2)}% (Iteration ${progressData.iteration})`);
     }
   });
 

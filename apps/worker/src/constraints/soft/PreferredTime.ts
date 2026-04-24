@@ -18,6 +18,14 @@ interface TimeRange {
 // Global cache for parsed preferred times (key: preferredTime string)
 const preferredTimeCache = new Map<string, TimeRange[]>();
 
+export function clearPreferredTimeCache(): void {
+  preferredTimeCache.clear();
+}
+
+export function getPreferredTimeCacheStats(): { size: number } {
+  return { size: preferredTimeCache.size };
+}
+
 /**
  * Parse a preferred time string into time ranges (cached)
  * Input format: "08.00 - 12.00 monday, 13.00 - 17.00 tuesday"

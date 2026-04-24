@@ -14,17 +14,44 @@ export interface MemorySnapshot {
   rss: number
 }
 
+export type MemoryTrendSeverity = 'ok' | 'watch' | 'suspect'
+
+export interface MemoryTrend {
+  severity: MemoryTrendSeverity
+  reason: string
+  growthRateBytesPerSecond: number
+  recentGrowthRateBytesPerSecond: number
+  sampleCount: number
+  durationMs: number
+}
+
 export interface MemoryStats {
   current: MemorySnapshot
   peak: MemorySnapshot
   average: number
   leakWarning: boolean
   growthRate: number // bytes per second
+  trend: MemoryTrend
+}
+
+export interface MemoryProfilerOptions {
+  maxSnapshots?: number
+  checkIntervalMs?: number
+  warningGrowthBytesPerSecond?: number
+  suspectGrowthBytesPerSecond?: number
+  minSnapshotsForWarning?: number
+  recentWindowSize?: number
+  snapshotProvider?: () => MemorySnapshot
 }
 
 export class MemoryProfiler {
   private snapshots: MemorySnapshot[] = []
   private readonly maxSnapshots: number
+  private readonly warningGrowthBytesPerSecond: number
+  private readonly suspectGrowthBytesPerSecond: number
+  private readonly minSnapshotsForWarning: number
+  private readonly recentWindowSize: number
+  private readonly snapshotProvider: () => MemorySnapshot
   private lastCheck = 0
   private intervalId: ReturnType<typeof setInterval> | null = null
   private stats = {
@@ -34,8 +61,13 @@ export class MemoryProfiler {
     leakWarnings: 0,
   }
 
-  constructor(options: { maxSnapshots?: number; checkIntervalMs?: number } = {}) {
+  constructor(options: MemoryProfilerOptions = {}) {
     this.maxSnapshots = options.maxSnapshots || 1000
+    this.warningGrowthBytesPerSecond = options.warningGrowthBytesPerSecond ?? 64 * 1024
+    this.suspectGrowthBytesPerSecond = options.suspectGrowthBytesPerSecond ?? 256 * 1024
+    this.minSnapshotsForWarning = options.minSnapshotsForWarning ?? 8
+    this.recentWindowSize = options.recentWindowSize ?? 5
+    this.snapshotProvider = options.snapshotProvider ?? MemoryProfiler.defaultProcessMemorySnapshot
     
     // Start periodic monitoring if interval provided
     if (options.checkIntervalMs) {
@@ -43,12 +75,14 @@ export class MemoryProfiler {
     }
   }
 
-  /**
-   * Take a memory snapshot
-   */
-  snapshot(): MemorySnapshot {
+  private static defaultProcessMemorySnapshot(): MemorySnapshot {
+    const gc = (globalThis as typeof globalThis & { gc?: () => void }).gc
+    if (process.env.WORKER_MEMORY_FORCE_GC === 'true' && typeof gc === 'function') {
+      gc()
+    }
+
     const usage = process.memoryUsage()
-    const snapshot: MemorySnapshot = {
+    return {
       timestamp: Date.now(),
       heapUsed: usage.heapUsed,
       heapTotal: usage.heapTotal,
@@ -56,6 +90,13 @@ export class MemoryProfiler {
       arrayBuffers: usage.arrayBuffers || 0,
       rss: usage.rss,
     }
+  }
+
+  /**
+   * Take a memory snapshot
+   */
+  snapshot(): MemorySnapshot {
+    const snapshot = this.snapshotProvider()
 
     // Add to history
     this.snapshots.push(snapshot)
@@ -92,9 +133,9 @@ export class MemoryProfiler {
 
     // Calculate growth rate
     const growthRate = this.calculateGrowthRate()
+    const trend = this.calculateTrend(growthRate)
 
-    // Check for memory leak warning (1MB growth per minute)
-    const leakWarning = growthRate > (1024 * 1024 / 60)
+    const leakWarning = trend.severity === 'suspect'
     if (leakWarning) {
       this.stats.leakWarnings++
     }
@@ -105,6 +146,7 @@ export class MemoryProfiler {
       average: avgHeapUsed,
       leakWarning,
       growthRate,
+      trend,
     }
   }
 
@@ -114,8 +156,8 @@ export class MemoryProfiler {
   private calculateGrowthRate(): number {
     if (this.snapshots.length < 2) return 0
 
-    const first = this.snapshots[0]
-    const last = this.snapshots[this.snapshots.length - 1]
+    const first = this.snapshots[0]!
+    const last = this.snapshots[this.snapshots.length - 1]!
     const timeDiff = (last.timestamp - first.timestamp) / 1000 // seconds
 
     if (timeDiff === 0) return 0
@@ -123,17 +165,92 @@ export class MemoryProfiler {
     return (last.heapUsed - first.heapUsed) / timeDiff
   }
 
+  private calculateRecentGrowthRate(windowSize = this.recentWindowSize): number {
+    if (this.snapshots.length < windowSize) return 0
+
+    const window = this.snapshots.slice(-windowSize)
+    const first = window[0]!
+    const last = window[window.length - 1]!
+    const timeDiff = (last.timestamp - first.timestamp) / 1000
+
+    if (timeDiff === 0) return 0
+
+    return (last.heapUsed - first.heapUsed) / timeDiff
+  }
+
+  private calculateTrend(fullGrowthRate: number): MemoryTrend {
+    const first = this.snapshots[0]
+    const last = this.snapshots[this.snapshots.length - 1]
+    const recentGrowthRate = this.calculateRecentGrowthRate()
+    const durationMs = first && last ? last.timestamp - first.timestamp : 0
+
+    if (this.snapshots.length < this.minSnapshotsForWarning) {
+      return {
+        severity: 'ok',
+        reason: 'insufficient samples',
+        growthRateBytesPerSecond: fullGrowthRate,
+        recentGrowthRateBytesPerSecond: recentGrowthRate,
+        sampleCount: this.snapshots.length,
+        durationMs,
+      }
+    }
+
+    if (
+      recentGrowthRate > this.suspectGrowthBytesPerSecond &&
+      fullGrowthRate > this.warningGrowthBytesPerSecond
+    ) {
+      return {
+        severity: 'suspect',
+        reason: 'sustained heap growth across full and recent windows',
+        growthRateBytesPerSecond: fullGrowthRate,
+        recentGrowthRateBytesPerSecond: recentGrowthRate,
+        sampleCount: this.snapshots.length,
+        durationMs,
+      }
+    }
+
+    if (
+      recentGrowthRate > this.warningGrowthBytesPerSecond ||
+      fullGrowthRate > this.warningGrowthBytesPerSecond
+    ) {
+      return {
+        severity: 'watch',
+        reason: 'heap is growing; continue monitoring',
+        growthRateBytesPerSecond: fullGrowthRate,
+        recentGrowthRateBytesPerSecond: recentGrowthRate,
+        sampleCount: this.snapshots.length,
+        durationMs,
+      }
+    }
+
+    return {
+      severity: 'ok',
+      reason: 'heap growth below threshold or plateaued',
+      growthRateBytesPerSecond: fullGrowthRate,
+      recentGrowthRateBytesPerSecond: recentGrowthRate,
+      sampleCount: this.snapshots.length,
+      durationMs,
+    }
+  }
+
   /**
    * Format bytes to human-readable string
    */
   static formatBytes(bytes: number): string {
-    if (bytes === 0) return '0 B'
+    if (!Number.isFinite(bytes)) return '0 B'
+
+    const sign = bytes < 0 ? '-' : ''
+    const absoluteBytes = Math.abs(bytes)
+    if (absoluteBytes === 0) return '0 B'
     
     const units = ['B', 'KB', 'MB', 'GB', 'TB']
     const k = 1024
-    const i = Math.floor(Math.log(bytes) / Math.log(k))
+    const i = Math.min(
+      units.length - 1,
+      Math.max(0, Math.floor(Math.log(absoluteBytes) / Math.log(k)))
+    )
     
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + units[i]
+    return sign + parseFloat((absoluteBytes / Math.pow(k, i)).toFixed(2)) + ' ' + units[i]
   }
 
   /**
@@ -147,8 +264,10 @@ export class MemoryProfiler {
       `  Peak: ${MemoryProfiler.formatBytes(stats.peak.heapUsed)}`,
       `  Average: ${MemoryProfiler.formatBytes(stats.average)}`,
       `  Growth: ${MemoryProfiler.formatBytes(stats.growthRate)}/s`,
+      `  Recent Growth: ${MemoryProfiler.formatBytes(stats.trend.recentGrowthRateBytesPerSecond)}/s`,
       `  RSS: ${MemoryProfiler.formatBytes(stats.current.rss)}`,
-      stats.leakWarning ? '  ⚠️  Memory leak warning!' : '',
+      `  Memory Trend: ${stats.trend.severity} - ${stats.trend.reason}`,
+      stats.leakWarning ? '  ⚠️  Possible memory leak; inspect heap/caches' : '',
     ].join('\n')
   }
 
@@ -195,6 +314,10 @@ export class MemoryProfiler {
       ...this.stats,
       snapshotCount: this.snapshots.length,
       maxSnapshots: this.maxSnapshots,
+      warningGrowthBytesPerSecond: this.warningGrowthBytesPerSecond,
+      suspectGrowthBytesPerSecond: this.suspectGrowthBytesPerSecond,
+      minSnapshotsForWarning: this.minSnapshotsForWarning,
+      recentWindowSize: this.recentWindowSize,
     }
   }
 
@@ -358,5 +481,11 @@ export class PerformanceCollector {
       `  Memory: ${MemoryProfiler.formatBytes(memoryStats.current.heapUsed)}`,
       `  Efficiency: ${metrics.memoryEfficiency.toFixed(2)} iter/MB`,
     ].join('\n')
+  }
+
+  destroy(): void {
+    this.iterationTimes = []
+    this.memoryProfiler.destroy()
+    this.startTime = 0
   }
 }

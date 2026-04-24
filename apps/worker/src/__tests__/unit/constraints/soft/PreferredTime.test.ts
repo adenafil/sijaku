@@ -6,7 +6,11 @@
  */
 
 import { describe, test, expect, beforeEach } from 'bun:test';
-import { PreferredTime } from '../../../../constraints/soft/PreferredTime.js';
+import {
+  PreferredTime,
+  clearPreferredTimeCache,
+  getPreferredTimeCacheStats,
+} from '../../../../constraints/soft/PreferredTime.js';
 import type { ScheduleEntry, TimetableState, Lecturer } from '../../../../types/index.js';
 
 function createMockScheduleEntry(overrides: Partial<ScheduleEntry> = {}): ScheduleEntry {
@@ -60,6 +64,7 @@ describe('PreferredTime', () => {
   let constraint: PreferredTime;
 
   beforeEach(() => {
+    clearPreferredTimeCache();
     constraint = new PreferredTime();
   });
 
@@ -70,6 +75,19 @@ describe('PreferredTime', () => {
 
     test('has correct type', () => {
       expect(constraint.type).toBe('soft');
+    });
+
+    test('can clear preferred time cache', () => {
+      const state = createMockState(
+        [createMockScheduleEntry()],
+        [createMockLecturer({ Prefered_Time: '08.00 - 10.00 monday' })]
+      );
+
+      constraint.evaluate(state);
+      expect(getPreferredTimeCacheStats().size).toBe(1);
+
+      clearPreferredTimeCache();
+      expect(getPreferredTimeCacheStats().size).toBe(0);
     });
   });
 
@@ -334,19 +352,7 @@ describe('PreferredTime', () => {
 
   describe('describe', () => {
     test('returns description', () => {
-      const state = createMockState(
-        [
-          createMockScheduleEntry({
-            lecturers: ['D001'],
-            timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
-          }),
-        ],
-        [
-          createMockLecturer({ Code: 'D001', Prefered_Time: '08.00 - 10.00 monday' }),
-        ]
-      );
-
-      const description = constraint.describe(state);
+      const description = constraint.describe();
       expect(description).toContain('preferred time');
     });
   });

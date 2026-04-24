@@ -7,5 +7,8 @@ export {
   PerformanceCollector, 
   type MemorySnapshot, 
   type MemoryStats,
+  type MemoryTrend,
+  type MemoryTrendSeverity,
+  type MemoryProfilerOptions,
   type PerformanceMetrics 
 } from './memory-profiler.js'
