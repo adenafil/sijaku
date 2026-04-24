@@ -7,7 +7,7 @@
  * OPTIMIZED: Now uses O(N log N) group-and-sort pattern instead of O(N²) nested loops.
  */
 
-import type { MoveGenerator } from '../../../src/index.js';
+import type { MoveGenerator } from 'timetable-sa';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
 import {
   getValidTimeSlotAndRoomCombinationsWithPriority,

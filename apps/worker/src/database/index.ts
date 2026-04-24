@@ -5,13 +5,16 @@
 
 import {
   ActivityType,
+  OptimizationStatus,
+  Prisma,
+  PrismaClient,
+} from '@prisma/client';
+import type {
   ScheduleEntry,
   OptimizationResult,
   OptimizationIteration,
-  OptimizationStatus,
   OptimizationOperatorStat,
   OptimizationViolation,
-  PrismaClient,
 } from '@prisma/client';
 import { getPrisma } from '@sijaku/database';
 
@@ -97,7 +100,7 @@ export async function logActivity(
   userId: string | null,
   type: ActivityType,
   description: string,
-  metadata?: Record<string, unknown>,
+  metadata?: Prisma.InputJsonValue,
 ) {
   const prisma = await getPrismaClient();
   return prisma.activityLog.create({

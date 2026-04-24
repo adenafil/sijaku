@@ -6,7 +6,7 @@
  * Or with bun: bun examples/timetabling/profile-performance.ts
  */
 
-import type { SAConfig, Constraint, MoveGenerator } from "../../src/index.js";
+import type { SAConfig, Constraint, MoveGenerator } from "timetable-sa";
 import type { TimetableState, ScheduleEntry } from "./types/index.js";
 import { loadDataFromExcel } from "./data/index.js";
 import { generateInitialSolution } from "./utils/initial-solution.js";

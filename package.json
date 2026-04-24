@@ -10,13 +10,21 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
+    "lint:fix": "turbo run lint:fix",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
+    "boundaries": "turbo boundaries",
     "clean": "turbo run clean",
     "format": "turbo run format"
   },
   "devDependencies": {
-    "turbo": "^2.8.20"
+    "@eslint/js": "^9.39.4",
+    "eslint": "^9.39.4",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.5.0",
+    "prettier": "^3.8.1",
+    "turbo": "^2.8.20",
+    "typescript-eslint": "^8.57.2"
   },
   "packageManager": "bun@1.2.4",
   "dependencies": {

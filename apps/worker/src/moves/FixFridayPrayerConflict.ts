@@ -10,7 +10,7 @@
  * 3. Time-sensitive selection: Prefer early morning or late afternoon slots
  */
 
-import type { MoveGenerator } from '../../../src/index.js';
+import type { MoveGenerator } from 'timetable-sa';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
 import { getValidTimeSlotAndRoomCombinationsWithPriority, calculateEndTime, isValidFridayStartTime, canUseExclusiveRoom, isRoomAvailable } from '../utils/index.js';
 

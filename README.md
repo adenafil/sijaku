@@ -67,7 +67,7 @@ git clone git@github.com:adenafil/sijaku.git
 cd sijaku
 
 # Install dependencies
-bun install
+bun install --frozen-lockfile
 
 # Setup environment
 cp apps/api/.env.example apps/api/.env
@@ -129,9 +129,16 @@ bun run test --filter=@sijaku/api
 | `bun run dev` | Start all apps in development mode |
 | `bun run build` | Build all apps for production |
 | `bun run lint` | Run ESLint on all apps |
+| `bun run lint:fix` | Run ESLint fixes on all apps |
 | `bun run test` | Run tests on all apps |
 | `bun run typecheck` | Run TypeScript type checking |
+| `bun run boundaries` | Check Turborepo package boundaries |
 | `bun run clean` | Clean build outputs |
+
+CI runs `bun install --frozen-lockfile`, `bunx turbo run lint typecheck test
+build --affected`, and `bunx turbo boundaries`. Keep Bun as the workspace
+package manager and don't install dependencies from package subdirectories with
+npm.
 
 ## 🎯 Features
 

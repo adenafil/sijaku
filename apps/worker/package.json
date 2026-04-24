@@ -17,8 +17,11 @@
     "build": "bun build index.ts --format cjs --target node --outfile dist/index.cjs",
     "start": "bun dist/index.cjs",
     "start:worker": "bun src/worker.ts",
+    "lint": "eslint \"src/**/*.ts\"",
+    "lint:fix": "eslint \"src/**/*.ts\" --fix",
+    "format": "prettier --write \"src/**/*.ts\"",
     "test": "bun test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --project tsconfig.typecheck.json",
     "clean": "rm -rf dist"
   },
   "devDependencies": {

@@ -1,14 +1,8 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalDependencies": [
-    "**/.env.*local",
-    "**/.env",
-    "tsconfig.json"
-  ],
   "globalEnv": [
-    "NODE_ENV",
-    "DATABASE_URL",
-    "API_URL"
+    "CI",
+    "NODE_ENV"
   ],
   "tasks": {
     "build": {
@@ -16,30 +10,35 @@
       "outputs": [
         "dist/**",
         ".output/**",
-        ".next/**",
-        "!.next/cache/**"
+        "!.output/cache/**"
       ]
     },
     "dev": {
-      "dependsOn": ["^build"],
       "cache": false,
       "persistent": true
     },
     "lint": {
-      "cache": true
+      "outputs": []
+    },
+    "lint:fix": {
+      "cache": false
     },
     "typecheck": {
-      "cache": true
+      "dependsOn": ["^build"],
+      "outputs": []
     },
     "test": {
       "dependsOn": ["build"],
-      "cache": true
+      "outputs": ["coverage/**"]
     },
     "clean": {
       "cache": false
     },
     "format": {
       "cache": false
+    },
+    "boundaries": {
+      "outputs": []
     }
   }
 }

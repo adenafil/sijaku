@@ -6,7 +6,7 @@
  * - Low temp (<1000): Prefer targeted swaps (just time OR room) for exploitation
  */
 
-import type { MoveGenerator } from '../../../src/index.js';
+import type { MoveGenerator } from 'timetable-sa';
 import type { TimetableState } from '../types/index.js';
 import {
   calculateEndTime,

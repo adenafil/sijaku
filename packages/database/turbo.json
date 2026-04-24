@@ -1,0 +1,16 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "env": ["DATABASE_URL"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env",
+        ".env.example",
+        "prisma/schema.prisma",
+        "prisma/migrations/**"
+      ],
+      "outputs": ["dist/**"]
+    }
+  }
+}

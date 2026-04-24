@@ -11,7 +11,7 @@
  * 4. Smart selection: Prioritize swaps that don't create new conflicts
  */
 
-import type { MoveGenerator } from '../../../src/index.js';
+import type { MoveGenerator } from 'timetable-sa';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
 import {
   calculateEndTime,

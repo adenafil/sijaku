@@ -10,7 +10,6 @@ config();
 import * as XLSX from 'xlsx';
 import { getPrisma } from '../src/client';
 import { join } from 'path';
-import { randomBytes } from 'crypto';
 
 let prisma: Awaited<ReturnType<typeof getPrisma>>;
 
@@ -20,7 +19,6 @@ const EXCEL_PATH = join(process.cwd(), '../../apps/worker/src/data_uisi.xlsx');
 // Admin user config
 const ADMIN_EMAIL = 'admin@uisi.ac.id';
 const ADMIN_PASSWORD = 'admin123';
-const ADMIN_NAME = 'Administrator UISI';
 
 /**
  * Load data from Excel file

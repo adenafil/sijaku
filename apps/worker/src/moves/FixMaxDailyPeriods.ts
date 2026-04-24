@@ -6,7 +6,7 @@
  * UPDATED: Now uses constraint-aware slot+room validation.
  */
 
-import type { MoveGenerator } from '../../../src/index.js';
+import type { MoveGenerator } from 'timetable-sa';
 import type { TimetableState } from '../types/index.js';
 import { getValidTimeSlotAndRoomCombinationsWithPriority, calculateEndTime } from '../utils/index.js';
 

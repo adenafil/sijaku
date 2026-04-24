@@ -1189,6 +1189,12 @@ async function processOptimizationJob(job: Job) {
     console.log(`   Soft violations: ${solution.softViolations}`);
     console.log(`   Total iterations: ${totalIterations}`);
     console.log(`   Execution time: ${(executionTime / 1000).toFixed(2)}s`);
+    const stopReason =
+      solution.finalTemperature <= resolvedParameters.minTemperature
+        ? 'min-temperature-reached'
+        : 'max-iterations-reached';
+    console.log(`   Final temperature: ${solution.finalTemperature}`);
+    console.log(`   Stop reason: ${stopReason}`);
 
     const whitelistStats = solution.state.schedule.reduce(
       (acc, entry) => {

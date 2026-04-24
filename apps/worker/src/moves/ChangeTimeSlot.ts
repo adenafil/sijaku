@@ -7,7 +7,7 @@
  * - Low temp (<1000): Exploitation - prefer nearby time slots on same day
  */
 
-import type { MoveGenerator } from '../../../src/index.js';
+import type { MoveGenerator } from 'timetable-sa';
 
 import type { TimetableState } from "../types/index.js";
 import { getValidTimeSlotsWithPriority, calculateEndTime } from "../utils/index.js";
