@@ -17,7 +17,7 @@ export interface ActivityItem {
   id: string;
   type: string;
   description: string;
-  timestamp: Date;
+  timestamp: Date | string;
   metadata?: Record<string, any>;
 }
 
@@ -46,6 +46,8 @@ export interface WeeklyDistribution {
 
 export interface RecentActivity {
   activities: ActivityItem[];
+  unreadCount: number;
+  hasMore: boolean;
   pagination: {
     page: number;
     limit: number;

@@ -1,5 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+  DASHBOARD_ROOM_UTILIZATION_QUERY_KEY,
+  DASHBOARD_STATS_QUERY_KEY,
+  DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY,
+} from '../dashboard/dashboard.hooks';
+import { invalidateMany } from '../query-invalidation';
+import {
   getSchedules,
   getScheduleById,
   createSchedule,
@@ -19,6 +26,12 @@ import type {
 } from './schedules.types';
 
 const SCHEDULES_KEY = 'schedules';
+const SCHEDULE_DASHBOARD_QUERY_KEYS = [
+  DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+  DASHBOARD_STATS_QUERY_KEY,
+  DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY,
+  DASHBOARD_ROOM_UTILIZATION_QUERY_KEY,
+] as const;
 
 export function useSchedules(filters?: ScheduleFilters) {
   return useQuery({
@@ -41,8 +54,11 @@ export function useCreateSchedule() {
 
   return useMutation({
     mutationFn: (dto: CreateScheduleDto) => createSchedule({ data: { data: dto } }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [SCHEDULES_KEY],
+        ...SCHEDULE_DASHBOARD_QUERY_KEYS,
+      ]);
     },
   });
 }
@@ -53,9 +69,12 @@ export function useUpdateSchedule() {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdateScheduleDto }) =>
       updateSchedule({ data: { id, data } }),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
-      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY, variables.id] });
+    onSuccess: async (_, variables) => {
+      await invalidateMany(queryClient, [
+        [SCHEDULES_KEY],
+        [SCHEDULES_KEY, variables.id],
+        ...SCHEDULE_DASHBOARD_QUERY_KEYS,
+      ]);
     },
   });
 }
@@ -65,8 +84,11 @@ export function useDeleteSchedule() {
 
   return useMutation({
     mutationFn: (id: string) => deleteSchedule({ data: { id } }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [SCHEDULES_KEY],
+        ...SCHEDULE_DASHBOARD_QUERY_KEYS,
+      ]);
     },
   });
 }
@@ -76,8 +98,11 @@ export function useBulkCreateSchedules() {
 
   return useMutation({
     mutationFn: (dto: CreateScheduleDto[]) => bulkCreateSchedules({ data: { data: dto } }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [SCHEDULES_KEY],
+        ...SCHEDULE_DASHBOARD_QUERY_KEYS,
+      ]);
     },
   });
 }
@@ -95,8 +120,11 @@ export function useBulkSaveWithWorker() {
   return useMutation({
     mutationFn: (dto: ValidateWithWorkerDto) =>
       bulkSaveWithWorker({ data: { data: dto } }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [SCHEDULES_KEY],
+        ...SCHEDULE_DASHBOARD_QUERY_KEYS,
+      ]);
     },
   });
 }
@@ -106,8 +134,11 @@ export function useClearOptimizedSchedules() {
 
   return useMutation({
     mutationFn: () => clearOptimizedSchedules(),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [SCHEDULES_KEY] });
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [SCHEDULES_KEY],
+        ...SCHEDULE_DASHBOARD_QUERY_KEYS,
+      ]);
     },
   });
 }

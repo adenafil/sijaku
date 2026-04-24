@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardService } from './dashboard.service';
 import { ActivityType } from '@prisma/client';
 import { SettingsService } from '../settings/settings.service';
+import { ActivityLogService } from '../common/activity-log.service';
+import { activityTypeToEntityType } from '../common/activity-log.helpers';
 
 jest.mock('@sijaku/database', () => ({
   prisma: {
@@ -32,6 +34,10 @@ jest.mock('@sijaku/database', () => ({
       create: jest.fn(),
       deleteMany: jest.fn(),
     },
+    notificationCursor: {
+      findUnique: jest.fn(),
+      upsert: jest.fn(),
+    },
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   },
@@ -45,6 +51,9 @@ describe('DashboardService', () => {
   const mockSettingsService = {
     getGeneralSettings: jest.fn(),
   };
+  const mockActivityLogService = {
+    logActivity: jest.fn(),
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -53,6 +62,10 @@ describe('DashboardService', () => {
         {
           provide: SettingsService,
           useValue: mockSettingsService,
+        },
+        {
+          provide: ActivityLogService,
+          useValue: mockActivityLogService,
         },
       ],
     }).compile();
@@ -275,11 +288,16 @@ describe('DashboardService', () => {
         mockActivities,
       );
       (prisma.activityLog.count as jest.Mock).mockResolvedValue(2);
+      (prisma.notificationCursor.findUnique as jest.Mock).mockResolvedValue({
+        lastReadAt: new Date('2026-04-23T00:00:00Z'),
+      });
 
-      const result = await service.getRecentActivity(1, 10);
+      const result = await service.getRecentActivity('user-1', 1, 10);
 
       expect(result).toHaveProperty('activities');
       expect(result).toHaveProperty('pagination');
+      expect(result).toHaveProperty('unreadCount');
+      expect(result).toHaveProperty('hasMore');
       expect(result.activities).toHaveLength(2);
       expect(result.pagination).toEqual({
         page: 1,
@@ -291,8 +309,9 @@ describe('DashboardService', () => {
     it('should handle empty activity log', async () => {
       (prisma.activityLog.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.activityLog.count as jest.Mock).mockResolvedValue(0);
+      (prisma.notificationCursor.findUnique as jest.Mock).mockResolvedValue(null);
 
-      const result = await service.getRecentActivity();
+      const result = await service.getRecentActivity(null);
 
       expect(result.activities).toEqual([]);
       expect(result.pagination.total).toBe(0);
@@ -376,7 +395,7 @@ describe('DashboardService', () => {
   });
 
   describe('logActivity', () => {
-    it('should create a new activity log entry', async () => {
+    it('should delegate activity creation to ActivityLogService', async () => {
       const mockActivity = {
         id: '1',
         userId: 'user1',
@@ -385,8 +404,7 @@ describe('DashboardService', () => {
         metadata: { courseId: '123' },
       };
 
-      (prisma.activityLog.create as jest.Mock).mockResolvedValue(mockActivity);
-      (prisma.activityLog.count as jest.Mock).mockResolvedValue(1);
+      mockActivityLogService.logActivity.mockResolvedValue(mockActivity);
 
       const result = await service.logActivity(
         'user1',
@@ -396,15 +414,12 @@ describe('DashboardService', () => {
       );
 
       expect(result).toEqual(mockActivity);
-      expect(prisma.activityLog.create).toHaveBeenCalledWith({
-        data: {
-          userId: 'user1',
-          type: ActivityType.COURSE_CREATED,
-          description: 'Created new course',
-          metadata: { courseId: '123' },
-        },
-      });
-      expect(prisma.activityLog.deleteMany).not.toHaveBeenCalled();
+      expect(mockActivityLogService.logActivity).toHaveBeenCalledWith(
+        'user1',
+        ActivityType.COURSE_CREATED,
+        'Created new course',
+        { courseId: '123' },
+      );
     });
 
     it('should handle null userId', async () => {
@@ -416,8 +431,7 @@ describe('DashboardService', () => {
         metadata: {},
       };
 
-      (prisma.activityLog.create as jest.Mock).mockResolvedValue(mockActivity);
-      (prisma.activityLog.count as jest.Mock).mockResolvedValue(1);
+      mockActivityLogService.logActivity.mockResolvedValue(mockActivity);
 
       const result = await service.logActivity(
         null,
@@ -427,35 +441,12 @@ describe('DashboardService', () => {
 
       expect(result.userId).toBeNull();
     });
+  });
+});
 
-    it('should delete oldest rows when retention limit is exceeded', async () => {
-      const mockActivity = {
-        id: 'new-id',
-        userId: 'user1',
-        type: ActivityType.COURSE_UPDATED,
-        description: 'Updated course',
-        metadata: {},
-      };
-
-      (prisma.activityLog.create as jest.Mock).mockResolvedValue(mockActivity);
-      (prisma.activityLog.count as jest.Mock).mockResolvedValue(1011);
-      (prisma.activityLog.findMany as jest.Mock).mockResolvedValue(
-        Array.from({ length: 11 }, (_, idx) => ({ id: `old-${idx}` })),
-      );
-
-      await service.logActivity(
-        'user1',
-        ActivityType.COURSE_UPDATED,
-        'Updated course',
-      );
-
-      expect(prisma.activityLog.deleteMany).toHaveBeenCalledWith({
-        where: {
-          id: {
-            in: Array.from({ length: 11 }, (_, idx) => `old-${idx}`),
-          },
-        },
-      });
-    });
+describe('activityTypeToEntityType', () => {
+  it('maps auth activity types to auth', () => {
+    expect(activityTypeToEntityType(ActivityType.AUTH_LOGIN)).toBe('auth');
+    expect(activityTypeToEntityType(ActivityType.AUTH_LOGOUT)).toBe('auth');
   });
 });

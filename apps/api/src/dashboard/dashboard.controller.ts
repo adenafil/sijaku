@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Post, Query, Req } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -14,6 +14,7 @@ import {
   WeeklyDistributionDto,
   RecentActivityDto,
 } from './dto/dashboard.dto';
+import type { Request } from 'express';
 
 @ApiTags('Dashboard')
 @ApiBearerAuth()
@@ -85,12 +86,32 @@ export class DashboardController {
     type: RecentActivityDto,
   })
   async getRecentActivity(
+    @Req() req: Request,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ): Promise<RecentActivityDto> {
+    const userId = req.session?.user?.id ?? null;
     return this.dashboardService.getRecentActivity(
+      userId,
       page ? parseInt(page, 10) : 1,
       limit ? parseInt(limit, 10) : 10,
     );
+  }
+
+  @Post('recent-activity/mark-read')
+  @ApiOperation({ summary: 'Mark recent activity notifications as read' })
+  @ApiResponse({
+    status: 200,
+    description: 'Recent activity notifications marked as read',
+  })
+  async markRecentActivityRead(@Req() req: Request) {
+    const userId = req.session?.user?.id;
+
+    if (!userId) {
+      return { success: false };
+    }
+
+    await this.dashboardService.markRecentActivityRead(userId);
+    return { success: true };
   }
 }

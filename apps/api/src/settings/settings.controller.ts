@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Put } from '@nestjs/common';
+import { Body, Controller, Get, Put, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   GeneralSettingsDto,
   UpdateGeneralSettingsDto,
 } from './dto/general-settings.dto';
 import { SettingsService } from './settings.service';
+import type { Request } from 'express';
 
 @ApiTags('Settings')
 @ApiBearerAuth()
@@ -31,8 +32,12 @@ export class SettingsController {
     type: GeneralSettingsDto,
   })
   updateGeneralSettings(
+    @Req() req: Request,
     @Body() dto: UpdateGeneralSettingsDto,
   ): Promise<GeneralSettingsDto> {
-    return this.settingsService.updateGeneralSettings(dto);
+    return this.settingsService.updateGeneralSettings(dto, {
+      userId: req.session?.user?.id ?? null,
+      actorName: req.session?.user?.name ?? null,
+    });
   }
 }

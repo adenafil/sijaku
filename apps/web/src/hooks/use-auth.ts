@@ -8,6 +8,8 @@ import {
   serverChangePassword,
 } from '@/integrations/auth/auth-server';
 import { AUTH_SESSION_QUERY_KEY } from '@/lib/auth-state';
+import { DASHBOARD_RECENT_ACTIVITY_QUERY_KEY } from '@/integrations/api/dashboard/dashboard.hooks';
+import { invalidateMany } from '@/integrations/api/query-invalidation';
 import type { SignUpDto, SignInDto, UpdateUserDto, ChangePasswordDto } from '@/integrations/auth/auth.types';
 
 export function useSession() {
@@ -26,8 +28,11 @@ export function useSignIn() {
 
   return useMutation({
     mutationFn: (data: SignInDto) => serverSignIn({ data }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: AUTH_SESSION_QUERY_KEY });
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        AUTH_SESSION_QUERY_KEY,
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+      ]);
     },
   });
 }
@@ -37,8 +42,8 @@ export function useSignUp() {
 
   return useMutation({
     mutationFn: (data: SignUpDto) => serverSignUp({ data }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: AUTH_SESSION_QUERY_KEY });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: AUTH_SESSION_QUERY_KEY });
     },
   });
 }
@@ -60,8 +65,8 @@ export function useUpdateUser() {
 
   return useMutation({
     mutationFn: (data: UpdateUserDto) => serverUpdateUser({ data }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: AUTH_SESSION_QUERY_KEY });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: AUTH_SESSION_QUERY_KEY });
     },
   });
 }

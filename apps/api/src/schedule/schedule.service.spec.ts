@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 
 import { ScheduleService } from './schedule.service';
+import { ActivityLogService } from '../common/activity-log.service';
 
 jest.mock('@sijaku/database', () => ({
   prisma: {
@@ -24,6 +25,9 @@ import { prisma } from '@sijaku/database';
 
 describe('ScheduleService (worker validation)', () => {
   let service: ScheduleService;
+  const mockActivityLogService = {
+    logActivity: jest.fn(),
+  };
 
   const ALL_CONSTRAINT_NAMES = [
     'No Lecturer Conflict',
@@ -129,7 +133,13 @@ describe('ScheduleService (worker validation)', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ScheduleService],
+      providers: [
+        ScheduleService,
+        {
+          provide: ActivityLogService,
+          useValue: mockActivityLogService,
+        },
+      ],
     }).compile();
 
     service = module.get<ScheduleService>(ScheduleService);

@@ -1,12 +1,13 @@
-import { Calendar, Check, AlertTriangle, RefreshCw, Plus } from 'lucide-react'
+import { Calendar, Check, AlertTriangle, RefreshCw, BookOpen, UserRound, DoorOpen, Settings2, BellRing, ShieldCheck } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 
 export interface ActivityItem {
   id: string
-  type: 'schedule' | 'optimization' | 'conflict' | 'add' | 'update' | 'error'
-  message: string
-  timestamp: string
+  type: 'schedule' | 'optimization' | 'course' | 'lecturer' | 'room' | 'settings' | 'auth' | 'system' | 'error'
+  title: string
+  subtitle: string
+  detail?: string
 }
 
 const getActivityIcon = (type: ActivityItem['type']) => {
@@ -15,14 +16,22 @@ const getActivityIcon = (type: ActivityItem['type']) => {
       return <Calendar className="size-4 text-chart-1" />
     case 'optimization':
       return <RefreshCw className="size-4 text-chart-2" />
-    case 'conflict':
-      return <AlertTriangle className="size-4 text-chart-4" />
-    case 'add':
-      return <Plus className="size-4 text-success" />
-    case 'update':
-      return <Check className="size-4 text-chart-3" />
+    case 'course':
+      return <BookOpen className="size-4 text-chart-3" />
+    case 'lecturer':
+      return <UserRound className="size-4 text-chart-4" />
+    case 'room':
+      return <DoorOpen className="size-4 text-chart-5" />
+    case 'settings':
+      return <Settings2 className="size-4 text-chart-2" />
+    case 'auth':
+      return <ShieldCheck className="size-4 text-chart-4" />
+    case 'system':
+      return <BellRing className="size-4 text-chart-3" />
     case 'error':
       return <AlertTriangle className="size-4 text-destructive" />
+    default:
+      return <Check className="size-4 text-chart-3" />
   }
 }
 
@@ -49,10 +58,13 @@ export function RecentActivity({ activities, maxItems, variant = 'card' }: Recen
               {getActivityIcon(activity.type)}
             </div>
             <div className="flex-1 min-w-0 space-y-0.5 sm:space-y-1">
-              <p className="text-xs sm:text-sm leading-snug break-words">{activity.message}</p>
-              <p className="text-[10px] sm:text-xs text-muted-foreground">
-                {activity.timestamp}
-              </p>
+              <p className="text-xs sm:text-sm leading-snug break-words">{activity.title}</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground">{activity.subtitle}</p>
+              {activity.detail ? (
+                <p className="text-[10px] sm:text-xs text-muted-foreground/90 break-words">
+                  {activity.detail}
+                </p>
+              ) : null}
             </div>
           </div>
         ))
@@ -64,9 +76,7 @@ export function RecentActivity({ activities, maxItems, variant = 'card' }: Recen
     return (
       <div className="py-2">
         <ScrollArea className="h-[320px]">
-          <div className="px-2">
-            {content}
-          </div>
+          <div className="px-2">{content}</div>
         </ScrollArea>
       </div>
     )

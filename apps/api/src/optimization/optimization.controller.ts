@@ -219,8 +219,11 @@ export class OptimizationController {
   @ApiParam({ name: 'id', description: 'Optimization result ID' })
   @ApiResponse({ status: 200, description: 'Optimization cancelled' })
   @ApiResponse({ status: 404, description: 'Optimization result not found' })
-  cancelOptimization(@Param('id') id: string) {
-    return this.optimizationService.cancelOptimization(id);
+  cancelOptimization(@Req() req: Request, @Param('id') id: string) {
+    return this.optimizationService.cancelOptimization(id, {
+      userId: req.session?.user?.id ?? null,
+      actorName: req.session?.user?.name ?? null,
+    });
   }
 
   @Post(':id/apply')
@@ -233,12 +236,17 @@ export class OptimizationController {
   @ApiResponse({ status: 400, description: 'Optimization not completed' })
   @ApiResponse({ status: 404, description: 'Optimization result not found' })
   applyToSchedule(
+    @Req() req: Request,
     @Param('id') id: string,
     @Body() applyOptimizationDto?: ApplyOptimizationDto,
   ) {
     return this.optimizationService.applyToSchedule(
       id,
       applyOptimizationDto || {},
+      {
+        userId: req.session?.user?.id ?? null,
+        actorName: req.session?.user?.name ?? null,
+      },
     );
   }
 
@@ -248,8 +256,11 @@ export class OptimizationController {
   @ApiResponse({ status: 200, description: 'Retry initiated' })
   @ApiResponse({ status: 400, description: 'Job not in failed state' })
   @ApiResponse({ status: 404, description: 'Job not found' })
-  retryFailed(@Param('id') id: string) {
-    return this.optimizationService.retryFailed(id);
+  retryFailed(@Req() req: Request, @Param('id') id: string) {
+    return this.optimizationService.retryFailed(id, {
+      userId: req.session?.user?.id ?? null,
+      actorName: req.session?.user?.name ?? null,
+    });
   }
 
   @Delete(':id')
@@ -258,7 +269,10 @@ export class OptimizationController {
   @ApiParam({ name: 'id', description: 'Optimization result ID' })
   @ApiResponse({ status: 204, description: 'Optimization result deleted' })
   @ApiResponse({ status: 404, description: 'Optimization result not found' })
-  async remove(@Param('id') id: string) {
-    await this.optimizationService.remove(id);
+  async remove(@Req() req: Request, @Param('id') id: string) {
+    await this.optimizationService.remove(id, {
+      userId: req.session?.user?.id ?? null,
+      actorName: req.session?.user?.name ?? null,
+    });
   }
 }

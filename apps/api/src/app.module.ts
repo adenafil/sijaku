@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { AuthMiddleware } from './auth/middleware/auth.middleware';
 import { BodyParserMiddleware } from './common/middleware/body-parser.middleware';
 import { ActivityLogMiddleware } from './common/middleware/activity-log.middleware';
+import { ActivityLogModule } from './common/activity-log.module';
 import { ProgramStudiModule } from './program-studi/program-studi.module';
 import { LecturersModule } from './lecturers/lecturers.module';
 import { CoursesModule } from './courses/courses.module';
@@ -26,6 +27,7 @@ import { SettingsModule } from './settings/settings.module';
       },
     }),
     AuthModule,
+    ActivityLogModule,
     ProgramStudiModule,
     LecturersModule,
     CoursesModule,

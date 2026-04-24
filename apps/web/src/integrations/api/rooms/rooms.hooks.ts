@@ -1,5 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+  DASHBOARD_STATS_QUERY_KEY,
+} from '../dashboard/dashboard.hooks';
+import { invalidateMany } from '../query-invalidation';
+import {
   getRooms,
   getRoomById,
   createRoom,
@@ -35,8 +40,12 @@ export function useCreateRoom() {
 
   return useMutation({
     mutationFn: (data: CreateRoomDto) => createRoom({ data: { data } }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [ROOMS_KEY] });
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [ROOMS_KEY],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ]);
     },
   });
 }
@@ -47,9 +56,12 @@ export function useUpdateRoom() {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdateRoomDto }) =>
       updateRoom({ data: { id, data } }),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: [ROOMS_KEY] });
-      queryClient.invalidateQueries({ queryKey: [ROOMS_KEY, variables.id] });
+    onSuccess: async (_, variables) => {
+      await invalidateMany(queryClient, [
+        [ROOMS_KEY],
+        [ROOMS_KEY, variables.id],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+      ]);
     },
   });
 }
@@ -59,8 +71,12 @@ export function useDeleteRoom() {
 
   return useMutation({
     mutationFn: (id: string) => deleteRoom({ data: { id } }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [ROOMS_KEY] });
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [ROOMS_KEY],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ]);
     },
   });
 }
@@ -71,8 +87,12 @@ export function useBulkDeleteRoom() {
   return useMutation({
     mutationFn: (ids: string[]) =>
       bulkDeleteRooms({ data: { ids } }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [ROOMS_KEY] });
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [ROOMS_KEY],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ]);
     },
   });
 }
@@ -90,9 +110,13 @@ export function useToggleRoomActive() {
 
   return useMutation({
     mutationFn: (id: string) => toggleRoomActive({ data: { id } }),
-    onSuccess: (_, id) => {
-      queryClient.invalidateQueries({ queryKey: [ROOMS_KEY] });
-      queryClient.invalidateQueries({ queryKey: [ROOMS_KEY, id] });
+    onSuccess: async (_, id) => {
+      await invalidateMany(queryClient, [
+        [ROOMS_KEY],
+        [ROOMS_KEY, id],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ]);
     },
   });
 }

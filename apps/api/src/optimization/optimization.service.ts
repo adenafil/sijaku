@@ -6,7 +6,7 @@ import {
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue, Job } from 'bullmq';
 import { prisma } from '@sijaku/database';
-import { AlgorithmType, OptimizationStatus } from '@prisma/client';
+import { ActivityType, AlgorithmType, OptimizationStatus } from '@prisma/client';
 import Redis from 'ioredis';
 import { chromium } from 'playwright';
 import { readFile } from 'node:fs/promises';
@@ -24,6 +24,8 @@ import {
   type TimetablePdfEntry,
 } from './pdf/timetable-pdf.renderer';
 import { SettingsService } from '../settings/settings.service';
+import { ActivityLogService } from '../common/activity-log.service';
+import { algorithmToReadable } from '../common/activity-log.helpers';
 
 // Redis client for real-time progress access
 const redisClient = new Redis({
@@ -456,6 +458,7 @@ export class OptimizationService {
   constructor(
     @InjectQueue('optimization') private readonly optimizationQueue: Queue,
     private readonly settingsService: SettingsService,
+    private readonly activityLogService: ActivityLogService,
   ) {}
 
   /**
@@ -633,6 +636,24 @@ export class OptimizationService {
       },
     );
 
+    await this.activityLogService.logActivity(
+      userId,
+      ActivityType.OPTIMIZATION_STARTED,
+      `Optimization started: ${optimizationResult.name} (${algorithmToReadable(optimizationResult.algorithmType)})`,
+      {
+        entityType: 'optimization',
+        entityId: optimizationResult.id,
+        entityLabel: optimizationResult.name,
+        action: 'start',
+        details: {
+          optimizationId: optimizationResult.id,
+          name: optimizationResult.name,
+          algorithmType: optimizationResult.algorithmType,
+          clearExisting: data.clearExisting ?? true,
+        },
+      },
+    );
+
     return {
       optimization: optimizationResult,
       job: {
@@ -777,7 +798,7 @@ export class OptimizationService {
   /**
    * Cancel running optimization
    */
-  async cancelOptimization(id: string) {
+  async cancelOptimization(id: string, actor?: { userId?: string | null; actorName?: string | null }) {
     const result = await this.findOne(id);
 
     if (result.status !== OptimizationStatus.RUNNING) {
@@ -809,6 +830,24 @@ export class OptimizationService {
       );
     }
 
+    await this.activityLogService.logActivity(
+      actor?.userId ?? result.userId ?? null,
+      ActivityType.OPTIMIZATION_CANCELLED,
+      `Optimization cancelled: ${updated.name}`,
+      {
+        entityType: 'optimization',
+        entityId: updated.id,
+        entityLabel: updated.name,
+        action: 'cancel',
+        actorName: actor?.actorName ?? null,
+        details: {
+          optimizationId: updated.id,
+          name: updated.name,
+          algorithmType: updated.algorithmType,
+        },
+      },
+    );
+
     return {
       message: 'Optimization cancelled successfully',
       optimization: updated,
@@ -818,7 +857,11 @@ export class OptimizationService {
   /**
    * Apply optimization result to schedule
    */
-  async applyToSchedule(id: string, data: ApplyOptimizationDto) {
+  async applyToSchedule(
+    id: string,
+    data: ApplyOptimizationDto,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ) {
     const result = await this.findOne(id);
 
     if (result.status !== OptimizationStatus.COMPLETED) {
@@ -862,6 +905,29 @@ export class OptimizationService {
       },
     });
 
+    await this.activityLogService.logActivity(
+      actor?.userId ?? result.userId ?? null,
+      ActivityType.OPTIMIZATION_APPLIED,
+      `Optimization applied to schedule: ${updated.name} (${scheduleEntries.length} entries)`,
+      {
+        entityType: 'optimization',
+        entityId: updated.id,
+        entityLabel: updated.name,
+        action: 'apply',
+        actorName: actor?.actorName ?? null,
+        details: {
+          optimizationId: updated.id,
+          name: updated.name,
+          algorithmType: updated.algorithmType,
+          entriesCreated: scheduleEntries.length,
+          clearExisting: data.clearExisting !== false,
+          finalCost: updated.finalCost ? Number(updated.finalCost) : null,
+          hardViolations: updated.hardViolations,
+          softViolations: updated.softViolations,
+        },
+      },
+    );
+
     return {
       message: 'Optimization applied to schedule successfully',
       optimization: updated,
@@ -872,9 +938,9 @@ export class OptimizationService {
   /**
    * Delete optimization result
    */
-  async remove(id: string) {
+  async remove(id: string, actor?: { userId?: string | null; actorName?: string | null }) {
     // Verify optimization exists (will throw NotFoundException if not)
-    await this.findOne(id);
+    const existing = await this.findOne(id);
 
     // Remove job from queue if exists
     const job = await this.optimizationQueue.getJob(id);
@@ -889,7 +955,27 @@ export class OptimizationService {
 
     // Delete optimization result
     // Schedule entries are automatically deleted via onDelete: Cascade
-    return prisma.optimizationResult.delete({ where: { id } });
+    const deleted = await prisma.optimizationResult.delete({ where: { id } });
+
+    await this.activityLogService.logActivity(
+      actor?.userId ?? existing.userId ?? null,
+      ActivityType.OPTIMIZATION_DELETED,
+      `Optimization deleted: ${existing.name}`,
+      {
+        entityType: 'optimization',
+        entityId: existing.id,
+        entityLabel: existing.name,
+        action: 'delete',
+        actorName: actor?.actorName ?? null,
+        details: {
+          optimizationId: existing.id,
+          name: existing.name,
+          algorithmType: existing.algorithmType,
+        },
+      },
+    );
+
+    return deleted;
   }
 
   /**
@@ -934,8 +1020,9 @@ export class OptimizationService {
   /**
    * Retry failed job
    */
-  async retryFailed(id: string) {
+  async retryFailed(id: string, actor?: { userId?: string | null; actorName?: string | null }) {
     const job = await this.optimizationQueue.getJob(id);
+    const existing = await this.findOne(id);
 
     if (!job) {
       throw new NotFoundException(`Job with ID ${id} not found in queue`);
@@ -957,6 +1044,24 @@ export class OptimizationService {
 
     // Retry the job
     await job.retry();
+
+    await this.activityLogService.logActivity(
+      actor?.userId ?? existing.userId ?? null,
+      ActivityType.OPTIMIZATION_RETRIED,
+      `Optimization retried: ${existing.name}`,
+      {
+        entityType: 'optimization',
+        entityId: existing.id,
+        entityLabel: existing.name,
+        action: 'retry',
+        actorName: actor?.actorName ?? null,
+        details: {
+          optimizationId: existing.id,
+          name: existing.name,
+          algorithmType: existing.algorithmType,
+        },
+      },
+    );
 
     return {
       message: 'Job retry initiated',

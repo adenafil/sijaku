@@ -1,6 +1,11 @@
 import { useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { socketClient } from '@/integrations/websocket/socket-client';
+import {
+  DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+  DASHBOARD_STATS_QUERY_KEY,
+} from '../dashboard/dashboard.hooks';
+import { invalidateMany } from '../query-invalidation';
 import type { OptimizationProgressView, RunOptimizationDto } from './optimization.types';
 import { buildCompletedOptimizationProgressView } from './optimization-websocket.progress';
 
@@ -131,6 +136,10 @@ export function useOptimizationProgressWS(optimizationId: string, enabled: boole
             queryClient.invalidateQueries({
               queryKey: [OPTIMIZATION_KEY, 'list']
             });
+            void invalidateMany(queryClient, [
+              DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+              DASHBOARD_STATS_QUERY_KEY,
+            ]);
           } else if (data.type === 'error') {
             queryClient.invalidateQueries({
               queryKey: [OPTIMIZATION_KEY, optimizationId]
@@ -138,6 +147,10 @@ export function useOptimizationProgressWS(optimizationId: string, enabled: boole
             queryClient.invalidateQueries({
               queryKey: [OPTIMIZATION_KEY, 'list']
             });
+            void invalidateMany(queryClient, [
+              DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+              DASHBOARD_STATS_QUERY_KEY,
+            ]);
           }
         } else {
           lastProgressRef.current = data;
@@ -204,18 +217,22 @@ export function useRunOptimizationWS() {
       try {
         const result = await socketClient.runOptimization(config);
 
-        queryClient.invalidateQueries({
-          queryKey: [OPTIMIZATION_KEY, 'list']
-        });
+        await invalidateMany(queryClient, [
+          [OPTIMIZATION_KEY, 'list'],
+          DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+          DASHBOARD_STATS_QUERY_KEY,
+        ]);
 
         return result;
       } catch {
         // Fallback to REST
         const { runOptimization } = await import('./optimization.api');
         const result = await runOptimization({ data: { data: config } });
-        queryClient.invalidateQueries({
-          queryKey: [OPTIMIZATION_KEY, 'list']
-        });
+        await invalidateMany(queryClient, [
+          [OPTIMIZATION_KEY, 'list'],
+          DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+          DASHBOARD_STATS_QUERY_KEY,
+        ]);
         return result;
       }
     }, [queryClient]),
@@ -230,12 +247,12 @@ export function useRunOptimizationWS() {
       } finally {
         // Always invalidate queries, even if cancel threw —
         // the DB status may have been updated before the error
-        queryClient.invalidateQueries({
-          queryKey: [OPTIMIZATION_KEY, optimizationId]
-        });
-        queryClient.invalidateQueries({
-          queryKey: [OPTIMIZATION_KEY, 'list']
-        });
+        await invalidateMany(queryClient, [
+          [OPTIMIZATION_KEY, optimizationId],
+          [OPTIMIZATION_KEY, 'list'],
+          DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+          DASHBOARD_STATS_QUERY_KEY,
+        ]);
       }
     }, [queryClient]),
   };
@@ -258,8 +275,12 @@ export function useDeleteOptimizationWS() {
         return deleteOptimization({ data: { id } });
       }
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [OPTIMIZATION_KEY, 'list'] });
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [OPTIMIZATION_KEY, 'list'],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ]);
     },
   });
 }

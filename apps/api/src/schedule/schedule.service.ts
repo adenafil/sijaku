@@ -5,7 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import { Prisma, DayOfWeek } from '@prisma/client';
+import { ActivityType, Prisma, DayOfWeek } from '@prisma/client';
 import { ConstraintChecker } from '@sijaku/worker';
 import {
   CreateScheduleDto,
@@ -17,6 +17,14 @@ import {
   ValidateScheduleWithWorkerDto,
   ValidateScheduleChangeDataDto,
 } from './dto/schedule.dto';
+import { ActivityLogService } from '../common/activity-log.service';
+import {
+  buildRoomLabel,
+  buildScheduleLabel,
+  isEmptyObject,
+  pickChangedFields,
+  scheduleTimeRange,
+} from '../common/activity-log.helpers';
 
 const SLOT_TIME_RANGES = [
   { start: '07:30', end: '08:20' },
@@ -231,6 +239,8 @@ function mapViolationDiff(
 
 @Injectable()
 export class ScheduleService {
+  constructor(private readonly activityLogService: ActivityLogService) {}
+
   /**
    * Get all schedule entries with optional filters
    */
@@ -501,7 +511,10 @@ export class ScheduleService {
   /**
    * Create new schedule entry
    */
-  async create(data: CreateScheduleDto) {
+  async create(
+    data: CreateScheduleDto,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ) {
     // Validate course, lecturer, and room exist
     await this.validateEntities(data);
 
@@ -517,7 +530,7 @@ export class ScheduleService {
       });
     }
 
-    return prisma.scheduleEntry.create({
+    const created = await prisma.scheduleEntry.create({
       data: {
         courseId: data.courseId,
         lecturerId: data.lecturerId,
@@ -539,12 +552,25 @@ export class ScheduleService {
         room: true,
       },
     });
+
+    await this.logScheduleActivity(
+      ActivityType.SCHEDULE_CREATED,
+      'create',
+      created,
+      actor,
+    );
+
+    return created;
   }
 
   /**
    * Update schedule entry
    */
-  async update(id: string, data: UpdateScheduleDto) {
+  async update(
+    id: string,
+    data: UpdateScheduleDto,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ) {
     const existing = await this.findOne(id);
 
     // Validate entities if provided
@@ -587,7 +613,7 @@ export class ScheduleService {
     const nextStartTime = slotToTime(nextStartSlot);
     const nextEndTime = calculateEndTimeWithBreaks(nextStartTime, nextDuration);
 
-    return prisma.scheduleEntry.update({
+    const updated = await prisma.scheduleEntry.update({
       where: { id },
       data: {
         ...data,
@@ -605,14 +631,27 @@ export class ScheduleService {
         room: true,
       },
     });
+
+    await this.logScheduleUpdateActivity(existing, updated, actor);
+
+    return updated;
   }
 
   /**
    * Delete schedule entry
    */
-  async remove(id: string) {
-    await this.findOne(id);
-    return prisma.scheduleEntry.delete({ where: { id } });
+  async remove(id: string, actor?: { userId?: string | null; actorName?: string | null }) {
+    const existing = await this.findOne(id);
+    const deleted = await prisma.scheduleEntry.delete({ where: { id } });
+
+    await this.logScheduleActivity(
+      ActivityType.SCHEDULE_DELETED,
+      'delete',
+      existing,
+      actor,
+    );
+
+    return deleted;
   }
 
   /**
@@ -673,7 +712,10 @@ export class ScheduleService {
   /**
    * Clear all optimized schedules (before applying new optimization)
    */
-  async clearOptimizedSchedules(optimizationId?: string) {
+  async clearOptimizedSchedules(
+    optimizationId?: string,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ) {
     const where: Prisma.ScheduleEntryWhereInput = {
       isOptimized: true,
     };
@@ -682,7 +724,35 @@ export class ScheduleService {
       where.optimizationId = optimizationId;
     }
 
-    return prisma.scheduleEntry.deleteMany({ where });
+    const deleted = await prisma.scheduleEntry.deleteMany({ where });
+    const optimization = optimizationId
+      ? await prisma.optimizationResult.findUnique({
+          where: { id: optimizationId },
+          select: { id: true, name: true },
+        })
+      : null;
+
+    await this.activityLogService.logActivity(
+      actor?.userId ?? null,
+      ActivityType.SCHEDULES_CLEARED,
+      optimization
+        ? `Optimized schedules cleared for ${optimization.name}`
+        : 'Optimized schedules cleared',
+      {
+        entityType: 'schedule',
+        entityId: optimization?.id,
+        entityLabel: optimization?.name ?? 'Optimized schedules',
+        action: 'clear',
+        actorName: actor?.actorName ?? null,
+        details: {
+          optimizationId: optimization?.id ?? optimizationId ?? null,
+          optimizationName: optimization?.name ?? null,
+          deletedCount: deleted.count,
+        },
+      },
+    );
+
+    return deleted;
   }
 
   async validateWithWorker(dto: ValidateScheduleWithWorkerDto) {
@@ -964,7 +1034,10 @@ export class ScheduleService {
     };
   }
 
-  async bulkSaveWithWorker(dto: ValidateScheduleWithWorkerDto) {
+  async bulkSaveWithWorker(
+    dto: ValidateScheduleWithWorkerDto,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ) {
     const validation = await this.validateWithWorker(dto);
 
     if (!validation.canSave) {
@@ -974,6 +1047,14 @@ export class ScheduleService {
         validation,
       });
     }
+
+    const beforeEntries = await prisma.scheduleEntry.findMany({
+      where: { optimizationId: dto.optimizationId },
+      include: {
+        course: { select: { code: true, name: true, kelas: true } },
+        room: { select: { code: true, name: true } },
+      },
+    });
 
     await prisma.$transaction(async (tx) => {
       for (const change of dto.changes) {
@@ -1086,11 +1167,196 @@ export class ScheduleService {
       }
     });
 
+    const optimization = await prisma.optimizationResult.findUnique({
+      where: { id: dto.optimizationId },
+      select: { id: true, name: true },
+    });
+    const changes = dto.changes.map((change) => {
+      if (change.action === 'delete') {
+        const previous = beforeEntries.find((entry) => entry.id === change.scheduleId);
+        return {
+          action: 'delete',
+          scheduleId: change.scheduleId,
+          label: previous
+            ? buildScheduleLabel({
+                courseLabel: `${previous.course.code} ${previous.course.name} (${previous.course.kelas})`,
+                roomLabel: buildRoomLabel(previous.room),
+                day: previous.day,
+                startSlot: previous.startSlot,
+                duration: previous.duration,
+              })
+            : change.scheduleId,
+        };
+      }
+
+      if (change.action === 'create') {
+        return {
+          action: 'create',
+          scheduleId: null,
+          label: `${change.data?.courseId ?? '-'} -> ${change.data?.roomId ?? '-'} ${change.data?.day ?? '-'} ${scheduleTimeRange(change.data?.startSlot, change.data?.duration)}`,
+        };
+      }
+
+      const previous = beforeEntries.find((entry) => entry.id === change.scheduleId);
+      const nextDay = change.data?.day ?? previous?.day;
+      const nextStartSlot = change.data?.startSlot ?? previous?.startSlot;
+      const nextDuration = change.data?.duration ?? previous?.duration;
+      const nextRoomId = change.data?.roomId ?? previous?.roomId;
+      const movementChanged =
+        previous &&
+        (nextDay !== previous.day ||
+          nextStartSlot !== previous.startSlot ||
+          nextRoomId !== previous.roomId);
+
+      return {
+        action: movementChanged ? 'move' : 'update',
+        scheduleId: change.scheduleId,
+        label: previous
+          ? buildScheduleLabel({
+              courseLabel: `${previous.course.code} ${previous.course.name} (${previous.course.kelas})`,
+              roomLabel: buildRoomLabel(previous.room),
+              day: nextDay,
+              startSlot: nextStartSlot,
+              duration: nextDuration,
+            })
+          : change.scheduleId,
+      };
+    });
+
+    const summary = changes.reduce(
+      (acc, change) => {
+        acc[change.action] = (acc[change.action] ?? 0) + 1;
+        return acc;
+      },
+      {} as Record<string, number>,
+    );
+    const summaryParts = [
+      summary.move ? `${summary.move} moved` : null,
+      summary.update ? `${summary.update} updated` : null,
+      summary.delete ? `${summary.delete} deleted` : null,
+      summary.create ? `${summary.create} created` : null,
+    ].filter(Boolean);
+
+    await this.activityLogService.logActivity(
+      actor?.userId ?? null,
+      ActivityType.SCHEDULE_BULK_UPDATED,
+      `Optimization schedule updated: ${optimization?.name ?? dto.optimizationId} (${summaryParts.join(', ') || 'no changes'})`,
+      {
+        entityType: 'schedule',
+        entityId: optimization?.id ?? dto.optimizationId,
+        entityLabel: optimization?.name ?? dto.optimizationId,
+        action: 'bulk-save',
+        actorName: actor?.actorName ?? null,
+        details: {
+          optimizationId: dto.optimizationId,
+          optimizationName: optimization?.name ?? null,
+          summary,
+          changes,
+        },
+      },
+    );
+
     return {
       message: 'Draft changes saved successfully',
       validation,
       schedules: await this.findAll({ optimizationId: dto.optimizationId }),
     };
+  }
+
+  private async logScheduleActivity(
+    type: ActivityType,
+    action: 'create' | 'delete',
+    schedule: any,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ) {
+    const courseLabel = `${schedule.course.code} ${schedule.course.name} (${schedule.course.kelas})`;
+    const roomLabel = buildRoomLabel(schedule.room);
+    const entityLabel = buildScheduleLabel({
+      courseLabel,
+      roomLabel,
+      day: schedule.day,
+      startSlot: schedule.startSlot,
+      duration: schedule.duration,
+    });
+
+    await this.activityLogService.logActivity(
+      actor?.userId ?? null,
+      type,
+      `Schedule ${action === 'create' ? 'created' : 'deleted'}: ${entityLabel}`,
+      {
+        entityType: 'schedule',
+        entityId: schedule.id,
+        entityLabel,
+        action,
+        actorName: actor?.actorName ?? null,
+        details: {
+          course: courseLabel,
+          room: roomLabel,
+          day: dayToReadable(schedule.day),
+          time: scheduleTimeRange(schedule.startSlot, schedule.duration),
+          optimizationId: schedule.optimizationId ?? null,
+        },
+      },
+    );
+  }
+
+  private async logScheduleUpdateActivity(
+    before: any,
+    after: any,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ) {
+    const beforeRoomLabel = buildRoomLabel(before.room);
+    const afterRoomLabel = buildRoomLabel(after.room);
+    const courseLabel = `${after.course.code} ${after.course.name} (${after.course.kelas})`;
+    const movementChanged =
+      before.day !== after.day ||
+      before.startSlot !== after.startSlot ||
+      before.roomId !== after.roomId;
+    const changed = pickChangedFields(
+      {
+        room: beforeRoomLabel,
+        day: dayToReadable(before.day),
+        time: scheduleTimeRange(before.startSlot, before.duration),
+        lecturerId: before.lecturerId,
+        duration: before.duration,
+      },
+      {
+        room: afterRoomLabel,
+        day: dayToReadable(after.day),
+        time: scheduleTimeRange(after.startSlot, after.duration),
+        lecturerId: after.lecturerId,
+        duration: after.duration,
+      },
+      ['room', 'day', 'time', 'lecturerId', 'duration'],
+    );
+    const entityLabel = buildScheduleLabel({
+      courseLabel,
+      roomLabel: afterRoomLabel,
+      day: after.day,
+      startSlot: after.startSlot,
+      duration: after.duration,
+    });
+
+    await this.activityLogService.logActivity(
+      actor?.userId ?? null,
+      ActivityType.SCHEDULE_UPDATED,
+      `Schedule updated: ${courseLabel}${movementChanged ? ` moved to ${afterRoomLabel} on ${dayToReadable(after.day)} ${scheduleTimeRange(after.startSlot, after.duration)}` : ''}`,
+      {
+        entityType: 'schedule',
+        entityId: after.id,
+        entityLabel,
+        action: movementChanged ? 'move' : 'update',
+        actorName: actor?.actorName ?? null,
+        details: {
+          course: courseLabel,
+          room: afterRoomLabel,
+          day: dayToReadable(after.day),
+          time: scheduleTimeRange(after.startSlot, after.duration),
+        },
+        before: isEmptyObject(changed.before) ? undefined : changed.before,
+        after: isEmptyObject(changed.after) ? undefined : changed.after,
+      },
+    );
   }
 
   /**

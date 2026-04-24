@@ -17,11 +17,18 @@ describe('OptimizationService', () => {
   const mockSettingsService = {
     getGeneralSettings: jest.fn(),
   };
+  const mockActivityLogService = {
+    logActivity: jest.fn(),
+  };
 
   let service: OptimizationService;
 
   beforeEach(() => {
-    service = new OptimizationService({} as any, mockSettingsService as any);
+    service = new OptimizationService(
+      {} as any,
+      mockSettingsService as any,
+      mockActivityLogService as any,
+    );
     jest.clearAllMocks();
     mockSettingsService.getGeneralSettings.mockResolvedValue({
       academicYear: '2026/2027',

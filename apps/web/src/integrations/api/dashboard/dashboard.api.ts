@@ -84,6 +84,21 @@ export const getRecentActivity = createServerFn({ method: 'GET' })
     return response.json();
   });
 
+export const markRecentActivityRead = createServerFn({ method: 'POST' }).handler(
+  async (): Promise<{ success: boolean }> => {
+    const response = await fetch(`${API_URL}${BASE_URL}/recent-activity/mark-read`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+    })
+
+    if (!response.ok) {
+      await throwApiError(response, 'Failed to mark recent activity as read')
+    }
+
+    return response.json()
+  },
+)
+
 export const getLatestOptimizationProgress = createServerFn({ method: 'GET' }).handler(
   async (): Promise<DashboardOptimizationProgress> => {
     const response = await fetch(`${API_URL}${BASE_URL}/optimization-progress`, {

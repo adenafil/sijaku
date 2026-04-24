@@ -36,6 +36,7 @@ model User {
   scheduleEntriesUpdated  ScheduleEntry[] @relation("ScheduleUpdatedBy")
   optimizationResults     OptimizationResult[]
   activityLogs            ActivityLog[]
+  notificationCursor      NotificationCursor?
 
   @@map("users")
 }
@@ -537,6 +538,16 @@ model ActivityLog {
   @@map("activity_logs")
 }
 
+model NotificationCursor {
+  userId     String    @id @db.VarChar(36)
+  lastReadAt DateTime? @db.DateTime(0)
+  updatedAt  DateTime  @updatedAt @db.DateTime(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_cursors")
+}
+
 // ============================================
 // ENUMS
 // ============================================
@@ -586,9 +597,13 @@ enum AlgorithmType {
 }
 
 enum ActivityType {
+  OPTIMIZATION_STARTED
   OPTIMIZATION_COMPLETED
   OPTIMIZATION_FAILED
   OPTIMIZATION_CANCELLED
+  OPTIMIZATION_RETRIED
+  OPTIMIZATION_APPLIED
+  OPTIMIZATION_DELETED
   CONFLICT_DETECTED
   COURSE_CREATED
   COURSE_UPDATED
@@ -599,11 +614,16 @@ enum ActivityType {
   ROOM_CREATED
   ROOM_UPDATED
   ROOM_DELETED
+  SETTINGS_UPDATED
   SCHEDULE_CREATED
   SCHEDULE_UPDATED
   SCHEDULE_DELETED
+  SCHEDULE_BULK_UPDATED
+  SCHEDULES_CLEARED
   IMPORT_COMPLETED
   EXPORT_COMPLETED
+  AUTH_LOGIN
+  AUTH_LOGOUT
   SYSTEM_ERROR
 }
 

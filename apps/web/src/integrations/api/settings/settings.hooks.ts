@@ -1,4 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+  DASHBOARD_STATS_QUERY_KEY,
+} from '../dashboard/dashboard.hooks'
+import { invalidateMany } from '../query-invalidation'
 import { getGeneralSettings, updateGeneralSettings } from './settings.api'
 import type { UpdateGeneralSettingsDto } from './settings.types'
 
@@ -19,9 +24,13 @@ export function useUpdateGeneralSettings() {
   return useMutation({
     mutationFn: (data: UpdateGeneralSettingsDto) =>
       updateGeneralSettings({ data }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [SETTINGS_KEY] })
-      queryClient.invalidateQueries({ queryKey: [DASHBOARD_KEY] })
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [SETTINGS_KEY],
+        [DASHBOARD_KEY],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ])
     },
   })
 }

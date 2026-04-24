@@ -1,11 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
 import type { AppSetting } from '@prisma/client';
-import { SemesterType } from '@prisma/client';
+import { ActivityType, SemesterType } from '@prisma/client';
 import {
   GeneralSettingsDto,
   UpdateGeneralSettingsDto,
 } from './dto/general-settings.dto';
+import { ActivityLogService } from '../common/activity-log.service';
+import { semesterToReadable } from '../common/activity-log.helpers';
 
 const GENERAL_SETTINGS_ID = 'general';
 const DEFAULT_ACADEMIC_YEAR = '2025/2026';
@@ -16,6 +18,8 @@ type GeneralSettingsSource = Pick<AppSetting, 'academicYear' | 'semesterType'>;
 
 @Injectable()
 export class SettingsService {
+  constructor(private readonly activityLogService: ActivityLogService) {}
+
   async getGeneralSettings(): Promise<GeneralSettingsDto> {
     const settings = await this.ensureGeneralSettings();
 
@@ -24,8 +28,11 @@ export class SettingsService {
 
   async updateGeneralSettings(
     dto: UpdateGeneralSettingsDto,
+    actor?: { userId?: string | null; actorName?: string | null },
   ): Promise<GeneralSettingsDto> {
     this.validateAcademicYear(dto.academicYear);
+
+    const previous = await this.ensureGeneralSettings();
 
     const settings = await prisma.appSetting.upsert({
       where: { id: GENERAL_SETTINGS_ID },
@@ -39,6 +46,27 @@ export class SettingsService {
         semesterType: dto.semesterType,
       },
     });
+
+    await this.activityLogService.logActivity(
+      actor?.userId ?? null,
+      ActivityType.SETTINGS_UPDATED,
+      `General settings updated: Semester ${semesterToReadable(previous.semesterType)} ${previous.academicYear} -> Semester ${semesterToReadable(settings.semesterType)} ${settings.academicYear}`,
+      {
+        entityType: 'settings',
+        entityId: settings.id,
+        entityLabel: 'General Settings',
+        action: 'update',
+        actorName: actor?.actorName ?? null,
+        before: {
+          academicYear: previous.academicYear,
+          semesterType: previous.semesterType,
+        },
+        after: {
+          academicYear: settings.academicYear,
+          semesterType: settings.semesterType,
+        },
+      },
+    );
 
     return this.toGeneralSettingsDto(settings);
   }

@@ -1,5 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
+  DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+  DASHBOARD_ROOM_UTILIZATION_QUERY_KEY,
+  DASHBOARD_STATS_QUERY_KEY,
+  DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY,
+} from '../dashboard/dashboard.hooks'
+import { invalidateMany } from '../query-invalidation'
+import {
   getOptimizations,
   getOptimizationById,
   runOptimization,
@@ -69,8 +76,12 @@ export function useRunOptimization() {
   return useMutation({
     mutationFn: (data?: RunOptimizationDto) =>
       runOptimization({ data: { data } }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [OPTIMIZATION_KEY, 'list'] })
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [OPTIMIZATION_KEY, 'list'],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ])
     },
   })
 }
@@ -80,8 +91,12 @@ export function useCancelOptimization() {
 
   return useMutation({
     mutationFn: (id: string) => cancelOptimization({ data: { id } }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [OPTIMIZATION_KEY] })
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [OPTIMIZATION_KEY],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ])
     },
   })
 }
@@ -91,9 +106,15 @@ export function useApplyOptimization() {
 
   return useMutation({
     mutationFn: (id: string) => applyOptimization({ data: { id } }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [OPTIMIZATION_KEY] })
-      queryClient.invalidateQueries({ queryKey: ['schedules'] })
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [OPTIMIZATION_KEY],
+        ['schedules'],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+        DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY,
+        DASHBOARD_ROOM_UTILIZATION_QUERY_KEY,
+      ])
     },
   })
 }
@@ -103,8 +124,12 @@ export function useRetryOptimization() {
 
   return useMutation({
     mutationFn: (id: string) => retryOptimization({ data: { id } }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [OPTIMIZATION_KEY] })
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [OPTIMIZATION_KEY],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ])
     },
   })
 }
@@ -146,8 +171,12 @@ export function useDeleteOptimization() {
 
   return useMutation({
     mutationFn: (id: string) => deleteOptimization({ data: { id } }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [OPTIMIZATION_KEY, 'list'] })
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [OPTIMIZATION_KEY, 'list'],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ])
     },
   })
 }

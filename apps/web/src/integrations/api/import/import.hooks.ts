@@ -1,5 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+  DASHBOARD_STATS_QUERY_KEY,
+} from '../dashboard/dashboard.hooks';
+import { invalidateMany } from '../query-invalidation';
+import {
   importCourses,
   importLecturers,
   importRooms,
@@ -13,8 +18,12 @@ export function useImportCourses() {
   return useMutation({
     mutationFn: ({ file, options }: { file: File; options?: ImportCoursesOptions }) =>
       importCourses(file, options),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['courses'] });
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        ['courses'],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ]);
     },
   });
 }
@@ -25,8 +34,13 @@ export function useImportLecturers() {
   return useMutation({
     mutationFn: ({ file, options }: { file: File; options?: ImportLecturersOptions }) =>
       importLecturers(file, options),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['lecturers'] });
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        ['lecturers'],
+        ['lecturers', 'all'],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ]);
     },
   });
 }
@@ -37,8 +51,12 @@ export function useImportRooms() {
   return useMutation({
     mutationFn: ({ file, options }: { file: File; options?: ImportRoomsOptions }) =>
       importRooms(file, options),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['rooms'] });
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        ['rooms'],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ]);
     },
   });
 }

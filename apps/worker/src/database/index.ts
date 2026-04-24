@@ -3,7 +3,16 @@
  * Connects to database using Prisma via @sijaku/database package
  */
 
-import { ScheduleEntry, OptimizationResult, OptimizationIteration, OptimizationStatus, OptimizationOperatorStat, OptimizationViolation, PrismaClient } from '@prisma/client';
+import {
+  ActivityType,
+  ScheduleEntry,
+  OptimizationResult,
+  OptimizationIteration,
+  OptimizationStatus,
+  OptimizationOperatorStat,
+  OptimizationViolation,
+  PrismaClient,
+} from '@prisma/client';
 import { getPrisma } from '@sijaku/database';
 
 // Initialize Prisma client from shared package
@@ -81,6 +90,23 @@ export async function updateOptimizationResult(
   return prisma.optimizationResult.update({
     where: { id: optimizationId },
     data,
+  });
+}
+
+export async function logActivity(
+  userId: string | null,
+  type: ActivityType,
+  description: string,
+  metadata?: Record<string, unknown>,
+) {
+  const prisma = await getPrismaClient();
+  return prisma.activityLog.create({
+    data: {
+      userId,
+      type,
+      description,
+      metadata: metadata ?? {},
+    },
   });
 }
 

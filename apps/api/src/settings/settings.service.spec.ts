@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SemesterType } from '@prisma/client';
 import { SettingsService } from './settings.service';
+import { ActivityLogService } from '../common/activity-log.service';
 
 jest.mock('@sijaku/database', () => ({
   prisma: {
@@ -15,10 +16,19 @@ import { prisma } from '@sijaku/database';
 
 describe('SettingsService', () => {
   let service: SettingsService;
+  const mockActivityLogService = {
+    logActivity: jest.fn(),
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [SettingsService],
+      providers: [
+        SettingsService,
+        {
+          provide: ActivityLogService,
+          useValue: mockActivityLogService,
+        },
+      ],
     }).compile();
 
     service = module.get<SettingsService>(SettingsService);

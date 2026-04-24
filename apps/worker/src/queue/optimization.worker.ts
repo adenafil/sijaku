@@ -51,6 +51,7 @@ import {
   FixRoomCapacity,
 } from '../moves/index.js';
 import {
+  logActivity,
   saveOptimizationIteration,
   updateOptimizationResult,
   saveScheduleEntries,
@@ -59,7 +60,7 @@ import {
   saveOperatorStats,
   saveViolations,
 } from '../database/index.js';
-import { OptimizationStatus } from '@prisma/client';
+import { ActivityType, OptimizationStatus } from '@prisma/client';
 import {
   createIterationBatchWriter,
   bulkInsertIterations,
@@ -864,6 +865,11 @@ async function processOptimizationJob(job: Job) {
   );
 
   try {
+    const optimization = await getOptimizationResult(optimizationId);
+    if (!optimization) {
+      throw new Error(`Optimization result ${optimizationId} not found`);
+    }
+
     // Get optimization data from database
     console.log('📂 Loading optimization data from database...');
     const data = await getOptimizationData();
@@ -1176,6 +1182,26 @@ async function processOptimizationJob(job: Job) {
       errorMessage: null,
     } as any);
 
+    await logActivity(
+      optimization.userId ?? null,
+      ActivityType.OPTIMIZATION_COMPLETED,
+      `Optimization completed: ${optimization.name} with cost ${solution.fitness}`,
+      {
+        entityType: 'optimization',
+        entityId: optimizationId,
+        entityLabel: optimization.name,
+        action: 'complete',
+        details: {
+          optimizationId,
+          name: optimization.name,
+          algorithmType: optimization.algorithmType,
+          finalCost: solution.fitness,
+          hardViolations: solution.hardViolations,
+          softViolations: solution.softViolations,
+        },
+      },
+    );
+
     // Save final iteration
     await saveOptimizationIteration(
       optimizationId,
@@ -1359,6 +1385,24 @@ async function processOptimizationJob(job: Job) {
       status: OptimizationStatus.FAILED,
       errorMessage: mappedErrorMessage,
     });
+
+    await logActivity(
+      optimization.userId ?? null,
+      ActivityType.OPTIMIZATION_FAILED,
+      `Optimization failed: ${optimization.name}`,
+      {
+        entityType: 'optimization',
+        entityId: optimizationId,
+        entityLabel: optimization.name,
+        action: 'fail',
+        details: {
+          optimizationId,
+          name: optimization.name,
+          algorithmType: optimization.algorithmType,
+          errorMessage: mappedErrorMessage,
+        },
+      },
+    );
 
     throw error instanceof Error ? error : new Error(mappedErrorMessage);
   } finally {

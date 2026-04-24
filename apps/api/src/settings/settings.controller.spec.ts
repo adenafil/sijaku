@@ -47,10 +47,13 @@ describe('SettingsController', () => {
     mockSettingsService.updateGeneralSettings.mockResolvedValue(payload);
 
     await expect(
-      controller.updateGeneralSettings({
-        academicYear: '2026/2027',
-        semesterType: SemesterType.GANJIL,
-      }),
+      controller.updateGeneralSettings(
+        { session: { user: { id: 'user-1', name: 'Admin' } } } as any,
+        {
+          academicYear: '2026/2027',
+          semesterType: SemesterType.GANJIL,
+        },
+      ),
     ).resolves.toEqual(payload);
   });
 });

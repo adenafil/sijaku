@@ -11,6 +11,7 @@ import {
   useRoomUtilization,
   useWeeklyDistribution,
 } from '@/integrations/api/dashboard/dashboard.hooks'
+import { mapRecentActivities } from '@/lib/recent-activity'
 
 export default function DashboardPage() {
   const { data: statsData } = useDashboardStats()
@@ -59,39 +60,7 @@ export default function DashboardPage() {
         }))
       : []
 
-  const recentActivities =
-    recentActivityData?.activities?.map((activity) => {
-      const rawType = activity.type?.toLowerCase() ?? ''
-
-      let type: 'schedule' | 'optimization' | 'conflict' | 'add' | 'update' | 'error' =
-        'update'
-
-      if (rawType.includes('optimization')) {
-        type = 'optimization'
-      } else if (rawType.includes('conflict')) {
-        type = 'conflict'
-      } else if (rawType.includes('schedule')) {
-        type = 'schedule'
-      } else if (rawType.includes('created') || rawType.includes('import')) {
-        type = 'add'
-      } else if (rawType.includes('deleted') || rawType.includes('updated') || rawType.includes('export')) {
-        type = 'update'
-      } else if (rawType.includes('error')) {
-        type = 'error'
-      }
-
-      return {
-        id: activity.id,
-        type,
-        message: activity.description,
-        timestamp: new Date(activity.timestamp).toLocaleString('id-ID', {
-          day: '2-digit',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-      }
-    }) ?? []
+  const recentActivities = mapRecentActivities(recentActivityData?.activities)
 
   return (
     <>
@@ -130,7 +99,7 @@ export default function DashboardPage() {
           {/* Bottom Row */}
           <section className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-2">
             <WeeklyDistributionChart data={weeklyChartData} />
-            <RecentActivity activities={recentActivities} />
+            <RecentActivity activities={recentActivities} maxItems={10} />
           </section>
         </div>
       </main>

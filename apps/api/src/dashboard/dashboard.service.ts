@@ -9,15 +9,15 @@ import {
   RecentActivityDto,
 } from './dto/dashboard.dto';
 import { SettingsService } from '../settings/settings.service';
+import { ActivityLogService } from '../common/activity-log.service';
+import { activityTypeToEntityType } from '../common/activity-log.helpers';
 
 @Injectable()
 export class DashboardService {
-  constructor(private readonly settingsService: SettingsService) {}
-
-  private readonly activityLogMaxRows = Number.parseInt(
-    process.env.ACTIVITY_LOG_MAX_ROWS ?? '1000',
-    10,
-  );
+  constructor(
+    private readonly settingsService: SettingsService,
+    private readonly activityLogService: ActivityLogService,
+  ) {}
 
   /**
    * Get aggregated dashboard statistics
@@ -286,12 +286,13 @@ export class DashboardService {
    * Get recent activity log
    */
   async getRecentActivity(
+    userId: string | null,
     page: number = 1,
     limit: number = 10,
   ): Promise<RecentActivityDto> {
     const skip = (page - 1) * limit;
 
-    const [activities, total] = await Promise.all([
+    const [activities, total, unreadCount] = await Promise.all([
       prisma.activityLog.findMany({
         skip,
         take: limit,
@@ -306,6 +307,20 @@ export class DashboardService {
         },
       }),
       prisma.activityLog.count(),
+      userId
+        ? prisma.notificationCursor
+            .findUnique({
+              where: { userId },
+              select: { lastReadAt: true },
+            })
+            .then((notificationCursor) =>
+              prisma.activityLog.count({
+                where: notificationCursor?.lastReadAt
+                  ? { createdAt: { gt: notificationCursor.lastReadAt } }
+                  : {},
+              }),
+            )
+        : Promise.resolve(0),
     ]);
 
     return {
@@ -314,8 +329,14 @@ export class DashboardService {
         type: activity.type,
         description: activity.description,
         timestamp: activity.createdAt,
-        metadata: activity.metadata as Record<string, any>,
+        metadata: {
+          entityType: activityTypeToEntityType(activity.type),
+          actorName: activity.user?.name ?? null,
+          ...(activity.metadata as Record<string, any>),
+        },
       })),
+      unreadCount,
+      hasMore: skip + activities.length < total,
       pagination: {
         page,
         limit,
@@ -324,47 +345,25 @@ export class DashboardService {
     };
   }
 
-  /**
-   * Log a new activity
-   */
+  async markRecentActivityRead(userId: string) {
+    return prisma.notificationCursor.upsert({
+      where: { userId },
+      update: {
+        lastReadAt: new Date(),
+      },
+      create: {
+        userId,
+        lastReadAt: new Date(),
+      },
+    });
+  }
+
   async logActivity(
     userId: string | null,
     type: ActivityType,
     description: string,
-    metadata?: Record<string, any>,
+    metadata?: Record<string, unknown>,
   ) {
-    const maxRows = Number.isFinite(this.activityLogMaxRows)
-      ? Math.max(10, this.activityLogMaxRows)
-      : 1000;
-
-    return prisma.$transaction(async (tx) => {
-      const created = await tx.activityLog.create({
-        data: {
-          userId,
-          type,
-          description,
-          metadata: metadata || {},
-        },
-      });
-
-      const total = await tx.activityLog.count();
-      const overflow = total - maxRows;
-
-      if (overflow > 0) {
-        const oldestRows = await tx.activityLog.findMany({
-          orderBy: { createdAt: 'asc' },
-          take: overflow,
-          select: { id: true },
-        });
-
-        if (oldestRows.length > 0) {
-          await tx.activityLog.deleteMany({
-            where: { id: { in: oldestRows.map((row) => row.id) } },
-          });
-        }
-      }
-
-      return created;
-    });
+    return this.activityLogService.logActivity(userId, type, description, metadata);
   }
 }

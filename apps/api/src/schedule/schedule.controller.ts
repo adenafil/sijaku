@@ -9,6 +9,7 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  Req,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -24,6 +25,7 @@ import {
   ScheduleFiltersDto,
   ValidateScheduleWithWorkerDto,
 } from './dto/schedule.dto';
+import type { Request } from 'express';
 
 @ApiTags('Schedules')
 @Controller('schedules')
@@ -85,8 +87,11 @@ export class ScheduleController {
     description: 'Course, lecturer, or room not found',
   })
   @ApiResponse({ status: 409, description: 'Schedule conflicts detected' })
-  create(@Body() createScheduleDto: CreateScheduleDto) {
-    return this.scheduleService.create(createScheduleDto);
+  create(@Req() req: Request, @Body() createScheduleDto: CreateScheduleDto) {
+    return this.scheduleService.create(createScheduleDto, {
+      userId: req.session?.user?.id ?? null,
+      actorName: req.session?.user?.name ?? null,
+    });
   }
 
   @Put(':id')
@@ -99,10 +104,14 @@ export class ScheduleController {
   @ApiResponse({ status: 404, description: 'Schedule entry not found' })
   @ApiResponse({ status: 409, description: 'Schedule conflicts detected' })
   update(
+    @Req() req: Request,
     @Param('id') id: string,
     @Body() updateScheduleDto: UpdateScheduleDto,
   ) {
-    return this.scheduleService.update(id, updateScheduleDto);
+    return this.scheduleService.update(id, updateScheduleDto, {
+      userId: req.session?.user?.id ?? null,
+      actorName: req.session?.user?.name ?? null,
+    });
   }
 
   @Delete(':id')
@@ -114,8 +123,11 @@ export class ScheduleController {
     description: 'Schedule entry deleted successfully',
   })
   @ApiResponse({ status: 404, description: 'Schedule entry not found' })
-  async remove(@Param('id') id: string) {
-    await this.scheduleService.remove(id);
+  async remove(@Req() req: Request, @Param('id') id: string) {
+    await this.scheduleService.remove(id, {
+      userId: req.session?.user?.id ?? null,
+      actorName: req.session?.user?.name ?? null,
+    });
   }
 
   @Post('validate-with-worker')
@@ -141,8 +153,11 @@ export class ScheduleController {
     status: 409,
     description: 'Hard constraint violations detected during final guard',
   })
-  bulkSaveWithWorker(@Body() dto: ValidateScheduleWithWorkerDto) {
-    return this.scheduleService.bulkSaveWithWorker(dto);
+  bulkSaveWithWorker(@Req() req: Request, @Body() dto: ValidateScheduleWithWorkerDto) {
+    return this.scheduleService.bulkSaveWithWorker(dto, {
+      userId: req.session?.user?.id ?? null,
+      actorName: req.session?.user?.name ?? null,
+    });
   }
 
   @Post('bulk-create')
@@ -170,7 +185,10 @@ export class ScheduleController {
   })
   @ApiOperation({ summary: 'Clear all optimized schedules' })
   @ApiResponse({ status: 204, description: 'Optimized schedules cleared' })
-  async clearOptimized(@Query('optimizationId') optimizationId?: string) {
-    await this.scheduleService.clearOptimizedSchedules(optimizationId);
+  async clearOptimized(@Req() req: Request, @Query('optimizationId') optimizationId?: string) {
+    await this.scheduleService.clearOptimizedSchedules(optimizationId, {
+      userId: req.session?.user?.id ?? null,
+      actorName: req.session?.user?.name ?? null,
+    });
   }
 }

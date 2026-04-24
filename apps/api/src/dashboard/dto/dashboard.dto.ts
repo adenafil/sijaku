@@ -135,6 +135,12 @@ export class RecentActivityDto {
   })
   activities: ActivityItemDto[];
 
+  @ApiProperty({ description: 'Unread activity count for the current user' })
+  unreadCount: number;
+
+  @ApiProperty({ description: 'Whether more activities exist after this page' })
+  hasMore: boolean;
+
   @ApiProperty({ description: 'Pagination info' })
   pagination: {
     page: number;

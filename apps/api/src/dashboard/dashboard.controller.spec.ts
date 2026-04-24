@@ -11,6 +11,7 @@ describe('DashboardController', () => {
     getRoomUtilization: jest.fn(),
     getWeeklyDistribution: jest.fn(),
     getRecentActivity: jest.fn(),
+    markRecentActivityRead: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -147,6 +148,8 @@ describe('DashboardController', () => {
             metadata: { score: 87 },
           },
         ],
+        unreadCount: 1,
+        hasMore: false,
         pagination: {
           page: 1,
           limit: 10,
@@ -156,15 +159,17 @@ describe('DashboardController', () => {
 
       mockDashboardService.getRecentActivity.mockResolvedValue(mockActivity);
 
-      const result = await controller.getRecentActivity();
+      const result = await controller.getRecentActivity({ session: { user: { id: 'user-1' } } } as any);
 
       expect(result).toEqual(mockActivity);
-      expect(service.getRecentActivity).toHaveBeenCalledWith(1, 10);
+      expect(service.getRecentActivity).toHaveBeenCalledWith('user-1', 1, 10);
     });
 
     it('should handle custom pagination parameters', async () => {
       const mockActivity = {
         activities: [],
+        unreadCount: 0,
+        hasMore: false,
         pagination: {
           page: 2,
           limit: 5,
@@ -174,9 +179,9 @@ describe('DashboardController', () => {
 
       mockDashboardService.getRecentActivity.mockResolvedValue(mockActivity);
 
-      const result = await controller.getRecentActivity('2', '5');
+      const result = await controller.getRecentActivity({ session: { user: { id: 'user-1' } } } as any, '2', '5');
 
-      expect(service.getRecentActivity).toHaveBeenCalledWith(2, 5);
+      expect(service.getRecentActivity).toHaveBeenCalledWith('user-1', 2, 5);
       expect(result.pagination.page).toBe(2);
       expect(result.pagination.limit).toBe(5);
     });
@@ -184,12 +189,14 @@ describe('DashboardController', () => {
     it('should parse string query parameters to numbers', async () => {
       mockDashboardService.getRecentActivity.mockResolvedValue({
         activities: [],
+        unreadCount: 0,
+        hasMore: false,
         pagination: { page: 3, limit: 20, total: 0 },
       });
 
-      await controller.getRecentActivity('3', '20');
+      await controller.getRecentActivity({ session: { user: { id: 'user-1' } } } as any, '3', '20');
 
-      expect(service.getRecentActivity).toHaveBeenCalledWith(3, 20);
+      expect(service.getRecentActivity).toHaveBeenCalledWith('user-1', 3, 20);
     });
   });
 });
