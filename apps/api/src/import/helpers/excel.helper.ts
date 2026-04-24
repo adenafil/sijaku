@@ -36,22 +36,67 @@ export function parseExcelFile(buffer: Buffer): ExcelRow[] {
 
 export function parseDay(day: string): string {
   const dayMap: Record<string, string> = {
-    monday: 'SENIN',
-    tuesday: 'SELASA',
-    wednesday: 'RABU',
-    thursday: 'KAMIS',
-    friday: 'JUMAT',
-    saturday: 'SABTU',
-    sunday: 'MINGGU',
-    senin: 'SENIN',
-    selasa: 'SELASA',
-    rabu: 'RABU',
-    kamis: 'KAMIS',
-    jumat: 'JUMAT',
-    sabtu: 'SABTU',
-    minggu: 'MINGGU',
+    monday: 'MONDAY',
+    tuesday: 'TUESDAY',
+    wednesday: 'WEDNESDAY',
+    thursday: 'THURSDAY',
+    friday: 'FRIDAY',
+    saturday: 'SATURDAY',
+    sunday: 'SUNDAY',
+    senin: 'MONDAY',
+    selasa: 'TUESDAY',
+    rabu: 'WEDNESDAY',
+    kamis: 'THURSDAY',
+    jumat: 'FRIDAY',
+    sabtu: 'SATURDAY',
+    minggu: 'SUNDAY',
   };
   return dayMap[day?.toLowerCase().trim()] || day?.toUpperCase();
+}
+
+const SLOT_TIME_RANGES = [
+  { start: '07.30', end: '08.20' },
+  { start: '08.20', end: '09.10' },
+  { start: '09.10', end: '10.00' },
+  { start: '10.00', end: '10.50' },
+  { start: '10.50', end: '11.40' },
+  { start: '11.40', end: '12.30' },
+  { start: '12.30', end: '13.20' },
+  { start: '13.20', end: '14.10' },
+  { start: '14.10', end: '15.00' },
+  { start: '15.00', end: '15.30' },
+  { start: '15.30', end: '16.20' },
+  { start: '16.20', end: '17.00' },
+  { start: '17.10', end: '18.00' },
+  { start: '18.00', end: '18.30' },
+  { start: '18.30', end: '19.20' },
+  { start: '19.20', end: '20.10' },
+  { start: '20.10', end: '21.00' },
+] as const;
+
+function timeLabelToMinutes(value: string): number {
+  const [hours, minutes] = value.split('.').map(Number);
+  return hours * 60 + minutes;
+}
+
+function findSlotContainingStart(minutes: number): number | null {
+  const index = SLOT_TIME_RANGES.findIndex((slot) => {
+    const start = timeLabelToMinutes(slot.start);
+    const end = timeLabelToMinutes(slot.end);
+    return minutes >= start && minutes < end;
+  });
+
+  return index === -1 ? null : index + 1;
+}
+
+function findSlotContainingEnd(minutes: number): number | null {
+  const index = SLOT_TIME_RANGES.findIndex((slot) => {
+    const start = timeLabelToMinutes(slot.start);
+    const end = timeLabelToMinutes(slot.end);
+    return minutes > start && minutes <= end;
+  });
+
+  return index === -1 ? null : index + 1;
 }
 
 export function parsePreferredTime(
@@ -70,18 +115,17 @@ export function parsePreferredTime(
       const [, startHour, startMin, endHour, endMin, day] = match;
       const startMinutes = parseInt(startHour) * 60 + parseInt(startMin);
       const endMinutes = parseInt(endHour) * 60 + parseInt(endMin);
-      const firstSlotMinutes = 7 * 60 + 30;
-      const slotDuration = 50;
+      const startSlot = findSlotContainingStart(startMinutes);
+      const endSlot = findSlotContainingEnd(endMinutes);
 
-      const startSlot =
-        Math.floor((startMinutes - firstSlotMinutes) / slotDuration) + 1;
-      const endSlot =
-        Math.floor((endMinutes - firstSlotMinutes) / slotDuration) + 1;
+      if (!startSlot || !endSlot || startSlot > endSlot) {
+        continue;
+      }
 
       times.push({
         day: parseDay(day),
-        startSlot: Math.max(1, startSlot),
-        endSlot: Math.min(11, endSlot),
+        startSlot,
+        endSlot,
       });
     }
   }

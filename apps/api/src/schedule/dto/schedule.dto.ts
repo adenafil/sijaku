@@ -39,7 +39,7 @@ export class CreateScheduleDto {
   @ApiProperty({
     description: 'Day of week',
     enum: DayOfWeek,
-    example: 'SENIN',
+    example: 'MONDAY',
   })
   @IsEnum(DayOfWeek)
   day: DayOfWeek;
@@ -119,7 +119,7 @@ export class UpdateScheduleDto {
   @ApiPropertyOptional({
     description: 'Day of week',
     enum: DayOfWeek,
-    example: 'SENIN',
+    example: 'MONDAY',
   })
   @IsOptional()
   @IsEnum(DayOfWeek)
@@ -195,7 +195,7 @@ export class CheckConflictDto {
   @ApiProperty({
     description: 'Day of week',
     enum: DayOfWeek,
-    example: 'SENIN',
+    example: 'MONDAY',
   })
   @IsEnum(DayOfWeek)
   day: DayOfWeek;
@@ -278,7 +278,7 @@ export class ScheduleFiltersDto {
   @ApiPropertyOptional({
     description: 'Filter by day',
     enum: DayOfWeek,
-    example: 'SENIN',
+    example: 'MONDAY',
   })
   @IsOptional()
   @IsEnum(DayOfWeek)

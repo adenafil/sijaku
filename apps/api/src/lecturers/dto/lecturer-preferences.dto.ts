@@ -6,7 +6,7 @@ export class AddResearchDayDto {
   @ApiProperty({
     description: 'Day of week for research',
     enum: DayOfWeek,
-    example: 'RABU',
+    example: 'WEDNESDAY',
   })
   @IsEnum(DayOfWeek)
   day: DayOfWeek;
@@ -16,31 +16,31 @@ export class AddPreferredTimeDto {
   @ApiProperty({
     description: 'Day of week',
     enum: DayOfWeek,
-    example: 'SENIN',
+    example: 'MONDAY',
   })
   @IsEnum(DayOfWeek)
   day: DayOfWeek;
 
   @ApiProperty({
-    description: 'Start time slot (1-11)',
+    description: 'Start time slot (1-17)',
     example: 1,
     minimum: 1,
-    maximum: 11,
+    maximum: 17,
   })
   @IsInt()
   @Min(1)
-  @Max(11)
+  @Max(17)
   startSlot: number;
 
   @ApiProperty({
-    description: 'End time slot (1-11)',
+    description: 'End time slot (1-17)',
     example: 4,
     minimum: 1,
-    maximum: 11,
+    maximum: 17,
   })
   @IsInt()
   @Min(1)
-  @Max(11)
+  @Max(17)
   endSlot: number;
 
   @ApiPropertyOptional({

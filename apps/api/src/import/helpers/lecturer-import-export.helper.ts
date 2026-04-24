@@ -21,6 +21,13 @@ export type LecturerImportExportRow = {
 };
 
 const DAY_TO_ENGLISH_MAP: Record<string, string> = {
+  MONDAY: 'Monday',
+  TUESDAY: 'Tuesday',
+  WEDNESDAY: 'Wednesday',
+  THURSDAY: 'Thursday',
+  FRIDAY: 'Friday',
+  SATURDAY: 'Saturday',
+  SUNDAY: 'Sunday',
   SENIN: 'Monday',
   SELASA: 'Tuesday',
   RABU: 'Wednesday',
@@ -74,16 +81,32 @@ type LecturerImportExportSource = {
   preferredTimes?: PreferredTimeSource[];
 };
 
-function slotToTimeLabel(slotBoundary: number) {
-  if (slotBoundary >= 12) {
-    return '17.00';
-  }
+const SLOT_TIME_RANGES = [
+  { start: '07.30', end: '08.20' },
+  { start: '08.20', end: '09.10' },
+  { start: '09.10', end: '10.00' },
+  { start: '10.00', end: '10.50' },
+  { start: '10.50', end: '11.40' },
+  { start: '11.40', end: '12.30' },
+  { start: '12.30', end: '13.20' },
+  { start: '13.20', end: '14.10' },
+  { start: '14.10', end: '15.00' },
+  { start: '15.00', end: '15.30' },
+  { start: '15.30', end: '16.20' },
+  { start: '16.20', end: '17.00' },
+  { start: '17.10', end: '18.00' },
+  { start: '18.00', end: '18.30' },
+  { start: '18.30', end: '19.20' },
+  { start: '19.20', end: '20.10' },
+  { start: '20.10', end: '21.00' },
+] as const;
 
-  const totalMinutes = 7 * 60 + 30 + (slotBoundary - 1) * 50;
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
+function slotToStartTimeLabel(slot: number) {
+  return SLOT_TIME_RANGES[slot - 1]?.start ?? SLOT_TIME_RANGES[0].start;
+}
 
-  return `${String(hours).padStart(2, '0')}.${String(minutes).padStart(2, '0')}`;
+function slotToEndTimeLabel(slot: number) {
+  return SLOT_TIME_RANGES[slot - 1]?.end ?? SLOT_TIME_RANGES[0].end;
 }
 
 export function formatDayForLecturerContract(day: string): string {
@@ -93,7 +116,7 @@ export function formatDayForLecturerContract(day: string): string {
 export function formatPreferredTimeForLecturerContract(
   time: PreferredTimeSource,
 ): string {
-  return `${slotToTimeLabel(time.startSlot)} - ${slotToTimeLabel(time.endSlot + 1)} ${formatDayForLecturerContract(time.day)}`;
+  return `${slotToStartTimeLabel(time.startSlot)} - ${slotToEndTimeLabel(time.endSlot)} ${formatDayForLecturerContract(time.day)}`;
 }
 
 export function createLecturerImportExportRow(

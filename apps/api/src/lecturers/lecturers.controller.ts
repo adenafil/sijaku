@@ -157,7 +157,7 @@ export class LecturersController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Remove research day from lecturer' })
   @ApiParam({ name: 'id', description: 'Lecturer ID' })
-  @ApiParam({ name: 'day', description: 'Day of week (SENIN, SELASA, etc.)' })
+  @ApiParam({ name: 'day', description: 'Day of week (MONDAY, TUESDAY, etc.)' })
   @ApiResponse({
     status: 204,
     description: 'Research day removed successfully',

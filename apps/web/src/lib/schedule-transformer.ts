@@ -13,6 +13,7 @@ const DAY_ID_TO_EN: Record<string, string> = {
   Kamis: 'Thursday',
   Jumat: 'Friday',
   Sabtu: 'Saturday',
+  Minggu: 'Sunday',
 }
 
 /**
@@ -26,6 +27,7 @@ const DAY_ENUM_TO_EN: Record<string, string> = {
   THURSDAY: 'Thursday',
   FRIDAY: 'Friday',
   SATURDAY: 'Saturday',
+  SUNDAY: 'Sunday',
   SENIN: 'Monday',
   SELASA: 'Tuesday',
   RABU: 'Wednesday',

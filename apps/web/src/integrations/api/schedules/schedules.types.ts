@@ -1,10 +1,11 @@
 export enum DayOfWeek {
-  SENIN = 'SENIN',
-  SELASA = 'SELASA',
-  RABU = 'RABU',
-  KAMIS = 'KAMIS',
-  JUMAT = 'JUMAT',
-  SABTU = 'SABTU',
+  MONDAY = 'MONDAY',
+  TUESDAY = 'TUESDAY',
+  WEDNESDAY = 'WEDNESDAY',
+  THURSDAY = 'THURSDAY',
+  FRIDAY = 'FRIDAY',
+  SATURDAY = 'SATURDAY',
+  SUNDAY = 'SUNDAY',
 }
 
 export interface Schedule {

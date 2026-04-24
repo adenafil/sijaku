@@ -22,18 +22,27 @@ describe('lecturer-import-export helper', () => {
   });
 
   it('formats database enum day names to english labels', () => {
-    expect(formatDayForLecturerContract('SENIN')).toBe('Monday');
+    expect(formatDayForLecturerContract('MONDAY')).toBe('Monday');
+    expect(formatDayForLecturerContract('FRIDAY')).toBe('Friday');
     expect(formatDayForLecturerContract('JUMAT')).toBe('Friday');
   });
 
   it('formats preferred times to the dosen contract shape', () => {
     expect(
       formatPreferredTimeForLecturerContract({
-        day: 'SENIN',
+        day: 'MONDAY',
         startSlot: 1,
         endSlot: 11,
       }),
-    ).toBe('07.30 - 17.00 Monday');
+    ).toBe('07.30 - 16.20 Monday');
+
+    expect(
+      formatPreferredTimeForLecturerContract({
+        day: 'THURSDAY',
+        startSlot: 15,
+        endSlot: 17,
+      }),
+    ).toBe('18.30 - 21.00 Thursday');
   });
 
   it('creates rows with the official contract fields only', () => {
@@ -44,8 +53,8 @@ describe('lecturer-import-export helper', () => {
       transitTime: 15,
       maxDailyPeriods: 9,
       preferredRoom: 'CM-206',
-      researchDays: [{ day: 'JUMAT' }],
-      preferredTimes: [{ day: 'SENIN', startSlot: 1, endSlot: 11 }],
+      researchDays: [{ day: 'FRIDAY' }],
+      preferredTimes: [{ day: 'MONDAY', startSlot: 1, endSlot: 12 }],
     });
 
     expect(Object.keys(row)).toEqual([...LECTURER_IMPORT_EXPORT_HEADERS]);

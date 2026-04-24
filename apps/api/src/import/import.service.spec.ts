@@ -6,7 +6,7 @@ jest.mock('./helpers/excel.helper', () => ({
   parseExcelFile: jest.fn(),
   parseDay: jest.fn((day) => day?.toUpperCase()),
   parsePreferredTime: jest.fn(() => [
-    { day: 'SENIN', startSlot: 1, endSlot: 11 },
+    { day: 'MONDAY', startSlot: 1, endSlot: 11 },
   ]),
   parseRoomType: jest.fn((type) => {
     const normalized = String(type ?? '').toLowerCase().trim();
@@ -709,8 +709,8 @@ describe('ImportService', () => {
           transitTime: 15,
           maxDailyPeriods: 4,
           preferredRoom: 'CM-101',
-          researchDays: [{ day: 'JUMAT' }],
-          preferredTimes: [{ day: 'SENIN', startSlot: 1, endSlot: 11 }],
+          researchDays: [{ day: 'FRIDAY' }],
+          preferredTimes: [{ day: 'MONDAY', startSlot: 1, endSlot: 12 }],
         },
       ]);
 

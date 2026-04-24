@@ -83,17 +83,35 @@ function transformRoomsData(rooms: any[]) {
 }
 
 function transformLecturersData(lecturers: any[]) {
+  const slotTimeRanges = [
+    { start: '07.30', end: '08.20' },
+    { start: '08.20', end: '09.10' },
+    { start: '09.10', end: '10.00' },
+    { start: '10.00', end: '10.50' },
+    { start: '10.50', end: '11.40' },
+    { start: '11.40', end: '12.30' },
+    { start: '12.30', end: '13.20' },
+    { start: '13.20', end: '14.10' },
+    { start: '14.10', end: '15.00' },
+    { start: '15.00', end: '15.30' },
+    { start: '15.30', end: '16.20' },
+    { start: '16.20', end: '17.00' },
+    { start: '17.10', end: '18.00' },
+    { start: '18.00', end: '18.30' },
+    { start: '18.30', end: '19.20' },
+    { start: '19.20', end: '20.10' },
+    { start: '20.10', end: '21.00' },
+  ] as const;
+
   return lecturers.map((lecturer) => {
     const preferredTimes = lecturer.preferredTimes || [];
     const preferredTimeStr = preferredTimes
       .map((pt: any) => {
-        const startHour = Math.floor((pt.startSlot - 1) * 50 + 450) / 60;
-        const startMin = ((pt.startSlot - 1) * 50 + 450) % 60;
-        const endHour = Math.floor((pt.endSlot) * 50 + 450) / 60;
-        const endMin = ((pt.endSlot) * 50 + 450) % 60;
         // Convert MONDAY → Monday, etc.
         const dayName = pt.day.charAt(0) + pt.day.slice(1).toLowerCase();
-        return `${String(Math.floor(startHour)).padStart(2, '0')}.${String(startMin).padStart(2, '0')} - ${String(Math.floor(endHour)).padStart(2, '0')}.${String(endMin).padStart(2, '0')} ${dayName}`;
+        const start = slotTimeRanges[pt.startSlot - 1]?.start ?? slotTimeRanges[0].start;
+        const end = slotTimeRanges[pt.endSlot - 1]?.end ?? slotTimeRanges[0].end;
+        return `${start} - ${end} ${dayName}`;
       })
       .join(', ');
 

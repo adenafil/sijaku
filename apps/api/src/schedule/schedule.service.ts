@@ -1609,6 +1609,10 @@ export class ScheduleService {
   }
 
   private slotEndToDotTime(slot: number) {
+    if (slot === 12) {
+      return '17.00';
+    }
+
     const end = slotToEndTime(slot);
     return end.replace(':', '.');
   }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   useLecturer,
   useCreateLecturer,
@@ -54,22 +54,93 @@ interface FormData {
 }
 
 const DAY_OPTIONS = [
-  { value: 'SENIN', label: 'Monday' },
-  { value: 'SELASA', label: 'Tuesday' },
-  { value: 'RABU', label: 'Wednesday' },
-  { value: 'KAMIS', label: 'Thursday' },
-  { value: 'JUMAT', label: 'Friday' },
-  { value: 'SABTU', label: 'Saturday' },
+  { value: 'MONDAY', label: 'Monday' },
+  { value: 'TUESDAY', label: 'Tuesday' },
+  { value: 'WEDNESDAY', label: 'Wednesday' },
+  { value: 'THURSDAY', label: 'Thursday' },
+  { value: 'FRIDAY', label: 'Friday' },
+  { value: 'SATURDAY', label: 'Saturday' },
 ]
 
 const DAY_LABEL_BY_VALUE = new Map(DAY_OPTIONS.map((day) => [day.value, day.label]))
 const DAY_VALUE_BY_LABEL = new Map(DAY_OPTIONS.map((day) => [day.label.toLowerCase(), day.value]))
+const LEGACY_DAY_LABEL_BY_VALUE = new Map([
+  ['SENIN', 'Monday'],
+  ['SELASA', 'Tuesday'],
+  ['RABU', 'Wednesday'],
+  ['KAMIS', 'Thursday'],
+  ['JUMAT', 'Friday'],
+  ['SABTU', 'Saturday'],
+  ['MINGGU', 'Sunday'],
+])
+const DAY_VALUE_BY_ALIAS = new Map([
+  ['monday', 'MONDAY'],
+  ['tuesday', 'TUESDAY'],
+  ['wednesday', 'WEDNESDAY'],
+  ['thursday', 'THURSDAY'],
+  ['friday', 'FRIDAY'],
+  ['saturday', 'SATURDAY'],
+  ['sunday', 'SUNDAY'],
+  ['senin', 'MONDAY'],
+  ['selasa', 'TUESDAY'],
+  ['rabu', 'WEDNESDAY'],
+  ['kamis', 'THURSDAY'],
+  ['jumat', 'FRIDAY'],
+  ['sabtu', 'SATURDAY'],
+  ['minggu', 'SUNDAY'],
+])
+
+const SLOT_TIME_RANGES = [
+  { start: '07.30', end: '08.20' },
+  { start: '08.20', end: '09.10' },
+  { start: '09.10', end: '10.00' },
+  { start: '10.00', end: '10.50' },
+  { start: '10.50', end: '11.40' },
+  { start: '11.40', end: '12.30' },
+  { start: '12.30', end: '13.20' },
+  { start: '13.20', end: '14.10' },
+  { start: '14.10', end: '15.00' },
+  { start: '15.00', end: '15.30' },
+  { start: '15.30', end: '16.20' },
+  { start: '16.20', end: '17.00' },
+  { start: '17.10', end: '18.00' },
+  { start: '18.00', end: '18.30' },
+  { start: '18.30', end: '19.20' },
+  { start: '19.20', end: '20.10' },
+  { start: '20.10', end: '21.00' },
+] as const
+
+function timeLabelToMinutes(value: string): number {
+  const [hours, minutes] = value.split('.').map(Number)
+  return hours * 60 + minutes
+}
+
+function findSlotContainingStart(minutes: number): number | null {
+  const index = SLOT_TIME_RANGES.findIndex((slot) => {
+    const start = timeLabelToMinutes(slot.start)
+    const end = timeLabelToMinutes(slot.end)
+    return minutes >= start && minutes < end
+  })
+
+  return index === -1 ? null : index + 1
+}
+
+function findSlotContainingEnd(minutes: number): number | null {
+  const index = SLOT_TIME_RANGES.findIndex((slot) => {
+    const start = timeLabelToMinutes(slot.start)
+    const end = timeLabelToMinutes(slot.end)
+    return minutes > start && minutes <= end
+  })
+
+  return index === -1 ? null : index + 1
+}
 
 function formatSlotToTime(slot: number): string {
-  const totalMinutes = 7 * 60 + 30 + (slot - 1) * 50
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
-  return `${String(hours).padStart(2, '0')}.${String(minutes).padStart(2, '0')}`
+  return SLOT_TIME_RANGES[slot - 1]?.start ?? SLOT_TIME_RANGES[0].start
+}
+
+function formatSlotEndToTime(slot: number): string {
+  return SLOT_TIME_RANGES[slot - 1]?.end ?? SLOT_TIME_RANGES[0].end
 }
 
 function parsePreferredTimeInput(preferredTime: string): Array<{ day: string; startSlot: number; endSlot: number }> {
@@ -91,7 +162,7 @@ function parsePreferredTimeInput(preferredTime: string): Array<{ day: string; st
 
     const [, startHourStr, startMinStr, endHourStr, endMinStr, dayRaw] = match
     const dayKey = dayRaw.trim().toLowerCase()
-    const day = DAY_VALUE_BY_LABEL.get(dayKey) ?? dayRaw.trim().toUpperCase()
+    const day = DAY_VALUE_BY_ALIAS.get(dayKey) ?? DAY_VALUE_BY_LABEL.get(dayKey) ?? dayRaw.trim().toUpperCase()
 
     if (!DAY_LABEL_BY_VALUE.has(day)) {
       throw new Error(`Invalid day at entry ${index + 1}: "${dayRaw}"`)
@@ -100,21 +171,16 @@ function parsePreferredTimeInput(preferredTime: string): Array<{ day: string; st
     const startMinutes = Number(startHourStr) * 60 + Number(startMinStr)
     const endMinutes = Number(endHourStr) * 60 + Number(endMinStr)
 
-    const firstSlotMinutes = 7 * 60 + 30
-    const slotDuration = 50
-
-    const startSlot = Math.floor((startMinutes - firstSlotMinutes) / slotDuration) + 1
-    const endSlot = Math.floor((endMinutes - firstSlotMinutes) / slotDuration) + 1
+    const startSlot = findSlotContainingStart(startMinutes)
+    const endSlot = findSlotContainingEnd(endMinutes)
 
     if (
-      Number.isNaN(startSlot) ||
-      Number.isNaN(endSlot) ||
-      startSlot < 1 ||
-      endSlot > 11 ||
-      startSlot >= endSlot
+      startSlot === null ||
+      endSlot === null ||
+      startSlot > endSlot
     ) {
       throw new Error(
-        `Preferred time entry ${index + 1} is outside supported slot range (07.30 - 16.40): "${entry}"`
+        `Preferred time entry ${index + 1} is outside supported slot range (07.30 - 21.00): "${entry}"`
       )
     }
 
@@ -161,6 +227,8 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
     preferredRooms: [],
   })
   const [roomSearchQuery, setRoomSearchQuery] = useState('')
+  const hasUserEditedFormRef = useRef(false)
+  const lastHydratedLecturerIdRef = useRef<string | null>(null)
 
   const filteredRooms = useMemo(() => {
     return roomsList.filter((room) => {
@@ -171,6 +239,8 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
   }, [roomSearchQuery, roomsList])
 
   const resetForm = () => {
+    hasUserEditedFormRef.current = false
+    lastHydratedLecturerIdRef.current = null
     setFormData({
       code: '',
       name: '',
@@ -184,6 +254,16 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
     setRoomSearchQuery('')
   }
 
+  const updateFormData = (patch: Partial<FormData>) => {
+    hasUserEditedFormRef.current = true
+    setFormData((prev) => ({ ...prev, ...patch }))
+  }
+
+  const updateFormDataWith = (updater: (prev: FormData) => FormData) => {
+    hasUserEditedFormRef.current = true
+    setFormData(updater)
+  }
+
   const isSubmitting =
     createLecturer.isPending ||
     updateLecturer.isPending ||
@@ -195,34 +275,43 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
     isLoadingProgramStudi
 
   useEffect(() => {
-    if (lecturer) {
-      const preferredRooms = (lecturer.preferredRoom || '')
-        .split(',')
-        .map((room) => room.trim())
-        .filter((room) => room.length > 0)
+    if (!isOpen || !lecturer) return
+    if (hasUserEditedFormRef.current) return
+    if (lastHydratedLecturerIdRef.current === lecturer.id) return
 
-      const researchDay = lecturer.researchDays?.[0]?.day || ''
-      const preferredTime = (lecturer.preferredTimes || [])
-        .map((item) => {
-          const dayLabel = DAY_LABEL_BY_VALUE.get(item.day) || item.day
-          const start = formatSlotToTime(item.startSlot ?? 1)
-          const end = formatSlotToTime(item.endSlot ?? 2)
-          return `${start} - ${end} ${dayLabel}`
-        })
-        .join(', ')
+    const preferredRooms = (lecturer.preferredRoom || '')
+      .split(',')
+      .map((room) => room.trim())
+      .filter((room) => room.length > 0)
 
-      setFormData({
-        code: lecturer.code,
-        name: lecturer.name,
-        prodiId: lecturer.prodiId,
-        researchDay,
-        preferredTime,
-        transitTime: lecturer.transitTime,
-        maxDailyPeriods: lecturer.maxDailyPeriods,
-        preferredRooms,
+    const researchDayRaw = lecturer.researchDays?.[0]?.day || ''
+    const researchDay =
+      DAY_VALUE_BY_ALIAS.get(researchDayRaw.trim().toLowerCase()) ??
+      researchDayRaw
+    const preferredTime = (lecturer.preferredTimes || [])
+      .map((item) => {
+        const dayLabel =
+          DAY_LABEL_BY_VALUE.get(item.day) ||
+          LEGACY_DAY_LABEL_BY_VALUE.get(item.day) ||
+          item.day
+        const start = formatSlotToTime(item.startSlot ?? 1)
+        const end = formatSlotEndToTime(item.endSlot ?? 2)
+        return `${start} - ${end} ${dayLabel}`
       })
-    }
-  }, [lecturer])
+      .join(', ')
+
+    setFormData({
+      code: lecturer.code,
+      name: lecturer.name,
+      prodiId: lecturer.prodiId,
+      researchDay,
+      preferredTime,
+      transitTime: lecturer.transitTime,
+      maxDailyPeriods: lecturer.maxDailyPeriods,
+      preferredRooms,
+    })
+    lastHydratedLecturerIdRef.current = lecturer.id
+  }, [isOpen, lecturer])
 
   async function syncResearchDay(targetLecturerId: string, researchDay: string) {
     const currentDays = (lecturer?.researchDays || []).map((item) => item.day)
@@ -322,7 +411,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
             <Label>Lecturer Code</Label>
             <Input
               value={formData.code}
-              onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+              onChange={(e) => updateFormData({ code: e.target.value })}
               placeholder="e.g., NGT"
               disabled={isSubmitting}
             />
@@ -332,7 +421,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
             <Label>Program Studi</Label>
             <Select
               value={formData.prodiId}
-              onValueChange={(value) => setFormData({ ...formData, prodiId: value })}
+              onValueChange={(value) => updateFormData({ prodiId: value })}
               disabled={isSubmitting}
             >
               <SelectTrigger className="w-full">
@@ -358,7 +447,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
             <Label>Full Name</Label>
             <Input
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              onChange={(e) => updateFormData({ name: e.target.value })}
               placeholder="e.g., Dr. Nama Lengkap"
               disabled={isSubmitting}
             />
@@ -368,7 +457,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
             <Label>Research Day</Label>
             <Select
               value={formData.researchDay || '__none__'}
-              onValueChange={(value) => setFormData({ ...formData, researchDay: value === '__none__' ? '' : value })}
+              onValueChange={(value) => updateFormData({ researchDay: value === '__none__' ? '' : value })}
               disabled={isSubmitting}
             >
               <SelectTrigger className="w-full">
@@ -387,7 +476,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
             <Label>Preferred Time</Label>
             <Textarea
               value={formData.preferredTime}
-              onChange={(e) => setFormData({ ...formData, preferredTime: e.target.value })}
+              onChange={(e) => updateFormData({ preferredTime: e.target.value })}
               placeholder="e.g., 18.30 - 21.00 Thursday, 18.30 - 21.00 Friday"
               disabled={isSubmitting}
               rows={4}
@@ -405,7 +494,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
                 type="number"
                 min={0}
                 value={formData.transitTime}
-                onChange={(e) => setFormData({ ...formData, transitTime: Number(e.target.value) })}
+                onChange={(e) => updateFormData({ transitTime: Number(e.target.value) })}
                 disabled={isSubmitting}
               />
             </div>
@@ -417,7 +506,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
                 min={1}
                 max={10}
                 value={formData.maxDailyPeriods}
-                onChange={(e) => setFormData({ ...formData, maxDailyPeriods: Number(e.target.value) })}
+                onChange={(e) => updateFormData({ maxDailyPeriods: Number(e.target.value) })}
                 disabled={isSubmitting}
               />
             </div>
@@ -442,7 +531,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
                       type="button"
                       className="rounded-sm p-0.5 hover:bg-muted"
                       onClick={() => {
-                        setFormData((prev) => ({
+                        updateFormDataWith((prev) => ({
                           ...prev,
                           preferredRooms: prev.preferredRooms.filter((code) => code !== roomCode),
                         }))
@@ -467,7 +556,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
                       type="button"
                       className="flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm hover:bg-muted"
                       onClick={() => {
-                        setFormData((prev) => ({
+                        updateFormDataWith((prev) => ({
                           ...prev,
                           preferredRooms: selected
                             ? prev.preferredRooms.filter((code) => code !== room.code)
