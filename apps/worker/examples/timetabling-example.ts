@@ -8,16 +8,22 @@
  */
 
 import type { SAConfig, Constraint, MoveGenerator } from "timetable-sa";
-import type { TimetableState, ScheduleEntry } from "./types/index.js";
-import { loadDataFromExcel } from "./data/index.js";
-import { generateInitialSolution } from "./utils/initial-solution.js";
+import type { TimetableState, ScheduleEntry } from "../src/types/index.js";
+import { loadDataFromExcel } from "../src/data/index.js";
+import { generateInitialSolution } from "../src/utils/initial-solution.js";
 import fs from "fs";
 import { SimulatedAnnealing } from "timetable-sa";
-import { getCacheStats } from "./utils/cache.js";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { getCacheStats } from "../src/utils/cache.js";
 
-import { NoLecturerConflict, NoRoomConflict, RoomCapacity, NoProdiConflict, MaxDailyPeriods, ClassTypeTime, SaturdayRestriction, PrayerTimeStart, ExclusiveRoom } from "./constraints/hard/index.js";
-import { Compactness, EveningClassPriority, OverflowPenalty, PrayerTimeOverlap, PreferredRoom, PreferredTime, ResearchDay, TransitTime, ClassDailyCourseLoadPreference } from "./constraints/soft/index.js";
-import { ChangeTimeSlot, ChangeRoom, SwapClasses, ChangeTimeSlotAndRoom, FixLecturerConflict, FixRoomConflict, FixMaxDailyPeriods, FixRoomCapacity } from "./moves/index.js";
+import { NoLecturerConflict, NoRoomConflict, RoomCapacity, NoProdiConflict, MaxDailyPeriods, ClassTypeTime, SaturdayRestriction, PrayerTimeStart, ExclusiveRoom } from "../src/constraints/hard/index.js";
+import { Compactness, EveningClassPriority, OverflowPenalty, PrayerTimeOverlap, PreferredRoom, PreferredTime, ResearchDay, TransitTime, ClassDailyCourseLoadPreference } from "../src/constraints/soft/index.js";
+import { ChangeTimeSlot, ChangeRoom, SwapClasses, ChangeTimeSlotAndRoom, FixLecturerConflict, FixRoomConflict, FixMaxDailyPeriods, FixRoomCapacity } from "../src/moves/index.js";
+
+const workerRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const outputDir = resolve(workerRoot, 'examples/output');
+fs.mkdirSync(outputDir, { recursive: true });
 
 console.log("=".repeat(70));
 console.log("  UNIVERSITY COURSE TIMETABLING - Simulated Annealing v2.0");
@@ -25,7 +31,7 @@ console.log("=".repeat(70));
 
 // 1. Load data from Excel
 console.log("\n📂 Loading data from Excel file...");
-const dataPath = "/home/emmanuelabayor/skripsi/sijaku/apps/worker/src/data_uisi.xlsx";
+const dataPath = resolve(workerRoot, 'src/data_uisi.xlsx');
 const data = loadDataFromExcel(dataPath);
 
 console.log(`✅ Data loaded successfully!`);
@@ -52,17 +58,15 @@ const filteredData = {
 
 // 2. Generate initial solution using greedy algorithm
 console.log("\n🏗️  Generating initial timetable (greedy algorithm)...");
-const initialState = generateInitialSolution(filteredData, { randomize: true, seed: 12345 });
+const initialState = generateInitialSolution(filteredData, {
+  randomize: true,
+  seed: 12345,
+  debugOutputPath: resolve(outputDir, 'initial-solution.json'),
+});
 console.log(`✅ Initial timetable generated!`);
 fs.writeFileSync(
-  "initial-state.json",
+  resolve(outputDir, "initial-state.json"),
   JSON.stringify(initialState, null, 2)
-);
-
-// Save initial solution for comparison
-fs.writeFileSync(
-  "initial-solution.json",
-  JSON.stringify(initialState.schedule, null, 2)
 );
 
 // 3. Define constraints
@@ -140,17 +144,13 @@ const config: SAConfig<TimetableState> = {
   reheatingFactor: 150, // Strong reheating boost
   maxReheats: 10,
 
-  // ============================================
-  // NEW: Tabu Search Configuration
-  // ============================================
+  // Tabu search prevents cycling through recently visited states.
   tabuSearchEnabled: true, // Enable to prevent cycling
   tabuTenure: 50, // How long a state stays tabu
   maxTabuListSize: 1000, // Memory limit for tabu list
   aspirationEnabled: true, // Allow overriding tabu if better solution found
 
-  // ============================================
-  // NEW: Intensification Configuration
-  // ============================================
+  // Intensification can spend extra iterations on stubborn hard violations.
   enableIntensification: false, // Enable Phase 1.5 for stubborn hard violations
   intensificationIterations: 2000, // Iterations per intensification attempt
   maxIntensificationAttempts: 3, // Max restart attempts
@@ -216,7 +216,7 @@ console.log("=".repeat(70) + "\n");
 
 // Optional: Save results to JSON
 fs.writeFileSync(
-  "timetable-result.json",
+  resolve(outputDir, "timetable-result.json"),
   JSON.stringify(
     {
       fitness: solution.fitness,
@@ -231,4 +231,4 @@ fs.writeFileSync(
   )
 );
 
-console.log("💾 Results saved to: timetable-result.json\n");
+console.log(`💾 Results saved to: ${resolve(outputDir, "timetable-result.json")}\n`);

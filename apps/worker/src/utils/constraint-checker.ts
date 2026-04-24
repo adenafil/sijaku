@@ -88,7 +88,8 @@ function isConstraintCheckerOptions(
 }
 
 /**
- * ConstraintChecker - Main class for checking timetable constraints
+ * Public utility for checking a timetable against the same hard and soft
+ * constraints used by the optimizer.
  *
  * Usage:
  * ```typescript

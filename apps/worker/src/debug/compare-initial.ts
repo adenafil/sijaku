@@ -6,7 +6,11 @@
 import { loadDataFromExcel } from '../data/index.js';
 import { getOptimizationData } from '../database/index.js';
 import { generateInitialSolution } from '../utils/initial-solution.js';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import fs from 'fs';
+
+const workerSrcDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function transformCoursesData(courses: any[]) {
   return courses.map((course) => {
@@ -95,7 +99,7 @@ async function main() {
   
   // Load Excel data
   console.log('\n📂 Loading Excel data...');
-  const excelPath = '/home/emmanuelabayor/skripsi/sijaku/apps/worker/src/data_uisi.xlsx';
+  const excelPath = resolve(workerSrcDir, 'data_uisi.xlsx');
   const excelRaw = loadDataFromExcel(excelPath);
   
   // Filter Excel data and normalize prodi to uppercase

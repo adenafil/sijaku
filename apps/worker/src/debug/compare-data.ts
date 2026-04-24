@@ -9,6 +9,8 @@ import { generateInitialSolution } from '../utils/initial-solution.js';
 import { SimulatedAnnealing } from 'timetable-sa';
 import type { SAConfig, Constraint, MoveGenerator } from 'timetable-sa';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   NoLecturerConflict,
   NoRoomConflict,
@@ -42,6 +44,8 @@ import {
   FixRoomCapacity,
 } from '../moves/index.js';
 import fs from 'fs';
+
+const workerSrcDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Transform functions copied from worker
 function transformCoursesData(courses: any[]) {
@@ -289,7 +293,7 @@ async function main() {
   
   // 1. Load Excel data
   console.log('\n📂 Loading Excel data...');
-  const excelPath = '/home/emmanuelabayor/skripsi/sijaku/apps/worker/src/data_uisi.xlsx';
+  const excelPath = resolve(workerSrcDir, 'data_uisi.xlsx');
   const excelRaw = loadDataFromExcel(excelPath);
   console.log(`✅ Excel: ${excelRaw.classes.length} classes, ${excelRaw.lecturers.length} lecturers, ${excelRaw.rooms.length} rooms`);
   

@@ -93,3 +93,6 @@ prisma/migrations/*/migrate.lock
 .agent
 .codex
 .claude
+
+# Worker local examples
+apps/worker/examples/output/

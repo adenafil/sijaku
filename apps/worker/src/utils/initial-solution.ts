@@ -18,13 +18,19 @@ import {
 import fs from 'fs';
 
 /**
- * Configuration for greedy initial solution
+ * Configuration for greedy initial solution.
  */
 export interface GreedyConfig {
   /** Enable randomization by shuffling class order before placement */
   randomize?: boolean;
   /** Optional seed for deterministic shuffling (default: Date.now()) */
   seed?: number;
+  /** Optional JSON output path for local debugging; omitted in queue runtime. */
+  debugOutputPath?: string;
+}
+
+function writeDebugSchedule(path: string, schedule: ScheduleEntry[]): void {
+  fs.writeFileSync(path, JSON.stringify(schedule, null, 2));
 }
 
 /**
@@ -101,6 +107,13 @@ function overlapsFridayPrayerWindow(startTime: string, endTime: string): boolean
   return startMinutes < prayerEnd && endMinutes >= prayerStart;
 }
 
+/**
+ * Builds a feasible starting timetable using deterministic greedy placement.
+ *
+ * The worker runtime must not write debug artifacts by default; pass
+ * `debugOutputPath` only from local scripts that intentionally persist the
+ * generated schedule for inspection.
+ */
 export function generateInitialSolution(data: TimetableInput, config: GreedyConfig = {}): TimetableState {
   const { rooms, lecturers, classes } = data;
   const seed = config.seed ?? Date.now();
@@ -242,8 +255,9 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
   console.log(`   Successfully placed: ${successCount}/${classes.length}`);
   console.log(`   Failed to place: ${failCount}/${classes.length}\n`);
 
-  // save the result of greedy algorithm to a json file for further analysis
-  fs.writeFileSync("initial-solution.json", JSON.stringify(schedule, null, 2));
+  if (config.debugOutputPath) {
+    writeDebugSchedule(config.debugOutputPath, schedule);
+  }
 
   return {
     schedule,

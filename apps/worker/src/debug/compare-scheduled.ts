@@ -6,6 +6,10 @@
 import { loadDataFromExcel } from '../data/index.js';
 import { getOptimizationData } from '../database/index.js';
 import { generateInitialSolution } from '../utils/initial-solution.js';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const workerSrcDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function transformCoursesData(courses: any[]) {
   return courses.map((course) => {
@@ -91,7 +95,7 @@ async function main() {
   console.log('='.repeat(70));
   
   // Load both datasets
-  const excelPath = '/home/emmanuelabayor/skripsi/sijaku/apps/worker/src/data_uisi.xlsx';
+  const excelPath = resolve(workerSrcDir, 'data_uisi.xlsx');
   const excelRaw = loadDataFromExcel(excelPath);
   const dbRaw = await getOptimizationData();
   const dbTransformed = {

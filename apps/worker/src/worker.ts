@@ -1,6 +1,8 @@
 /**
- * Worker Entry Point
- * Starts the BullMQ worker for processing optimization jobs
+ * Runtime entrypoint for the BullMQ optimization queue consumer.
+ *
+ * This file is executed by `bun src/worker.ts` and is separate from the
+ * package barrel at `apps/worker/index.ts`.
  */
 
 import { createOptimizationWorker } from './queue/optimization.worker.js';

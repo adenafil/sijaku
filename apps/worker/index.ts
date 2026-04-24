@@ -1,7 +1,9 @@
 /**
  * @sijaku/worker - Worker package for schedule optimization
  *
- * Exports types, constraints, and utilities for timetable management.
+ * Public package API consumed by other workspace apps, especially the API app.
+ * This barrel exports types, constraints, and utilities only; it is not the
+ * BullMQ worker runtime entrypoint.
  */
 
 // Export types

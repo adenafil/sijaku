@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync('src/queue/optimization.worker.ts', 'utf8');
+const source = readFileSync('src/queue/job-processor.ts', 'utf8');
 
 describe('optimization worker resource lifecycle contract', () => {
   test('centralizes cleanup and clears worker caches', () => {
