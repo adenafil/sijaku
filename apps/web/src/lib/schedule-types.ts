@@ -36,55 +36,176 @@ export interface ScheduleData {
   schedule: ScheduleEntry[]
 }
 
-// Color mapping for departments/prodi
-export const PRODI_COLORS: Record<string, { bg: string; border: string; text: string }> = {
-  // Manajemen variants
-  'MANAJEMEN': { bg: 'bg-blue-500/10', border: 'border-l-blue-500', text: 'text-blue-400' },
-  'S1 Manajemen': { bg: 'bg-blue-500/10', border: 'border-l-blue-500', text: 'text-blue-400' },
-  'S2 Manajemen': { bg: 'bg-indigo-500/10', border: 'border-l-indigo-500', text: 'text-indigo-400' },
-  'Magister Manajemen': { bg: 'bg-indigo-500/10', border: 'border-l-indigo-500', text: 'text-indigo-400' },
-  'S2 Manajemen/Magister Manajemen': { bg: 'bg-indigo-500/10', border: 'border-l-indigo-500', text: 'text-indigo-400' },
-  
-  // Ekonomi Syariah variants
-  'Ekonomi Syariah': { bg: 'bg-emerald-500/10', border: 'border-l-emerald-500', text: 'text-emerald-400' },
-  'S1 Ekonomi Syariah': { bg: 'bg-emerald-500/10', border: 'border-l-emerald-500', text: 'text-emerald-400' },
-  
-  // Akuntansi variants
-  'Akuntansi': { bg: 'bg-amber-500/10', border: 'border-l-amber-500', text: 'text-amber-400' },
-  'S1 Akuntansi': { bg: 'bg-amber-500/10', border: 'border-l-amber-500', text: 'text-amber-400' },
-  
-  // Sistem Informasi variants
-  'SISTEM INFORMASI': { bg: 'bg-cyan-500/10', border: 'border-l-cyan-500', text: 'text-cyan-400' },
-  'S1 Sistem Informasi': { bg: 'bg-cyan-500/10', border: 'border-l-cyan-500', text: 'text-cyan-400' },
-  
-  // Informatika variants
-  'INFORMATIKA': { bg: 'bg-violet-500/10', border: 'border-l-violet-500', text: 'text-violet-400' },
-  'S1 Informatika': { bg: 'bg-violet-500/10', border: 'border-l-violet-500', text: 'text-violet-400' },
-  
-  // Teknik Logistik variants
-  'TEKNIK LOGISTIK': { bg: 'bg-rose-500/10', border: 'border-l-rose-500', text: 'text-rose-400' },
-  'S1 Teknik Logistik': { bg: 'bg-rose-500/10', border: 'border-l-rose-500', text: 'text-rose-400' },
-  
-  // Teknik Kimia variants
-  'Teknik Kimia': { bg: 'bg-orange-500/10', border: 'border-l-orange-500', text: 'text-orange-400' },
-  'S1 Teknik Kimia': { bg: 'bg-orange-500/10', border: 'border-l-orange-500', text: 'text-orange-400' },
-  
-  // Manajemen Rekayasa variants
-  'Manajemen Rekayasa': { bg: 'bg-teal-500/10', border: 'border-l-teal-500', text: 'text-teal-400' },
-  'S1 Manajemen Rekayasa': { bg: 'bg-teal-500/10', border: 'border-l-teal-500', text: 'text-teal-400' },
-  
-  // Desain Komunikasi Visual variants
-  'DESAIN KOMUNIKASI VISUAL': { bg: 'bg-pink-500/10', border: 'border-l-pink-500', text: 'text-pink-400' },
-  'S1 Desain Komunikasi Visual': { bg: 'bg-pink-500/10', border: 'border-l-pink-500', text: 'text-pink-400' },
-  
-  // Teknologi Industri Pertanian variants
-  'Teknologi Industri Pertanian': { bg: 'bg-lime-500/10', border: 'border-l-lime-500', text: 'text-lime-400' },
-  'S1 Teknologi Industri Pertanian': { bg: 'bg-lime-500/10', border: 'border-l-lime-500', text: 'text-lime-400' },
+export interface ProdiPaletteItem {
+  id: string
+  legendLabel: string
+  aliases: string[]
+  color: {
+    bg: string
+    border: string
+    text: string
+    badge: string
+  }
 }
 
-export const getProdiColor = (prodi: string) => {
-  return PRODI_COLORS[prodi] || { bg: 'bg-muted/50', border: 'border-l-muted-foreground', text: 'text-muted-foreground' }
+export function normalizeProdiName(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID')
 }
+
+export const PRODI_PALETTE: ProdiPaletteItem[] = [
+  {
+    id: 'informatika',
+    legendLabel: 'S1 Informatika',
+    aliases: ['Informatika', 'INFORMATIKA', 'S1 Informatika'],
+    color: {
+      bg: 'bg-violet-500/10',
+      border: 'border-l-violet-500',
+      text: 'text-violet-700 dark:text-violet-300',
+      badge: 'bg-violet-500/10 border-violet-500/30 text-violet-700 dark:text-violet-300',
+    },
+  },
+  {
+    id: 'sistem-informasi',
+    legendLabel: 'S1 Sistem Informasi',
+    aliases: ['Sistem Informasi', 'SISTEM INFORMASI', 'S1 Sistem Informasi'],
+    color: {
+      bg: 'bg-cyan-500/10',
+      border: 'border-l-cyan-500',
+      text: 'text-cyan-700 dark:text-cyan-300',
+      badge: 'bg-cyan-500/10 border-cyan-500/30 text-cyan-700 dark:text-cyan-300',
+    },
+  },
+  {
+    id: 'manajemen',
+    legendLabel: 'S1 Manajemen',
+    aliases: ['Manajemen', 'MANAJEMEN', 'S1 Manajemen'],
+    color: {
+      bg: 'bg-blue-500/10',
+      border: 'border-l-blue-500',
+      text: 'text-blue-700 dark:text-blue-300',
+      badge: 'bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-300',
+    },
+  },
+  {
+    id: 'magister-manajemen',
+    legendLabel: 'S2 Manajemen',
+    aliases: ['Magister Manajemen', 'S2 Manajemen', 'S2 Manajemen/Magister Manajemen', 'MAGISTER MANAJEMEN'],
+    color: {
+      bg: 'bg-indigo-500/10',
+      border: 'border-l-indigo-500',
+      text: 'text-indigo-700 dark:text-indigo-300',
+      badge: 'bg-indigo-500/10 border-indigo-500/30 text-indigo-700 dark:text-indigo-300',
+    },
+  },
+  {
+    id: 'akuntansi',
+    legendLabel: 'S1 Akuntansi',
+    aliases: ['Akuntansi', 'AKUNTANSI', 'S1 Akuntansi'],
+    color: {
+      bg: 'bg-amber-500/10',
+      border: 'border-l-amber-500',
+      text: 'text-amber-800 dark:text-amber-300',
+      badge: 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300',
+    },
+  },
+  {
+    id: 'ekonomi-syariah',
+    legendLabel: 'S1 Ekonomi Syariah',
+    aliases: ['Ekonomi Syariah', 'EKONOMI SYARIAH', 'S1 Ekonomi Syariah'],
+    color: {
+      bg: 'bg-emerald-500/10',
+      border: 'border-l-emerald-500',
+      text: 'text-emerald-700 dark:text-emerald-300',
+      badge: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300',
+    },
+  },
+  {
+    id: 'teknik-kimia',
+    legendLabel: 'S1 Teknik Kimia',
+    aliases: ['Teknik Kimia', 'TEKNIK KIMIA', 'S1 Teknik Kimia'],
+    color: {
+      bg: 'bg-orange-500/10',
+      border: 'border-l-orange-500',
+      text: 'text-orange-800 dark:text-orange-300',
+      badge: 'bg-orange-500/10 border-orange-500/30 text-orange-800 dark:text-orange-300',
+    },
+  },
+  {
+    id: 'teknik-logistik',
+    legendLabel: 'S1 Teknik Logistik',
+    aliases: ['Teknik Logistik', 'TEKNIK LOGISTIK', 'S1 Teknik Logistik'],
+    color: {
+      bg: 'bg-rose-500/10',
+      border: 'border-l-rose-500',
+      text: 'text-rose-700 dark:text-rose-300',
+      badge: 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300',
+    },
+  },
+  {
+    id: 'manajemen-rekayasa',
+    legendLabel: 'S1 Manajemen Rekayasa',
+    aliases: ['Manajemen Rekayasa', 'MANAJEMEN REKAYASA', 'S1 Manajemen Rekayasa'],
+    color: {
+      bg: 'bg-teal-500/10',
+      border: 'border-l-teal-500',
+      text: 'text-teal-700 dark:text-teal-300',
+      badge: 'bg-teal-500/10 border-teal-500/30 text-teal-700 dark:text-teal-300',
+    },
+  },
+  {
+    id: 'desain-komunikasi-visual',
+    legendLabel: 'S1 Desain Komunikasi Visual',
+    aliases: ['Desain Komunikasi Visual', 'DESAIN KOMUNIKASI VISUAL', 'S1 Desain Komunikasi Visual'],
+    color: {
+      bg: 'bg-pink-500/10',
+      border: 'border-l-pink-500',
+      text: 'text-pink-700 dark:text-pink-300',
+      badge: 'bg-pink-500/10 border-pink-500/30 text-pink-700 dark:text-pink-300',
+    },
+  },
+  {
+    id: 'teknologi-industri-pertanian',
+    legendLabel: 'S1 Teknologi Industri Pertanian',
+    aliases: ['Teknologi Industri Pertanian', 'TEKNOLOGI INDUSTRI PERTANIAN', 'S1 Teknologi Industri Pertanian'],
+    color: {
+      bg: 'bg-lime-500/10',
+      border: 'border-l-lime-500',
+      text: 'text-lime-800 dark:text-lime-300',
+      badge: 'bg-lime-500/10 border-lime-500/30 text-lime-800 dark:text-lime-300',
+    },
+  },
+]
+
+export const DEFAULT_PRODI_COLOR = {
+  bg: 'bg-muted/50',
+  border: 'border-l-muted-foreground',
+  text: 'text-muted-foreground',
+  badge: 'bg-muted/50 border-border text-muted-foreground',
+}
+
+const PRODI_ALIAS_TO_ITEM = new Map(
+  PRODI_PALETTE.flatMap((item) =>
+    item.aliases.map((alias) => [normalizeProdiName(alias), item] as const),
+  ),
+)
+
+export const PRODI_COLORS: Record<string, ProdiPaletteItem['color']> = Object.fromEntries(
+  PRODI_PALETTE.flatMap((item) => item.aliases.map((alias) => [alias, item.color] as const)),
+)
+
+export const getProdiPaletteItem = (prodi: string) =>
+  PRODI_ALIAS_TO_ITEM.get(normalizeProdiName(prodi)) ?? null
+
+export const getProdiColor = (prodi: string) => {
+  return getProdiPaletteItem(prodi)?.color ?? DEFAULT_PRODI_COLOR
+}
+
+export const getProdiLegendItems = () =>
+  PRODI_PALETTE.map((item) => ({
+    id: item.id,
+    label: item.legendLabel,
+    className: item.color.badge,
+  }))
 
 // Time slots based on the schedule
 export const TIME_SLOTS = [

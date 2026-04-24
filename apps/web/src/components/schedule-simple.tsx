@@ -42,7 +42,7 @@ import type { ScheduleEditSaveResult } from '@/components/schedule/schedule-edit
 import { ScheduleEditSheet } from '@/components/schedule/schedule-edit-sheet'
 import type { ScheduleGridFocusRequest } from '@/components/schedule/schedule-grid'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
-import { DAYS, TIME_SLOTS, getProdiColor } from '@/lib/schedule-types'
+import { DAYS, TIME_SLOTS, getProdiColor, getProdiLegendItems } from '@/lib/schedule-types'
 import {
   isBreakStartTime,
   isTimeInsideBreak,
@@ -325,6 +325,7 @@ export function ScheduleSimple({
 
   const validateMutation = useValidateWithWorker()
   const bulkSaveMutation = useBulkSaveWithWorker()
+  const prodiLegendItems = useMemo(() => getProdiLegendItems(), [])
 
   // Sync state when external data changes
   useEffect(() => {
@@ -1202,25 +1203,13 @@ export function ScheduleSimple({
                   {/* Legend */}
                   <div className="mt-6 flex flex-wrap gap-2 border-t pt-4">
                     <span className="text-xs text-muted-foreground mr-2">Program Studi:</span>
-                    {Object.entries({
-                      'S1 Informatika': 'bg-violet-500/10 text-violet-400',
-                      'S1 Sistem Informasi': 'bg-cyan-500/10 text-cyan-400',
-                      'S1 Manajemen': 'bg-blue-500/10 text-blue-400',
-                      'S2 Manajemen': 'bg-indigo-500/10 text-indigo-400',
-                      'S1 Akuntansi': 'bg-amber-500/10 text-amber-400',
-                      'S1 Ekonomi Syariah': 'bg-emerald-500/10 text-emerald-400',
-                      'S1 Teknik Kimia': 'bg-orange-500/10 text-orange-400',
-                      'S1 Teknik Logistik': 'bg-rose-500/10 text-rose-400',
-                      'S1 Manajemen Rekayasa': 'bg-teal-500/10 text-teal-400',
-                      'S1 Desain Komunikasi Visual': 'bg-pink-500/10 text-pink-400',
-                      'S1 Teknologi Industri Pertanian': 'bg-lime-500/10 text-lime-400',
-                    }).map(([prodi, colorClass]) => (
+                    {prodiLegendItems.map((item) => (
                       <Badge
-                        key={prodi}
+                        key={item.id}
                         variant="outline"
-                        className={`text-[10px] ${colorClass}`}
+                        className={`text-[10px] ${item.className}`}
                       >
-                        {prodi}
+                        {item.label}
                       </Badge>
                     ))}
                   </div>

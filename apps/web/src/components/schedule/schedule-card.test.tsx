@@ -45,6 +45,30 @@ describe('ScheduleCard', () => {
     expect(markup).toContain('10:00-13:20')
   })
 
+  it('uses canonical prodi color for DB prodi name without S1 prefix', () => {
+    const entry = { ...createEntry(), prodi: 'Informatika' }
+    const markup = renderToStaticMarkup(
+      <ScheduleCard entry={entry} onEdit={() => {}} onDelete={() => {}} />
+    )
+
+    expect(markup).toContain('bg-violet-500/10')
+    expect(markup).toContain('border-l-violet-500')
+  })
+
+  it.each([
+    ['Sistem Informasi', 'bg-cyan-500/10', 'border-l-cyan-500'],
+    ['Teknik Logistik', 'bg-rose-500/10', 'border-l-rose-500'],
+    ['Desain Komunikasi Visual', 'bg-pink-500/10', 'border-l-pink-500'],
+  ])('uses canonical prodi color for DB prodi name %s', (prodi, bgClass, borderClass) => {
+    const entry = { ...createEntry(), prodi }
+    const markup = renderToStaticMarkup(
+      <ScheduleCard entry={entry} onEdit={() => {}} onDelete={() => {}} />
+    )
+
+    expect(markup).toContain(bgClass)
+    expect(markup).toContain(borderClass)
+  })
+
   it('renders continuation mode compactly without repeating long title', () => {
     const entry = createEntry()
     const markup = renderToStaticMarkup(
