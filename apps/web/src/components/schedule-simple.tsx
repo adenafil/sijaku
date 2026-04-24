@@ -57,6 +57,7 @@ import type {
 import { buildValidateScheduleChanges } from '@/lib/schedule-validation-changes'
 import { getScheduleEntryIdentity } from '@/lib/schedule-placement'
 import { useAuth } from '@/hooks/use-auth'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard'
 import scheduleDataRaw from '../../data-contoh.json'
 
 const scheduleData = scheduleDataRaw as ScheduleData
@@ -452,6 +453,8 @@ export function ScheduleSimple({
   }, [baseScheduleState, roomCodeToIdMap, scheduleState])
 
   const hasPendingChanges = draftChanges.length > 0
+  useUnsavedChangesGuard({ enabled: hasPendingChanges })
+
   const draftSignature = useMemo(() => JSON.stringify(draftChanges), [draftChanges])
   const isCheckedForCurrentDraft = hasPendingChanges && lastCheckedSignature === draftSignature
   const hardViolationCount =

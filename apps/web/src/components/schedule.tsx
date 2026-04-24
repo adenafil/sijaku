@@ -8,6 +8,7 @@ import type { ScheduleDensity } from '@/components/schedule/schedule-density'
 import type { ScheduleInteractionMode } from '@/components/schedule/schedule-interaction'
 import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper'
 import { useAuth } from '@/hooks/use-auth'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -170,6 +171,8 @@ export default function SchedulePage({
   }, [baseScheduleState, roomCodeToIdMap, scheduleState])
 
   const hasPendingChanges = draftChanges.length > 0
+  useUnsavedChangesGuard({ enabled: hasPendingChanges })
+
   const draftSignature = useMemo(() => JSON.stringify(draftChanges), [draftChanges])
   const isCheckedForCurrentDraft = hasPendingChanges && lastCheckedSignature === draftSignature
   const hardViolationCount =
