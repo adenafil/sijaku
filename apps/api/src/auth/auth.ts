@@ -27,6 +27,9 @@ async function createAuthInstance() {
     },
     socialProviders: {},
     advanced: {
+      database: {
+        generateId: 'uuid',
+      },
       crossSubDomainCookies: {
         enabled: true,
         domain: 'localhost',

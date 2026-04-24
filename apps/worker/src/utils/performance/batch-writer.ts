@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto'
+
 /**
  * Batch Database Writer
  * 
@@ -225,7 +227,7 @@ export async function upsertIterationOptimized(
       hardViolations, softViolations, tabuHits, tabuSize, createdAt,
       acceptedMoves, rejectedMoves, totalReheats, stagnationCount, phase, improvement
     ) VALUES (
-      ${crypto.randomUUID()}, ${data.optimizationId}, ${data.iteration}, ${data.cost},
+      ${randomUUID()}, ${data.optimizationId}, ${data.iteration}, ${data.cost},
       ${data.bestCost || null}, ${data.temperature}, ${data.hardViolations}, ${data.softViolations},
       ${data.tabuHits}, ${data.tabuSize || null}, ${new Date()},
       ${data.acceptedMoves ?? 0}, ${data.rejectedMoves ?? 0}, ${data.totalReheats ?? 0},

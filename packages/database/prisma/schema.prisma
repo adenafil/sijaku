@@ -11,7 +11,7 @@ datasource db {
 // ============================================
 
 model User {
-  id            String    @id @default(cuid()) @db.VarChar(36)
+  id            String    @id @default(uuid()) @db.VarChar(36)
   name          String    @db.VarChar(255)
   email         String    @unique @db.VarChar(255)
   emailVerified Boolean   @default(false)
@@ -42,7 +42,7 @@ model User {
 }
 
 model Session {
-  id        String   @id @default(cuid()) @db.VarChar(36)
+  id        String   @id @default(uuid()) @db.VarChar(36)
   userId    String   @db.VarChar(36)
   token     String   @unique @db.VarChar(255)
   expiresAt DateTime @db.DateTime(0)
@@ -58,7 +58,7 @@ model Session {
 }
 
 model Account {
-  id                    String    @id @default(cuid()) @db.VarChar(36)
+  id                    String    @id @default(uuid()) @db.VarChar(36)
   userId                String    @db.VarChar(36)
   accountId             String    @db.VarChar(255)
   providerId            String    @db.VarChar(255)
@@ -79,7 +79,7 @@ model Account {
 }
 
 model Verification {
-  id         String   @id @default(cuid()) @db.VarChar(36)
+  id         String   @id @default(uuid()) @db.VarChar(36)
   identifier String   @db.VarChar(255)
   value      String   @db.VarChar(255)
   expiresAt  DateTime @db.DateTime(0)
@@ -105,7 +105,7 @@ model AppSetting {
 // ============================================
 
 model ProgramStudi {
-  id        String   @id @default(cuid()) @db.VarChar(36)
+  id        String   @id @default(uuid()) @db.VarChar(36)
   code      String   @unique @db.VarChar(10)
   name      String   @db.VarChar(255)
   createdAt DateTime @default(now()) @db.DateTime(0)
@@ -123,7 +123,7 @@ model ProgramStudi {
 }
 
 model Course {
-  id             String      @id @default(cuid()) @db.VarChar(36)
+  id             String      @id @default(uuid()) @db.VarChar(36)
   prodiId        String      @db.VarChar(36)
   kelas          String      @db.VarChar(100)  // Increased from 20 to support multiple classes like "IF-3A, IF-3B,IF-5A, IF-5B"
   code           String      @db.VarChar(20)
@@ -155,7 +155,7 @@ model Course {
 }
 
 model Lecturer {
-  id              String   @id @default(cuid()) @db.VarChar(36)
+  id              String   @id @default(uuid()) @db.VarChar(36)
   code            String   @unique @db.VarChar(20)
   name            String   @db.VarChar(255)
   prodiId         String   @db.VarChar(36)
@@ -181,7 +181,7 @@ model Lecturer {
 }
 
 model Room {
-  id        String   @id @default(cuid()) @db.VarChar(36)
+  id        String   @id @default(uuid()) @db.VarChar(36)
   code      String   @unique @db.VarChar(20)
   name      String   @db.VarChar(255)
   type      RoomType @default(THEORY)
@@ -208,7 +208,7 @@ model Room {
 // ============================================
 
 model LecturerResearchDay {
-  id         String   @id @default(cuid()) @db.VarChar(36)
+  id         String   @id @default(uuid()) @db.VarChar(36)
   lecturerId String   @db.VarChar(36)
   day        DayOfWeek
   createdAt  DateTime @default(now()) @db.DateTime(0)
@@ -222,7 +222,7 @@ model LecturerResearchDay {
 }
 
 model LecturerPreferredTime {
-  id              String           @id @default(cuid()) @db.VarChar(36)
+  id              String           @id @default(uuid()) @db.VarChar(36)
   lecturerId      String           @db.VarChar(36)
   day             DayOfWeek
   startSlot       Int              // 1-11 (slot per hari)
@@ -242,7 +242,7 @@ model LecturerPreferredTime {
 // ============================================
 
 model CourseLecturer {
-  id           String       @id @default(cuid()) @db.VarChar(36)
+  id           String       @id @default(uuid()) @db.VarChar(36)
   courseId     String       @db.VarChar(36)
   lecturerId   String       @db.VarChar(36)
   lecturerType LecturerType
@@ -258,7 +258,7 @@ model CourseLecturer {
 }
 
 model CourseRoom {
-  id        String   @id @default(cuid()) @db.VarChar(36)
+  id        String   @id @default(uuid()) @db.VarChar(36)
   courseId  String   @db.VarChar(36)
   roomId    String   @db.VarChar(36)
   priority  Int      @default(1)  // 1-5, lower = higher priority
@@ -276,7 +276,7 @@ model CourseRoom {
 // [B-02] Normalized model for individual class instances within a course
 // A course can have multiple classes (e.g., "IF-7A", "IF-7B" in "IF-3A, IF-3B,IF-5A, IF-5B")
 model CourseClass {
-  id          String   @id @default(cuid()) @db.VarChar(36)
+  id          String   @id @default(uuid()) @db.VarChar(36)
   courseId    String   @db.VarChar(36)
   className   String   @db.VarChar(20)  // Individual class like "IF-7A", "IF-7B"
   createdAt   DateTime @default(now()) @db.DateTime(0)
@@ -294,7 +294,7 @@ model CourseClass {
 // ============================================
 
 model ScheduleEntry {
-  id             String   @id @default(cuid()) @db.VarChar(36)
+  id             String   @id @default(uuid()) @db.VarChar(36)
   courseId       String   @db.VarChar(36)  // Database UUID for relations
   courseCode     String?  @db.VarChar(50)  // Original course code from Excel (e.g., "GS13RG02")
   lecturerId     String   @db.VarChar(36)
@@ -336,7 +336,7 @@ model ScheduleEntry {
 }
 
 model OptimizationResult {
-  id                String              @id @default(cuid()) @db.VarChar(36)
+  id                String              @id @default(uuid()) @db.VarChar(36)
   userId            String              @db.VarChar(36)
   name              String              @db.VarChar(255)
   algorithmType     AlgorithmType       @default(HYBRID)  // [KF-10]
@@ -386,7 +386,7 @@ model OptimizationResult {
 }
 
 model OptimizationIteration {
-  id             String   @id @default(cuid()) @db.VarChar(36)
+  id             String   @id @default(uuid()) @db.VarChar(36)
   optimizationId String   @db.VarChar(36)
   iteration      Int
   cost           Decimal  @db.Decimal(10, 4)
@@ -424,7 +424,7 @@ model OptimizationIteration {
 
 // Operator statistics for each optimization run
 model OptimizationOperatorStat {
-  id                String   @id @default(cuid()) @db.VarChar(36)
+  id                String   @id @default(uuid()) @db.VarChar(36)
   optimizationId    String   @db.VarChar(36)
   operatorName      String   @db.VarChar(100)
   attempts          Int      @default(0)
@@ -443,7 +443,7 @@ model OptimizationOperatorStat {
 
 // Constraint violations found in optimization
 model OptimizationViolation {
-  id                String   @id @default(cuid()) @db.VarChar(36)
+  id                String   @id @default(uuid()) @db.VarChar(36)
   optimizationId    String   @db.VarChar(36)
   constraintType    String   @db.VarChar(10)  // 'hard' or 'soft'
   constraintName    String   @db.VarChar(100)
@@ -460,7 +460,7 @@ model OptimizationViolation {
 
 // Schedule backups before applying optimization
 model ScheduleBackup {
-  id                String   @id @default(cuid()) @db.VarChar(36)
+  id                String   @id @default(uuid()) @db.VarChar(36)
   optimizationId    String   @db.VarChar(36)
   backupData        Json     // Full backup of schedule entries
   backupType        ScheduleBackupType @default(FULL)
@@ -486,7 +486,7 @@ enum ScheduleBackupType {
 
 // Job queue tracking and management
 model OptimizationJob {
-  id               String            @id @default(cuid()) @db.VarChar(36)
+  id               String            @id @default(uuid()) @db.VarChar(36)
   jobName          String            @db.VarChar(255)
   status           JobStatus         @default(PENDING)
   priority         Int               @default(5)  // 1-10, 1 is highest
@@ -523,7 +523,7 @@ enum JobStatus {
 }
 
 model ActivityLog {
-  id          String       @id @default(cuid()) @db.VarChar(36)
+  id          String       @id @default(uuid()) @db.VarChar(36)
   userId      String?      @db.VarChar(36)
   type        ActivityType
   description String       @db.Text
