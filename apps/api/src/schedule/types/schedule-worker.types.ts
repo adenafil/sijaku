@@ -1,0 +1,78 @@
+import type {
+  ConstraintCheckResult,
+  Lecturer,
+  Room,
+  ScheduleEntry,
+  TimetableState,
+  TimeSlot,
+} from '@sijaku/worker';
+import { ClassType, CourseJenis, DayOfWeek, RoomType } from '@prisma/client';
+
+export type WorkerScheduleEntry = ScheduleEntry;
+export type WorkerRoom = Room;
+export type WorkerLecturer = Lecturer;
+export type WorkerTimeSlot = TimeSlot;
+export type WorkerValidationState = TimetableState;
+export type WorkerConstraintResult = ConstraintCheckResult;
+
+export type ScheduleWorkerEntrySource = {
+  id: string;
+  courseId: string;
+  lecturerId: string;
+  roomId: string;
+  day: DayOfWeek;
+  startSlot: number;
+  duration: number;
+  startTime?: string | null;
+  endTime?: string | null;
+};
+
+export type WorkerCoursePayload = {
+  id: string;
+  prodiId: string;
+  kelas: string;
+  code: string;
+  name: string;
+  sks: number;
+  jenis: CourseJenis;
+  peserta: number;
+  classType: ClassType;
+  shouldOnTheLab: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string | null;
+  updatedBy: string | null;
+  prodi: { name: string };
+  lecturers: Array<{ lecturer: { code: string } }>;
+};
+
+export type WorkerRoomPayload = {
+  id: string;
+  code: string;
+  name: string;
+  type: RoomType;
+  capacity: number;
+};
+
+export type WorkerLecturerPayload = {
+  id: string;
+  code: string;
+  name: string;
+  prodiId: string;
+  transitTime: number;
+  maxDailyPeriods: number;
+  preferredRoom: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string | null;
+  updatedBy: string | null;
+  prodi: { code: string } | null;
+  researchDays: Array<{ day: DayOfWeek }>;
+  preferredTimes: Array<{ day: DayOfWeek; startSlot: number; endSlot: number }>;
+};
+
+export type WorkerMappingContext = {
+  courses: WorkerCoursePayload[];
+  rooms: WorkerRoomPayload[];
+  lecturers: WorkerLecturerPayload[];
+};

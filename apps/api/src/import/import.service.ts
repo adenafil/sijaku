@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ClassType, CourseJenis, RoomType } from '@prisma/client';
+import { ClassType, CourseJenis, Prisma, RoomType } from '@prisma/client';
 import { prisma } from '@sijaku/database';
 
 import { ExportQueryDto, ImportStats } from './dto/import.dto';
@@ -33,10 +33,20 @@ import {
   getLecturersTemplateRows,
   LECTURER_IMPORT_EXPORT_HEADERS,
 } from './helpers/lecturer-import-export.helper';
+import {
+  chunkArray,
+  createEmptyStats,
+  pushImportError,
+  pushSkippedImport,
+} from './helpers/import-stats.helper';
+import {
+  buildLookupMap,
+  findProgramStudi,
+  getRequiredField,
+} from './helpers/import-lookup.helper';
+import { ExcelRow } from './types/import-internal.types';
 
 const IMPORT_CHUNK_SIZE = 100;
-
-type ExcelRow = Record<string, any>;
 
 type PreparedCourseRow = {
   row: ExcelRow;
@@ -89,99 +99,12 @@ type PreparedRoomRow = {
   capacity: number;
 };
 
-function createEmptyStats(totalRows: number): ImportStats {
-  return {
-    totalRows,
-    imported: 0,
-    updated: 0,
-    failed: 0,
-    skipped: 0,
-    errors: [],
-  };
-}
-
-function chunkArray<T>(items: T[], size: number): T[][] {
-  const chunks: T[][] = [];
-
-  for (let index = 0; index < items.length; index += size) {
-    chunks.push(items.slice(index, index + size));
-  }
-
-  return chunks;
-}
-
-function pushImportError(
-  stats: ImportStats,
-  rowNum: number,
-  message: string,
-  row?: ExcelRow,
-) {
-  stats.failed += 1;
-  stats.errors.push({ row: rowNum, message, data: row });
-}
-
-function pushSkippedImport(
-  stats: ImportStats,
-  rowNum: number,
-  message: string,
-) {
-  stats.skipped += 1;
-  stats.errors.push({ row: rowNum, message });
-}
-
 function createCourseKey(code: string, kelas: string, prodiId: string) {
   return `${code.toLowerCase()}::${kelas.toLowerCase()}::${prodiId}`;
 }
 
-function buildLookupMap<T extends { id: string; name?: string; code?: string }>(
-  records: T[],
-): Map<string, T> {
-  const lookup = new Map<string, T>();
-
-  records.forEach((record) => {
-    if (record.name) {
-      lookup.set(record.name.toLowerCase(), record);
-    }
-    if (record.code) {
-      lookup.set(record.code.toLowerCase(), record);
-    }
-  });
-
-  return lookup;
-}
-
-function findProgramStudi<T extends { id: string; name?: string; code?: string }>(
-  lookup: Map<string, T>,
-  prodiName: string,
-): T | null {
-  const normalized = prodiName.toLowerCase();
-  const directMatch = lookup.get(normalized);
-
-  if (directMatch) {
-    return directMatch;
-  }
-
-  for (const [key, value] of lookup.entries()) {
-    if (key.includes(normalized) || normalized.includes(key)) {
-      return value;
-    }
-  }
-
-  return null;
-}
-
-function getRequiredField(
-  row: ExcelRow,
-  message: string,
-  ...fieldNames: string[]
-) {
-  const value = getFieldValue(row, ...fieldNames);
-
-  if (value === undefined || value === null || value === '') {
-    throw new Error(message);
-  }
-
-  return value;
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 @Injectable()
@@ -307,8 +230,8 @@ export class ImportService {
         parsed.lecturerCodes.forEach((assignment) => lecturerCodes.add(assignment.code.toLowerCase()));
         parsed.roomCodes.forEach((roomCode) => roomCodes.add(roomCode.toLowerCase()));
         parsedRows.push(parsed);
-      } catch (error: any) {
-        pushImportError(stats, rowNum, error.message, row);
+      } catch (error: unknown) {
+        pushImportError(stats, rowNum, getErrorMessage(error), row);
       }
     });
 
@@ -396,8 +319,8 @@ export class ImportService {
           rooms: roomsForRow,
         });
         courseKeys.push({ code: row.code, kelas: row.kelas, prodiId: prodi.id });
-      } catch (error: any) {
-        pushImportError(stats, row.rowNum, error.message, row.row);
+      } catch (error: unknown) {
+        pushImportError(stats, row.rowNum, getErrorMessage(error), row.row);
       }
     });
 
@@ -481,8 +404,8 @@ export class ImportService {
           classRowsByCourse.set(course.id, row.classNames);
           lecturerRowsByCourse.set(course.id, row.lecturers);
           roomRowsByCourse.set(course.id, row.rooms);
-        } catch (error: any) {
-          pushImportError(stats, row.rowNum, error.message, row.row);
+        } catch (error: unknown) {
+          pushImportError(stats, row.rowNum, getErrorMessage(error), row.row);
         }
       }
 
@@ -635,8 +558,8 @@ export class ImportService {
             preferenceLevel: 'HIGH' as const,
           })),
         });
-      } catch (error: any) {
-        pushImportError(stats, rowNum, error.message, row);
+      } catch (error: unknown) {
+        pushImportError(stats, rowNum, getErrorMessage(error), row);
       }
     });
 
@@ -707,8 +630,8 @@ export class ImportService {
           touchedLecturerIds.add(lecturer.id);
           researchDaysByLecturer.set(lecturer.id, row.researchDays);
           preferredTimesByLecturer.set(lecturer.id, row.preferredTimes);
-        } catch (error: any) {
-          pushImportError(stats, row.rowNum, error.message, row.row);
+        } catch (error: unknown) {
+          pushImportError(stats, row.rowNum, getErrorMessage(error), row.row);
         }
       }
 
@@ -788,8 +711,8 @@ export class ImportService {
           type: parseRoomType(getFieldValue(row, 'type', 'Type') || '') as RoomType,
           capacity: parseInt(getFieldValue(row, 'capacity', 'Capacity'), 10) || 30,
         });
-      } catch (error: any) {
-        pushImportError(stats, rowNum, error.message, row);
+      } catch (error: unknown) {
+        pushImportError(stats, rowNum, getErrorMessage(error), row);
       }
     });
 
@@ -841,8 +764,8 @@ export class ImportService {
           }
 
           existingRoomMap.set(row.code.toLowerCase(), room);
-        } catch (error: any) {
-          pushImportError(stats, row.rowNum, error.message, row.row);
+        } catch (error: unknown) {
+          pushImportError(stats, row.rowNum, getErrorMessage(error), row.row);
         }
       }
     }
@@ -851,14 +774,14 @@ export class ImportService {
   }
 
   async exportCourses(query: ExportQueryDto): Promise<Buffer> {
-    const where: any = {};
+    const where: Prisma.CourseWhereInput = {};
 
     if (query.prodiId) {
       where.prodiId = query.prodiId;
     }
 
     if (query.classType) {
-      where.classType = query.classType;
+      where.classType = query.classType as ClassType;
     }
 
     const courses = await prisma.course.findMany({
@@ -886,7 +809,7 @@ export class ImportService {
   }
 
   async exportLecturers(query: ExportQueryDto): Promise<Buffer> {
-    const where: any = {};
+    const where: Prisma.LecturerWhereInput = {};
 
     if (query.prodiId) {
       where.prodiId = query.prodiId;
@@ -913,10 +836,10 @@ export class ImportService {
   }
 
   async exportRooms(query: ExportQueryDto): Promise<Buffer> {
-    const where: any = {};
+    const where: Prisma.RoomWhereInput = {};
 
     if (query.roomType) {
-      where.type = query.roomType;
+      where.type = query.roomType as RoomType;
     }
 
     const rooms = await prisma.room.findMany({

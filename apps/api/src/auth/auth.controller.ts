@@ -24,7 +24,7 @@ export class AuthController implements OnModuleInit {
   async onModuleInit() {
     await initAuth();
     this.isInitialized = true;
-    console.log('Better Auth initialized successfully');
+    this.logger.log('Better Auth initialized successfully');
   }
 
   @All('*')
@@ -132,7 +132,10 @@ export class AuthController implements OnModuleInit {
         res.end();
       }
     } catch (error: any) {
-      console.error('Auth error:', error);
+      this.logger.error(
+        `Auth error: ${error instanceof Error ? error.message : String(error)}`,
+        error instanceof Error ? error.stack : undefined,
+      );
 
       // Don't send JSON response if headers already sent
       if (!res.headersSent) {

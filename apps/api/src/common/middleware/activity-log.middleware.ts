@@ -1,21 +1,21 @@
 import { Injectable, NestMiddleware } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import { ActivityType } from '@prisma/client';
 import type { NextFunction, Request, Response } from 'express';
 import { ActivityLogService } from '../activity-log.service';
+import { detectActivityRoute } from '../activity-log/activity-log-route.helper';
 import {
-  buildCourseLabel,
-  buildLecturerLabel,
-  buildRoomLabel,
-  isEmptyObject,
-  pickChangedFields,
-  roomTypeToReadable,
-} from '../activity-log.helpers';
-
-type SupportedResource = 'courses' | 'lecturers' | 'rooms';
-type ActionKind = 'create' | 'update' | 'delete';
-
-type Snapshot = Record<string, unknown> | null;
+  getActivityBeforeSnapshot,
+} from '../activity-log/activity-log-snapshot.helper';
+import {
+  buildCourseActivityPayload,
+  buildLecturerActivityPayload,
+  buildRoomActivityPayload,
+} from '../activity-log/activity-log-payload.helper';
+import {
+  ActivityActionKind,
+  ActivityBeforeSnapshot,
+  SupportedActivityResource,
+} from '../activity-log/activity-log.types';
 
 @Injectable()
 export class ActivityLogMiddleware implements NestMiddleware {
@@ -51,110 +51,28 @@ export class ActivityLogMiddleware implements NestMiddleware {
   }
 
   private async buildLogCandidate(req: Request) {
-    const method = req.method.toUpperCase();
-    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-      return null;
-    }
-
-    const resource = this.getResource(req.path);
-    if (!resource) {
-      return null;
-    }
-
-    const action = this.getAction(req, resource);
-    if (!action) {
+    const route = detectActivityRoute(req);
+    if (!route) {
       return null;
     }
 
     return {
-      resource,
-      action,
-      before: await this.getBeforeSnapshot(resource, req),
+      resource: route.resource,
+      action: route.action,
+      id: route.id,
+      before:
+        route.action === 'create'
+          ? null
+          : await getActivityBeforeSnapshot(route.resource, route.id, prisma),
     };
-  }
-
-  private getResource(path: string): SupportedResource | null {
-    const segments = path.split('/').filter(Boolean);
-    const resource = segments[0] === 'api' ? segments[1] : segments[0];
-
-    if (
-      resource === 'courses' ||
-      resource === 'lecturers' ||
-      resource === 'rooms'
-    ) {
-      return resource;
-    }
-
-    return null;
-  }
-
-  private getAction(
-    req: Request,
-    resource: SupportedResource,
-  ): ActionKind | null {
-    const method = req.method.toUpperCase();
-    const segments = req.path.split('/').filter(Boolean);
-    const normalized = segments[0] === 'api' ? segments.slice(1) : segments;
-
-    if (normalized.length > 2) {
-      return null;
-    }
-
-    if (method === 'POST' && normalized.length === 1) return 'create';
-    if ((method === 'PUT' || method === 'PATCH') && normalized.length === 2)
-      return 'update';
-    if (method === 'DELETE' && normalized.length === 2) return 'delete';
-
-    if (resource === 'rooms' && normalized[1] === 'toggle-active') {
-      return null;
-    }
-
-    return null;
-  }
-
-  private async getBeforeSnapshot(
-    resource: SupportedResource,
-    req: Request,
-  ): Promise<Snapshot> {
-    const id = this.getParam(req.params.id) ?? this.getResourceIdFromPath(req);
-
-    if (!id || req.method.toUpperCase() === 'POST') {
-      return null;
-    }
-
-    if (resource === 'courses') {
-      return prisma.course.findUnique({
-        where: { id },
-        include: {
-          prodi: { select: { id: true, code: true, name: true } },
-          lecturers: {
-            include: {
-              lecturer: { select: { id: true, code: true, name: true } },
-            },
-          },
-        },
-      });
-    }
-
-    if (resource === 'lecturers') {
-      return prisma.lecturer.findUnique({
-        where: { id },
-        include: {
-          prodi: { select: { id: true, code: true, name: true } },
-        },
-      });
-    }
-
-    return prisma.room.findUnique({
-      where: { id },
-    });
   }
 
   private async finalizeCandidate(
     candidate: {
-      resource: SupportedResource;
-      action: ActionKind;
-      before: Snapshot;
+      resource: SupportedActivityResource;
+      action: ActivityActionKind;
+      id?: string;
+      before: ActivityBeforeSnapshot;
     },
     req: Request,
     actorName: string | null,
@@ -162,36 +80,39 @@ export class ActivityLogMiddleware implements NestMiddleware {
     if (candidate.resource === 'courses') {
       return this.buildCourseActivity(
         candidate.action,
-        candidate.before as any,
+        candidate.before,
         req,
         actorName,
+        candidate.id,
       );
     }
 
     if (candidate.resource === 'lecturers') {
       return this.buildLecturerActivity(
         candidate.action,
-        candidate.before as any,
+        candidate.before,
         req,
         actorName,
+        candidate.id,
       );
     }
 
     return this.buildRoomActivity(
       candidate.action,
-      candidate.before as any,
+      candidate.before,
       req,
       actorName,
+      candidate.id,
     );
   }
 
   private async buildCourseActivity(
-    action: ActionKind,
-    before: any,
+    action: ActivityActionKind,
+    before: ActivityBeforeSnapshot,
     req: Request,
     actorName: string | null,
+    id?: string,
   ) {
-    const id = this.getParam(req.params.id) ?? this.getResourceIdFromPath(req);
     const after =
       action === 'delete'
         ? null
@@ -215,83 +136,16 @@ export class ActivityLogMiddleware implements NestMiddleware {
             orderBy: { createdAt: 'desc' },
           });
 
-    const source = after ?? before;
-    if (!source) return null;
-
-    const entityLabel = buildCourseLabel(source);
-    const details = {
-      prodi: source.prodi?.name,
-      sks: source.sks,
-      lecturers:
-        source.lecturers?.map((item: any) =>
-          buildLecturerLabel(item.lecturer),
-        ) ?? [],
-    };
-
-    const descriptionPrefix =
-      action === 'create'
-        ? 'Course created'
-        : action === 'update'
-          ? 'Course updated'
-          : 'Course deleted';
-
-    const changed =
-      action === 'update' && before && after
-        ? pickChangedFields(
-            {
-              code: before.code,
-              name: before.name,
-              kelas: before.kelas,
-              prodi: before.prodi?.name,
-              sks: before.sks,
-              lecturers:
-                before.lecturers?.map((item: any) =>
-                  buildLecturerLabel(item.lecturer),
-                ) ?? [],
-            },
-            {
-              code: after.code,
-              name: after.name,
-              kelas: after.kelas,
-              prodi: after.prodi?.name,
-              sks: after.sks,
-              lecturers:
-                after.lecturers?.map((item: any) =>
-                  buildLecturerLabel(item.lecturer),
-                ) ?? [],
-            },
-            ['code', 'name', 'kelas', 'prodi', 'sks', 'lecturers'],
-          )
-        : { before: undefined, after: undefined };
-
-    return {
-      type:
-        action === 'create'
-          ? ActivityType.COURSE_CREATED
-          : action === 'update'
-            ? ActivityType.COURSE_UPDATED
-            : ActivityType.COURSE_DELETED,
-      description: `${descriptionPrefix}: ${entityLabel}`,
-      metadata: {
-        entityType: 'course',
-        entityId: source.id,
-        entityLabel,
-        action,
-        actorName,
-        details,
-        before: isEmptyObject(changed.before) ? undefined : changed.before,
-        after: isEmptyObject(changed.after) ? undefined : changed.after,
-      },
-    };
+    return buildCourseActivityPayload(action, before, after, actorName);
   }
 
   private async buildLecturerActivity(
-    action: ActionKind,
-    before: any,
+    action: ActivityActionKind,
+    before: ActivityBeforeSnapshot,
     req: Request,
     actorName: string | null,
+    id?: string,
   ) {
-    const id = this.getParam(req.params.id) ?? this.getResourceIdFromPath(req);
     const after =
       action === 'delete'
         ? null
@@ -306,65 +160,16 @@ export class ActivityLogMiddleware implements NestMiddleware {
             orderBy: { createdAt: 'desc' },
           });
 
-    const source = after ?? before;
-    if (!source) return null;
-
-    const entityLabel = buildLecturerLabel(source);
-    const details = {
-      prodi: source.prodi?.name,
-      preferredRoom: source.preferredRoom,
-      maxDailyPeriods: source.maxDailyPeriods,
-    };
-
-    const changed =
-      action === 'update' && before && after
-        ? pickChangedFields(
-            {
-              code: before.code,
-              name: before.name,
-              prodi: before.prodi?.name,
-              preferredRoom: before.preferredRoom,
-              maxDailyPeriods: before.maxDailyPeriods,
-            },
-            {
-              code: after.code,
-              name: after.name,
-              prodi: after.prodi?.name,
-              preferredRoom: after.preferredRoom,
-              maxDailyPeriods: after.maxDailyPeriods,
-            },
-            ['code', 'name', 'prodi', 'preferredRoom', 'maxDailyPeriods'],
-          )
-        : { before: undefined, after: undefined };
-
-    return {
-      type:
-        action === 'create'
-          ? ActivityType.LECTURER_CREATED
-          : action === 'update'
-            ? ActivityType.LECTURER_UPDATED
-            : ActivityType.LECTURER_DELETED,
-      description: `Lecturer ${action === 'create' ? 'created' : action === 'update' ? 'updated' : 'deleted'}: ${entityLabel}`,
-      metadata: {
-        entityType: 'lecturer',
-        entityId: source.id,
-        entityLabel,
-        action,
-        actorName,
-        details,
-        before: isEmptyObject(changed.before) ? undefined : changed.before,
-        after: isEmptyObject(changed.after) ? undefined : changed.after,
-      },
-    };
+    return buildLecturerActivityPayload(action, before, after, actorName);
   }
 
   private async buildRoomActivity(
-    action: ActionKind,
-    before: any,
+    action: ActivityActionKind,
+    before: ActivityBeforeSnapshot,
     req: Request,
     actorName: string | null,
+    id?: string,
   ) {
-    const id = this.getParam(req.params.id) ?? this.getResourceIdFromPath(req);
     const after =
       action === 'delete'
         ? null
@@ -376,63 +181,7 @@ export class ActivityLogMiddleware implements NestMiddleware {
             orderBy: { createdAt: 'desc' },
           });
 
-    const source = after ?? before;
-    if (!source) return null;
-
-    const entityLabel = buildRoomLabel(source);
-    const details = {
-      type: roomTypeToReadable(source.type),
-      capacity: source.capacity,
-    };
-
-    const changed =
-      action === 'update' && before && after
-        ? pickChangedFields(
-            {
-              code: before.code,
-              name: before.name,
-              type: roomTypeToReadable(before.type),
-              capacity: before.capacity,
-            },
-            {
-              code: after.code,
-              name: after.name,
-              type: roomTypeToReadable(after.type),
-              capacity: after.capacity,
-            },
-            ['code', 'name', 'type', 'capacity'],
-          )
-        : { before: undefined, after: undefined };
-
-    return {
-      type:
-        action === 'create'
-          ? ActivityType.ROOM_CREATED
-          : action === 'update'
-            ? ActivityType.ROOM_UPDATED
-            : ActivityType.ROOM_DELETED,
-      description: `Room ${action === 'create' ? 'created' : action === 'update' ? 'updated' : 'deleted'}: ${entityLabel}`,
-      metadata: {
-        entityType: 'room',
-        entityId: source.id,
-        entityLabel,
-        action,
-        actorName,
-        details,
-        before: isEmptyObject(changed.before) ? undefined : changed.before,
-        after: isEmptyObject(changed.after) ? undefined : changed.after,
-      },
-    };
-  }
-
-  private getParam(value: string | string[] | undefined) {
-    return Array.isArray(value) ? value[0] : value;
-  }
-
-  private getResourceIdFromPath(req: Request) {
-    const segments = req.path.split('/').filter(Boolean);
-    const normalized = segments[0] === 'api' ? segments.slice(1) : segments;
-    return normalized[1];
+    return buildRoomActivityPayload(action, before, after, actorName);
   }
 
   private getBodyValue(value: unknown) {

@@ -4,7 +4,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import { DayOfWeek, PreferenceLevel } from '@prisma/client';
+import { DayOfWeek, PreferenceLevel, Prisma } from '@prisma/client';
 import { CreateLecturerDto, UpdateLecturerDto } from './dto/lecturer.dto';
 import {
   AddResearchDayDto,
@@ -51,7 +51,7 @@ export class LecturersService {
     const limit = query?.limit || 25;
     const skip = calculateSkip(page, limit);
 
-    const where: any = {};
+    const where: Prisma.LecturerWhereInput = {};
 
     if (query?.search) {
       where.OR = [

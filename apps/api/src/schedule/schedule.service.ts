@@ -21,221 +21,37 @@ import { ActivityLogService } from '../common/activity-log.service';
 import {
   buildRoomLabel,
   buildScheduleLabel,
-  isEmptyObject,
-  pickChangedFields,
   scheduleTimeRange,
 } from '../common/activity-log.helpers';
-
-const SLOT_TIME_RANGES = [
-  { start: '07:30', end: '08:20' },
-  { start: '08:20', end: '09:10' },
-  { start: '09:10', end: '10:00' },
-  { start: '10:00', end: '10:50' },
-  { start: '10:50', end: '11:40' },
-  { start: '11:40', end: '12:30' },
-  { start: '12:30', end: '13:20' },
-  { start: '13:20', end: '14:10' },
-  { start: '14:10', end: '15:00' },
-  { start: '15:00', end: '15:30' },
-  { start: '15:30', end: '16:20' },
-  { start: '16:20', end: '17:10' },
-  { start: '17:10', end: '18:00' },
-  { start: '18:00', end: '18:30' },
-  { start: '18:30', end: '19:20' },
-  { start: '19:20', end: '20:10' },
-  { start: '20:10', end: '21:00' },
-] as const;
-
-const BREAK_WINDOWS = [
-  { start: '11:40', end: '12:30' },
-  { start: '15:00', end: '15:30' },
-  { start: '18:00', end: '18:30' },
-] as const;
-
-function timeToMinutes(value: string): number {
-  const [hours, minutes] = value.split(':').map(Number);
-  return hours * 60 + minutes;
-}
-
-function minutesToTime(totalMinutes: number): string {
-  const normalized = Math.max(0, totalMinutes);
-  const hours = Math.floor(normalized / 60);
-  const minutes = normalized % 60;
-  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-}
-
-/**
- * Helper function to convert slot number to start time.
- * Uses unified break-aware slot mapping (same as web schedule grid).
- */
-function slotToTime(slot: number): string {
-  const slotRange = SLOT_TIME_RANGES[slot - 1];
-  if (slotRange) {
-    return slotRange.start;
-  }
-
-  // Fallback for out-of-range legacy values.
-  const firstSlotMinutes = 7 * 60 + 30;
-  return minutesToTime(firstSlotMinutes + (slot - 1) * 50);
-}
-
-function slotToEndTime(slot: number): string {
-  const slotRange = SLOT_TIME_RANGES[slot - 1];
-  if (slotRange) {
-    return slotRange.end;
-  }
-  return addTime(slotToTime(slot), 50);
-}
-
-/**
- * Helper function to add time (in format HH:MM) with duration in minutes
- */
-function addTime(startTime: string, durationMinutes: number): string {
-  const [hours, minutes] = startTime.split(':').map(Number);
-  const totalMinutes = hours * 60 + minutes + durationMinutes;
-
-  return minutesToTime(totalMinutes);
-}
-
-/**
- * Calculate end time from effective teaching duration (duration x 50),
- * skipping break windows.
- */
-function calculateEndTimeWithBreaks(startTime: string, duration: number): string {
-  let remainingTeachingMinutes = duration * 50;
-  let currentMinutes = timeToMinutes(startTime);
-
-  while (remainingTeachingMinutes > 0) {
-    const activeBreak = BREAK_WINDOWS.find(
-      (window) =>
-        currentMinutes >= timeToMinutes(window.start) &&
-        currentMinutes < timeToMinutes(window.end),
-    );
-
-    if (activeBreak) {
-      currentMinutes = timeToMinutes(activeBreak.end);
-      continue;
-    }
-
-    const nextBreakStart = BREAK_WINDOWS.map((window) => timeToMinutes(window.start)).find(
-      (start) => start > currentMinutes,
-    );
-
-    const availableWindow = nextBreakStart
-      ? nextBreakStart - currentMinutes
-      : remainingTeachingMinutes;
-
-    const taughtNow = Math.min(remainingTeachingMinutes, availableWindow);
-    currentMinutes += taughtNow;
-    remainingTeachingMinutes -= taughtNow;
-  }
-
-  return minutesToTime(currentMinutes);
-}
-
-/**
- * Convert DayOfWeek enum to readable day name
- */
-function dayToReadable(day: string): string {
-  const dayMap: Record<string, string> = {
-    'MONDAY': 'Senin',
-    'TUESDAY': 'Selasa',
-    'WEDNESDAY': 'Rabu',
-    'THURSDAY': 'Kamis',
-    'FRIDAY': 'Jumat',
-    'SATURDAY': 'Sabtu',
-    'SUNDAY': 'Minggu',
-  };
-  return dayMap[day] || day;
-}
-
-function dayEnumToEnglish(day: string): string {
-  const dayMap: Record<string, string> = {
-    MONDAY: 'Monday',
-    TUESDAY: 'Tuesday',
-    WEDNESDAY: 'Wednesday',
-    THURSDAY: 'Thursday',
-    FRIDAY: 'Friday',
-    SATURDAY: 'Saturday',
-    SUNDAY: 'Sunday',
-  };
-  return dayMap[day] || day;
-}
-
-function hasPrayerOverlap(startTime: string, endTime: string): boolean {
-  return BREAK_WINDOWS.some(
-    (window) => startTime < window.end && endTime > window.start,
-  );
-}
-
-type FlattenedViolation = {
-  type: 'hard' | 'soft';
-  constraintName: string;
-  description: string;
-};
-
-function flattenViolations(result: {
-  hardViolations: Array<{ constraintName: string; description: string }>;
-  softViolations: Array<{ constraintName: string; description: string }>;
-}): FlattenedViolation[] {
-  return [
-    ...result.hardViolations.map((v) => ({
-      type: 'hard' as const,
-      constraintName: v.constraintName,
-      description: v.description,
-    })),
-    ...result.softViolations.map((v) => ({
-      type: 'soft' as const,
-      constraintName: v.constraintName,
-      description: v.description,
-    })),
-  ];
-}
-
-function buildCountMap(items: FlattenedViolation[]) {
-  const map = new Map<string, number>();
-  for (const item of items) {
-    const key = `${item.type}|${item.constraintName}|${item.description}`;
-    map.set(key, (map.get(key) ?? 0) + 1);
-  }
-  return map;
-}
-
-function diffCountMap(source: Map<string, number>, target: Map<string, number>) {
-  const result: Array<{ key: string; count: number }> = [];
-  for (const [key, count] of source.entries()) {
-    const diff = count - (target.get(key) ?? 0);
-    if (diff > 0) {
-      result.push({ key, count: diff });
-    }
-  }
-  return result.sort((a, b) => b.count - a.count);
-}
-
-function mapViolationDiff(
-  items: Array<{ key: string; count: number }>,
-  type: 'hard' | 'soft',
-) {
-  const mapped: Array<{
-    type: 'hard' | 'soft';
-    constraintName: string;
-    description: string;
-    count: number;
-  }> = [];
-
-  for (const item of items) {
-    const [itemType, constraintName, description] = item.key.split('|');
-    if (itemType !== type) continue;
-    mapped.push({
-      type,
-      constraintName,
-      description,
-      count: item.count,
-    });
-  }
-
-  return mapped;
-}
+import {
+  calculateEndTimeWithBreaks,
+  dayToReadable,
+  slotToTime,
+} from '../common/schedule-time';
+import {
+  buildScheduleInclude,
+  buildScheduleOrderBy,
+  buildScheduleWhere,
+  mapScheduleResponse,
+} from './helpers/schedule-query.helper';
+import {
+  buildScheduleCreatedActivity,
+  buildScheduleDeletedActivity,
+  buildScheduleUpdatedActivity,
+} from './helpers/schedule-activity.helper';
+import {
+  findLecturerConflicts,
+  findProdiConflicts,
+  findRoomConflicts,
+} from './helpers/schedule-conflict.helper';
+import { buildWorkerValidationState } from './helpers/schedule-worker.mapper';
+import { ScheduleWorkerEntrySource } from './types/schedule-worker.types';
+import {
+  buildViolationCountMap,
+  diffViolationCountMap,
+  flattenViolations,
+  mapViolationDiff,
+} from './helpers/violation-diff.helper';
 
 @Injectable()
 export class ScheduleService {
@@ -245,87 +61,13 @@ export class ScheduleService {
    * Get all schedule entries with optional filters
    */
   async findAll(filters?: ScheduleFiltersDto) {
-    const where: Prisma.ScheduleEntryWhereInput = {};
-
-    if (filters?.courseId) {
-      where.courseId = filters.courseId;
-    }
-    if (filters?.lecturerId) {
-      where.lecturerId = filters.lecturerId;
-    }
-    if (filters?.roomId) {
-      where.roomId = filters.roomId;
-    }
-    if (filters?.day) {
-      where.day = filters.day;
-    }
-    if (filters?.optimizationId) {
-      where.optimizationId = filters.optimizationId;
-    }
-    if (filters?.isOptimized !== undefined) {
-      where.isOptimized = filters.isOptimized;
-    }
-
     const entries = await prisma.scheduleEntry.findMany({
-      where,
-      include: {
-        course: {
-          include: {
-            prodi: true,
-            lecturers: {
-              include: {
-                lecturer: {
-                  select: {
-                    id: true,
-                    code: true,
-                    name: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-        lecturer: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-          },
-        },
-        room: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            capacity: true,
-          },
-        },
-        optimization: {
-          select: {
-            id: true,
-            name: true,
-            status: true,
-          },
-        },
-      },
-      orderBy: [{ day: 'asc' }, { startSlot: 'asc' }],
+      where: buildScheduleWhere(filters),
+      include: buildScheduleInclude(),
+      orderBy: buildScheduleOrderBy(),
     });
 
-    // Add timeSlot field to each entry using stored values or fallback to calculation
-    return entries.map((entry) => {
-      const startTime = entry.startTime || slotToTime(entry.startSlot);
-      const endTime = entry.endTime || calculateEndTimeWithBreaks(startTime, entry.duration);
-
-      return {
-        ...entry,
-        timeSlot: {
-          period: entry.startSlot,
-          day: dayToReadable(entry.day),
-          startTime,
-          endTime,
-        },
-      };
-    });
+    return entries.map(mapScheduleResponse);
   }
 
   /**
@@ -755,6 +497,10 @@ export class ScheduleService {
     return deleted;
   }
 
+  /**
+   * Simulates schedule edits against the worker constraint checker so draft
+   * changes can be validated before mutating optimization schedule entries.
+   */
   async validateWithWorker(dto: ValidateScheduleWithWorkerDto) {
     const [baselineEntries, courses, rooms, lecturers] = await Promise.all([
       prisma.scheduleEntry.findMany({
@@ -876,131 +622,26 @@ export class ScheduleService {
       });
     }
 
-    const courseMap = new Map(courses.map((course) => [course.id, course]));
-    const roomMap = new Map(rooms.map((room) => [room.id, room]));
-    const lecturerMap = new Map(lecturers.map((lecturer) => [lecturer.id, lecturer]));
-
-    const mapToWorkerSchedule = (
-      entries: Array<{
-        id: string;
-        courseId: string;
-        lecturerId: string;
-        roomId: string;
-        day: DayOfWeek;
-        startSlot: number;
-        duration: number;
-        startTime?: string | null;
-        endTime?: string | null;
-      }>,
-    ) =>
-      entries.map((entry) => {
-        const course = courseMap.get(entry.courseId);
-        const room = roomMap.get(entry.roomId);
-        const selectedLecturer = lecturerMap.get(entry.lecturerId);
-
-      if (!course) {
-        throw new NotFoundException(`Course ${entry.courseId} not found`);
-      }
-      if (!room) {
-        throw new NotFoundException(`Room ${entry.roomId} not found`);
-      }
-      if (!selectedLecturer) {
-        throw new NotFoundException(`Lecturer ${entry.lecturerId} not found`);
-      }
-
-      const startTime = entry.startTime || slotToTime(entry.startSlot);
-      const endTime = entry.endTime || calculateEndTimeWithBreaks(startTime, entry.duration);
-      const lecturersForClass =
-        course.lecturers.length > 0
-          ? course.lecturers.map((it) => it.lecturer.code)
-          : [selectedLecturer.code];
-
-        return {
-          classId: course.code,
-          className: course.name,
-          class: course.kelas,
-          prodi: course.prodi.name,
-          lecturers: lecturersForClass,
-          room: room.code,
-          timeSlot: {
-            day: dayEnumToEnglish(entry.day),
-            startTime,
-            endTime,
-            period: entry.startSlot,
-          },
-          sks: course.sks,
-          needsLab: course.shouldOnTheLab,
-          participants: course.peserta,
-          classType: course.classType === 'SORE' ? 'sore' : 'pagi',
-          prayerTimeAdded: hasPrayerOverlap(startTime, endTime) ? 1 : 0,
-          isOverflowToLab: false,
-        };
-      });
-
-    const commonState = {
-      availableTimeSlots: this.generateWorkerTimeSlots(),
-      rooms: rooms.map((room) => ({
-        Code: room.code,
-        Name: room.name,
-        Type: room.type,
-        Capacity: room.capacity,
-      })),
-      lecturers: lecturers.map((lecturer) => ({
-        'Prodi Code': lecturer.prodi?.code || '',
-        Code: lecturer.code,
-        Name: lecturer.name,
-        Prefered_Time: this.buildPreferredTimeFromRanges(lecturer.preferredTimes),
-        Research_Day: this.buildResearchDayFromList(lecturer.researchDays),
-        Transit_Time: lecturer.transitTime ?? 10,
-        Max_Daily_Periods: lecturer.maxDailyPeriods ?? 6,
-        Prefered_Room: lecturer.preferredRoom ?? '',
-      })),
-    };
-
-    const baselineState = {
-      schedule: mapToWorkerSchedule(
-        baselineEntries as Array<{
-          id: string;
-          courseId: string;
-          lecturerId: string;
-          roomId: string;
-          day: DayOfWeek;
-          startSlot: number;
-          duration: number;
-          startTime?: string | null;
-          endTime?: string | null;
-        }>,
-      ),
-      ...commonState,
-    };
-
-    const workerState = {
-      schedule: mapToWorkerSchedule(
-        Array.from(simulated.values()) as Array<{
-          id: string;
-          courseId: string;
-          lecturerId: string;
-          roomId: string;
-          day: DayOfWeek;
-          startSlot: number;
-          duration: number;
-          startTime?: string | null;
-          endTime?: string | null;
-        }>,
-      ),
-      ...commonState,
-    };
+    const context = { courses, rooms, lecturers };
+    const baselineState = buildWorkerValidationState(
+      baselineEntries as ScheduleWorkerEntrySource[],
+      context,
+    );
+    const workerState = buildWorkerValidationState(
+      Array.from(simulated.values()) as ScheduleWorkerEntrySource[],
+      context,
+    );
 
     const checker = new ConstraintChecker();
-    const baselineResult = checker.check(baselineState as any);
-    const result = checker.check(workerState as any);
+    const baselineResult = checker.check(baselineState);
+    const result = checker.check(workerState);
 
     const baselineViolations = flattenViolations(baselineResult);
     const simulatedViolations = flattenViolations(result);
-    const baselineMap = buildCountMap(baselineViolations);
-    const simulatedMap = buildCountMap(simulatedViolations);
-    const addedViolations = diffCountMap(simulatedMap, baselineMap);
-    const removedViolations = diffCountMap(baselineMap, simulatedMap);
+    const baselineMap = buildViolationCountMap(baselineViolations);
+    const simulatedMap = buildViolationCountMap(simulatedViolations);
+    const addedViolations = diffViolationCountMap(simulatedMap, baselineMap);
+    const removedViolations = diffViolationCountMap(baselineMap, simulatedMap);
 
     const addedHardViolations = mapViolationDiff(addedViolations, 'hard');
     const addedSoftViolations = mapViolationDiff(addedViolations, 'soft');
@@ -1034,6 +675,10 @@ export class ScheduleService {
     };
   }
 
+  /**
+   * Persists a batch of draft schedule changes only after worker validation
+   * confirms the changes do not introduce new hard constraint violations.
+   */
   async bulkSaveWithWorker(
     dto: ValidateScheduleWithWorkerDto,
     actor?: { userId?: string | null; actorName?: string | null },
@@ -1266,101 +911,40 @@ export class ScheduleService {
   private async logScheduleActivity(
     type: ActivityType,
     action: 'create' | 'delete',
-    schedule: any,
+    schedule: Parameters<typeof buildScheduleCreatedActivity>[0],
     actor?: { userId?: string | null; actorName?: string | null },
   ) {
-    const courseLabel = `${schedule.course.code} ${schedule.course.name} (${schedule.course.kelas})`;
-    const roomLabel = buildRoomLabel(schedule.room);
-    const entityLabel = buildScheduleLabel({
-      courseLabel,
-      roomLabel,
-      day: schedule.day,
-      startSlot: schedule.startSlot,
-      duration: schedule.duration,
-    });
+    const activity =
+      action === 'create'
+        ? buildScheduleCreatedActivity(schedule, actor)
+        : buildScheduleDeletedActivity(schedule, actor);
 
     await this.activityLogService.logActivity(
       actor?.userId ?? null,
       type,
-      `Schedule ${action === 'create' ? 'created' : 'deleted'}: ${entityLabel}`,
-      {
-        entityType: 'schedule',
-        entityId: schedule.id,
-        entityLabel,
-        action,
-        actorName: actor?.actorName ?? null,
-        details: {
-          course: courseLabel,
-          room: roomLabel,
-          day: dayToReadable(schedule.day),
-          time: scheduleTimeRange(schedule.startSlot, schedule.duration),
-          optimizationId: schedule.optimizationId ?? null,
-        },
-      },
+      activity.description,
+      activity.metadata,
     );
   }
 
   private async logScheduleUpdateActivity(
-    before: any,
-    after: any,
+    before: Parameters<typeof buildScheduleUpdatedActivity>[0],
+    after: Parameters<typeof buildScheduleUpdatedActivity>[1],
     actor?: { userId?: string | null; actorName?: string | null },
   ) {
-    const beforeRoomLabel = buildRoomLabel(before.room);
-    const afterRoomLabel = buildRoomLabel(after.room);
-    const courseLabel = `${after.course.code} ${after.course.name} (${after.course.kelas})`;
-    const movementChanged =
-      before.day !== after.day ||
-      before.startSlot !== after.startSlot ||
-      before.roomId !== after.roomId;
-    const changed = pickChangedFields(
-      {
-        room: beforeRoomLabel,
-        day: dayToReadable(before.day),
-        time: scheduleTimeRange(before.startSlot, before.duration),
-        lecturerId: before.lecturerId,
-        duration: before.duration,
-      },
-      {
-        room: afterRoomLabel,
-        day: dayToReadable(after.day),
-        time: scheduleTimeRange(after.startSlot, after.duration),
-        lecturerId: after.lecturerId,
-        duration: after.duration,
-      },
-      ['room', 'day', 'time', 'lecturerId', 'duration'],
-    );
-    const entityLabel = buildScheduleLabel({
-      courseLabel,
-      roomLabel: afterRoomLabel,
-      day: after.day,
-      startSlot: after.startSlot,
-      duration: after.duration,
-    });
+    const activity = buildScheduleUpdatedActivity(before, after, actor);
 
     await this.activityLogService.logActivity(
       actor?.userId ?? null,
       ActivityType.SCHEDULE_UPDATED,
-      `Schedule updated: ${courseLabel}${movementChanged ? ` moved to ${afterRoomLabel} on ${dayToReadable(after.day)} ${scheduleTimeRange(after.startSlot, after.duration)}` : ''}`,
-      {
-        entityType: 'schedule',
-        entityId: after.id,
-        entityLabel,
-        action: movementChanged ? 'move' : 'update',
-        actorName: actor?.actorName ?? null,
-        details: {
-          course: courseLabel,
-          room: afterRoomLabel,
-          day: dayToReadable(after.day),
-          time: scheduleTimeRange(after.startSlot, after.duration),
-        },
-        before: isEmptyObject(changed.before) ? undefined : changed.before,
-        after: isEmptyObject(changed.after) ? undefined : changed.after,
-      },
+      activity.description,
+      activity.metadata,
     );
   }
 
   /**
-   * Check for schedule conflicts
+   * Checks lecturer, room, and prodi conflicts using the same overlap behavior
+   * as the existing schedule CRUD contract.
    */
   async checkConflicts(data: CheckConflictDto): Promise<ConflictResultDto> {
     const conflicts: ConflictDetail[] = [];
@@ -1408,21 +992,9 @@ export class ScheduleService {
       },
     });
 
-    // Filter for actual overlap
-    const actualLecturerConflicts = lecturerConflicts.filter((entry) => {
-      const entryEndSlot = entry.startSlot + entry.duration - 1;
-      return entry.startSlot <= endSlot && entryEndSlot >= data.startSlot;
-    });
-
-    if (actualLecturerConflicts.length > 0) {
-      conflicts.push(
-        ...actualLecturerConflicts.map((entry) => ({
-          type: 'LECTURER' as const,
-          description: `Lecturer has conflict with ${entry.course.code} - ${entry.course.name} (${entry.course.kelas}) in ${entry.room.code}`,
-          conflictingEntry: entry,
-        })),
-      );
-    }
+    conflicts.push(
+      ...findLecturerConflicts(lecturerConflicts, data.startSlot, endSlot),
+    );
 
     // Check room conflicts
     const roomConflicts = await prisma.scheduleEntry.findMany({
@@ -1456,21 +1028,7 @@ export class ScheduleService {
       },
     });
 
-    // Filter for actual overlap
-    const actualRoomConflicts = roomConflicts.filter((entry) => {
-      const entryEndSlot = entry.startSlot + entry.duration - 1;
-      return entry.startSlot <= endSlot && entryEndSlot >= data.startSlot;
-    });
-
-    if (actualRoomConflicts.length > 0) {
-      conflicts.push(
-        ...actualRoomConflicts.map((entry) => ({
-          type: 'ROOM' as const,
-          description: `Room has conflict with ${entry.course.code} - ${entry.course.name} (${entry.course.kelas}) taught by ${entry.lecturer.name}`,
-          conflictingEntry: entry,
-        })),
-      );
-    }
+    conflicts.push(...findRoomConflicts(roomConflicts, data.startSlot, endSlot));
 
     // Check Prodi conflicts (same prodi, same class, different course)
     if (course) {
@@ -1520,21 +1078,7 @@ export class ScheduleService {
         },
       });
 
-      // Filter for actual overlap
-      const actualProdiConflicts = prodiConflicts.filter((entry) => {
-        const entryEndSlot = entry.startSlot + entry.duration - 1;
-        return entry.startSlot <= endSlot && entryEndSlot >= data.startSlot;
-      });
-
-      if (actualProdiConflicts.length > 0) {
-        conflicts.push(
-          ...actualProdiConflicts.map((entry) => ({
-            type: 'PRODI' as const,
-            description: `Prodi ${entry.course.prodi.name} class ${entry.course.kelas} has conflict with ${entry.course.code} - ${entry.course.name}`,
-            conflictingEntry: entry,
-          })),
-        );
-      }
+      conflicts.push(...findProdiConflicts(prodiConflicts, data.startSlot, endSlot));
     }
 
     return {
@@ -1561,60 +1105,6 @@ export class ScheduleService {
     if (data.duration !== undefined) patch.duration = data.duration;
 
     return patch;
-  }
-
-  private generateWorkerTimeSlots() {
-    const slots: Array<{
-      day: string;
-      startTime: string;
-      endTime: string;
-      period: number;
-    }> = [];
-    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
-    for (const day of days) {
-      for (let period = 1; period <= SLOT_TIME_RANGES.length; period++) {
-        const startTime = slotToTime(period);
-        const endTime = slotToEndTime(period);
-        slots.push({ day, startTime, endTime, period });
-      }
-    }
-
-    return slots;
-  }
-
-  private buildResearchDayFromList(days: Array<{ day: DayOfWeek }>) {
-    if (days.length === 0) return '';
-    return dayEnumToEnglish(days[0].day);
-  }
-
-  private buildPreferredTimeFromRanges(
-    preferredTimes: Array<{ day: DayOfWeek; startSlot: number; endSlot: number }>,
-  ) {
-    if (preferredTimes.length === 0) return '';
-
-    return preferredTimes
-      .map((item) => {
-        const start = this.slotStartToDotTime(item.startSlot);
-        const end = this.slotEndToDotTime(item.endSlot);
-        const day = dayEnumToEnglish(item.day).toLowerCase();
-        return `${start} - ${end} ${day}`;
-      })
-      .join(', ');
-  }
-
-  private slotStartToDotTime(slot: number) {
-    const hhmm = slotToTime(slot);
-    return hhmm.replace(':', '.');
-  }
-
-  private slotEndToDotTime(slot: number) {
-    if (slot === 12) {
-      return '17.00';
-    }
-
-    const end = slotToEndTime(slot);
-    return end.replace(':', '.');
   }
 
   /**

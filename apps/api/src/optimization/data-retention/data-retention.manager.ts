@@ -8,6 +8,7 @@
  * - Run cleanup daily via cron job
  */
 
+import { Logger } from '@nestjs/common';
 import { PrismaClient, OptimizationStatus } from '@prisma/client';
 
 export interface RetentionConfig {
@@ -27,6 +28,7 @@ export interface CleanupResult {
 }
 
 export class DataRetentionManager {
+  private readonly logger = new Logger(DataRetentionManager.name)
   private config: RetentionConfig
 
   constructor(
@@ -55,8 +57,8 @@ export class DataRetentionManager {
       duration: 0,
     }
 
-    console.log('🧹 Starting data retention cleanup...')
-    console.log(`   Configuration: ${JSON.stringify(this.config, null, 2)}`)
+    this.logger.log('Starting data retention cleanup...')
+    this.logger.log(`Configuration: ${JSON.stringify(this.config, null, 2)}`)
 
     try {
       // 1. Clean up old iterations (keep 7 days)
@@ -73,18 +75,21 @@ export class DataRetentionManager {
 
     } catch (error) {
       result.errors.push(`Cleanup failed: ${error}`)
-      console.error('❌ Cleanup error:', error)
+      this.logger.error(
+        `Cleanup error: ${error instanceof Error ? error.message : String(error)}`,
+        error instanceof Error ? error.stack : undefined,
+      )
     }
 
     result.duration = Date.now() - startTime
 
-    console.log('✅ Cleanup completed:')
-    console.log(`   Iterations deleted: ${result.iterationsDeleted}`)
-    console.log(`   Results deleted: ${result.resultsDeleted}`)
-    console.log(`   Backups deleted: ${result.backupsDeleted}`)
-    console.log(`   Jobs deleted: ${result.jobsDeleted}`)
-    console.log(`   Errors: ${result.errors.length}`)
-    console.log(`   Duration: ${result.duration}ms`)
+    this.logger.log('Cleanup completed:')
+    this.logger.log(`Iterations deleted: ${result.iterationsDeleted}`)
+    this.logger.log(`Results deleted: ${result.resultsDeleted}`)
+    this.logger.log(`Backups deleted: ${result.backupsDeleted}`)
+    this.logger.log(`Jobs deleted: ${result.jobsDeleted}`)
+    this.logger.log(`Errors: ${result.errors.length}`)
+    this.logger.log(`Duration: ${result.duration}ms`)
 
     return result
   }
@@ -97,7 +102,7 @@ export class DataRetentionManager {
     const cutoffDate = new Date()
     cutoffDate.setDate(cutoffDate.getDate() - this.config.iterationRetentionDays)
 
-    console.log(`   Deleting iterations older than ${cutoffDate.toISOString()}`)
+    this.logger.log(`Deleting iterations older than ${cutoffDate.toISOString()}`)
 
     if (this.config.dryRun) {
       const count = await this.prisma.optimizationIteration.count({
@@ -107,7 +112,7 @@ export class DataRetentionManager {
           },
         },
       })
-      console.log(`   [DRY RUN] Would delete ${count} iterations`)
+      this.logger.log(`[DRY RUN] Would delete ${count} iterations`)
       result.iterationsDeleted = count
       return
     }
@@ -142,7 +147,7 @@ export class DataRetentionManager {
       batchDeleted = deleteResult.count
       deleted += batchDeleted
 
-      console.log(`   Deleted batch of ${batchDeleted} iterations (total: ${deleted})`)
+      this.logger.log(`Deleted batch of ${batchDeleted} iterations (total: ${deleted})`)
 
     } while (batchDeleted === this.config.batchSize)
 
@@ -157,7 +162,7 @@ export class DataRetentionManager {
     const cutoffDate = new Date()
     cutoffDate.setDate(cutoffDate.getDate() - this.config.resultRetentionDays)
 
-    console.log(`   Deleting results older than ${cutoffDate.toISOString()}`)
+    this.logger.log(`Deleting results older than ${cutoffDate.toISOString()}`)
 
     // Only delete completed, failed, or cancelled results
     // Keep running results regardless of age
@@ -172,7 +177,7 @@ export class DataRetentionManager {
 
     if (this.config.dryRun) {
       const count = await this.prisma.optimizationResult.count({ where })
-      console.log(`   [DRY RUN] Would delete ${count} results`)
+      this.logger.log(`[DRY RUN] Would delete ${count} results`)
       result.resultsDeleted = count
       return
     }
@@ -201,7 +206,7 @@ export class DataRetentionManager {
       batchDeleted = deleteResult.count
       deleted += batchDeleted
 
-      console.log(`   Deleted batch of ${batchDeleted} results (total: ${deleted})`)
+      this.logger.log(`Deleted batch of ${batchDeleted} results (total: ${deleted})`)
 
     } while (batchDeleted === this.config.batchSize)
 
@@ -216,7 +221,7 @@ export class DataRetentionManager {
     const cutoffDate = new Date()
     cutoffDate.setDate(cutoffDate.getDate() - this.config.resultRetentionDays)
 
-    console.log(`   Deleting backups older than ${cutoffDate.toISOString()}`)
+    this.logger.log(`Deleting backups older than ${cutoffDate.toISOString()}`)
 
     if (this.config.dryRun) {
       const count = await this.prisma.scheduleBackup.count({
@@ -226,7 +231,7 @@ export class DataRetentionManager {
           },
         },
       })
-      console.log(`   [DRY RUN] Would delete ${count} backups`)
+      this.logger.log(`[DRY RUN] Would delete ${count} backups`)
       result.backupsDeleted = count
       return
     }
@@ -240,7 +245,7 @@ export class DataRetentionManager {
     })
 
     result.backupsDeleted = deleteResult.count
-    console.log(`   Deleted ${deleteResult.count} backups`)
+    this.logger.log(`Deleted ${deleteResult.count} backups`)
   }
 
   /**
@@ -250,7 +255,7 @@ export class DataRetentionManager {
     const cutoffDate = new Date()
     cutoffDate.setDate(cutoffDate.getDate() - this.config.resultRetentionDays)
 
-    console.log(`   Deleting jobs older than ${cutoffDate.toISOString()}`)
+    this.logger.log(`Deleting jobs older than ${cutoffDate.toISOString()}`)
 
     if (this.config.dryRun) {
       const count = await this.prisma.optimizationJob.count({
@@ -263,7 +268,7 @@ export class DataRetentionManager {
           },
         },
       })
-      console.log(`   [DRY RUN] Would delete ${count} jobs`)
+      this.logger.log(`[DRY RUN] Would delete ${count} jobs`)
       result.jobsDeleted = count
       return
     }
@@ -280,7 +285,7 @@ export class DataRetentionManager {
     })
 
     result.jobsDeleted = deleteResult.count
-    console.log(`   Deleted ${deleteResult.count} jobs`)
+    this.logger.log(`Deleted ${deleteResult.count} jobs`)
   }
 
   /**

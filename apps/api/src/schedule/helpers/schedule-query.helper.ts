@@ -1,0 +1,103 @@
+import { Prisma } from '@prisma/client';
+import { ScheduleFiltersDto } from '../dto/schedule.dto';
+import {
+  calculateEndTimeWithBreaks,
+  dayToReadable,
+  slotToTime,
+} from '../../common/schedule-time';
+
+const scheduleInclude = {
+  course: {
+    include: {
+      prodi: true,
+      lecturers: {
+        include: {
+          lecturer: {
+            select: {
+              id: true,
+              code: true,
+              name: true,
+            },
+          },
+        },
+      },
+    },
+  },
+  lecturer: {
+    select: {
+      id: true,
+      code: true,
+      name: true,
+    },
+  },
+  room: {
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      capacity: true,
+    },
+  },
+  optimization: {
+    select: {
+      id: true,
+      name: true,
+      status: true,
+    },
+  },
+} satisfies Prisma.ScheduleEntryInclude;
+
+export function buildScheduleInclude() {
+  return scheduleInclude;
+}
+
+export function buildScheduleOrderBy(): Prisma.ScheduleEntryOrderByWithRelationInput[] {
+  return [{ day: 'asc' }, { startSlot: 'asc' }];
+}
+
+export function buildScheduleWhere(
+  filters?: ScheduleFiltersDto,
+): Prisma.ScheduleEntryWhereInput {
+  const where: Prisma.ScheduleEntryWhereInput = {};
+
+  if (filters?.courseId) {
+    where.courseId = filters.courseId;
+  }
+  if (filters?.lecturerId) {
+    where.lecturerId = filters.lecturerId;
+  }
+  if (filters?.roomId) {
+    where.roomId = filters.roomId;
+  }
+  if (filters?.day) {
+    where.day = filters.day;
+  }
+  if (filters?.optimizationId) {
+    where.optimizationId = filters.optimizationId;
+  }
+  if (filters?.isOptimized !== undefined) {
+    where.isOptimized = filters.isOptimized;
+  }
+
+  return where;
+}
+
+export type ScheduleResponseEntry = Prisma.ScheduleEntryGetPayload<{
+  include: typeof scheduleInclude;
+}>;
+
+export function mapScheduleResponse(entry: ScheduleResponseEntry) {
+  const startTime = entry.startTime || slotToTime(entry.startSlot);
+  const endTime =
+    entry.endTime || calculateEndTimeWithBreaks(startTime, entry.duration);
+
+  return {
+    ...entry,
+    timeSlot: {
+      period: entry.startSlot,
+      day: dayToReadable(entry.day),
+      startTime,
+      endTime,
+    },
+  };
+}

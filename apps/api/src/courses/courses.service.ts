@@ -4,6 +4,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
+import { Prisma } from '@prisma/client';
 import {
   CreateCourseDto,
   UpdateCourseDto,
@@ -29,7 +30,7 @@ export class CoursesService {
     const limit = query?.limit || 25;
     const skip = calculateSkip(page, limit);
 
-    const where: any = {};
+    const where: Prisma.CourseWhereInput = {};
 
     if (query?.search) {
       where.OR = [

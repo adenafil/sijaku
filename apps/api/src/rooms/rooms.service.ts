@@ -4,6 +4,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
+import { Prisma } from '@prisma/client';
 import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
 import { generateExcelBuffer } from '../import/helpers/excel.helper';
 import { createPaginatedResponse, calculateSkip } from '../common/helpers/pagination.helper';
@@ -18,7 +19,7 @@ export class RoomsService {
     const limit = query?.limit || 25;
     const skip = calculateSkip(page, limit);
 
-    const where: any = {};
+    const where: Prisma.RoomWhereInput = {};
 
     if (query?.search) {
       where.OR = [
