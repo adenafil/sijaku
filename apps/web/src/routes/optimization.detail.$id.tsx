@@ -3,7 +3,6 @@ import { useState } from 'react'
 import {
   ArrowLeft,
   Pause,
-  RotateCcw,
   BarChart3,
   Settings2,
   ChevronRight,
@@ -37,69 +36,12 @@ import { ActiveOptimizationCard } from '@/components/optimization/active-optimiz
 import { useValidateWithWorker } from '@/integrations/api/schedules'
 import type { WorkerConstraintValidationResult } from '@/integrations/api/schedules'
 import { requireAuthBeforeLoad } from '@/lib/route-auth'
+import { calculateMetricsFromHistory } from '@/lib/optimization-metrics'
 
 export const Route = createFileRoute('/optimization/detail/$id')({
   beforeLoad: ({ location }) => requireAuthBeforeLoad(location),
   component: OptimizationDetailPage,
 })
-
-// Helper function to calculate metrics from history data
-function calculateMetricsFromHistory(
-  history: OptimizationHistoryItem[],
-  duration?: string
-) {
-  if (!history || history.length === 0) {
-    return undefined
-  }
-
-  const firstPoint = history[0]
-  const lastPoint = history[history.length - 1]
-
-  // Calculate initial and final costs
-  const initialCost = firstPoint.bestCost ?? firstPoint.currentCost ?? 0
-  const finalCost = lastPoint.bestCost ?? lastPoint.currentCost ?? 0
-
-  // Use stored improvement from history if available, otherwise calculate
-  // The improvement field represents percentage reduction from initial to best cost
-  const improvement = lastPoint.improvement ?? (initialCost > 0 ? ((initialCost - finalCost) / initialCost) * 100 : 0)
-
-  // Get final violations
-  const hardViolations = lastPoint.hardViolations ?? 0
-  const softViolations = lastPoint.softViolations ?? 0
-
-  // v2.4.0: Use stored metrics from history (last iteration has cumulative counts)
-  // These fields are stored in each iteration for complete history
-  const acceptedMoves = lastPoint.acceptedMoves ?? 0
-  const rejectedMoves = lastPoint.rejectedMoves ?? 0
-  const totalReheats = lastPoint.totalReheats ?? 0
-  const tabuHits = lastPoint.tabuHits ?? 0
-
-  // Find convergence iteration (where bestCost stopped improving)
-  // v2.4.0: Use stored convergenceIteration if available
-  let convergenceIteration = lastPoint.iteration
-  let lastBestCost = finalCost
-  for (let i = history.length - 1; i >= 0; i--) {
-    if (history[i].bestCost !== lastBestCost) {
-      convergenceIteration = history[i + 1]?.iteration ?? history[i].iteration
-      break
-    }
-  }
-
-  return {
-    finalCost,
-    initialCost,
-    improvement,
-    hardViolations,
-    softViolations,
-    totalIterations: lastPoint.iteration ?? history.length,
-    totalReheats,
-    tabuHits,
-    acceptedMoves,
-    rejectedMoves,
-    duration: duration ?? 'N/A',
-    convergenceIteration,
-  }
-}
 
 function OptimizationDetailPage() {
   const { id } = Route.useParams()
@@ -143,12 +85,10 @@ function OptimizationDetailPage() {
   const config = optimization.config || optimization.parameters
   const history = optimization.history || []
 
-  // Calculate metrics from history data (API no longer returns metrics field)
   const metrics = calculateMetricsFromHistory(history, optimization.duration as string | undefined)
-  const operatorStats: OperatorStat[] = (optimization as any).operatorStats || []
-  const violations: ViolationsData | undefined = (optimization as any).violations
+  const operatorStats: OperatorStat[] = optimization.operatorStats || []
+  const violations: ViolationsData | undefined = optimization.violations
 
-  // Convert history to chart data format
   const chartData: OptimizationHistoryItem[] = history.map((h: OptimizationHistoryItem) => ({
     iteration: h.iteration,
     currentCost: h.currentCost,
@@ -658,7 +598,7 @@ function ViolationsPanel({
   )
 }
 
-function ConfigurationPanel({ config }: { config?: Record<string, unknown> }) {
+function ConfigurationPanel({ config }: { config?: object }) {
   if (!config) {
     return (
       <Card>
@@ -735,7 +675,7 @@ function ConfigurationPanel({ config }: { config?: Record<string, unknown> }) {
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               {group.items.map((item) => {
-                const value = config[item.key]
+                const value = (config as Record<string, unknown>)[item.key]
                 if (value === undefined) return null
                 
                 return (

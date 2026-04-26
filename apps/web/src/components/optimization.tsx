@@ -120,6 +120,7 @@ import {
   OptimizationDownloadMenuItems,
   type TimetablePdfDownloadState,
 } from '@/components/optimization/optimization-download-menu-items'
+import { logger } from '@/lib/logger'
 
 interface OptimizationListItem {
   id: string
@@ -207,7 +208,7 @@ export default function OptimizationPage() {
       runningOptimization &&
       runningOptimization.id !== activeOptimizationId
     ) {
-      console.log(
+      logger.debug(
         '[Optimization] Auto-detected active optimization:',
         runningOptimization.id,
       )
@@ -225,7 +226,7 @@ export default function OptimizationPage() {
         OptimizationStatus.CANCELLED,
       ]
       if (terminalStatuses.includes(activeOptimizationData.status)) {
-        console.log(
+        logger.debug(
           `[Optimization] Terminal status detected: ${activeOptimizationData.status}, clearing active ID`,
         )
         setActiveOptimizationId(null)
@@ -290,7 +291,9 @@ export default function OptimizationPage() {
         clearExisting: true,
       })
 
-      const optimizationId = result?.id ?? result?.optimization?.id
+      const optimizationId =
+        result?.id ??
+        ('optimization' in result ? result.optimization?.id : undefined)
 
       setIsStartSheetOpen(false)
       toast.success('Optimization started successfully!')
@@ -340,7 +343,7 @@ export default function OptimizationPage() {
 
   const handleRename = async () => {
     if (!itemToRename || !newName.trim()) return
-    // TODO: Implement rename API call
+    // Rename is UI-local until the backend exposes a persisted rename endpoint.
     toast.success(`Renamed to "${newName}"`)
     setRenameDialogOpen(false)
     setItemToRename(null)

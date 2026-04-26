@@ -4,6 +4,7 @@ import {
   DASHBOARD_STATS_QUERY_KEY,
 } from '../dashboard/dashboard.hooks';
 import { invalidateMany } from '../query-invalidation';
+import { courseKeys } from '../query-keys';
 import {
   getCourses,
   getCourseById,
@@ -27,11 +28,9 @@ import type {
   UpdateCourseDto,
 } from './courses.types';
 
-const COURSES_KEY = 'courses';
-
 export function useCourses(filters?: CourseFilters) {
   return useQuery<PaginatedCourses>({
-    queryKey: [COURSES_KEY, filters],
+    queryKey: courseKeys.list(filters),
     queryFn: () => getCourses({ data: filters }),
     placeholderData: (previousData) => previousData,
     staleTime: 1000 * 60 * 5,
@@ -40,7 +39,7 @@ export function useCourses(filters?: CourseFilters) {
 
 export function useCourse(id: string) {
   return useQuery({
-    queryKey: [COURSES_KEY, id],
+    queryKey: courseKeys.detail(id),
     queryFn: () => getCourseById({ data: { id } }),
     enabled: !!id,
   });
@@ -48,7 +47,7 @@ export function useCourse(id: string) {
 
 export function useCourseByCode(code: string, kelas?: string) {
   return useQuery({
-    queryKey: [COURSES_KEY, 'code', code, kelas],
+    queryKey: courseKeys.byCode(code, kelas),
     queryFn: () => getCourseByCode({ data: { code, kelas } }),
     enabled: !!code,
   });
@@ -61,7 +60,7 @@ export function useCreateCourse() {
     mutationFn: (data: CreateCourseDto) => createCourse({ data: { data } }),
     onSuccess: async () => {
       await invalidateMany(queryClient, [
-        [COURSES_KEY],
+        courseKeys.all,
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
         DASHBOARD_STATS_QUERY_KEY,
       ]);
@@ -77,8 +76,8 @@ export function useUpdateCourse() {
       updateCourse({ data: { id, data } }),
     onSuccess: async (_, variables) => {
       await invalidateMany(queryClient, [
-        [COURSES_KEY],
-        [COURSES_KEY, variables.id],
+        courseKeys.all,
+        courseKeys.detail(variables.id),
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
       ]);
     },
@@ -90,9 +89,10 @@ export function useDeleteCourse() {
 
   return useMutation({
     mutationFn: (id: string) => deleteCourse({ data: { id } }),
+    retry: false,
     onSuccess: async () => {
       await invalidateMany(queryClient, [
-        [COURSES_KEY],
+        courseKeys.all,
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
         DASHBOARD_STATS_QUERY_KEY,
       ]);
@@ -106,9 +106,10 @@ export function useBulkDeleteCourse() {
   return useMutation({
     mutationFn: (ids: string[]) =>
       bulkDeleteCourses({ data: { ids } }),
+    retry: false,
     onSuccess: async () => {
       await invalidateMany(queryClient, [
-        [COURSES_KEY],
+        courseKeys.all,
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
         DASHBOARD_STATS_QUERY_KEY,
       ]);
@@ -124,8 +125,8 @@ export function useAssignLecturer() {
       assignLecturer({ data: { courseId, data } }),
     onSuccess: async (_, variables) => {
       await invalidateMany(queryClient, [
-        [COURSES_KEY],
-        [COURSES_KEY, variables.courseId],
+        courseKeys.all,
+        courseKeys.detail(variables.courseId),
       ]);
     },
   });
@@ -137,10 +138,11 @@ export function useRemoveLecturer() {
   return useMutation({
     mutationFn: ({ courseId, lecturerId, lecturerType }: { courseId: string; lecturerId: string; lecturerType: string }) =>
       removeLecturer({ data: { courseId, lecturerId, lecturerType } }),
+    retry: false,
     onSuccess: async (_, variables) => {
       await invalidateMany(queryClient, [
-        [COURSES_KEY],
-        [COURSES_KEY, variables.courseId],
+        courseKeys.all,
+        courseKeys.detail(variables.courseId),
       ]);
     },
   });
@@ -154,8 +156,8 @@ export function useAssignRoom() {
       assignRoom({ data: { courseId, data } }),
     onSuccess: async (_, variables) => {
       await invalidateMany(queryClient, [
-        [COURSES_KEY],
-        [COURSES_KEY, variables.courseId],
+        courseKeys.all,
+        courseKeys.detail(variables.courseId),
       ]);
     },
   });
@@ -167,10 +169,11 @@ export function useRemoveRoom() {
   return useMutation({
     mutationFn: ({ courseId, roomId }: { courseId: string; roomId: string }) =>
       removeRoom({ data: { courseId, roomId } }),
+    retry: false,
     onSuccess: async (_, variables) => {
       await invalidateMany(queryClient, [
-        [COURSES_KEY],
-        [COURSES_KEY, variables.courseId],
+        courseKeys.all,
+        courseKeys.detail(variables.courseId),
       ]);
     },
   });

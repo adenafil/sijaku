@@ -758,6 +758,22 @@ export class OptimizationService {
           100
         : 0);
 
+    const terminalStatuses: OptimizationStatus[] = [
+      OptimizationStatus.COMPLETED,
+      OptimizationStatus.FAILED,
+      OptimizationStatus.CANCELLED,
+    ];
+
+    const status = terminalStatuses.includes(result.status)
+      ? result.status
+      : jobState === 'completed'
+        ? OptimizationStatus.COMPLETED
+        : jobState === 'failed'
+          ? OptimizationStatus.FAILED
+          : jobState === 'waiting' || jobState === 'active'
+            ? OptimizationStatus.RUNNING
+            : result.status;
+
     return {
       iteration: currentIteration,
       totalIterations,
@@ -771,14 +787,7 @@ export class OptimizationService {
       tabuSize,
       tabuListSize: tabuSize, // For backward compatibility
       progress,
-      status:
-        jobState === 'completed'
-          ? OptimizationStatus.COMPLETED
-          : jobState === 'failed'
-            ? OptimizationStatus.FAILED
-            : jobState === 'waiting' || jobState === 'active'
-              ? OptimizationStatus.RUNNING
-              : result.status,
+      status,
       elapsedTime,
       estimatedTimeRemaining,
       // v2.4.0: Additional real-time metrics
@@ -814,7 +823,11 @@ export class OptimizationService {
     // Update DB status to CANCELLED immediately
     const updated = await prisma.optimizationResult.update({
       where: { id },
-      data: { status: OptimizationStatus.CANCELLED },
+      data: {
+        status: OptimizationStatus.CANCELLED,
+        canceledAt: new Date(),
+        canceledBy: actor?.userId ?? null,
+      },
     });
 
     // Try to remove the job from queue (non-critical — may fail if locked by worker)

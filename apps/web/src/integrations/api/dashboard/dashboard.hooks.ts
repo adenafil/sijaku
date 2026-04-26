@@ -7,25 +7,17 @@ import {
   getWeeklyDistribution,
   getRecentActivity,
 } from './dashboard.api';
+import { dashboardKeys } from '../query-keys';
 
 export const DASHBOARD_KEY = 'dashboard';
-export const DASHBOARD_RECENT_ACTIVITY_QUERY_KEY = [
-  DASHBOARD_KEY,
-  'recent-activity',
-] as const;
-export const DASHBOARD_STATS_QUERY_KEY = [DASHBOARD_KEY, 'stats'] as const;
-export const DASHBOARD_ROOM_UTILIZATION_QUERY_KEY = [
-  DASHBOARD_KEY,
-  'room-utilization',
-] as const;
-export const DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY = [
-  DASHBOARD_KEY,
-  'weekly-distribution',
-] as const;
+export const DASHBOARD_RECENT_ACTIVITY_QUERY_KEY = dashboardKeys.recentActivity();
+export const DASHBOARD_STATS_QUERY_KEY = dashboardKeys.stats();
+export const DASHBOARD_ROOM_UTILIZATION_QUERY_KEY = dashboardKeys.roomUtilization();
+export const DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY = dashboardKeys.weeklyDistribution();
 
 export function useDashboardStats() {
   return useQuery({
-    queryKey: DASHBOARD_STATS_QUERY_KEY,
+    queryKey: dashboardKeys.stats(),
     queryFn: () => getDashboardStats(),
     staleTime: 1000 * 60 * 2,
   });
@@ -33,7 +25,7 @@ export function useDashboardStats() {
 
 export function useRoomUtilization() {
   return useQuery({
-    queryKey: DASHBOARD_ROOM_UTILIZATION_QUERY_KEY,
+    queryKey: dashboardKeys.roomUtilization(),
     queryFn: () => getRoomUtilization(),
     staleTime: 1000 * 60 * 5,
   });
@@ -41,7 +33,7 @@ export function useRoomUtilization() {
 
 export function useWeeklyDistribution() {
   return useQuery({
-    queryKey: DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY,
+    queryKey: dashboardKeys.weeklyDistribution(),
     queryFn: () => getWeeklyDistribution(),
     staleTime: 1000 * 60 * 5,
   });
@@ -49,7 +41,7 @@ export function useWeeklyDistribution() {
 
 export function useRecentActivity(page = 1, limit = 10) {
   return useQuery({
-    queryKey: [...DASHBOARD_RECENT_ACTIVITY_QUERY_KEY, page, limit],
+    queryKey: dashboardKeys.recentActivity(page, limit),
     queryFn: () => getRecentActivity({ data: { page, limit } }),
   });
 }
@@ -69,7 +61,7 @@ export function useMarkRecentActivityRead() {
 
 export function useLatestOptimizationProgress() {
   return useQuery({
-    queryKey: [DASHBOARD_KEY, 'optimization-progress'],
+    queryKey: dashboardKeys.latestOptimizationProgress(),
     queryFn: () => getLatestOptimizationProgress(),
     staleTime: 1000 * 30,
   });

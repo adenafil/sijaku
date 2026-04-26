@@ -1,244 +1,140 @@
 import { createServerFn } from '@tanstack/react-start';
-import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
-import { throwApiError } from '@/lib/auth-state';
+import {
+  apiFetchBlobAsBase64,
+  apiFetchJson,
+  buildQueryString,
+} from '../server-api-client';
 import type {
+  AssignLecturerDto,
+  AssignRoomDto,
   BulkDeleteResult,
   Course,
   CourseFilters,
+  CreateCourseDto,
   PaginatedCourses,
+  UpdateCourseDto,
 } from './courses.types';
 
-const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/courses';
-
-// Helper to forward cookies from backend to client
-function forwardCookies(response: Response) {
-  const setCookieHeader = response.headers.get('set-cookie');
-  if (setCookieHeader) {
-    const resHeaders = getResponseHeaders();
-    const cookies = setCookieHeader.split(',');
-    cookies.forEach(cookie => {
-      resHeaders.append('set-cookie', cookie.trim());
-    });
-  }
-}
-
-// Helper to get auth headers with cookies
-function getAuthHeaders() {
-  const headers = getRequestHeaders();
-  return {
-    'Content-Type': 'application/json',
-    'Cookie': headers.get('cookie') || '',
-    'Origin': 'http://localhost:3000',
-  };
-}
 
 export const getCourses = createServerFn({ method: 'GET' })
   .inputValidator((filters?: CourseFilters) => filters)
   .handler(async ({ data: filters }): Promise<PaginatedCourses> => {
-    const params = new URLSearchParams();
-
-    if (filters?.page) params.append('page', String(filters.page));
-    if (filters?.limit) params.append('limit', String(filters.limit));
-    if (filters?.search) params.append('search', filters.search);
-    if (filters?.prodiId) params.append('prodiId', filters.prodiId);
-    if (filters?.jenis) params.append('jenis', filters.jenis);
-    if (filters?.classType) params.append('classType', filters.classType);
-
-    const queryString = params.toString();
-    const url = `${API_URL}${BASE_URL}${queryString ? `?${queryString}` : ''}`;
-
-    const response = await fetch(url, {
-      headers: getAuthHeaders(),
+    return apiFetchJson<PaginatedCourses>(`${BASE_URL}${buildQueryString(filters)}`, {
+      errorMessage: 'Failed to fetch courses',
     });
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to fetch courses');
-    }
-
-    return response.json();
   });
 
 export const getCourseById = createServerFn({ method: 'GET' })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }): Promise<Course> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
-      headers: getAuthHeaders(),
+    return apiFetchJson<Course>(`${BASE_URL}/${data.id}`, {
+      errorMessage: 'Failed to fetch course',
     });
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to fetch course');
-    }
-
-    return response.json();
   });
 
 export const getCourseByCode = createServerFn({ method: 'GET' })
   .inputValidator((data: { code: string; kelas?: string }) => data)
   .handler(async ({ data }): Promise<Course | Course[]> => {
-    const url = new URL(`${API_URL}${BASE_URL}/code/${data.code}`);
-    if (data.kelas) {
-      url.searchParams.append('kelas', data.kelas);
-    }
-
-    const response = await fetch(url.toString(), {
-      headers: getAuthHeaders(),
-    });
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to fetch course');
-    }
-
-    return response.json();
+    return apiFetchJson<Course | Course[]>(
+      `${BASE_URL}/code/${data.code}${buildQueryString({ kelas: data.kelas })}`,
+      { errorMessage: 'Failed to fetch course' },
+    );
   });
 
+/** Creates a course and forwards backend auth cookies when the API refreshes them. */
 export const createCourse = createServerFn({ method: 'POST' })
-  .inputValidator((data: { data: any }) => data)
+  .inputValidator((data: { data: CreateCourseDto }) => data)
   .handler(async ({ data }): Promise<Course> => {
-    const response = await fetch(`${API_URL}${BASE_URL}`, {
+    return apiFetchJson<Course>(BASE_URL, {
+      errorMessage: 'Failed to create course',
+      forwardCookies: true,
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data.data),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to create course');
-    }
-
-    return response.json();
   });
 
+/** Updates course metadata without changing lecturer or room assignments. */
 export const updateCourse = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string; data: any }) => data)
+  .inputValidator((data: { id: string; data: UpdateCourseDto }) => data)
   .handler(async ({ data }): Promise<Course> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
+    return apiFetchJson<Course>(`${BASE_URL}/${data.id}`, {
+      errorMessage: 'Failed to update course',
+      forwardCookies: true,
       method: 'PUT',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data.data),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to update course');
-    }
-
-    return response.json();
   });
 
 export const deleteCourse = createServerFn({ method: 'POST' })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }): Promise<void> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
+    await apiFetchJson<void>(`${BASE_URL}/${data.id}`, {
+      errorMessage: 'Failed to delete course',
+      forwardCookies: true,
       method: 'DELETE',
-      headers: getAuthHeaders(),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to delete course');
-    }
   });
 
 export const bulkDeleteCourses = createServerFn({ method: 'POST' })
   .inputValidator((data: { ids: string[] }) => data)
   .handler(async ({ data }): Promise<BulkDeleteResult> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/bulk-delete`, {
+    return apiFetchJson<BulkDeleteResult>(`${BASE_URL}/bulk-delete`, {
+      errorMessage: 'Failed to delete courses',
+      forwardCookies: true,
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to delete courses');
-    }
-
-    return response.json();
   });
 
 export const assignLecturer = createServerFn({ method: 'POST' })
-  .inputValidator((data: { courseId: string; data: any }) => data)
+  .inputValidator((data: { courseId: string; data: AssignLecturerDto }) => data)
   .handler(async ({ data }): Promise<void> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.courseId}/lecturers`, {
+    await apiFetchJson<void>(`${BASE_URL}/${data.courseId}/lecturers`, {
+      errorMessage: 'Failed to assign lecturer',
+      forwardCookies: true,
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data.data),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to assign lecturer');
-    }
   });
 
 export const removeLecturer = createServerFn({ method: 'POST' })
   .inputValidator((data: { courseId: string; lecturerId: string; lecturerType: string }) => data)
   .handler(async ({ data }): Promise<void> => {
-    const url = new URL(`${API_URL}${BASE_URL}/${data.courseId}/lecturers/${data.lecturerId}`);
-    url.searchParams.append('type', data.lecturerType);
-    
-    const response = await fetch(url.toString(), {
-      method: 'DELETE',
-      headers: getAuthHeaders(),
-    });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to remove lecturer');
-    }
+    await apiFetchJson<void>(
+      `${BASE_URL}/${data.courseId}/lecturers/${data.lecturerId}${buildQueryString({ type: data.lecturerType })}`,
+      {
+        errorMessage: 'Failed to remove lecturer',
+        forwardCookies: true,
+        method: 'DELETE',
+      },
+    );
   });
 
 export const assignRoom = createServerFn({ method: 'POST' })
-  .inputValidator((data: { courseId: string; data: any }) => data)
+  .inputValidator((data: { courseId: string; data: AssignRoomDto }) => data)
   .handler(async ({ data }): Promise<void> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.courseId}/rooms`, {
+    await apiFetchJson<void>(`${BASE_URL}/${data.courseId}/rooms`, {
+      errorMessage: 'Failed to assign room',
+      forwardCookies: true,
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data.data),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to assign room');
-    }
   });
 
 export const removeRoom = createServerFn({ method: 'POST' })
   .inputValidator((data: { courseId: string; roomId: string }) => data)
   .handler(async ({ data }): Promise<void> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.courseId}/rooms/${data.roomId}`, {
+    await apiFetchJson<void>(`${BASE_URL}/${data.courseId}/rooms/${data.roomId}`, {
+      errorMessage: 'Failed to remove room',
+      forwardCookies: true,
       method: 'DELETE',
-      headers: getAuthHeaders(),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to remove room');
-    }
   });
 
 export const exportCourses = createServerFn({ method: 'GET' })
   .handler(async (): Promise<{ data: string; contentType: string }> => {
-    const response = await fetch(`${API_URL}/import/courses/export`, {
-      headers: getAuthHeaders(),
+    return apiFetchBlobAsBase64('/import/courses/export', {
+      errorMessage: 'Failed to export courses',
     });
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to export courses');
-    }
-
-    const arrayBuffer = await response.arrayBuffer();
-    const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
-    const contentType = response.headers.get('content-type') || 'application/octet-stream';
-
-    return { data: base64, contentType };
   });

@@ -369,6 +369,18 @@ export class OptimizationGateway
    * Broadcast progress update to subscribed clients with throttling
    */
   private broadcastProgress(jobId: string, data: any) {
+    if (data?.status === 'CANCELLED' || data?.cancelled === true) {
+      const room = `optimization:${jobId}`;
+      this.server.to(room).emit('optimization-status-changed', {
+        optimizationId: jobId,
+        status: 'CANCELLED',
+        timestamp: Date.now(),
+      });
+      this.server.emit('optimizations-list-updated');
+      this.lastBroadcastTime.delete(jobId);
+      return;
+    }
+
     const now = Date.now();
     const lastTime = this.lastBroadcastTime.get(jobId) || 0;
 
@@ -411,6 +423,19 @@ export class OptimizationGateway
    */
   private broadcastCompletion(jobId: string, result: any) {
     const room = `optimization:${jobId}`;
+
+    if (result?.cancelled === true) {
+      this.server.to(room).emit('optimization-status-changed', {
+        optimizationId: jobId,
+        status: 'CANCELLED',
+        timestamp: Date.now(),
+      });
+
+      this.server.emit('optimizations-list-updated');
+      this.lastBroadcastTime.delete(jobId);
+      return;
+    }
+
     const totalIterations =
       typeof result?.iterations === 'number' ? result.iterations : null;
     const configuredMaxIterations =

@@ -33,7 +33,7 @@
     "@sijaku/database": "workspace:*",
     "bullmq": "^5.71.0",
     "ioredis": "^5.10.1",
-    "timetable-sa": "^3.1.0",
+    "timetable-sa": "^3.2.0",
     "xlsx": "^0.18.5"
   }
 }

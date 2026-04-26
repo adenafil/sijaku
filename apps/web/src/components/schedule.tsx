@@ -7,6 +7,14 @@ import type { ScheduleEditSaveResult } from '@/components/schedule/schedule-edit
 import type { ScheduleDensity } from '@/components/schedule/schedule-density'
 import type { ScheduleInteractionMode } from '@/components/schedule/schedule-interaction'
 import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper'
+import {
+  getTipDialogState,
+  persistTipDismissForSession,
+} from '@/components/schedule/schedule-tip-state'
+import {
+  groupViolations,
+  sumViolationCount,
+} from '@/components/schedule/schedule-violations'
 import { useAuth } from '@/hooks/use-auth'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -28,7 +36,6 @@ import { useBulkSaveWithWorker, useValidateWithWorker } from '@/integrations/api
 import { useGeneralSettings } from '@/integrations/api/settings'
 import type {
   WorkerConstraintValidationResult,
-  WorkerViolation,
 } from '@/integrations/api/schedules'
 
 interface SchedulePageProps {
@@ -41,48 +48,7 @@ interface SchedulePageProps {
 
 type DraftCheckStatus = 'idle' | 'checking' | 'stale' | 'checked-valid' | 'checked-invalid'
 
-type GroupedViolation = {
-  name: string
-  count: number
-  descriptions: string[]
-}
-
-function groupViolations(items: WorkerViolation[]): GroupedViolation[] {
-  const grouped = new Map<string, { count: number; descriptions: Set<string> }>()
-
-  for (const item of items) {
-    const increment = item.count ?? 1
-    const bucket = grouped.get(item.constraintName)
-    if (bucket) {
-      bucket.count += increment
-      if (bucket.descriptions.size < 3 && item.description) {
-        bucket.descriptions.add(item.description)
-      }
-    } else {
-      const descriptions = new Set<string>()
-      if (item.description) descriptions.add(item.description)
-      grouped.set(item.constraintName, { count: increment, descriptions })
-    }
-  }
-
-  return Array.from(grouped.entries())
-    .map(([name, value]) => ({
-      name,
-      count: value.count,
-      descriptions: Array.from(value.descriptions),
-    }))
-    .sort((a, b) => b.count - a.count)
-}
-
-function sumViolationCount(items: WorkerViolation[]): number {
-  return items.reduce((total, item) => total + (item.count ?? 1), 0)
-}
-
 const VIEW_COMPLEX_TIP_DISMISS_KEY_PREFIX = 'view-complex-tip-dismissed'
-
-function getTipDismissStorageKey(sessionId: string): string {
-  return `${VIEW_COMPLEX_TIP_DISMISS_KEY_PREFIX}:${sessionId}`
-}
 
 export default function SchedulePage({
   data,
@@ -143,10 +109,13 @@ export default function SchedulePage({
       return
     }
 
-    const key = getTipDismissStorageKey(session.id)
-    const dismissed = window.localStorage.getItem(key) === '1'
-    setIsTipDismissed(dismissed)
-    setIsTipDialogOpen(!dismissed)
+    const tipState = getTipDialogState(
+      VIEW_COMPLEX_TIP_DISMISS_KEY_PREFIX,
+      session.id,
+      window.localStorage,
+    )
+    setIsTipDismissed(tipState.isTipDismissed)
+    setIsTipDialogOpen(tipState.isTipDialogOpen)
   }, [session?.id, optimizationId])
 
   const effectiveOptimizationId =
@@ -299,7 +268,6 @@ export default function SchedulePage({
   useEffect(() => {
     if (!effectiveOptimizationId || baselineValidationResult || isCheckingBaseline) return
     runBaselineCheck(true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveOptimizationId, baselineValidationResult, isCheckingBaseline])
 
   const toggleFullscreen = async () => {
@@ -330,8 +298,11 @@ export default function SchedulePage({
     setIsTipDismissed(true)
     setIsTipDialogOpen(false)
 
-    if (!session?.id) return
-    window.localStorage.setItem(getTipDismissStorageKey(session.id), '1')
+    persistTipDismissForSession(
+      VIEW_COMPLEX_TIP_DISMISS_KEY_PREFIX,
+      session?.id,
+      window.localStorage,
+    )
   }
 
   const handleCheckConstraints = async () => {

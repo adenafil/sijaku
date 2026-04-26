@@ -4,14 +4,23 @@ import type {
   OptimizationProgressView,
   OptimizationResult,
   PaginatedOptimizationResponse,
+  OptimizationStartedResponse,
   RunOptimizationDto,
 } from '@/integrations/api/optimization/optimization.types';
 import type { SystemMetrics, PerformanceMetrics } from '@/integrations/api/monitor/monitor.types';
+import { logger } from '@/lib/logger';
 
 const WS_URL = import.meta.env.VITE_WS_URL || 'http://localhost:3000';
 const WS_TIMEOUT = 10_000; // 10s timeout for request-response
 
-type OptimizationCallback = (data: OptimizationProgressView | { type: 'completed' | 'error'; data: OptimizationCompletionEvent | any }) => void;
+type OptimizationErrorEvent = { optimizationId: string; error: string; message?: string };
+type OptimizationCallback = (
+  data:
+    | OptimizationProgressView
+    | { type: 'completed'; data: OptimizationCompletionEvent }
+    | { type: 'error'; data: OptimizationErrorEvent },
+) => void;
+type WebSocketPayload = unknown;
 type SystemMetricsCallback = (data: SystemMetrics) => void;
 type PerformanceMetricsCallback = (data: PerformanceMetrics) => void;
 type ListUpdateCallback = () => void;
@@ -34,13 +43,14 @@ class SocketClient {
   private isConnecting = false;
   private monitorNamespace: Socket | null = null;
 
-  /**
-   * Check if the socket is currently connected
-   */
   get isConnected() {
     return this.socket?.connected ?? false;
   }
 
+  /**
+   * Opens the optimization namespace and wires event fan-out for list,
+   * status, and per-optimization progress subscribers.
+   */
   connect() {
     if (this.socket?.connected || this.isConnecting) return;
 
@@ -68,19 +78,16 @@ class SocketClient {
       callbacks?.forEach((cb) => cb({ type: 'completed', data }));
     });
 
-    this.socket.on('optimization-error', (data: { optimizationId: string; error: string }) => {
+    this.socket.on('optimization-error', (data: OptimizationErrorEvent) => {
       const callbacks = this.optimizationCallbacks.get(data.optimizationId);
       callbacks?.forEach((cb) => cb({ type: 'error', data }));
     });
 
-    // Listen for global list update signal
     this.socket.on('optimizations-list-updated', () => {
       this.listUpdateCallbacks.forEach((cb) => cb());
     });
 
-    // Listen for per-optimization status changes
     this.socket.on('optimization-status-changed', (data: { optimizationId: string; status: string; timestamp: number }) => {
-      // Fire global status change listeners
       const callbacks = this.statusChangeCallbacks.get(data.optimizationId);
       callbacks?.forEach((cb) => cb(data));
     });
@@ -90,34 +97,33 @@ class SocketClient {
     });
 
     this.socket.on('connect_error', (error) => {
-      console.error('[Socket] Connection error:', error.message);
+      logger.error('[Socket] Connection error:', error.message);
       this.isConnecting = false;
     });
 
     this.socket.on('reconnect', () => {
-      // Re-subscribe to all active optimization rooms
-      for (const [, optimizationId] of this.optimizationCallbacks) {
-        if (optimizationId.length > 0) {
-          // optimizationCallbacks is keyed by optimizationId
-          break;
-        }
-      }
       for (const optimizationId of this.optimizationCallbacks.keys()) {
         this.socket?.emit('subscribe-optimization', { optimizationId });
       }
 
-      // Fire all list update callbacks so list subscribers refetch
       this.listUpdateCallbacks.forEach((cb) => cb());
     });
 
     this.socket.on('reconnect_failed', () => {
-      console.error('[Socket] Failed to reconnect after all attempts');
+      logger.error('[Socket] Failed to reconnect after all attempts');
     });
   }
 
-  // ── Request-Response Utility ──────────────────────────────────────────
-
-  private emitWithResponse<T>(emitEvent: string, responseEvent: string, data?: any): Promise<T> {
+  /**
+   * Emits a command and resolves when the matching response event arrives.
+   * The backend protocol is event-based, so callers must pass the exact
+   * response event used by the API namespace.
+   */
+  private emitWithResponse<T>(
+    emitEvent: string,
+    responseEvent: string,
+    data?: WebSocketPayload,
+  ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       if (!this.socket?.connected) {
         this.connect();
@@ -128,7 +134,7 @@ class SocketClient {
         reject(new WSTimeoutError(responseEvent));
       }, WS_TIMEOUT);
 
-      const handler = (response: any) => {
+      const handler = (response: T & { error?: boolean; message?: string }) => {
         clearTimeout(timeout);
         this.socket?.off(responseEvent, handler);
         if (response?.error) {
@@ -143,8 +149,6 @@ class SocketClient {
     });
   }
 
-  // ── CRUD Methods (WebSocket-first) ────────────────────────────────────
-
   getOptimizations(filters?: { page?: number; pageSize?: number }): Promise<PaginatedOptimizationResponse> {
     return this.emitWithResponse<PaginatedOptimizationResponse>('get-optimizations', 'optimizations-list', filters);
   }
@@ -153,19 +157,17 @@ class SocketClient {
     return this.emitWithResponse<OptimizationResult>('get-optimization', 'optimization-detail', { id });
   }
 
-  runOptimization(data: RunOptimizationDto): Promise<any> {
-    return this.emitWithResponse('run-optimization', 'optimization-started', data);
+  runOptimization(data: RunOptimizationDto): Promise<OptimizationStartedResponse> {
+    return this.emitWithResponse<OptimizationStartedResponse>('run-optimization', 'optimization-started', data);
   }
 
-  cancelOptimization(id: string): Promise<any> {
-    return this.emitWithResponse('cancel-optimization', 'optimization-cancelled', { id });
+  cancelOptimization(id: string): Promise<{ id: string }> {
+    return this.emitWithResponse<{ id: string }>('cancel-optimization', 'optimization-cancelled', { id });
   }
 
-  deleteOptimization(id: string): Promise<any> {
-    return this.emitWithResponse('delete-optimization', 'optimization-deleted', { id });
+  deleteOptimization(id: string): Promise<{ id: string }> {
+    return this.emitWithResponse<{ id: string }>('delete-optimization', 'optimization-deleted', { id });
   }
-
-  // ── Subscription Methods ──────────────────────────────────────────────
 
   onListUpdated(callback: ListUpdateCallback): () => void {
     this.listUpdateCallbacks.push(callback);
@@ -188,8 +190,11 @@ class SocketClient {
     };
   }
 
-  // ── Existing Optimization Progress Subscription ───────────────────────
-
+  /**
+   * Subscribes to progress/completion/error events for one optimization room.
+   * The returned cleanup unsubscribes from the room when the last local
+   * callback is removed.
+   */
   subscribeToOptimization(
     optimizationId: string,
     callback: OptimizationCallback
@@ -213,8 +218,7 @@ class SocketClient {
     };
   }
 
-  // ── Monitor Namespace ─────────────────────────────────────────────────
-
+  /** Opens the monitor namespace used by dashboard system metrics widgets. */
   connectToMonitor() {
     if (this.monitorNamespace?.connected) return;
 
@@ -224,7 +228,7 @@ class SocketClient {
     });
 
     this.monitorNamespace.on('connect', () => {
-      console.log('Monitor WebSocket connected');
+      logger.debug('Monitor WebSocket connected');
     });
 
     this.monitorNamespace.on('system-metrics', (data: SystemMetrics) => {
@@ -236,11 +240,11 @@ class SocketClient {
     });
 
     this.monitorNamespace.on('disconnect', () => {
-      console.log('Monitor WebSocket disconnected');
+      logger.debug('Monitor WebSocket disconnected');
     });
 
     this.monitorNamespace.on('connect_error', (error) => {
-      console.error('Monitor WebSocket connection error:', error);
+      logger.error('Monitor WebSocket connection error:', error);
     });
   }
 

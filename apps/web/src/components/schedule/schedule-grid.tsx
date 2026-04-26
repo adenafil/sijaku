@@ -22,6 +22,16 @@ import { ScheduleCard } from './schedule-card'
 import { ScheduleEditSheet } from './schedule-edit-sheet'
 import { DroppableCell } from './droppable-cell'
 import { DraggableCard } from './draggable-card'
+import {
+  buildScheduleGridSegments,
+  getEntryIdentityFromDragId,
+  isBreakDropTargetTime,
+} from './schedule-grid-segments'
+import type { ScheduleGridSegment } from './schedule-grid-segments'
+export {
+  buildScheduleGridSegments,
+  isBreakDropTargetTime,
+} from './schedule-grid-segments'
 import type { ScheduleDensity } from './schedule-density'
 import type { ScheduleInteractionMode } from './schedule-interaction'
 import type { ScheduleEntry, ScheduleData } from '@/lib/schedule-types'
@@ -35,9 +45,6 @@ import {
 import {
   calculateEndTimeWithBreaks,
   isBreakRange,
-  isBreakStartTime,
-  isTimeInsideBreak,
-  splitEntryIntoNonBreakSegments,
 } from '@/lib/break-times'
 
 interface ScheduleGridProps {
@@ -64,30 +71,6 @@ export interface ScheduleGridFocusRequest {
   room: string
 }
 
-export interface ScheduleGridSegment {
-  segmentId: string
-  entryIdentity: string
-  sourceEntry: ScheduleEntry
-  room: string
-  day: string
-  startTime: string
-  endTime: string
-  segmentIndex: number
-  segmentCount: number
-  isContinuation: boolean
-}
-
-const SEGMENT_ID_SEPARATOR = '::segment::'
-
-export function isBreakDropTargetTime(startTime: string): boolean {
-  return isBreakStartTime(startTime) || isTimeInsideBreak(startTime)
-}
-
-function getEntryIdentityFromDragId(dragId: string): string {
-  const [entryIdentity] = dragId.split(SEGMENT_ID_SEPARATOR)
-  return entryIdentity
-}
-
 function startTimeToSlot(startTime: string): number {
   const slot = TIME_SLOTS.find((it) => it.start === startTime)
   return slot ? TIME_SLOTS.indexOf(slot) + 1 : 1
@@ -109,25 +92,6 @@ function calculateRowSpan(startTime: string, endTime: string): number {
   }).length
 
   return Math.max(1, slotCount)
-}
-
-export function buildScheduleGridSegments(dayEntries: ScheduleEntry[]): ScheduleGridSegment[] {
-  return dayEntries.flatMap((entry) => {
-    const entryIdentity = getScheduleEntryIdentity(entry)
-    const segments = splitEntryIntoNonBreakSegments(entry, TIME_SLOTS)
-    return segments.map((segment, index) => ({
-      segmentId: `${entryIdentity}${SEGMENT_ID_SEPARATOR}${segment.startTime}-${segment.endTime}`,
-      entryIdentity,
-      sourceEntry: entry,
-      room: entry.room,
-      day: entry.timeSlot.day,
-      startTime: segment.startTime,
-      endTime: segment.endTime,
-      segmentIndex: index,
-      segmentCount: segments.length,
-      isContinuation: index > 0,
-    }))
-  })
 }
 
 function isPlacementSafe(

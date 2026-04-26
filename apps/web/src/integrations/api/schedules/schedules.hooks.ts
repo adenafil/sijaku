@@ -6,6 +6,7 @@ import {
   DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY,
 } from '../dashboard/dashboard.hooks';
 import { invalidateMany } from '../query-invalidation';
+import { scheduleKeys } from '../query-keys';
 import {
   getSchedules,
   getScheduleById,
@@ -25,7 +26,6 @@ import type {
   ValidateWithWorkerDto,
 } from './schedules.types';
 
-const SCHEDULES_KEY = 'schedules';
 const SCHEDULE_DASHBOARD_QUERY_KEYS = [
   DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
   DASHBOARD_STATS_QUERY_KEY,
@@ -35,7 +35,7 @@ const SCHEDULE_DASHBOARD_QUERY_KEYS = [
 
 export function useSchedules(filters?: ScheduleFilters) {
   return useQuery({
-    queryKey: [SCHEDULES_KEY, filters],
+    queryKey: scheduleKeys.list(filters),
     queryFn: () => getSchedules({ data: { filters } }),
     staleTime: 1000 * 60 * 2,
   });
@@ -43,7 +43,7 @@ export function useSchedules(filters?: ScheduleFilters) {
 
 export function useSchedule(id: string) {
   return useQuery({
-    queryKey: [SCHEDULES_KEY, id],
+    queryKey: scheduleKeys.detail(id),
     queryFn: () => getScheduleById({ data: { id } }),
     enabled: !!id,
   });
@@ -56,7 +56,7 @@ export function useCreateSchedule() {
     mutationFn: (dto: CreateScheduleDto) => createSchedule({ data: { data: dto } }),
     onSuccess: async () => {
       await invalidateMany(queryClient, [
-        [SCHEDULES_KEY],
+        scheduleKeys.all,
         ...SCHEDULE_DASHBOARD_QUERY_KEYS,
       ]);
     },
@@ -71,8 +71,8 @@ export function useUpdateSchedule() {
       updateSchedule({ data: { id, data } }),
     onSuccess: async (_, variables) => {
       await invalidateMany(queryClient, [
-        [SCHEDULES_KEY],
-        [SCHEDULES_KEY, variables.id],
+        scheduleKeys.all,
+        scheduleKeys.detail(variables.id),
         ...SCHEDULE_DASHBOARD_QUERY_KEYS,
       ]);
     },
@@ -86,7 +86,7 @@ export function useDeleteSchedule() {
     mutationFn: (id: string) => deleteSchedule({ data: { id } }),
     onSuccess: async () => {
       await invalidateMany(queryClient, [
-        [SCHEDULES_KEY],
+        scheduleKeys.all,
         ...SCHEDULE_DASHBOARD_QUERY_KEYS,
       ]);
     },
@@ -100,7 +100,7 @@ export function useBulkCreateSchedules() {
     mutationFn: (dto: CreateScheduleDto[]) => bulkCreateSchedules({ data: { data: dto } }),
     onSuccess: async () => {
       await invalidateMany(queryClient, [
-        [SCHEDULES_KEY],
+        scheduleKeys.all,
         ...SCHEDULE_DASHBOARD_QUERY_KEYS,
       ]);
     },
@@ -122,7 +122,7 @@ export function useBulkSaveWithWorker() {
       bulkSaveWithWorker({ data: { data: dto } }),
     onSuccess: async () => {
       await invalidateMany(queryClient, [
-        [SCHEDULES_KEY],
+        scheduleKeys.all,
         ...SCHEDULE_DASHBOARD_QUERY_KEYS,
       ]);
     },
@@ -136,7 +136,7 @@ export function useClearOptimizedSchedules() {
     mutationFn: () => clearOptimizedSchedules(),
     onSuccess: async () => {
       await invalidateMany(queryClient, [
-        [SCHEDULES_KEY],
+        scheduleKeys.all,
         ...SCHEDULE_DASHBOARD_QUERY_KEYS,
       ]);
     },

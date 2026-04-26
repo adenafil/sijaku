@@ -69,6 +69,7 @@ export interface OptimizationHistoryItem {
   acceptedMoves?: number;
   rejectedMoves?: number;
   totalReheats?: number;
+  convergenceIteration?: number;
   stagnationCount?: number;
   phase?: string;
   improvement?: number;
@@ -172,6 +173,13 @@ export interface RunOptimizationDto {
   algorithmType: AlgorithmType;
   parameters?: OptimizationParams;
   clearExisting?: boolean;
+}
+
+export interface OptimizationStartedResponse {
+  id?: string;
+  optimization?: {
+    id?: string;
+  };
 }
 
 export interface PaginationMeta {

@@ -6,6 +6,7 @@ import {
   DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY,
 } from '../dashboard/dashboard.hooks'
 import { invalidateMany } from '../query-invalidation'
+import { optimizationKeys, scheduleKeys } from '../query-keys'
 import {
   getOptimizations,
   getOptimizationById,
@@ -27,8 +28,6 @@ import type {
   OptimizationFilters,
 } from './optimization.types'
 
-const OPTIMIZATION_KEY = 'optimization'
-
 const terminalStatuses: OptimizationStatus[] = [
   OptimizationStatus.COMPLETED,
   OptimizationStatus.FAILED,
@@ -37,7 +36,7 @@ const terminalStatuses: OptimizationStatus[] = [
 
 export function useOptimizations(filters?: OptimizationFilters) {
   return useQuery({
-    queryKey: [OPTIMIZATION_KEY, 'list', filters],
+    queryKey: optimizationKeys.list(filters),
     queryFn: () => getOptimizations({ data: { filters } }),
     staleTime: 0,
     // Only poll when there are active (non-terminal) optimizations
@@ -56,14 +55,13 @@ export function useOptimizations(filters?: OptimizationFilters) {
 
 export function useOptimization(id: string) {
   return useQuery({
-    queryKey: [OPTIMIZATION_KEY, id],
+    queryKey: optimizationKeys.detail(id),
     queryFn: () => getOptimizationById({ data: { id } }),
     enabled: !!id,
     // Poll while optimization is in a non-terminal state so completion is
     // detected automatically without a manual page refresh.
     refetchInterval: (query) => {
-      const status = (query.state.data as any)?.status
-      const terminalStatuses = ['COMPLETED', 'FAILED', 'CANCELLED']
+      const status = query.state.data?.status
       if (!status || terminalStatuses.includes(status)) return false
       return 2000
     },
@@ -78,7 +76,7 @@ export function useRunOptimization() {
       runOptimization({ data: { data } }),
     onSuccess: async () => {
       await invalidateMany(queryClient, [
-        [OPTIMIZATION_KEY, 'list'],
+        optimizationKeys.list(),
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
         DASHBOARD_STATS_QUERY_KEY,
       ])
@@ -93,7 +91,7 @@ export function useCancelOptimization() {
     mutationFn: (id: string) => cancelOptimization({ data: { id } }),
     onSuccess: async () => {
       await invalidateMany(queryClient, [
-        [OPTIMIZATION_KEY],
+        optimizationKeys.all,
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
         DASHBOARD_STATS_QUERY_KEY,
       ])
@@ -108,8 +106,8 @@ export function useApplyOptimization() {
     mutationFn: (id: string) => applyOptimization({ data: { id } }),
     onSuccess: async () => {
       await invalidateMany(queryClient, [
-        [OPTIMIZATION_KEY],
-        ['schedules'],
+        optimizationKeys.all,
+        scheduleKeys.all,
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
         DASHBOARD_STATS_QUERY_KEY,
         DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY,
@@ -126,7 +124,7 @@ export function useRetryOptimization() {
     mutationFn: (id: string) => retryOptimization({ data: { id } }),
     onSuccess: async () => {
       await invalidateMany(queryClient, [
-        [OPTIMIZATION_KEY],
+        optimizationKeys.all,
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
         DASHBOARD_STATS_QUERY_KEY,
       ])
@@ -136,7 +134,7 @@ export function useRetryOptimization() {
 
 export function useOptimizationProgress(id: string) {
   return useQuery<OptimizationProgress>({
-    queryKey: [OPTIMIZATION_KEY, 'progress', id],
+    queryKey: optimizationKeys.progress(id),
     queryFn: () => getOptimizationProgress({ data: { id } }),
     enabled: !!id,
     // Poll every second, but stop when we have a terminal status
@@ -152,7 +150,7 @@ export function useOptimizationProgress(id: string) {
 
 export function useQueueStatus() {
   return useQuery({
-    queryKey: [OPTIMIZATION_KEY, 'queue'],
+    queryKey: optimizationKeys.queue(),
     queryFn: () => getQueueStatus(),
     refetchInterval: 5000,
   })
@@ -160,7 +158,7 @@ export function useQueueStatus() {
 
 export function useActiveJobs() {
   return useQuery({
-    queryKey: [OPTIMIZATION_KEY, 'active-jobs'],
+    queryKey: optimizationKeys.activeJobs(),
     queryFn: () => getActiveJobs(),
     refetchInterval: 2000,
   })
@@ -173,7 +171,7 @@ export function useDeleteOptimization() {
     mutationFn: (id: string) => deleteOptimization({ data: { id } }),
     onSuccess: async () => {
       await invalidateMany(queryClient, [
-        [OPTIMIZATION_KEY, 'list'],
+        optimizationKeys.list(),
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
         DASHBOARD_STATS_QUERY_KEY,
       ])

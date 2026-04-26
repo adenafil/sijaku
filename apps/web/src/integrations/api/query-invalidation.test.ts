@@ -27,4 +27,19 @@ describe('query invalidation coverage', () => {
     expect(schedulesHooks).toContain('DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY')
     expect(schedulesHooks).toContain('DASHBOARD_ROOM_UTILIZATION_QUERY_KEY')
   })
+
+  it('disables automatic retries for destructive course mutations', () => {
+    const expectRetryDisabled = (hookName: string) => {
+      expect(coursesHooks).toMatch(
+        new RegExp(
+          `export function ${hookName}\\(\\)[\\s\\S]*?return useMutation\\(\\{[\\s\\S]*?retry: false`,
+        ),
+      )
+    }
+
+    expectRetryDisabled('useDeleteCourse')
+    expectRetryDisabled('useBulkDeleteCourse')
+    expectRetryDisabled('useRemoveLecturer')
+    expectRetryDisabled('useRemoveRoom')
+  })
 })

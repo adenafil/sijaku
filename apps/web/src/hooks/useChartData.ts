@@ -18,7 +18,7 @@ interface UseChartDataOptions {
   windowSize?: number
 }
 
-interface UseChartDataReturn<T extends DataPoint> {
+interface UseChartDataReturn<T extends { iteration: number }> {
   data: T[]
   isDecimated: boolean
   originalCount: number
@@ -39,7 +39,7 @@ interface UseChartDataReturn<T extends DataPoint> {
  *   algorithm: 'lttb'
  * })
  */
-export function useChartData<T extends DataPoint>(
+export function useChartData<T extends { iteration: number }>(
   rawData: T[],
   options: UseChartDataOptions = {}
 ): UseChartDataReturn<T> {
@@ -163,7 +163,7 @@ export function useChartStats<T extends DataPoint>(
       return { min: 0, max: 0, avg: 0, current: 0 }
     }
 
-    const values = data.map(d => (d[valueKey] as number) ?? 0)
+    const values = data.map(d => ((d as Record<string, unknown>)[valueKey] as number) ?? 0)
     const min = Math.min(...values)
     const max = Math.max(...values)
     const avg = values.reduce((a, b) => a + b, 0) / values.length

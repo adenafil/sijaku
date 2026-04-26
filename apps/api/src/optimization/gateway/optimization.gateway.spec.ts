@@ -52,4 +52,65 @@ describe('OptimizationGateway', () => {
       }),
     );
   });
+
+  it('broadcastCompletion treats cancelled worker return value as cancellation', () => {
+    const emit = jest.fn();
+    const to = jest.fn(() => ({ emit }));
+    const serverEmit = jest.fn();
+    const gateway = new OptimizationGateway({} as any);
+
+    (gateway as any).server = { to, emit: serverEmit };
+    (gateway as any).lastBroadcastTime = new Map([['job-1', Date.now()]]);
+
+    (gateway as any).broadcastCompletion('job-1', {
+      success: false,
+      cancelled: true,
+      optimizationId: 'job-1',
+    });
+
+    expect(to).toHaveBeenCalledWith('optimization:job-1');
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith(
+      'optimization-status-changed',
+      expect.objectContaining({
+        optimizationId: 'job-1',
+        status: 'CANCELLED',
+      }),
+    );
+    expect(emit).not.toHaveBeenCalledWith(
+      'optimization-completed',
+      expect.anything(),
+    );
+    expect(serverEmit).toHaveBeenCalledWith('optimizations-list-updated');
+    expect((gateway as any).lastBroadcastTime.has('job-1')).toBe(false);
+  });
+
+  it('broadcastProgress stops cancelled payloads before emitting progress', () => {
+    const emit = jest.fn();
+    const to = jest.fn(() => ({ emit }));
+    const serverEmit = jest.fn();
+    const gateway = new OptimizationGateway({} as any);
+
+    (gateway as any).server = { to, emit: serverEmit };
+
+    (gateway as any).broadcastProgress('job-1', {
+      status: 'CANCELLED',
+      iteration: 100,
+      progress: 50,
+    });
+
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith(
+      'optimization-status-changed',
+      expect.objectContaining({
+        optimizationId: 'job-1',
+        status: 'CANCELLED',
+      }),
+    );
+    expect(emit).not.toHaveBeenCalledWith(
+      'optimization-progress',
+      expect.anything(),
+    );
+    expect(serverEmit).toHaveBeenCalledWith('optimizations-list-updated');
+  });
 });

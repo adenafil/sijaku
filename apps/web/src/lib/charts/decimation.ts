@@ -14,8 +14,6 @@
 
 export interface DataPoint {
   iteration: number
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  [key: string]: any
 }
 
 /**
@@ -31,7 +29,7 @@ export interface DataPoint {
  * Time complexity: O(n)
  * Space complexity: O(1)
  */
-export function lttbDecimation<T extends DataPoint>(
+export function lttbDecimation<T extends { iteration: number }>(
   data: T[],
   threshold: number
 ): T[] {
@@ -85,7 +83,7 @@ export function lttbDecimation<T extends DataPoint>(
  * Simple step decimation - keep every Nth point
  * Fastest but lowest visual fidelity
  */
-export function stepDecimation<T extends DataPoint>(
+export function stepDecimation<T extends { iteration: number }>(
   data: T[],
   step: number
 ): T[] {
@@ -97,7 +95,7 @@ export function stepDecimation<T extends DataPoint>(
  * Min-Max decimation - keep min and max in each bucket
  * Good for preserving peaks and valleys
  */
-export function minMaxDecimation<T extends DataPoint>(
+export function minMaxDecimation<T extends { iteration: number }>(
   data: T[],
   threshold: number
 ): T[] {
@@ -135,7 +133,7 @@ export function minMaxDecimation<T extends DataPoint>(
 /**
  * Smart decimation that chooses the best algorithm based on data size
  */
-export function smartDecimation<T extends DataPoint>(
+export function smartDecimation<T extends { iteration: number }>(
   data: T[],
   maxPoints: number = 500
 ): T[] {
@@ -148,7 +146,7 @@ export function smartDecimation<T extends DataPoint>(
 /**
  * Aggregate data into buckets for chart display
  */
-export function aggregateData<T extends DataPoint>(
+export function aggregateData<T extends { iteration: number }>(
   data: T[],
   bucketSize: number,
   aggregation: 'avg' | 'min' | 'max' | 'last' = 'avg'
@@ -200,7 +198,7 @@ export function calculateTrend(
 /**
  * Get sliding window of data (for real-time updates)
  */
-export function getSlidingWindow<T extends DataPoint>(
+export function getSlidingWindow<T extends { iteration: number }>(
   data: T[],
   windowSize: number
 ): T[] {
@@ -223,12 +221,13 @@ export function formatIteration(iteration: number): string {
 /**
  * Helper to get numeric value from data point
  */
-function getValue(point: DataPoint): number {
+function getValue(point: { iteration: number }): number {
+  const record = point as unknown as Record<string, unknown>
   // Try common value fields
   const fields = ['value', 'cost', 'bestCost', 'currentCost', 'temperature', 'y']
   for (const field of fields) {
-    if (typeof point[field] === 'number') {
-      return point[field] as number
+    if (typeof record[field] === 'number') {
+      return record[field]
     }
   }
   return 0
@@ -237,7 +236,7 @@ function getValue(point: DataPoint): number {
 /**
  * Helper to get iteration from data point
  */
-function getIteration(point: DataPoint): number {
+function getIteration(point: { iteration: number }): number {
   return point.iteration ?? 0
 }
 

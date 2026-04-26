@@ -41,6 +41,15 @@ import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper
 import type { ScheduleEditSaveResult } from '@/components/schedule/schedule-edit.types'
 import { ScheduleEditSheet } from '@/components/schedule/schedule-edit-sheet'
 import type { ScheduleGridFocusRequest } from '@/components/schedule/schedule-grid'
+import {
+  getTipDialogState as getSharedTipDialogState,
+  getTipDismissStorageKey as buildTipDismissStorageKey,
+  persistTipDismissForSession as persistSharedTipDismissForSession,
+} from '@/components/schedule/schedule-tip-state'
+import {
+  groupViolations,
+  sumViolationCount,
+} from '@/components/schedule/schedule-violations'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS, getProdiColor, getProdiLegendItems } from '@/lib/schedule-types'
 import {
@@ -52,7 +61,6 @@ import { useBulkSaveWithWorker, useValidateWithWorker } from '@/integrations/api
 import type {
   ValidateScheduleChange,
   WorkerConstraintValidationResult,
-  WorkerViolation,
 } from '@/integrations/api/schedules'
 import { buildValidateScheduleChanges } from '@/lib/schedule-validation-changes'
 import { getScheduleEntryIdentity } from '@/lib/schedule-placement'
@@ -74,12 +82,6 @@ interface ScheduleSimpleProps {
 
 type DraftCheckStatus = 'idle' | 'checking' | 'stale' | 'checked-valid' | 'checked-invalid'
 
-type GroupedViolation = {
-  name: string
-  count: number
-  descriptions: string[]
-}
-
 export interface ScheduleSimpleSegment {
   segmentId: string
   entryIdentity: string
@@ -96,28 +98,25 @@ const SEGMENT_ID_SEPARATOR = '::segment::'
 export const VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX = 'view-simple-tip-dismissed'
 
 export function getTipDismissStorageKey(sessionId: string): string {
-  return `${VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX}:${sessionId}`
+  return buildTipDismissStorageKey(VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX, sessionId)
 }
 
 export function getTipDialogState(
   sessionId: string | null | undefined,
   storage: Pick<Storage, 'getItem'>,
 ): { isTipDismissed: boolean; isTipDialogOpen: boolean } {
-  if (!sessionId) {
-    return { isTipDismissed: false, isTipDialogOpen: false }
-  }
-
-  const dismissed = storage.getItem(getTipDismissStorageKey(sessionId)) === '1'
-  return { isTipDismissed: dismissed, isTipDialogOpen: !dismissed }
+  return getSharedTipDialogState(VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX, sessionId, storage)
 }
 
 export function persistTipDismissForSession(
   sessionId: string | null | undefined,
   storage: Pick<Storage, 'setItem'>,
 ): boolean {
-  if (!sessionId) return false
-  storage.setItem(getTipDismissStorageKey(sessionId), '1')
-  return true
+  return persistSharedTipDismissForSession(
+    VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX,
+    sessionId,
+    storage,
+  )
 }
 
 export function isBreakDropTargetTime(startTime: string): boolean {
@@ -192,40 +191,6 @@ export function buildScheduleSimpleSegments(entries: ScheduleEntry[]): ScheduleS
       isContinuation: index > 0,
     }))
   })
-}
-
-function groupViolations(items: WorkerViolation[]): GroupedViolation[] {
-  const grouped = new Map<string, { count: number; descriptions: Set<string> }>()
-
-  for (const item of items) {
-    const increment = item.count ?? 1
-    const bucket = grouped.get(item.constraintName)
-    if (bucket) {
-      bucket.count += increment
-      if (bucket.descriptions.size < 3 && item.description) {
-        bucket.descriptions.add(item.description)
-      }
-    } else {
-      const descriptions = new Set<string>()
-      if (item.description) descriptions.add(item.description)
-      grouped.set(item.constraintName, {
-        count: increment,
-        descriptions,
-      })
-    }
-  }
-
-  return Array.from(grouped.entries())
-    .map(([name, value]) => ({
-      name,
-      count: value.count,
-      descriptions: Array.from(value.descriptions),
-    }))
-    .sort((a, b) => b.count - a.count)
-}
-
-function sumViolationCount(items: WorkerViolation[]): number {
-  return items.reduce((total, item) => total + (item.count ?? 1), 0)
 }
 
 function extractUniqueClasses(schedule: ScheduleEntry[]): string[] {
@@ -755,7 +720,6 @@ export function ScheduleSimple({
   useEffect(() => {
     if (!effectiveOptimizationId || baselineValidationResult || isCheckingBaseline) return
     void runBaselineCheck(true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveOptimizationId, baselineValidationResult, isCheckingBaseline])
 
   const handleCheckConstraints = async () => {

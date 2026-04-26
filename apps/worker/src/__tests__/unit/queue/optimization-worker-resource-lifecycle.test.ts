@@ -15,6 +15,15 @@ describe('optimization worker resource lifecycle contract', () => {
     expect(source).not.toContain('await new Promise(() => {})');
   });
 
+  test('uses timetable-sa cooperative cancellation instead of Promise.race', () => {
+    expect(source).not.toContain('Promise.race');
+    expect(source).not.toContain('cancelledPromise');
+    expect(source).not.toContain('OptimizationCancelledError');
+    expect(source).toContain('cancelSignal: abortController.signal');
+    expect(source).toContain('error instanceof SolveCancelledError');
+    expect(source).toContain('return { success: false, cancelled: true, optimizationId }');
+  });
+
   test('batch writer destruction is centralized in cleanup', () => {
     const destroyCalls = source.match(/batchWriter\.destroy\(\)/g) ?? [];
     expect(destroyCalls).toHaveLength(1);

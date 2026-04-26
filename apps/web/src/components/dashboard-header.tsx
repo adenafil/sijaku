@@ -24,8 +24,7 @@ interface DashboardHeaderProps {
 }
 
 export function DashboardHeader({ title, description }: DashboardHeaderProps) {
-  // @ts-ignore
-  const { setTheme, theme } = useTheme()
+  const { setTheme } = useTheme()
   const { open, setOpen } = useCommandPalette()
   const { data: recentActivityData } = useRecentActivity(1, 12)
   const markReadMutation = useMarkRecentActivityRead()

@@ -4,6 +4,7 @@ import {
   SAConfigError,
   ConstraintValidationError,
   SolveConcurrencyError,
+  SolveCancelledError,
 } from 'timetable-sa';
 import type { SAConfig, ProgressStats, SolverDiagnostics } from 'timetable-sa';
 import { ActivityType, OptimizationStatus } from '@prisma/client';
@@ -41,14 +42,10 @@ import {
   saveProgressToRedis,
 } from './progress-reporter.js';
 
-export class OptimizationCancelledError extends Error {
-  constructor(public optimizationId: string) {
-    super(`Optimization ${optimizationId} cancelled`);
-    this.name = 'OptimizationCancelledError';
-  }
-}
-
 export function mapOptimizationErrorMessage(error: unknown): string {
+  if (error instanceof SolveCancelledError) {
+    return `Optimization cancelled: ${error.message}`;
+  }
   if (error instanceof SAConfigError) {
     return `Invalid Simulated Annealing config: ${error.message}`;
   }
@@ -168,6 +165,27 @@ export async function processOptimizationJob(job: Job) {
 
   let cleanupComplete = false;
   let optimization: Awaited<ReturnType<typeof getOptimizationResult>> | null = null;
+  const abortController = new AbortController();
+  const cancellationKey = `optimization:cancel:${optimizationId}`;
+  const progressKey = `optimization:progress:${optimizationId}`;
+  let cancellationLogged = false;
+
+  async function checkCancellation(iteration?: number): Promise<boolean> {
+    if (abortController.signal.aborted) return true;
+
+    const cancelled = await progressRedisClient.get(cancellationKey);
+    if (!cancelled) return false;
+
+    if (!cancellationLogged) {
+      console.log(
+        `Cancellation detected for ${optimizationId}${iteration == null ? '' : ` at iteration ${iteration}`} - aborting solver`,
+      );
+      cancellationLogged = true;
+    }
+
+    abortController.abort();
+    return true;
+  }
 
   async function cleanupWorkerResources(reason: 'completed' | 'failed' | 'cancelled' | 'finally') {
     if (cleanupComplete) return;
@@ -227,11 +245,6 @@ export async function processOptimizationJob(job: Job) {
 
     const moveGenerators = buildMoveGenerators();
 
-    let signalCancelled: (() => void) | null = null;
-    const cancelledPromise = new Promise<'cancelled'>((resolve) => {
-      signalCancelled = () => resolve('cancelled');
-    });
-
     let latestStats: {
       initialCost: number;
       improvement: number;
@@ -272,6 +285,7 @@ export async function processOptimizationJob(job: Job) {
         resolvedParameters.intensificationBudgetFractionOfMaxIterations,
       operatorSelectionMode: resolvedParameters.operatorSelectionMode,
       onProgressMode: 'await',
+      cancelSignal: abortController.signal,
       cloneState: (state) => ({
         ...state,
         schedule: state.schedule.map((entry: ScheduleEntry) => ({ ...entry })),
@@ -292,19 +306,12 @@ export async function processOptimizationJob(job: Job) {
       ) => {
         const currentPhase = normalizeProgressPhase(stats.phase);
 
-        if (iteration % 500 === 0) {
-          const cancelled = await progressRedisClient.get(`optimization:cancel:${optimizationId}`);
-          if (cancelled) {
-            console.log(
-              `🛑 Cancellation detected for ${optimizationId} at iteration ${iteration} - halting solver`,
-            );
+        if (abortController.signal.aborted) {
+          return;
+        }
 
-            await batchWriter.flush();
-            await progressRedisClient.del(`optimization:cancel:${optimizationId}`);
-
-            if (signalCancelled) signalCancelled();
-            throw new OptimizationCancelledError(optimizationId);
-          }
+        if (iteration % 100 === 0 && await checkCancellation(iteration)) {
+          return;
         }
 
         latestStats = {
@@ -316,6 +323,9 @@ export async function processOptimizationJob(job: Job) {
           bestCostIteration: stats.bestCostIteration,
         };
 
+        if (abortController.signal.aborted) {
+          return;
+        }
         await saveProgressToRedis(optimizationId, {
           iteration,
           cost,
@@ -336,6 +346,9 @@ export async function processOptimizationJob(job: Job) {
           timestamp: Date.now(),
         });
 
+        if (abortController.signal.aborted) {
+          return;
+        }
         await job.updateProgress({
           optimizationId: job.id,
           iteration,
@@ -357,6 +370,9 @@ export async function processOptimizationJob(job: Job) {
           phase: currentPhase,
         });
 
+        if (abortController.signal.aborted) {
+          return;
+        }
         batchWriter.add({
           optimizationId,
           iteration,
@@ -375,6 +391,9 @@ export async function processOptimizationJob(job: Job) {
           improvement: stats.improvement,
         });
 
+        if (abortController.signal.aborted) {
+          return;
+        }
         performanceCollector.recordIteration(0);
 
         if (iteration % 1000 === 0) {
@@ -388,6 +407,9 @@ export async function processOptimizationJob(job: Job) {
         }
 
         if (iteration % 2000 === 0 && iteration > 0) {
+          if (abortController.signal.aborted) {
+            return;
+          }
           await updateOptimizationResult(optimizationId, {
             iterations: iteration,
             hardViolations: stats.hardViolations,
@@ -401,22 +423,7 @@ export async function processOptimizationJob(job: Job) {
     const constraints = buildConstraints();
     const solver = new SimulatedAnnealing(initialState, constraints, moveGenerators, config);
 
-    const raceResult = await Promise.race([
-      solver.solve().then((solution) => ({ type: 'completed' as const, solution })),
-      cancelledPromise.then(() => ({ type: 'cancelled' as const, solution: null })),
-    ]);
-
-    if (raceResult.type === 'cancelled') {
-      console.log(`\n🛑 Optimization ${optimizationId} cancelled - solver halted via Promise.race`);
-      await updateOptimizationResult(optimizationId, {
-        status: OptimizationStatus.CANCELLED,
-        errorMessage: null,
-      });
-      await cleanupWorkerResources('cancelled');
-      return { success: false, cancelled: true, optimizationId };
-    }
-
-    const solution = raceResult.solution!;
+    const solution = await solver.solve();
     const totalIterations = solution.iterations;
     const executionTime = Date.now() - startTime;
 
@@ -645,12 +652,14 @@ export async function processOptimizationJob(job: Job) {
       diagnostics: solution.diagnostics ?? null,
     };
   } catch (error) {
-    if (error instanceof OptimizationCancelledError) {
+    if (error instanceof SolveCancelledError) {
       console.log(`\n🛑 Optimization ${optimizationId} cancelled`);
       await updateOptimizationResult(optimizationId, {
         status: OptimizationStatus.CANCELLED,
         errorMessage: null,
       });
+      await progressRedisClient.del(cancellationKey);
+      await progressRedisClient.del(progressKey);
       await cleanupWorkerResources('cancelled');
       return { success: false, cancelled: true, optimizationId };
     }
