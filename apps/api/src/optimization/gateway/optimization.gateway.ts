@@ -9,7 +9,7 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
-import { QueueEvents } from 'bullmq';
+import type { QueueEvents } from 'bullmq';
 import { OptimizationService } from '../optimization.service';
 import { RunOptimizationDto } from '../dto/optimization.dto';
 import type { OptimizationFiltersDto } from '../dto/optimization.dto';
@@ -20,6 +20,18 @@ import {
   optimizationRoom,
   shouldThrottleBroadcast,
 } from './optimization-gateway-events.helper';
+import {
+  buildOptimizationCompletedPayload,
+  buildOptimizationErrorPayload,
+  buildOptimizationProgressPayload,
+  buildOptimizationStatusChangedPayload,
+} from './optimization-gateway-broadcast.helper';
+import {
+  removeClientSubscription,
+  subscribeClientToOptimization,
+  unsubscribeClientFromOptimization,
+} from './optimization-gateway-subscription.helper';
+import { createOptimizationQueueEvents } from './optimization-gateway-queue-events.helper';
 import type {
   AuthenticatedSocketUser,
   CancelOptimizationPayload,
@@ -59,12 +71,7 @@ export class OptimizationGateway
 
   private initializeQueueEvents() {
     try {
-      this.queueEvents = new QueueEvents('optimization', {
-        connection: {
-          host: process.env.REDIS_HOST || 'localhost',
-          port: parseInt(process.env.REDIS_PORT || '6379', 10),
-        },
-      });
+      this.queueEvents = createOptimizationQueueEvents();
 
       // Listen for progress events
       this.queueEvents.on('progress', ({ jobId, data }) => {
@@ -118,7 +125,7 @@ export class OptimizationGateway
   handleDisconnect(client: Socket) {
     this.logger.log(`Client disconnected: ${client.id}`);
     this.connectedClients.delete(client.id);
-    this.clientSubscriptions.delete(client.id);
+    removeClientSubscription(this.clientSubscriptions, client.id);
     this.authenticatedUsers.delete(client.id);
   }
 
@@ -138,9 +145,11 @@ export class OptimizationGateway
       return;
     }
 
-    // Join room for this optimization
-    client.join(optimizationRoom(optimizationId));
-    this.clientSubscriptions.set(client.id, optimizationId);
+    subscribeClientToOptimization(
+      this.clientSubscriptions,
+      client,
+      optimizationId,
+    );
 
     this.logger.log(
       `Client ${client.id} subscribed to optimization ${optimizationId}`,
@@ -159,11 +168,11 @@ export class OptimizationGateway
   ) {
     const { optimizationId } = data;
 
-    if (optimizationId) {
-      client.leave(optimizationRoom(optimizationId));
-    }
-
-    this.clientSubscriptions.delete(client.id);
+    unsubscribeClientFromOptimization(
+      this.clientSubscriptions,
+      client,
+      optimizationId,
+    );
 
     this.logger.log(
       `Client ${client.id} unsubscribed from optimization ${optimizationId}`,
@@ -279,11 +288,12 @@ export class OptimizationGateway
       client.emit('optimization-cancelled', result);
 
       // Notify the optimization room about status change
-      this.server.to(optimizationRoom(data.id)).emit('optimization-status-changed', {
-        optimizationId: data.id,
-        status: 'CANCELLED',
-        timestamp: Date.now(),
-      });
+      this.server
+        .to(optimizationRoom(data.id))
+        .emit(
+          'optimization-status-changed',
+          buildOptimizationStatusChangedPayload(data.id, 'CANCELLED', Date.now()),
+        );
 
       // Broadcast to all clients that the list has changed
       this.server.emit('optimizations-list-updated');
@@ -337,19 +347,19 @@ export class OptimizationGateway
     jobId: string,
     data: OptimizationProgressEventPayload,
   ) {
-    if (data?.status === 'CANCELLED' || data?.cancelled === true) {
-      const room = optimizationRoom(jobId);
-      this.server.to(room).emit('optimization-status-changed', {
-        optimizationId: jobId,
-        status: 'CANCELLED',
-        timestamp: Date.now(),
-      });
+    const now = Date.now();
+    const payload = buildOptimizationProgressPayload(jobId, data, now);
+    const room = optimizationRoom(jobId);
+
+    if (payload.statusPayload) {
+      this.server
+        .to(room)
+        .emit('optimization-status-changed', payload.statusPayload);
       this.server.emit('optimizations-list-updated');
       this.lastBroadcastTime.delete(jobId);
       return;
     }
 
-    const now = Date.now();
     const lastTime = this.lastBroadcastTime.get(jobId);
 
     if (shouldThrottleBroadcast(lastTime, now, this.THROTTLE_MS)) {
@@ -357,30 +367,7 @@ export class OptimizationGateway
     }
 
     this.lastBroadcastTime.set(jobId, now);
-
-    const room = optimizationRoom(jobId);
-
-    this.server.to(room).emit('optimization-progress', {
-      optimizationId: jobId,
-      iteration: data.iteration,
-      currentCost: data.currentCost,
-      bestCost: data.bestCost ?? data.currentCost,
-      temperature: data.temperature,
-      hardViolations: data.hardViolations,
-      softViolations: data.softViolations,
-      tabuHits: data.tabuHits ?? 0,
-      tabuSize: data.tabuSize ?? 0,
-      progress: data.progress,
-      initialCost: data.initialCost ?? 0,
-      improvement: data.improvement ?? 0,
-      timestamp: now,
-      acceptedMoves: data.acceptedMoves ?? 0,
-      rejectedMoves: data.rejectedMoves ?? 0,
-      totalReheats: data.totalReheats ?? 0,
-      convergenceIteration: data.convergenceIteration ?? 0,
-      stagnationCount: data.stagnationCount ?? 0,
-      phase: data.phase ?? 'unknown',
-    });
+    this.server.to(room).emit('optimization-progress', payload.progressPayload);
 
     this.logger.debug(`Progress broadcast for job ${jobId}:`, data);
   }
@@ -393,44 +380,23 @@ export class OptimizationGateway
     result: OptimizationCompletionEventPayload,
   ) {
     const room = optimizationRoom(jobId);
+    const payload = buildOptimizationCompletedPayload(jobId, result, Date.now());
 
-    if (result?.cancelled === true) {
-      this.server.to(room).emit('optimization-status-changed', {
-        optimizationId: jobId,
-        status: 'CANCELLED',
-        timestamp: Date.now(),
-      });
-
+    if (payload.statusPayload.status === 'CANCELLED') {
+      this.server
+        .to(room)
+        .emit('optimization-status-changed', payload.statusPayload);
       this.server.emit('optimizations-list-updated');
       this.lastBroadcastTime.delete(jobId);
       return;
     }
 
-    const totalIterations =
-      typeof result?.iterations === 'number' ? result.iterations : null;
-    const configuredMaxIterations =
-      typeof result?.maxIterations === 'number' ? result.maxIterations : null;
-    const completedEarly =
-      totalIterations !== null && configuredMaxIterations !== null
-        ? totalIterations < configuredMaxIterations
-        : null;
-
-    this.server.to(room).emit('optimization-completed', {
-      optimizationId: jobId,
-      finalCost: result?.fitness,
-      totalIterations,
-      configuredMaxIterations,
-      completedEarly,
-      duration: result?.executionTime,
-      timestamp: Date.now(),
-    });
+    this.server.to(room).emit('optimization-completed', payload.completedPayload);
 
     // Notify status change
-    this.server.to(room).emit('optimization-status-changed', {
-      optimizationId: jobId,
-      status: 'COMPLETED',
-      timestamp: Date.now(),
-    });
+    this.server
+      .to(room)
+      .emit('optimization-status-changed', payload.statusPayload);
 
     // Broadcast list update signal
     this.server.emit('optimizations-list-updated');
@@ -446,19 +412,19 @@ export class OptimizationGateway
    */
   private broadcastFailure(jobId: string, error: string) {
     const room = optimizationRoom(jobId);
+    const timestamp = Date.now();
 
-    this.server.to(room).emit('optimization-error', {
-      optimizationId: jobId,
-      error,
-      timestamp: Date.now(),
-    });
+    this.server
+      .to(room)
+      .emit('optimization-error', buildOptimizationErrorPayload(jobId, error, timestamp));
 
     // Notify status change
-    this.server.to(room).emit('optimization-status-changed', {
-      optimizationId: jobId,
-      status: 'FAILED',
-      timestamp: Date.now(),
-    });
+    this.server
+      .to(room)
+      .emit(
+        'optimization-status-changed',
+        buildOptimizationStatusChangedPayload(jobId, 'FAILED', timestamp),
+      );
 
     // Broadcast list update signal
     this.server.emit('optimizations-list-updated');

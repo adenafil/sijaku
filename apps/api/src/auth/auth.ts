@@ -1,10 +1,12 @@
-import { betterAuth, type Auth } from 'better-auth';
+import { betterAuth } from 'better-auth';
 import { prismaAdapter } from '@better-auth/prisma-adapter';
 import { getPrisma } from '@sijaku/database';
 
-let authInstance: any = null;
+type AuthInstance = Awaited<ReturnType<typeof createAuthInstance>>;
 
-let initPromise: Promise<any> | null = null;
+let authInstance: AuthInstance | null = null;
+
+let initPromise: Promise<AuthInstance> | null = null;
 
 async function createAuthInstance() {
   const prisma = await getPrisma();
@@ -48,7 +50,11 @@ async function createAuthInstance() {
   });
 }
 
-export async function initAuth(): Promise<any> {
+/**
+ * Lazily initializes the Better Auth instance once Prisma is ready during app
+ * bootstrap, then reuses the same instance for later callers.
+ */
+export async function initAuth(): Promise<AuthInstance> {
   if (authInstance) {
     return authInstance;
   }
@@ -63,17 +69,19 @@ export async function initAuth(): Promise<any> {
   return initPromise;
 }
 
-// Proxy for backward compatibility
-
-export const auth: any = new Proxy({} as any, {
+/**
+ * Backward-compatible auth proxy for modules that import `auth` directly after
+ * bootstrap initialization has completed.
+ */
+export const auth: AuthInstance = new Proxy({} as AuthInstance, {
   get(_target, prop) {
     if (!authInstance) {
       throw new Error(
         'Auth not initialized. Call initAuth() first during application bootstrap.',
       );
     }
-    return authInstance[prop];
+    return Reflect.get(authInstance, prop);
   },
 });
 
-export type AuthType = any;
+export type AuthType = AuthInstance;

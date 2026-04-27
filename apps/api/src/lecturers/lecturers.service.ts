@@ -16,6 +16,28 @@ import { PaginationQueryDto, PaginatedResponse } from '../common/dto/pagination.
 import type { BulkDeleteResultDto } from '../common/dto/bulk-delete.dto';
 import { runBulkDelete } from '../common/helpers/bulk-delete.helper';
 
+const lecturerListInclude = {
+  prodi: true,
+  courses: {
+    include: {
+      course: {
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          kelas: true,
+        },
+      },
+    },
+  },
+  researchDays: true,
+  preferredTimes: true,
+} satisfies Prisma.LecturerInclude;
+
+type LecturerListItem = Prisma.LecturerGetPayload<{
+  include: typeof lecturerListInclude;
+}>;
+
 const LECTURER_SLOT_TIME_RANGES = [
   { start: '07.30', end: '08.20' },
   { start: '08.20', end: '09.10' },
@@ -46,7 +68,9 @@ function lecturerSlotEndToTime(slot: number): string {
 
 @Injectable()
 export class LecturersService {
-  async findAll(query?: PaginationQueryDto): Promise<PaginatedResponse<any>> {
+  async findAll(
+    query?: PaginationQueryDto,
+  ): Promise<PaginatedResponse<LecturerListItem>> {
     const page = query?.page || 1;
     const limit = query?.limit || 25;
     const skip = calculateSkip(page, limit);
@@ -65,23 +89,7 @@ export class LecturersService {
         where,
         skip,
         take: limit,
-        include: {
-          prodi: true,
-          courses: {
-            include: {
-              course: {
-                select: {
-                  id: true,
-                  code: true,
-                  name: true,
-                  kelas: true,
-                },
-              },
-            },
-          },
-          researchDays: true,
-          preferredTimes: true,
-        },
+        include: lecturerListInclude,
         orderBy: { name: 'asc' },
       }),
       prisma.lecturer.count({ where }),

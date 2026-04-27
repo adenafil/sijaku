@@ -23,9 +23,42 @@ import { PaginatedResponse } from '../common/dto/pagination.dto';
 import type { BulkDeleteResultDto } from '../common/dto/bulk-delete.dto';
 import { runBulkDelete } from '../common/helpers/bulk-delete.helper';
 
+const courseListInclude = {
+  prodi: true,
+  lecturers: {
+    include: {
+      lecturer: {
+        select: {
+          id: true,
+          code: true,
+          name: true,
+        },
+      },
+    },
+  },
+  rooms: {
+    include: {
+      room: {
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          capacity: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.CourseInclude;
+
+type CourseListItem = Prisma.CourseGetPayload<{
+  include: typeof courseListInclude;
+}>;
+
 @Injectable()
 export class CoursesService {
-  async findAll(query?: GetCoursesQueryDto): Promise<PaginatedResponse<any>> {
+  async findAll(
+    query?: GetCoursesQueryDto,
+  ): Promise<PaginatedResponse<CourseListItem>> {
     const page = query?.page || 1;
     const limit = query?.limit || 25;
     const skip = calculateSkip(page, limit);
@@ -49,32 +82,7 @@ export class CoursesService {
         where,
         skip,
         take: limit,
-        include: {
-          prodi: true,
-          lecturers: {
-            include: {
-              lecturer: {
-                select: {
-                  id: true,
-                  code: true,
-                  name: true,
-                },
-              },
-            },
-          },
-          rooms: {
-            include: {
-              room: {
-                select: {
-                  id: true,
-                  code: true,
-                  name: true,
-                  capacity: true,
-                },
-              },
-            },
-          },
-        },
+        include: courseListInclude,
         orderBy: [{ prodi: { name: 'asc' } }, { code: 'asc' }, { kelas: 'asc' }],
       }),
       prisma.course.count({ where }),

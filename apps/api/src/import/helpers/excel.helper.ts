@@ -2,10 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 
 import { parseRoomTypeContract } from './room-import-export.helper';
-
-export interface ExcelRow {
-  [key: string]: any;
-}
+import type { ExcelCellValue, ExcelRow } from '../types/import-internal.types';
 
 export function parseExcelFile(buffer: Buffer): ExcelRow[] {
   try {
@@ -238,7 +235,10 @@ export function parseKelasToClasses(kelasStr: string): string[] {
  * Get field value from Excel row with case-insensitive matching
  * Handles variations like: sks, SKS, Sks, kodeMatakuliah, Kode_Matakuliah, etc.
  */
-export function getFieldValue(row: ExcelRow, ...fieldNames: string[]): any {
+export function getFieldValue(
+  row: ExcelRow,
+  ...fieldNames: string[]
+): ExcelCellValue {
   for (const name of fieldNames) {
     // Try exact match first
     if (row[name] !== undefined && row[name] !== null && row[name] !== '') {
@@ -299,7 +299,7 @@ export function normalizeRowKeys(row: ExcelRow): ExcelRow {
 }
 
 export function generateExcelBuffer(
-  data: any[],
+  data: Record<string, unknown>[],
   sheetName: string = 'Data',
   headers?: string[],
 ): Buffer {

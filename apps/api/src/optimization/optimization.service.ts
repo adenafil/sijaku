@@ -7,11 +7,9 @@ import {
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { prisma } from '@sijaku/database';
-import { ActivityType, OptimizationStatus, Prisma } from '@prisma/client';
+import { OptimizationStatus, Prisma } from '@prisma/client';
 import Redis from 'ioredis';
 import { chromium } from 'playwright';
-import { readFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
 import {
   RunOptimizationDto,
   OptimizationFiltersDto,
@@ -23,12 +21,6 @@ import {
 } from './pdf/timetable-pdf.renderer';
 import { SettingsService } from '../settings/settings.service';
 import { ActivityLogService } from '../common/activity-log.service';
-import { algorithmToReadable } from '../common/activity-log.helpers';
-import {
-  calculateEndTimeWithBreaks,
-  dayToReadable,
-  slotToTime,
-} from '../common/schedule-time';
 import {
   normalizeOptimizationParameters,
 } from './helpers/optimization-parameters.helper';
@@ -46,31 +38,36 @@ import {
   TimetablePdfVariant,
   RedisOptimizationProgress,
 } from './types/optimization-internal.types';
+import {
+  buildOptimizationAppliedActivity,
+  buildOptimizationCancelledActivity,
+  buildOptimizationDeletedActivity,
+  buildOptimizationRetriedActivity,
+  buildOptimizationStartedActivity,
+} from './helpers/optimization-activity.helper';
+import {
+  formatDuration,
+  mapOptimizationHistory,
+  mapOptimizationOperatorStats,
+  mapOptimizationScheduleEntries,
+  mapOptimizationViolations,
+} from './helpers/optimization-history.helper';
+import {
+  buildOptimizationExportCsv,
+  buildOptimizationExportFilename,
+  buildOptimizationExportJson,
+} from './helpers/optimization-result-export.helper';
+import { resolveUisiLogoDataUri } from './helpers/optimization-logo.helper';
+import {
+  getOptimizationQueueStatus,
+  mapActiveOptimizationJob,
+} from './helpers/optimization-queue.helper';
 
 // Redis client for real-time progress access
 const redisClient = new Redis({
   host: process.env.REDIS_HOST || 'localhost',
   port: parseInt(process.env.REDIS_PORT || '6379', 10),
 });
-
-async function resolveUisiLogoDataUri(): Promise<string | null> {
-  const candidatePaths = [
-    resolve(process.cwd(), 'apps', 'web', 'public', 'logo_uisi.png'),
-    resolve(process.cwd(), '..', 'web', 'public', 'logo_uisi.png'),
-    join(process.cwd(), 'public', 'logo_uisi.png'),
-  ];
-
-  for (const filePath of candidatePaths) {
-    try {
-      const binary = await readFile(filePath);
-      return `data:image/png;base64,${binary.toString('base64')}`;
-    } catch {
-      continue;
-    }
-  }
-
-  return null;
-}
 
 @Injectable()
 export class OptimizationService {
@@ -233,7 +230,7 @@ export class OptimizationService {
       data: {
         name: data.name,
         algorithmType: data.algorithmType,
-        parameters: normalizedParameters as any,
+        parameters: normalizedParameters as unknown as Prisma.InputJsonValue,
         userId,
         status: OptimizationStatus.RUNNING,
       },
@@ -257,22 +254,15 @@ export class OptimizationService {
       },
     );
 
+    const activity = buildOptimizationStartedActivity(
+      optimizationResult,
+      data.clearExisting ?? true,
+    );
     await this.activityLogService.logActivity(
       userId,
-      ActivityType.OPTIMIZATION_STARTED,
-      `Optimization started: ${optimizationResult.name} (${algorithmToReadable(optimizationResult.algorithmType)})`,
-      {
-        entityType: 'optimization',
-        entityId: optimizationResult.id,
-        entityLabel: optimizationResult.name,
-        action: 'start',
-        details: {
-          optimizationId: optimizationResult.id,
-          name: optimizationResult.name,
-          algorithmType: optimizationResult.algorithmType,
-          clearExisting: data.clearExisting ?? true,
-        },
-      },
+      activity.type,
+      activity.description,
+      activity.metadata,
     );
 
     return {
@@ -360,22 +350,12 @@ export class OptimizationService {
       );
     }
 
+    const activity = buildOptimizationCancelledActivity(updated, actor);
     await this.activityLogService.logActivity(
       actor?.userId ?? result.userId ?? null,
-      ActivityType.OPTIMIZATION_CANCELLED,
-      `Optimization cancelled: ${updated.name}`,
-      {
-        entityType: 'optimization',
-        entityId: updated.id,
-        entityLabel: updated.name,
-        action: 'cancel',
-        actorName: actor?.actorName ?? null,
-        details: {
-          optimizationId: updated.id,
-          name: updated.name,
-          algorithmType: updated.algorithmType,
-        },
-      },
+      activity.type,
+      activity.description,
+      activity.metadata,
     );
 
     return {
@@ -436,27 +416,16 @@ export class OptimizationService {
       },
     });
 
+    const activity = buildOptimizationAppliedActivity(updated, {
+      entriesCreated: scheduleEntries.length,
+      clearExisting: data.clearExisting !== false,
+      actorName: actor?.actorName ?? null,
+    });
     await this.activityLogService.logActivity(
       actor?.userId ?? result.userId ?? null,
-      ActivityType.OPTIMIZATION_APPLIED,
-      `Optimization applied to schedule: ${updated.name} (${scheduleEntries.length} entries)`,
-      {
-        entityType: 'optimization',
-        entityId: updated.id,
-        entityLabel: updated.name,
-        action: 'apply',
-        actorName: actor?.actorName ?? null,
-        details: {
-          optimizationId: updated.id,
-          name: updated.name,
-          algorithmType: updated.algorithmType,
-          entriesCreated: scheduleEntries.length,
-          clearExisting: data.clearExisting !== false,
-          finalCost: updated.finalCost ? Number(updated.finalCost) : null,
-          hardViolations: updated.hardViolations,
-          softViolations: updated.softViolations,
-        },
-      },
+      activity.type,
+      activity.description,
+      activity.metadata,
     );
 
     return {
@@ -488,22 +457,12 @@ export class OptimizationService {
     // Schedule entries are automatically deleted via onDelete: Cascade
     const deleted = await prisma.optimizationResult.delete({ where: { id } });
 
+    const activity = buildOptimizationDeletedActivity(existing, actor);
     await this.activityLogService.logActivity(
       actor?.userId ?? existing.userId ?? null,
-      ActivityType.OPTIMIZATION_DELETED,
-      `Optimization deleted: ${existing.name}`,
-      {
-        entityType: 'optimization',
-        entityId: existing.id,
-        entityLabel: existing.name,
-        action: 'delete',
-        actorName: actor?.actorName ?? null,
-        details: {
-          optimizationId: existing.id,
-          name: existing.name,
-          algorithmType: existing.algorithmType,
-        },
-      },
+      activity.type,
+      activity.description,
+      activity.metadata,
     );
 
     return deleted;
@@ -513,22 +472,7 @@ export class OptimizationService {
    * Get queue status and statistics
    */
   async getQueueStatus() {
-    const [waiting, active, completed, failed, delayed] = await Promise.all([
-      this.optimizationQueue.getWaitingCount(),
-      this.optimizationQueue.getActiveCount(),
-      this.optimizationQueue.getCompletedCount(),
-      this.optimizationQueue.getFailedCount(),
-      this.optimizationQueue.getDelayedCount(),
-    ]);
-
-    return {
-      waiting,
-      active,
-      completed,
-      failed,
-      delayed,
-      total: waiting + active + completed + failed + delayed,
-    };
+    return getOptimizationQueueStatus(this.optimizationQueue);
   }
 
   /**
@@ -536,16 +480,7 @@ export class OptimizationService {
    */
   async getActiveJobs() {
     const jobs = await this.optimizationQueue.getActive();
-    return Promise.all(
-      jobs.map(async (job) => ({
-        id: job.id,
-        name: job.name,
-        data: job.data,
-        progress: await job.progress,
-        state: await job.getState(),
-        timestamp: job.timestamp,
-      })),
-    );
+    return Promise.all(jobs.map((job) => mapActiveOptimizationJob(job)));
   }
 
   /**
@@ -576,22 +511,12 @@ export class OptimizationService {
     // Retry the job
     await job.retry();
 
+    const activity = buildOptimizationRetriedActivity(existing, actor);
     await this.activityLogService.logActivity(
       actor?.userId ?? existing.userId ?? null,
-      ActivityType.OPTIMIZATION_RETRIED,
-      `Optimization retried: ${existing.name}`,
-      {
-        entityType: 'optimization',
-        entityId: existing.id,
-        entityLabel: existing.name,
-        action: 'retry',
-        actorName: actor?.actorName ?? null,
-        details: {
-          optimizationId: existing.id,
-          name: existing.name,
-          algorithmType: existing.algorithmType,
-        },
-      },
+      activity.type,
+      activity.description,
+      activity.metadata,
     );
 
     return {
@@ -606,116 +531,22 @@ export class OptimizationService {
   async getResultWithHistory(id: string) {
     const result = await this.findOne(id);
 
-    // Map iterations data to chart format with all v2.4.0 fields
-    const history =
-      result.iterationsData?.map((iteration) => ({
-        iteration: iteration.iteration,
-        currentCost: Number(iteration.cost),
-        bestCost: iteration.bestCost
-          ? Number(iteration.bestCost)
-          : Number(iteration.cost),
-        temperature: iteration.temperature
-          ? Number(iteration.temperature)
-          : undefined,
-        hardViolations: iteration.hardViolations,
-        softViolations: iteration.softViolations,
-        // v2.4.0: tabuHits is count of rejections, tabuSize/tabuListSize is current list size
-        tabuHits: iteration.tabuHits,
-        tabuListSize: iteration.tabuSize || iteration.tabuListSize,
-        // v2.4.0: Additional real-time metrics
-        acceptedMoves: iteration.acceptedMoves,
-        rejectedMoves: iteration.rejectedMoves,
-        totalReheats: iteration.totalReheats,
-        stagnationCount: iteration.stagnationCount,
-        phase: iteration.phase,
-        improvement: iteration.improvement
-          ? Number(iteration.improvement)
-          : undefined,
-      })) || [];
-
-    // Calculate duration from executionTime
+    const history = mapOptimizationHistory(result.iterationsData);
     const duration = result.executionTime
-      ? this.formatDuration(result.executionTime)
+      ? formatDuration(result.executionTime)
       : 'N/A';
 
-    // v2.4.0: Metrics dihapus, frontend menghitung dari history
     return {
       id: result.id,
       name: result.name,
       status: result.status,
       algorithmType: result.algorithmType,
-      config: result.parameters as any,
-      // Metrics dihapus - frontend menghitung dari history
-      operatorStats:
-        result.operatorStats?.map((stat) => ({
-          operatorName: stat.operatorName,
-          attempts: stat.attempts,
-          improvements: stat.improvements,
-          accepted: stat.accepted,
-          successRate: Number(stat.successRate),
-        })) || [],
-      violations: {
-        hard:
-          result.violations
-            ?.filter((v) => v.constraintType === 'hard')
-            .map((v) => ({
-              constraintName: v.constraintName,
-              description: v.description,
-              penalty: Number(v.penalty),
-            })) || [],
-        soft:
-          result.violations
-            ?.filter((v) => v.constraintType === 'soft')
-            .map((v) => ({
-              constraintName: v.constraintName,
-              description: v.description,
-              penalty: Number(v.penalty),
-            })) || [],
-      },
+      config: result.parameters,
+      operatorStats: mapOptimizationOperatorStats(result.operatorStats),
+      violations: mapOptimizationViolations(result.violations),
       history,
-      duration, // v2.4.0: Added duration field
-      scheduleEntries:
-        result.scheduleEntries?.map((entry) => {
-          const startTime = slotToTime(entry.startSlot);
-          const endTime = calculateEndTimeWithBreaks(startTime, entry.duration);
-
-          return {
-            id: entry.id,
-            course: entry.course
-              ? {
-                  id: entry.course.id,
-                  code: entry.course.code,
-                  name: entry.course.name,
-                  kelas: entry.course.kelas,
-                  prodi: entry.course.prodi,
-                  lecturers: entry.course.lecturers?.map(
-                    (cl: {
-                      lecturer: { id: string; code: string; name: string };
-                    }) => ({
-                      id: cl.lecturer.id,
-                      code: cl.lecturer.code,
-                      name: cl.lecturer.name,
-                    }),
-                  ),
-                }
-              : null,
-            lecturer: entry.lecturer,
-            room: entry.room,
-            day: entry.day,
-            startSlot: entry.startSlot,
-            duration: entry.duration,
-            startTime: entry.startTime,
-            endTime: entry.endTime,
-            isOptimized: entry.isOptimized,
-            isManualEdit: entry.isManualEdit,
-            timeSlot: {
-              period: entry.startSlot,
-              day: dayToReadable(entry.day),
-              startTime: entry.startTime || startTime,
-              endTime: entry.endTime || endTime,
-            },
-          };
-        }) || [],
+      duration,
+      scheduleEntries: mapOptimizationScheduleEntries(result.scheduleEntries),
       createdAt: result.createdAt,
     };
   }
@@ -813,94 +644,16 @@ export class OptimizationService {
 
     if (format === 'json') {
       return {
-        data: JSON.stringify(results, null, 2),
+        data: buildOptimizationExportJson(results),
         contentType: 'application/json',
-        filename: `optimization-results-${new Date().toISOString().split('T')[0]}.json`,
+        filename: buildOptimizationExportFilename('json'),
       };
     }
 
-    // CSV format
-    const headers = [
-      'ID',
-      'Name',
-      'Created At',
-      'Status',
-      'Algorithm',
-      'Final Cost',
-      'Initial Cost',
-      'Improvement %',
-      'Hard Violations',
-      'Soft Violations',
-      'Total Iterations',
-      'Total Reheats',
-      'Accepted Moves',
-      'Rejected Moves',
-      'Duration',
-    ];
-
-    // v2.4.0: Calculate metrics from history
-    const rows = results.map((r) => {
-      const history = r.history || [];
-      const firstPoint = history[0];
-      const lastPoint = history[history.length - 1];
-
-      const finalCost = lastPoint?.bestCost ?? lastPoint?.currentCost ?? 0;
-      const initialCost = firstPoint?.bestCost ?? firstPoint?.currentCost ?? 0;
-      const improvement =
-        initialCost > 0 ? ((initialCost - finalCost) / initialCost) * 100 : 0;
-      const hardViolations = lastPoint?.hardViolations ?? 0;
-      const softViolations = lastPoint?.softViolations ?? 0;
-      const totalIterations = lastPoint?.iteration ?? 0;
-      const acceptedMoves = history.filter(
-        (h: any) => h.accepted === true,
-      ).length;
-      const rejectedMoves = history.filter(
-        (h: any) => h.accepted === false,
-      ).length;
-      // v2.4.0: Duration and totalReheats are not stored in DB, calculated from history if possible
-      const duration = 'N/A'; // Duration not available without metrics field
-      const totalReheats = 0; // Not available in history data
-
-      return [
-        r.id,
-        r.name,
-        r.createdAt,
-        r.status,
-        r.algorithmType,
-        finalCost,
-        initialCost,
-        improvement,
-        hardViolations,
-        softViolations,
-        totalIterations,
-        totalReheats,
-        acceptedMoves,
-        rejectedMoves,
-        duration,
-      ];
-    });
-
-    const csv = [headers, ...rows].map((row) => row.join(',')).join('\n');
-
     return {
-      data: csv,
+      data: buildOptimizationExportCsv(results),
       contentType: 'text/csv',
-      filename: `optimization-results-${new Date().toISOString().split('T')[0]}.csv`,
+      filename: buildOptimizationExportFilename('csv'),
     };
-  }
-
-  /**
-   * Format duration in milliseconds to HH:MM:SS
-   */
-  private formatDuration(ms: number): string {
-    const seconds = Math.floor(ms / 1000);
-    const minutes = Math.floor(seconds / 60);
-    const hours = Math.floor(minutes / 60);
-
-    const hh = hours.toString().padStart(2, '0');
-    const mm = (minutes % 60).toString().padStart(2, '0');
-    const ss = (seconds % 60).toString().padStart(2, '0');
-
-    return `${hh}:${mm}:${ss}`;
   }
 }

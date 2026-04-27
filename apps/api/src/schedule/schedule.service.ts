@@ -5,7 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import { ActivityType, Prisma, DayOfWeek } from '@prisma/client';
+import { ActivityType, Prisma } from '@prisma/client';
 import { ConstraintChecker } from '@sijaku/worker';
 import {
   CreateScheduleDto,
@@ -15,14 +15,8 @@ import {
   ConflictDetail,
   ScheduleFiltersDto,
   ValidateScheduleWithWorkerDto,
-  ValidateScheduleChangeDataDto,
 } from './dto/schedule.dto';
 import { ActivityLogService } from '../common/activity-log.service';
-import {
-  buildRoomLabel,
-  buildScheduleLabel,
-  scheduleTimeRange,
-} from '../common/activity-log.helpers';
 import {
   calculateEndTimeWithBreaks,
   dayToReadable,
@@ -52,6 +46,13 @@ import {
   flattenViolations,
   mapViolationDiff,
 } from './helpers/violation-diff.helper';
+import {
+  applyScheduleValidationChanges,
+  assertCreateScheduleChangeData,
+  pickScheduleChangeData,
+} from './helpers/schedule-validation-change.helper';
+import { buildBulkScheduleChangeLog } from './helpers/schedule-bulk-save.helper';
+import { validateScheduleEntities } from './helpers/schedule-entity.helper';
 
 @Injectable()
 export class ScheduleService {
@@ -258,7 +259,7 @@ export class ScheduleService {
     actor?: { userId?: string | null; actorName?: string | null },
   ) {
     // Validate course, lecturer, and room exist
-    await this.validateEntities(data);
+    await validateScheduleEntities(prisma, data);
 
     // Check for conflicts
     const conflicts = await this.checkConflicts({
@@ -317,7 +318,7 @@ export class ScheduleService {
 
     // Validate entities if provided
     if (data.courseId || data.lecturerId || data.roomId) {
-      await this.validateEntities({
+      await validateScheduleEntities(prisma, {
         courseId: data.courseId ?? existing.courseId,
         lecturerId: data.lecturerId ?? existing.lecturerId,
         roomId: data.roomId ?? existing.roomId,
@@ -402,7 +403,7 @@ export class ScheduleService {
   async bulkCreate(entries: CreateScheduleDto[]) {
     // Validate all entries first
     for (const entry of entries) {
-      await this.validateEntities(entry);
+      await validateScheduleEntities(prisma, entry);
     }
 
     // Create all entries
@@ -539,88 +540,10 @@ export class ScheduleService {
       }),
     ]);
 
-    const simulated = new Map(
-      baselineEntries.map((entry) => [entry.id, { ...entry }]),
+    const simulatedEntries = applyScheduleValidationChanges(
+      baselineEntries,
+      dto.changes,
     );
-
-    let createCounter = 0;
-    for (const change of dto.changes) {
-      if (change.action === 'delete') {
-        if (!change.scheduleId) {
-          throw new BadRequestException('scheduleId is required for delete action');
-        }
-        if (!simulated.delete(change.scheduleId)) {
-          throw new NotFoundException(
-            `Schedule entry ${change.scheduleId} not found in optimization scope`,
-          );
-        }
-        continue;
-      }
-
-      if (change.action === 'update') {
-        if (!change.scheduleId || !change.data) {
-          throw new BadRequestException(
-            'scheduleId and data are required for update action',
-          );
-        }
-        const existing = simulated.get(change.scheduleId);
-        if (!existing) {
-          throw new NotFoundException(
-            `Schedule entry ${change.scheduleId} not found in optimization scope`,
-          );
-        }
-        simulated.set(change.scheduleId, {
-          ...existing,
-          ...this.pickChangeData(change.data),
-          ...(change.data.startSlot !== undefined || change.data.duration !== undefined
-            ? {
-                startTime: slotToTime(change.data.startSlot ?? existing.startSlot),
-                endTime: calculateEndTimeWithBreaks(
-                  slotToTime(change.data.startSlot ?? existing.startSlot),
-                  change.data.duration ?? existing.duration,
-                ),
-              }
-            : {}),
-        });
-        continue;
-      }
-
-      if (!change.data) {
-        throw new BadRequestException('data is required for create action');
-      }
-
-      const requiredFields: Array<keyof ValidateScheduleChangeDataDto> = [
-        'courseId',
-        'lecturerId',
-        'roomId',
-        'day',
-        'startSlot',
-        'duration',
-      ];
-      for (const field of requiredFields) {
-        if (change.data[field] === undefined || change.data[field] === null) {
-          throw new BadRequestException(
-            `${field} is required for create action`,
-          );
-        }
-      }
-
-      const syntheticId = `draft-create-${createCounter++}`;
-      simulated.set(syntheticId, {
-        id: syntheticId,
-        courseId: change.data.courseId as string,
-        lecturerId: change.data.lecturerId as string,
-        roomId: change.data.roomId as string,
-        day: change.data.day as DayOfWeek,
-        startSlot: change.data.startSlot as number,
-        duration: change.data.duration as number,
-        startTime: slotToTime(change.data.startSlot as number),
-        endTime: calculateEndTimeWithBreaks(
-          slotToTime(change.data.startSlot as number),
-          change.data.duration as number,
-        ),
-      });
-    }
 
     const context = { courses, rooms, lecturers };
     const baselineState = buildWorkerValidationState(
@@ -628,7 +551,7 @@ export class ScheduleService {
       context,
     );
     const workerState = buildWorkerValidationState(
-      Array.from(simulated.values()) as ScheduleWorkerEntrySource[],
+      simulatedEntries as ScheduleWorkerEntrySource[],
       context,
     );
 
@@ -748,7 +671,7 @@ export class ScheduleService {
             );
           }
 
-          const patch = this.pickChangeData(change.data);
+          const patch = pickScheduleChangeData(change.data);
           if (Object.keys(patch).length === 0) {
             continue;
           }
@@ -770,39 +693,20 @@ export class ScheduleService {
           continue;
         }
 
-        if (!change.data) {
-          throw new BadRequestException('data is required for create action');
-        }
-
-        const requiredFields: Array<keyof ValidateScheduleChangeDataDto> = [
-          'courseId',
-          'lecturerId',
-          'roomId',
-          'day',
-          'startSlot',
-          'duration',
-        ];
-
-        for (const field of requiredFields) {
-          if (change.data[field] === undefined || change.data[field] === null) {
-            throw new BadRequestException(
-              `${field} is required for create action`,
-            );
-          }
-        }
+        assertCreateScheduleChangeData(change.data);
 
         await tx.scheduleEntry.create({
           data: {
-            courseId: change.data.courseId as string,
-            lecturerId: change.data.lecturerId as string,
-            roomId: change.data.roomId as string,
-            day: change.data.day as DayOfWeek,
-            startSlot: change.data.startSlot as number,
-            duration: change.data.duration as number,
-            startTime: slotToTime(change.data.startSlot as number),
+            courseId: change.data.courseId,
+            lecturerId: change.data.lecturerId,
+            roomId: change.data.roomId,
+            day: change.data.day,
+            startSlot: change.data.startSlot,
+            duration: change.data.duration,
+            startTime: slotToTime(change.data.startSlot),
             endTime: calculateEndTimeWithBreaks(
-              slotToTime(change.data.startSlot as number),
-              change.data.duration as number,
+              slotToTime(change.data.startSlot),
+              change.data.duration,
             ),
             optimizationId: dto.optimizationId,
             isOptimized: true,
@@ -816,71 +720,10 @@ export class ScheduleService {
       where: { id: dto.optimizationId },
       select: { id: true, name: true },
     });
-    const changes = dto.changes.map((change) => {
-      if (change.action === 'delete') {
-        const previous = beforeEntries.find((entry) => entry.id === change.scheduleId);
-        return {
-          action: 'delete',
-          scheduleId: change.scheduleId,
-          label: previous
-            ? buildScheduleLabel({
-                courseLabel: `${previous.course.code} ${previous.course.name} (${previous.course.kelas})`,
-                roomLabel: buildRoomLabel(previous.room),
-                day: previous.day,
-                startSlot: previous.startSlot,
-                duration: previous.duration,
-              })
-            : change.scheduleId,
-        };
-      }
-
-      if (change.action === 'create') {
-        return {
-          action: 'create',
-          scheduleId: null,
-          label: `${change.data?.courseId ?? '-'} -> ${change.data?.roomId ?? '-'} ${change.data?.day ?? '-'} ${scheduleTimeRange(change.data?.startSlot, change.data?.duration)}`,
-        };
-      }
-
-      const previous = beforeEntries.find((entry) => entry.id === change.scheduleId);
-      const nextDay = change.data?.day ?? previous?.day;
-      const nextStartSlot = change.data?.startSlot ?? previous?.startSlot;
-      const nextDuration = change.data?.duration ?? previous?.duration;
-      const nextRoomId = change.data?.roomId ?? previous?.roomId;
-      const movementChanged =
-        previous &&
-        (nextDay !== previous.day ||
-          nextStartSlot !== previous.startSlot ||
-          nextRoomId !== previous.roomId);
-
-      return {
-        action: movementChanged ? 'move' : 'update',
-        scheduleId: change.scheduleId,
-        label: previous
-          ? buildScheduleLabel({
-              courseLabel: `${previous.course.code} ${previous.course.name} (${previous.course.kelas})`,
-              roomLabel: buildRoomLabel(previous.room),
-              day: nextDay,
-              startSlot: nextStartSlot,
-              duration: nextDuration,
-            })
-          : change.scheduleId,
-      };
-    });
-
-    const summary = changes.reduce(
-      (acc, change) => {
-        acc[change.action] = (acc[change.action] ?? 0) + 1;
-        return acc;
-      },
-      {} as Record<string, number>,
+    const { changes, summary, summaryParts } = buildBulkScheduleChangeLog(
+      dto,
+      beforeEntries,
     );
-    const summaryParts = [
-      summary.move ? `${summary.move} moved` : null,
-      summary.update ? `${summary.update} updated` : null,
-      summary.delete ? `${summary.delete} deleted` : null,
-      summary.create ? `${summary.create} created` : null,
-    ].filter(Boolean);
 
     await this.activityLogService.logActivity(
       actor?.userId ?? null,
@@ -1087,59 +930,4 @@ export class ScheduleService {
     };
   }
 
-  private pickChangeData(data: ValidateScheduleChangeDataDto) {
-    const patch: Partial<{
-      courseId: string;
-      lecturerId: string;
-      roomId: string;
-      day: DayOfWeek;
-      startSlot: number;
-      duration: number;
-    }> = {};
-
-    if (data.courseId !== undefined) patch.courseId = data.courseId;
-    if (data.lecturerId !== undefined) patch.lecturerId = data.lecturerId;
-    if (data.roomId !== undefined) patch.roomId = data.roomId;
-    if (data.day !== undefined) patch.day = data.day;
-    if (data.startSlot !== undefined) patch.startSlot = data.startSlot;
-    if (data.duration !== undefined) patch.duration = data.duration;
-
-    return patch;
-  }
-
-  /**
-   * Validate that course, lecturer, and room exist
-   */
-  private async validateEntities(data: {
-    courseId: string;
-    lecturerId: string;
-    roomId: string;
-  }) {
-    const [course, lecturer, room] = await Promise.all([
-      prisma.course.findUnique({
-        where: { id: data.courseId },
-        select: { id: true },
-      }),
-      prisma.lecturer.findUnique({
-        where: { id: data.lecturerId },
-        select: { id: true },
-      }),
-      prisma.room.findUnique({
-        where: { id: data.roomId },
-        select: { id: true },
-      }),
-    ]);
-
-    if (!course) {
-      throw new NotFoundException(`Course with ID ${data.courseId} not found`);
-    }
-    if (!lecturer) {
-      throw new NotFoundException(
-        `Lecturer with ID ${data.lecturerId} not found`,
-      );
-    }
-    if (!room) {
-      throw new NotFoundException(`Room with ID ${data.roomId} not found`);
-    }
-  }
 }

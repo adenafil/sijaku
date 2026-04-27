@@ -12,9 +12,30 @@ import { PaginationQueryDto, PaginatedResponse } from '../common/dto/pagination.
 import type { BulkDeleteResultDto } from '../common/dto/bulk-delete.dto';
 import { runBulkDelete } from '../common/helpers/bulk-delete.helper';
 
+const roomListInclude = {
+  courses: {
+    include: {
+      course: {
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          kelas: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.RoomInclude;
+
+type RoomListItem = Prisma.RoomGetPayload<{
+  include: typeof roomListInclude;
+}>;
+
 @Injectable()
 export class RoomsService {
-  async findAll(query?: PaginationQueryDto): Promise<PaginatedResponse<any>> {
+  async findAll(
+    query?: PaginationQueryDto,
+  ): Promise<PaginatedResponse<RoomListItem>> {
     const page = query?.page || 1;
     const limit = query?.limit || 25;
     const skip = calculateSkip(page, limit);
@@ -33,20 +54,7 @@ export class RoomsService {
         where,
         skip,
         take: limit,
-        include: {
-          courses: {
-            include: {
-              course: {
-                select: {
-                  id: true,
-                  code: true,
-                  name: true,
-                  kelas: true,
-                },
-              },
-            },
-          },
-        },
+        include: roomListInclude,
         orderBy: { code: 'asc' },
       }),
       prisma.room.count({ where }),
