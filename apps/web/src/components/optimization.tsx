@@ -34,6 +34,7 @@ import {
   toggleTargetedOperatorName,
   transformToOptimizationListItems,
 } from '@/components/optimization/use-optimization-page-state'
+import { downloadBase64File } from '@/lib/download-file'
 import { logger } from '@/lib/logger'
 
 export default function OptimizationPage() {
@@ -262,28 +263,14 @@ export default function OptimizationPage() {
         variant,
         basis,
       })
-      const byteCharacters = atob(result.data)
-      const byteNumbers = new Array(byteCharacters.length)
-
-      for (let index = 0; index < byteCharacters.length; index++) {
-        byteNumbers[index] = byteCharacters.charCodeAt(index)
-      }
-
-      const byteArray = new Uint8Array(byteNumbers)
-      const blob = new Blob([byteArray], { type: result.contentType })
-      const url = window.URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-
-      anchor.href = url
-      anchor.download =
-        result.filename ||
-        basis === 'lecturer'
-          ? `timetable-${item.id}-${new Date().toISOString().split('T')[0]}-lecturer.pdf`
-          : `timetable-${item.id}-${new Date().toISOString().split('T')[0]}.pdf`
-      document.body.appendChild(anchor)
-      anchor.click()
-      document.body.removeChild(anchor)
-      window.URL.revokeObjectURL(url)
+      downloadBase64File({
+        ...result,
+        filename:
+          result.filename ||
+          (basis === 'lecturer'
+            ? `timetable-${item.id}-${new Date().toISOString().split('T')[0]}-lecturer.pdf`
+            : `timetable-${item.id}-${new Date().toISOString().split('T')[0]}.pdf`),
+      })
 
       toast.success(
         basis === 'lecturer'

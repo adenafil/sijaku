@@ -2,21 +2,17 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import {
   ArrowLeft,
-  Pause,
   Settings2,
-  ChevronRight,
   Clock,
   Target,
   AlertTriangle,
   XCircle,
   Activity,
-  Loader2
 } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useOptimizationWS, useRunOptimizationWS, useOptimizationWebSocket } from '@/integrations/api/optimization/optimization-websocket.hooks'
 import { OptimizationStatus } from '@/integrations/api/optimization/optimization.types'
@@ -42,7 +38,7 @@ import { ViolationsPanel } from '@/components/optimization/detail/optimization-v
 import { ConfigurationPanel } from '@/components/optimization/detail/optimization-configuration-panel'
 import { HistoryPanel } from '@/components/optimization/detail/optimization-history-panel'
 import { OptimizationDetailSkeleton } from '@/components/optimization/detail/optimization-detail-skeleton'
-import { getStatusConfig } from '@/components/optimization/detail/optimization-detail.helpers'
+import { OptimizationDetailHeader } from '@/components/optimization/detail/optimization-detail-header'
 
 export const Route = createFileRoute('/optimization/detail/$id')({
   beforeLoad: ({ location }) => requireAuthBeforeLoad(location),
@@ -87,7 +83,6 @@ function OptimizationDetailPage() {
     )
   }
 
-  const statusConfig = getStatusConfig(optimization.status)
   const config = optimization.config || optimization.parameters
   const history = optimization.history || []
 
@@ -137,53 +132,16 @@ function OptimizationDetailPage() {
       <DashboardHeader title={optimization.name || "Optimization Detail"} description={`${optimization.algorithmType || "HYBRID"} Algorithm • Started ${new Date(optimization.createdAt).toLocaleString()}`} />
       <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
         <div className="mx-auto max-w-7xl space-y-6">
-          {/* Navigation Breadcrumb */}
-          <nav className="flex items-center text-sm text-muted-foreground">
-            <Link to="/optimization" className="hover:text-foreground transition-colors">
-              Optimizations
-            </Link>
-            <ChevronRight className="h-4 w-4 mx-2" />
-            <span className="text-foreground font-medium truncate max-w-[200px]">{optimization.name}</span>
-          </nav>
-
-          {/* Status & Quick Actions */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className={`p-2 rounded-xl ${statusConfig.bgColor} border ${statusConfig.borderColor}`}>
-                <statusConfig.icon className={`h-5 w-5 ${statusConfig.textColor}`} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-xl font-semibold text-foreground">{optimization.name}</h2>
-                  <Badge variant="outline" className={statusConfig.badgeClass}>
-                    {optimization.status}
-                  </Badge>
-                </div>
-                <p className="text-sm text-muted-foreground">{metrics?.duration ? `Duration: ${metrics.duration}` : `Created ${new Date(optimization.createdAt).toLocaleString()}`}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {optimization.status === OptimizationStatus.RUNNING && (
-                <Button variant="destructive" onClick={handleCancel} disabled={isCancelling}>
-                  {isCancelling ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Pause className="mr-2 h-4 w-4" />
-                  )}
-                  {isCancelling ? 'Stopping...' : 'Stop'}
-                </Button>
-              )}
-              {optimization.status === OptimizationStatus.RUNNING && (
-                <Link to="/optimization/monitor/$id" params={{ id }}>
-                  <Button variant="outline">
-                    <Activity className="mr-2 h-4 w-4" />
-                    Monitor
-                  </Button>
-                </Link>
-              )}
-            </div>
-          </div>
+          <OptimizationDetailHeader
+            id={id}
+            name={optimization.name || 'Optimization Detail'}
+            status={optimization.status}
+            algorithmType={optimization.algorithmType}
+            createdAt={optimization.createdAt}
+            duration={metrics?.duration}
+            isCancelling={isCancelling}
+            onCancel={handleCancel}
+          />
 
           {/* Main Content Tabs */}
           <Tabs defaultValue="overview" className="w-full">

@@ -17,7 +17,7 @@ export interface ApiBinaryPayload {
  * deployed API origins, or auth-related headers.
  */
 export function getApiBaseUrl(): string {
-  return process.env.API_URL || 'http://localhost:3000'
+  return process.env.API_URL || process.env.VITE_API_URL || 'http://localhost:3000'
 }
 
 /**
@@ -36,9 +36,12 @@ export function getAuthHeaders(
   }
 }
 
-export function buildQueryString(
-  params?: object,
-): string {
+/**
+ * Converts optional filter objects into backend query strings.
+ * Empty strings, nulls, and undefined values are skipped so list endpoints do
+ * not receive accidental blank filters.
+ */
+export function buildQueryString(params?: object): string {
   if (!params) return ''
 
   const searchParams = new URLSearchParams()
@@ -128,6 +131,7 @@ export async function apiFetchText(
   return response.text()
 }
 
+/** Encodes binary API responses in base64 so server functions can return them safely. */
 export function arrayBufferToBase64(arrayBuffer: ArrayBuffer): string {
   const bytes = new Uint8Array(arrayBuffer)
   const chunkSize = 0x8000
@@ -141,21 +145,25 @@ export function arrayBufferToBase64(arrayBuffer: ArrayBuffer): string {
   return btoa(binary)
 }
 
+/**
+ * Fetches binary content from the backend and returns a serializable base64
+ * payload with the response content type preserved for browser downloads.
+ */
 export async function apiFetchBlobAsBase64(
   path: string,
-  options: ApiFetchOptions,
+  { errorMessage, forwardCookies = false, headers, ...init }: ApiFetchOptions,
 ): Promise<ApiBinaryPayload> {
   const response = await fetch(`${getApiBaseUrl()}${path}`, {
-    ...options,
-    headers: getAuthHeaders(options.headers),
+    ...init,
+    headers: getAuthHeaders(headers),
   })
 
-  if (options.forwardCookies) {
+  if (forwardCookies) {
     forwardSetCookieHeaders(response)
   }
 
   if (!response.ok) {
-    await throwApiError(response, options.errorMessage)
+    await throwApiError(response, errorMessage)
   }
 
   const arrayBuffer = await response.arrayBuffer()

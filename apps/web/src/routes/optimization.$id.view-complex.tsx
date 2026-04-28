@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, RefreshCw, XCircle } from 'lucide-react'
 
@@ -19,6 +20,10 @@ export const Route = createFileRoute('/optimization/$id/view-complex')({
 function ViewComplexPage() {
   const { id } = Route.useParams()
   const { data: schedules, isLoading, error, refetch, isRefetching } = useSchedules({ optimizationId: id })
+  const scheduleData = useMemo(
+    () => (schedules ? transformSchedulesToScheduleData(schedules) : undefined),
+    [schedules],
+  )
 
   if (isLoading) {
     return <ViewComplexSkeleton id={id} />
@@ -54,8 +59,6 @@ function ViewComplexPage() {
       </AuthenticatedLayout>
     )
   }
-
-  const scheduleData = transformSchedulesToScheduleData(schedules)
 
   return (
     <AuthenticatedLayout defaultSidebarOpen={false}>

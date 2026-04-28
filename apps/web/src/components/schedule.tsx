@@ -4,6 +4,10 @@ import { AlertTriangle, Calendar, Info, Maximize, Minimize, MoveHorizontal, Refr
 
 import { DashboardHeader } from '@/components/dashboard-header'
 import type { ScheduleEditSaveResult } from '@/components/schedule/schedule-edit.types'
+import {
+  getScheduleDataPlacementSignature,
+  shouldApplyIncomingScheduleData,
+} from '@/components/schedule/schedule-data-sync'
 import type { ScheduleDensity } from '@/components/schedule/schedule-density'
 import type { ScheduleInteractionMode } from '@/components/schedule/schedule-interaction'
 import { ScheduleGridWrapper } from '@/components/schedule/schedule-grid-wrapper'
@@ -72,20 +76,16 @@ export default function SchedulePage({
   const [isQuickActionsDialogOpen, setIsQuickActionsDialogOpen] = useState(false)
   const [returnToQuickActionsAfterConstraint, setReturnToQuickActionsAfterConstraint] = useState(false)
   const timetableRef = useRef<HTMLDivElement>(null)
+  const lastAppliedIncomingSignatureRef = useRef<string | null>(null)
+  const awaitingSavedIncomingSignatureRef = useRef<string | null>(null)
 
   const validateMutation = useValidateWithWorker()
   const bulkSaveMutation = useBulkSaveWithWorker()
   const { data: generalSettings } = useGeneralSettings()
-
-  useEffect(() => {
-    if (data) {
-      setScheduleState(data)
-      setBaseScheduleState(data)
-      setValidationResult(null)
-      setBaselineValidationResult(null)
-      setLastCheckedSignature(null)
-    }
-  }, [data])
+  const incomingDataSignature = useMemo(
+    () => getScheduleDataPlacementSignature(data),
+    [data],
+  )
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -141,6 +141,34 @@ export default function SchedulePage({
 
   const hasPendingChanges = draftChanges.length > 0
   useUnsavedChangesGuard({ enabled: hasPendingChanges })
+
+  useEffect(() => {
+    if (!data) return
+
+    const awaitedSavedSignature = awaitingSavedIncomingSignatureRef.current
+    if (awaitedSavedSignature) {
+      if (incomingDataSignature !== awaitedSavedSignature) return
+      awaitingSavedIncomingSignatureRef.current = null
+    }
+
+    if (
+      !shouldApplyIncomingScheduleData({
+        incomingSignature: incomingDataSignature,
+        lastAppliedSignature: lastAppliedIncomingSignatureRef.current,
+        hasPendingChanges,
+        isSaving: bulkSaveMutation.isPending,
+      })
+    ) {
+      return
+    }
+
+    setScheduleState(data)
+    setBaseScheduleState(data)
+    setValidationResult(null)
+    setBaselineValidationResult(null)
+    setLastCheckedSignature(null)
+    lastAppliedIncomingSignatureRef.current = incomingDataSignature
+  }, [data, incomingDataSignature, hasPendingChanges, bulkSaveMutation.isPending])
 
   const draftSignature = useMemo(() => JSON.stringify(draftChanges), [draftChanges])
   const isCheckedForCurrentDraft = hasPendingChanges && lastCheckedSignature === draftSignature
@@ -363,8 +391,11 @@ export default function SchedulePage({
       })
 
       const refreshedState = transformSchedulesToScheduleData(result.schedules)
+      const refreshedSignature = getScheduleDataPlacementSignature(refreshedState)
       setScheduleState(refreshedState)
       setBaseScheduleState(refreshedState)
+      lastAppliedIncomingSignatureRef.current = refreshedSignature
+      awaitingSavedIncomingSignatureRef.current = refreshedSignature
       setValidationResult(null)
       setBaselineValidationResult(null)
       setLastCheckedSignature(null)

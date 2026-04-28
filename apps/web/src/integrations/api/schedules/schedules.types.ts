@@ -8,6 +8,8 @@ export enum DayOfWeek {
   SUNDAY = 'SUNDAY',
 }
 
+export type ScheduleConflictInfo = Record<string, string | number | boolean | null>;
+
 export interface Schedule {
   id: string;
   courseId: string;
@@ -24,7 +26,7 @@ export interface Schedule {
   isOptimized: boolean;
   isManualEdit: boolean;
   optimizationId: string | null;
-  conflictInfo?: any;
+  conflictInfo?: ScheduleConflictInfo;
   createdAt: Date;
   updatedAt: Date;
   course?: {

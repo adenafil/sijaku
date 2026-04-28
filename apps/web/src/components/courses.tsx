@@ -1,5 +1,5 @@
-import { useState, useMemo, useEffect } from 'react'
-import { Plus, Search, BookOpen, Pencil, Trash2, Upload, Download, Loader2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { Plus, Search, BookOpen, Pencil, Trash2, Upload, Download, Loader2 } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,13 +12,6 @@ import { ExcelImportDialog } from '@/components/excel-import-dialog'
 import { CourseFormDialog, CourseDeleteDialog } from '@/components/courses/index'
 import { courseRequiredFields } from '@/components/course-import-contract'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
   useCourses,
   useBulkDeleteCourse,
   useDeleteCourse,
@@ -29,6 +22,9 @@ import type { BulkDeleteResult, Course as ApiCourse } from '@/integrations/api/c
 import { toast } from 'sonner'
 import { GraduationCap, Users } from 'lucide-react'
 import { getBulkDeleteSummary } from '@/components/ui/data-table.helpers'
+import { downloadBase64File } from '@/lib/download-file'
+import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search'
+import { ServerPaginationControls } from '@/components/data-management/server-pagination-controls'
 
 // Static Program Studi list for display
 const STATIC_PROGRAM_STUDI = [
@@ -88,10 +84,16 @@ function mapApiCourseToDisplay(apiCourse: ApiCourse): CourseDisplay {
 }
 
 export default function CoursesPage() {
-  const [searchQuery, setSearchQuery] = useState('')
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
-  const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(25)
+  const {
+    searchQuery,
+    debouncedSearchQuery,
+    currentPage,
+    pageSize,
+    isSearchSettling,
+    setSearchQuery,
+    setCurrentPage,
+    setPageSize,
+  } = useDebouncedServerSearch()
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false)
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null)
@@ -115,17 +117,7 @@ export default function CoursesPage() {
   const paginationMeta = response?.meta
   const isInitialLoading = isPending && !response
   const isUpdatingList = isFetching && !isInitialLoading
-  const isSearchSettling = searchQuery !== debouncedSearchQuery
   const isSearchBusy = isSearchSettling || isUpdatingList
-
-  // Debounce search query to avoid API calls on every keystroke
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearchQuery(searchQuery)
-      setCurrentPage(1)
-    }, 500)
-    return () => clearTimeout(timer)
-  }, [searchQuery])
 
   // Error handling
   if (isError) {
@@ -273,22 +265,10 @@ export default function CoursesPage() {
   const handleExport = async () => {
     try {
       const result = await exportCourses.mutateAsync()
-      const byteCharacters = atob(result.data)
-      const byteNumbers = new Array(byteCharacters.length)
-      for (let i = 0; i < byteCharacters.length; i++) {
-        byteNumbers[i] = byteCharacters.charCodeAt(i)
-      }
-      const byteArray = new Uint8Array(byteNumbers)
-      const blob = new Blob([byteArray], { type: result.contentType })
-      
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `courses-export-${new Date().toISOString().split('T')[0]}.xlsx`
-      document.body.appendChild(a)
-      a.click()
-      window.URL.revokeObjectURL(url)
-      document.body.removeChild(a)
+      downloadBase64File({
+        ...result,
+        filename: `courses-export-${new Date().toISOString().split('T')[0]}.xlsx`,
+      })
       toast.success('Courses exported successfully')
     } catch (error) {
       toast.error('Failed to export courses')
@@ -311,22 +291,7 @@ export default function CoursesPage() {
   const handleDownloadTemplate = async () => {
     try {
       const result = await downloadTemplate.mutateAsync('courses')
-      const byteCharacters = atob(result.data)
-      const byteNumbers = new Array(byteCharacters.length)
-      for (let i = 0; i < byteCharacters.length; i++) {
-        byteNumbers[i] = byteCharacters.charCodeAt(i)
-      }
-      const byteArray = new Uint8Array(byteNumbers)
-      const blob = new Blob([byteArray], { type: result.contentType })
-      
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = result.filename
-      document.body.appendChild(a)
-      a.click()
-      window.URL.revokeObjectURL(url)
-      document.body.removeChild(a)
+      downloadBase64File(result)
       toast.success('Template downloaded successfully')
     } catch (error) {
       toast.error('Failed to download template')
@@ -448,75 +413,16 @@ export default function CoursesPage() {
                     />
                   </div>
                   
-                  {/* Server-side Pagination Controls */}
                   {paginationMeta && (
-                    <div className="flex items-center justify-between mt-4 px-2">
-                      <div className="text-sm text-muted-foreground">
-                        Showing {Math.min((currentPage - 1) * pageSize + 1, paginationMeta.total)}-{Math.min(currentPage * pageSize, paginationMeta.total)} of {paginationMeta.total} courses
-                      </div>
-                      
-                      <div className="flex items-center gap-2">
-                        {/* Page Size Selector */}
-                        <Select
-                          value={String(pageSize)}
-                          onValueChange={(value) => {
-                            setPageSize(Number(value))
-                            setCurrentPage(1)
-                          }}
-                        >
-                          <SelectTrigger className="w-[120px] ">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="10">10/page</SelectItem>
-                            <SelectItem value="25">25/page</SelectItem>
-                            <SelectItem value="50">50/page</SelectItem>
-                            <SelectItem value="100">100/page</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        
-                        {/* Pagination Buttons */}
-                        <div className="flex items-center gap-1">
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            onClick={() => setCurrentPage(1)}
-                            disabled={!paginationMeta.hasPrevPage || isUpdatingList}
-                          >
-                            <ChevronsLeft className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            onClick={() => setCurrentPage(currentPage - 1)}
-                            disabled={!paginationMeta.hasPrevPage || isUpdatingList}
-                          >
-                            <ChevronLeft className="h-4 w-4" />
-                          </Button>
-                          
-                          <span className="px-3 py-2 text-sm">
-                            Page {currentPage} of {paginationMeta.totalPages}
-                          </span>
-                          
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            onClick={() => setCurrentPage(currentPage + 1)}
-                            disabled={!paginationMeta.hasNextPage || isUpdatingList}
-                          >
-                            <ChevronRight className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            onClick={() => setCurrentPage(paginationMeta.totalPages)}
-                            disabled={!paginationMeta.hasNextPage || isUpdatingList}
-                          >
-                            <ChevronsRight className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
+                    <ServerPaginationControls
+                      meta={paginationMeta}
+                      currentPage={currentPage}
+                      pageSize={pageSize}
+                      resourceLabel="courses"
+                      isUpdating={isUpdatingList}
+                      onPageChange={setCurrentPage}
+                      onPageSizeChange={setPageSize}
+                    />
                   )}
                 </>
               )}

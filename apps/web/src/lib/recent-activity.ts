@@ -10,7 +10,10 @@ function titleCase(value: string) {
 }
 
 function buildSecondaryText(activity: DashboardActivityItem) {
-  const actorName = activity.metadata?.actorName || 'System'
+  const actorName =
+    typeof activity.metadata?.actorName === 'string'
+      ? activity.metadata.actorName
+      : 'System'
   const timestamp = formatRelativeTime(new Date(activity.timestamp))
 
   return `${actorName} • ${timestamp}`
@@ -44,9 +47,9 @@ function buildDetailText(activity: DashboardActivityItem) {
   }
 
   if (details?.summary && typeof details.summary === 'object') {
-    const summary = details.summary as Record<string, number>
+    const summary = details.summary as Record<string, unknown>
     const parts = Object.entries(summary)
-      .filter(([, value]) => value > 0)
+      .filter(([, value]) => typeof value === 'number' && value > 0)
       .map(([key, value]) => `${value} ${key}`)
     if (parts.length > 0) {
       return parts.join(', ')
@@ -56,7 +59,7 @@ function buildDetailText(activity: DashboardActivityItem) {
   return undefined
 }
 
-function mapType(rawType: string, metadata?: Record<string, any>): RecentActivityItem['type'] {
+function mapType(rawType: string, metadata?: Record<string, unknown>): RecentActivityItem['type'] {
   const entityType = metadata?.entityType
   if (entityType === 'optimization') return 'optimization'
   if (entityType === 'schedule') return 'schedule'

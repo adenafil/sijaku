@@ -1,3 +1,13 @@
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+
+export type JsonRecord = Record<string, JsonValue>;
+
 export interface RoomUtilizationItem {
   id: string;
   code: string;
@@ -18,7 +28,7 @@ export interface ActivityItem {
   type: string;
   description: string;
   timestamp: Date | string;
-  metadata?: Record<string, any>;
+  metadata?: JsonRecord;
 }
 
 export interface DashboardStats {

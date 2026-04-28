@@ -1,6 +1,9 @@
 import { createServerFn } from '@tanstack/react-start';
-import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
-import { throwApiError } from '@/lib/auth-state';
+import {
+  apiFetchBlobAsBase64,
+  apiFetchJson,
+  buildQueryString,
+} from '../server-api-client';
 import type {
   AddPreferredTimeDto,
   AddResearchDayDto,
@@ -12,228 +15,122 @@ import type {
   UpdateLecturerDto,
 } from './lecturers.types';
 
-const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/lecturers';
 export const LECTURERS_EXPORT_ENDPOINT = '/import/lecturers/export';
-
-// Helper to forward cookies from backend to client
-function forwardCookies(response: Response) {
-  const setCookieHeader = response.headers.get('set-cookie');
-  if (setCookieHeader) {
-    const resHeaders = getResponseHeaders();
-    const cookies = setCookieHeader.split(',');
-    cookies.forEach(cookie => {
-      resHeaders.append('set-cookie', cookie.trim());
-    });
-  }
-}
-
-// Helper to get auth headers with cookies
-function getAuthHeaders() {
-  const headers = getRequestHeaders();
-  return {
-    'Content-Type': 'application/json',
-    'Cookie': headers.get('cookie') || '',
-    'Origin': 'http://localhost:3000',
-  };
-}
 
 export const getLecturers = createServerFn({ method: 'GET' })
   .inputValidator((filters?: LecturerFilters) => filters)
   .handler(async ({ data: filters }): Promise<PaginatedLecturers> => {
-    const params = new URLSearchParams();
-
-    if (filters?.page) params.append('page', String(filters.page));
-    if (filters?.limit) params.append('limit', String(filters.limit));
-    if (filters?.search) params.append('search', filters.search);
-    if (filters?.prodiId) params.append('prodiId', filters.prodiId);
-
-    const queryString = params.toString();
-    const url = `${API_URL}${BASE_URL}${queryString ? `?${queryString}` : ''}`;
-
-    const response = await fetch(url, {
-      headers: getAuthHeaders(),
-    });
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to fetch lecturers');
-    }
-
-    return response.json();
+    return apiFetchJson<PaginatedLecturers>(
+      `${BASE_URL}${buildQueryString(filters)}`,
+      { errorMessage: 'Failed to fetch lecturers' },
+    );
   });
 
 export const getLecturerById = createServerFn({ method: 'GET' })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }): Promise<Lecturer> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
-      headers: getAuthHeaders(),
+    return apiFetchJson<Lecturer>(`${BASE_URL}/${data.id}`, {
+      errorMessage: 'Failed to fetch lecturer',
     });
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to fetch lecturer');
-    }
-
-    return response.json();
   });
 
 // Get all lecturers without pagination (for dropdowns)
 export const getAllLecturers = createServerFn({ method: 'GET' })
   .handler(async (): Promise<Lecturer[]> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/all`, {
-      headers: getAuthHeaders(),
+    return apiFetchJson<Lecturer[]>(`${BASE_URL}/all`, {
+      errorMessage: 'Failed to fetch lecturers',
     });
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to fetch lecturers');
-    }
-
-    return response.json();
   });
 
 export const createLecturer = createServerFn({ method: 'POST' })
   .inputValidator((data: { data: CreateLecturerDto }) => data)
   .handler(async ({ data }): Promise<Lecturer> => {
-    const response = await fetch(`${API_URL}${BASE_URL}`, {
+    return apiFetchJson<Lecturer>(BASE_URL, {
+      errorMessage: 'Failed to create lecturer',
+      forwardCookies: true,
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data.data),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to create lecturer');
-    }
-
-    return response.json();
   });
 
 export const updateLecturer = createServerFn({ method: 'POST' })
   .inputValidator((data: { id: string; data: UpdateLecturerDto }) => data)
   .handler(async ({ data }): Promise<Lecturer> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
+    return apiFetchJson<Lecturer>(`${BASE_URL}/${data.id}`, {
+      errorMessage: 'Failed to update lecturer',
+      forwardCookies: true,
       method: 'PUT',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data.data),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to update lecturer');
-    }
-
-    return response.json();
   });
 
 export const deleteLecturer = createServerFn({ method: 'POST' })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }): Promise<void> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
+    await apiFetchJson<void>(`${BASE_URL}/${data.id}`, {
+      errorMessage: 'Failed to delete lecturer',
+      forwardCookies: true,
       method: 'DELETE',
-      headers: getAuthHeaders(),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to delete lecturer');
-    }
   });
 
 export const bulkDeleteLecturers = createServerFn({ method: 'POST' })
   .inputValidator((data: { ids: string[] }) => data)
   .handler(async ({ data }): Promise<BulkDeleteResult> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/bulk-delete`, {
+    return apiFetchJson<BulkDeleteResult>(`${BASE_URL}/bulk-delete`, {
+      errorMessage: 'Failed to delete lecturers',
+      forwardCookies: true,
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to delete lecturers');
-    }
-
-    return response.json();
   });
 
 export const addResearchDay = createServerFn({ method: 'POST' })
   .inputValidator((data: { lecturerId: string; data: AddResearchDayDto }) => data)
   .handler(async ({ data }): Promise<void> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.lecturerId}/research-days`, {
+    await apiFetchJson<void>(`${BASE_URL}/${data.lecturerId}/research-days`, {
+      errorMessage: 'Failed to add research day',
+      forwardCookies: true,
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data.data),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to add research day');
-    }
   });
 
 export const removeResearchDay = createServerFn({ method: 'POST' })
   .inputValidator((data: { lecturerId: string; day: string }) => data)
   .handler(async ({ data }): Promise<void> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.lecturerId}/research-days/${data.day}`, {
+    await apiFetchJson<void>(`${BASE_URL}/${data.lecturerId}/research-days/${data.day}`, {
+      errorMessage: 'Failed to remove research day',
+      forwardCookies: true,
       method: 'DELETE',
-      headers: getAuthHeaders(),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to remove research day');
-    }
   });
 
 export const addPreferredTime = createServerFn({ method: 'POST' })
   .inputValidator((data: { lecturerId: string; data: AddPreferredTimeDto }) => data)
   .handler(async ({ data }): Promise<void> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.lecturerId}/preferred-times`, {
+    await apiFetchJson<void>(`${BASE_URL}/${data.lecturerId}/preferred-times`, {
+      errorMessage: 'Failed to add preferred time',
+      forwardCookies: true,
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data.data),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to add preferred time');
-    }
   });
 
 export const removePreferredTime = createServerFn({ method: 'POST' })
   .inputValidator((data: { lecturerId: string; timeId: string }) => data)
   .handler(async ({ data }): Promise<void> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/${data.lecturerId}/preferred-times/${data.timeId}`, {
+    await apiFetchJson<void>(`${BASE_URL}/${data.lecturerId}/preferred-times/${data.timeId}`, {
+      errorMessage: 'Failed to remove preferred time',
+      forwardCookies: true,
       method: 'DELETE',
-      headers: getAuthHeaders(),
     });
-
-    forwardCookies(response);
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to remove preferred time');
-    }
   });
 
 export const exportLecturers = createServerFn({ method: 'GET' })
   .handler(async (): Promise<{ data: string; contentType: string }> => {
-    const response = await fetch(`${API_URL}${LECTURERS_EXPORT_ENDPOINT}`, {
-      headers: getAuthHeaders(),
+    return apiFetchBlobAsBase64(LECTURERS_EXPORT_ENDPOINT, {
+      errorMessage: 'Failed to export lecturers',
     });
-
-    if (!response.ok) {
-      await throwApiError(response, 'Failed to export lecturers');
-    }
-
-    const arrayBuffer = await response.arrayBuffer();
-    const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
-    const contentType = response.headers.get('content-type') || 'application/octet-stream';
-
-    return { data: base64, contentType };
   });

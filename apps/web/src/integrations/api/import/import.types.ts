@@ -1,3 +1,5 @@
+export type ImportRowData = Record<string, unknown>;
+
 export interface ImportResult {
   success: boolean;
   imported: number;
@@ -8,7 +10,7 @@ export interface ImportResult {
     row: number;
     status: 'success' | 'error' | 'skipped';
     message?: string;
-    data?: any;
+    data?: ImportRowData;
   }>;
 }
 
@@ -21,7 +23,7 @@ export interface ImportStats {
   errors: Array<{
     row: number;
     message: string;
-    data?: any;
+    data?: ImportRowData;
   }>;
 }
 

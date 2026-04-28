@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { AlertTriangle, RefreshCw, Save } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -45,61 +45,10 @@ import scheduleDataRaw from '../../../data-contoh.json'
 const scheduleData = scheduleDataRaw as ScheduleData
 const VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX = 'view-simple-tip-dismissed'
 
-/**
- * Coordinates schedule selector, draft validation, save, fullscreen, and focus
- * state so the page component can stay focused on rendering.
- */
-export function useScheduleSimpleState({
-  data,
-  optimizationId,
-  initialBasis = 'class',
-  onBasisChange,
-}: ScheduleSimpleProps) {
-  const { session } = useAuth()
-  const [viewBasis, setViewBasis] = useState<ScheduleViewBasis>(initialBasis)
-  const [selectedValue, setSelectedValue] = useState<string>('')
-  const [viewMode, setViewMode] = useState<ViewMode>('list')
+function useScheduleFullscreen() {
   const timetableRef = useRef<HTMLDivElement>(null)
-  const [scheduleState, setScheduleState] = useState<ScheduleData>(data ?? scheduleData)
-  const [baseScheduleState, setBaseScheduleState] = useState<ScheduleData>(data ?? scheduleData)
-  const [editingEntry, setEditingEntry] = useState<ScheduleEntry | null>(null)
-  const [isEditOpen, setIsEditOpen] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
-  const [isConstraintDialogOpen, setIsConstraintDialogOpen] = useState(false)
-  const [isQuickActionsDialogOpen, setIsQuickActionsDialogOpen] = useState(false)
-  const [returnToQuickActionsAfterConstraint, setReturnToQuickActionsAfterConstraint] = useState(false)
-  const [validationResult, setValidationResult] =
-    useState<WorkerConstraintValidationResult | null>(null)
-  const [baselineValidationResult, setBaselineValidationResult] =
-    useState<WorkerConstraintValidationResult | null>(null)
-  const [isCheckingBaseline, setIsCheckingBaseline] = useState(false)
-  const [lastCheckedSignature, setLastCheckedSignature] = useState<string | null>(null)
-  const [isTipDismissed, setIsTipDismissed] = useState(false)
-  const [isTipDialogOpen, setIsTipDialogOpen] = useState(false)
-  const [focusedEntryIdentity, setFocusedEntryIdentity] = useState<string | null>(null)
-  const [findNextIndex, setFindNextIndex] = useState(0)
-  const [gridFocusRequest, setGridFocusRequest] = useState<ScheduleGridFocusRequest | null>(null)
-  const [pendingFocusTarget, setPendingFocusTarget] = useState<PendingFocusTarget | null>(null)
-  const clearFocusTimeoutRef = useRef<number | null>(null)
-  const focusContainerRef = useRef<HTMLDivElement>(null)
-  const nextGridFocusRequestIdRef = useRef(0)
-
-  const validateMutation = useValidateWithWorker()
-  const bulkSaveMutation = useBulkSaveWithWorker()
-  const prodiLegendItems = useMemo(() => getProdiLegendItems(), [])
-
-  useEffect(() => {
-    if (data) {
-      setScheduleState(data)
-      setBaseScheduleState(data)
-      setValidationResult(null)
-      setBaselineValidationResult(null)
-      setLastCheckedSignature(null)
-      setPendingFocusTarget(null)
-      setFocusedEntryIdentity(null)
-    }
-  }, [data])
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -109,15 +58,81 @@ export function useScheduleSimpleState({
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange)
   }, [])
 
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await timetableRef.current?.requestFullscreen()
+      } else {
+        await document.exitFullscreen()
+      }
+    } catch (error) {
+      console.error('Fullscreen error:', error)
+    }
+  }
+
+  const handleZoomIn = () => {
+    setZoomLevel((prev) => Math.min(prev + 0.1, 1.5))
+  }
+
+  const handleZoomOut = () => {
+    setZoomLevel((prev) => Math.max(prev - 0.1, 0.7))
+  }
+
+  const handleResetZoom = () => {
+    setZoomLevel(1)
+  }
+
+  return {
+    handleResetZoom,
+    handleZoomIn,
+    handleZoomOut,
+    isFullscreen,
+    timetableRef,
+    toggleFullscreen,
+    zoomLevel,
+  }
+}
+
+function useScheduleTipState(sessionId: string | undefined, optimizationId?: string) {
+  const [isTipDismissed, setIsTipDismissed] = useState(false)
+  const [isTipDialogOpen, setIsTipDialogOpen] = useState(false)
+
   useEffect(() => {
     const { isTipDismissed: dismissed, isTipDialogOpen: open } = getSharedTipDialogState(
       VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX,
-      session?.id,
+      sessionId,
       window.localStorage,
     )
     setIsTipDismissed(dismissed)
     setIsTipDialogOpen(open)
-  }, [session?.id, optimizationId])
+  }, [sessionId, optimizationId])
+
+  const handleDismissTip = () => {
+    setIsTipDismissed(true)
+    setIsTipDialogOpen(false)
+    persistSharedTipDismissForSession(
+      VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX,
+      sessionId,
+      window.localStorage,
+    )
+  }
+
+  return {
+    handleDismissTip,
+    isTipDialogOpen,
+    isTipDismissed,
+    setIsTipDialogOpen,
+  }
+}
+
+function useScheduleSelectionState(
+  scheduleState: ScheduleData,
+  initialBasis: ScheduleViewBasis,
+  onBasisChange?: (basis: ScheduleViewBasis) => void,
+) {
+  const [viewBasis, setViewBasis] = useState<ScheduleViewBasis>(initialBasis)
+  const [selectedValue, setSelectedValue] = useState<string>('')
+  const [viewMode, setViewMode] = useState<ViewMode>('list')
 
   const selectionOptions = useMemo(() => {
     if (viewBasis === 'lecturer') return extractUniqueLecturers(scheduleState.schedule)
@@ -144,74 +159,40 @@ export function useScheduleSimpleState({
     setViewBasis(initialBasis)
   }, [initialBasis])
 
-  const filteredSchedule = useMemo(() => {
-    return filterScheduleByBasis(scheduleState.schedule, viewBasis, selectedValue)
-  }, [scheduleState.schedule, selectedValue, viewBasis])
+  const handleBasisChange = (value: string) => {
+    const basis = value as ScheduleViewBasis
+    setViewBasis(basis)
+    onBasisChange?.(basis)
+  }
 
-  const highlightedEntryIdentities = useMemo(
-    () => new Set(filteredSchedule.map((entry) => getScheduleEntryIdentity(entry))),
-    [filteredSchedule],
-  )
+  return {
+    handleBasisChange,
+    selectedValue,
+    selectionOptions,
+    setSelectedValue,
+    setViewMode,
+    setViewBasis,
+    viewBasis,
+    viewMode,
+  }
+}
 
-  const orderedFindMatches = useMemo(
-    () => getOrderedFindMatches(filteredSchedule),
-    [filteredSchedule],
-  )
-
-  const pageTitle = viewBasis === 'class'
-    ? 'View Schedules Based on Class'
-    : viewBasis === 'lecturer'
-      ? 'View Schedules Based on Lecturer'
-      : 'View Schedules Based on Room'
-
-  const viewDescription = selectedValue
-    ? viewMode === 'grid'
-      ? `Highlighting ${BASIS_LABELS[viewBasis].toLowerCase()} ${selectedValue}. Semua jadwal tetap terlihat untuk swap fleksibel.`
-      : `Viewing schedule for ${BASIS_LABELS[viewBasis].toLowerCase()} ${selectedValue}`
-    : `Select a ${BASIS_LABELS[viewBasis].toLowerCase()} to view schedule`
-
-  const entriesByDay = useMemo(() => {
-    const grouped: Record<string, ScheduleEntry[]> = {}
-    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-    days.forEach((day) => {
-      grouped[day] = filteredSchedule
-        .filter((entry) => entry.timeSlot.day === day)
-        .sort((a, b) => a.timeSlot.startTime.localeCompare(b.timeSlot.startTime))
-    })
-    return grouped
-  }, [filteredSchedule])
-
-  useEffect(() => {
-    setFindNextIndex(0)
-    setGridFocusRequest(null)
-  }, [orderedFindMatches, scheduleState.schedule, selectedValue, viewBasis, viewMode])
-
-  const rooms = useMemo(() => {
-    return Array.from(new Set(scheduleState.schedule.map((entry) => entry.room))).sort()
-  }, [scheduleState.schedule])
-
-  const roomCodeToIdMap = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const entry of baseScheduleState.schedule) {
-      if (entry.room && entry._meta?.roomId) {
-        map.set(entry.room, entry._meta.roomId)
-      }
-    }
-    return map
-  }, [baseScheduleState.schedule])
-
-  const effectiveOptimizationId =
-    optimizationId ||
-    scheduleState.schedule.find((entry) => entry._meta?.optimizationId)?._meta?.optimizationId ||
-    null
-
-  const draftChanges = useMemo<ValidateScheduleChange[]>(() => {
-    return buildValidateScheduleChanges(baseScheduleState, scheduleState, roomCodeToIdMap)
-  }, [baseScheduleState, roomCodeToIdMap, scheduleState])
-
+function useScheduleDraftValidation({
+  bulkSavePending,
+  draftChanges,
+  effectiveOptimizationId,
+  lastCheckedSignature,
+  validationResult,
+  validatePending,
+}: {
+  bulkSavePending: boolean
+  draftChanges: ValidateScheduleChange[]
+  effectiveOptimizationId: string | null
+  lastCheckedSignature: string | null
+  validationResult: WorkerConstraintValidationResult | null
+  validatePending: boolean
+}) {
   const hasPendingChanges = draftChanges.length > 0
-  useUnsavedChangesGuard({ enabled: hasPendingChanges })
-
   const draftSignature = useMemo(() => JSON.stringify(draftChanges), [draftChanges])
   const isCheckedForCurrentDraft = hasPendingChanges && lastCheckedSignature === draftSignature
   const hardViolationCount =
@@ -220,7 +201,7 @@ export function useScheduleSimpleState({
       : validationResult?.summary.hardViolationCount ?? 0
 
   let draftCheckStatus: DraftCheckStatus = 'idle'
-  if (validateMutation.isPending) {
+  if (validatePending) {
     draftCheckStatus = 'checking'
   } else if (hasPendingChanges && !isCheckedForCurrentDraft) {
     draftCheckStatus = 'stale'
@@ -233,7 +214,7 @@ export function useScheduleSimpleState({
     hasPendingChanges &&
     isCheckedForCurrentDraft &&
     !!validationResult?.canSave &&
-    !bulkSaveMutation.isPending
+    !bulkSavePending
 
   const draftStatusLabel =
     draftCheckStatus === 'checking'
@@ -257,54 +238,42 @@ export function useScheduleSimpleState({
             ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
             : 'bg-muted/50 border-border/60 text-muted-foreground'
 
-  const isQuickActionLoading =
-    bulkSaveMutation.isPending || validateMutation.isPending || isCheckingBaseline
-  const QuickActionIcon = isQuickActionLoading
-    ? RefreshCw
-    : canSaveChanges
-      ? Save
-      : hasPendingChanges
-        ? AlertTriangle
-        : Save
-  const quickActionButtonClass = canSaveChanges
-    ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-    : draftCheckStatus === 'checked-invalid'
-      ? 'bg-red-600 text-white hover:bg-red-700'
-      : hasPendingChanges
-        ? 'bg-blue-600 text-white hover:bg-blue-700'
-        : 'border border-border/60 bg-background text-foreground hover:bg-muted'
-  const quickActionButtonLabel = isQuickActionLoading
-    ? 'Checking or saving schedule changes'
-    : canSaveChanges
-      ? 'Ready to save changes'
-      : hasPendingChanges
-        ? 'Draft has pending validation actions'
-        : 'Open validation and save actions'
+  return {
+    canSaveChanges,
+    draftCheckStatus,
+    draftSignature,
+    draftStatusClass,
+    draftStatusLabel,
+    hardViolationCount,
+    hasPendingChanges,
+    isCheckedForCurrentDraft,
+  }
+}
 
-  const modalResult =
-    hasPendingChanges && validationResult
-      ? validationResult
-      : baselineValidationResult ?? validationResult
-
-  const isDraftViolationView = hasPendingChanges && validationResult === modalResult
-
-  const groupedHardViolations = useMemo(() => {
-    if (!modalResult) return []
-    const source =
-      isDraftViolationView
-        ? modalResult.diff?.addedHardViolations ?? modalResult.hardViolations
-        : modalResult.hardViolations
-    return groupViolations(source)
-  }, [isDraftViolationView, modalResult])
-
-  const groupedSoftViolations = useMemo(() => {
-    if (!modalResult) return []
-    const source =
-      isDraftViolationView
-        ? modalResult.diff?.addedSoftViolations ?? modalResult.softViolations
-        : modalResult.softViolations
-    return groupViolations(source)
-  }, [isDraftViolationView, modalResult])
+function useScheduleFocusNavigation({
+  orderedFindMatches,
+  scheduleState,
+  selectedValue,
+  setSelectedValue,
+  timetableRef,
+  viewBasis,
+  viewMode,
+}: {
+  orderedFindMatches: ScheduleEntry[]
+  scheduleState: ScheduleData
+  selectedValue: string
+  setSelectedValue: (value: string) => void
+  timetableRef: RefObject<HTMLDivElement | null>
+  viewBasis: ScheduleViewBasis
+  viewMode: ViewMode
+}) {
+  const [focusedEntryIdentity, setFocusedEntryIdentity] = useState<string | null>(null)
+  const [findNextIndex, setFindNextIndex] = useState(0)
+  const [gridFocusRequest, setGridFocusRequest] = useState<ScheduleGridFocusRequest | null>(null)
+  const [pendingFocusTarget, setPendingFocusTarget] = useState<PendingFocusTarget | null>(null)
+  const clearFocusTimeoutRef = useRef<number | null>(null)
+  const focusContainerRef = useRef<HTMLDivElement>(null)
+  const nextGridFocusRequestIdRef = useRef(0)
 
   const clearFocusedEntry = useCallback(() => {
     if (clearFocusTimeoutRef.current) {
@@ -333,7 +302,7 @@ export function useScheduleSimpleState({
         `Perubahan tersimpan di ${entry.timeSlot.day}, ${entry.timeSlot.startTime}-${entry.timeSlot.endTime}, ruang ${entry.room}.`,
       )
     },
-    [clearFocusedEntry, selectedValue, viewBasis],
+    [clearFocusedEntry, selectedValue, setSelectedValue, viewBasis],
   )
 
   useEffect(
@@ -397,6 +366,265 @@ export function useScheduleSimpleState({
       clearFocusTimeoutRef.current = null
     }, 2500)
   }, [pendingFocusTarget, scheduleState.schedule, viewMode])
+
+  const handleFindNext = useCallback(() => {
+    if (orderedFindMatches.length === 0) return
+
+    const targetEntry = orderedFindMatches[findNextIndex]
+    if (!targetEntry) return
+
+    clearFocusedEntry()
+    setGridFocusRequest({
+      requestId: nextGridFocusRequestIdRef.current + 1,
+      entryIdentity: getEntryIdentity(targetEntry),
+      day: targetEntry.timeSlot.day,
+      startTime: targetEntry.timeSlot.startTime,
+      room: targetEntry.room,
+    })
+    nextGridFocusRequestIdRef.current += 1
+    setFindNextIndex((current) => getNextFindIndex(current, orderedFindMatches.length))
+  }, [clearFocusedEntry, findNextIndex, orderedFindMatches])
+
+  const nextFindPositionLabel =
+    orderedFindMatches.length > 0 ? `${findNextIndex + 1}/${orderedFindMatches.length}` : null
+
+  useEffect(() => {
+    setFindNextIndex(0)
+    setGridFocusRequest(null)
+  }, [orderedFindMatches, scheduleState.schedule, selectedValue, viewBasis, viewMode])
+
+  const resetFocusState = useCallback(() => {
+    setPendingFocusTarget(null)
+    setFocusedEntryIdentity(null)
+  }, [])
+
+  const setFocusContainerElement = useCallback((node: HTMLDivElement | null) => {
+    timetableRef.current = node
+    focusContainerRef.current = node
+  }, [timetableRef])
+
+  return {
+    focusedEntryIdentity,
+    focusSavedEntry,
+    gridFocusRequest,
+    handleFindNext,
+    nextFindPositionLabel,
+    resetFocusState,
+    setFocusContainerElement,
+    setGridFocusRequest,
+  }
+}
+
+/**
+ * Coordinates schedule selector, draft validation, save, fullscreen, and focus
+ * state so the page component can stay focused on rendering.
+ */
+export function useScheduleSimpleState({
+  data,
+  optimizationId,
+  initialBasis = 'class',
+  onBasisChange,
+}: ScheduleSimpleProps) {
+  const { session } = useAuth()
+  const [scheduleState, setScheduleState] = useState<ScheduleData>(data ?? scheduleData)
+  const [baseScheduleState, setBaseScheduleState] = useState<ScheduleData>(data ?? scheduleData)
+  const [editingEntry, setEditingEntry] = useState<ScheduleEntry | null>(null)
+  const [isEditOpen, setIsEditOpen] = useState(false)
+  const [isConstraintDialogOpen, setIsConstraintDialogOpen] = useState(false)
+  const [isQuickActionsDialogOpen, setIsQuickActionsDialogOpen] = useState(false)
+  const [returnToQuickActionsAfterConstraint, setReturnToQuickActionsAfterConstraint] = useState(false)
+  const [validationResult, setValidationResult] =
+    useState<WorkerConstraintValidationResult | null>(null)
+  const [baselineValidationResult, setBaselineValidationResult] =
+    useState<WorkerConstraintValidationResult | null>(null)
+  const [isCheckingBaseline, setIsCheckingBaseline] = useState(false)
+  const [lastCheckedSignature, setLastCheckedSignature] = useState<string | null>(null)
+  const validateMutation = useValidateWithWorker()
+  const bulkSaveMutation = useBulkSaveWithWorker()
+  const prodiLegendItems = useMemo(() => getProdiLegendItems(), [])
+  const {
+    handleResetZoom,
+    handleZoomIn,
+    handleZoomOut,
+    isFullscreen,
+    timetableRef,
+    toggleFullscreen,
+    zoomLevel,
+  } = useScheduleFullscreen()
+  const {
+    handleDismissTip,
+    isTipDialogOpen,
+    isTipDismissed,
+    setIsTipDialogOpen,
+  } = useScheduleTipState(session?.id, optimizationId)
+  const {
+    handleBasisChange,
+    selectedValue,
+    selectionOptions,
+    setSelectedValue,
+    setViewMode,
+    viewBasis,
+    viewMode,
+  } = useScheduleSelectionState(scheduleState, initialBasis, onBasisChange)
+
+  useEffect(() => {
+    if (data) {
+      setScheduleState(data)
+      setBaseScheduleState(data)
+      setValidationResult(null)
+      setBaselineValidationResult(null)
+      setLastCheckedSignature(null)
+    }
+  }, [data])
+
+  const filteredSchedule = useMemo(() => {
+    return filterScheduleByBasis(scheduleState.schedule, viewBasis, selectedValue)
+  }, [scheduleState.schedule, selectedValue, viewBasis])
+
+  const highlightedEntryIdentities = useMemo(
+    () => new Set(filteredSchedule.map((entry) => getScheduleEntryIdentity(entry))),
+    [filteredSchedule],
+  )
+
+  const orderedFindMatches = useMemo(
+    () => getOrderedFindMatches(filteredSchedule),
+    [filteredSchedule],
+  )
+
+  const {
+    focusedEntryIdentity,
+    focusSavedEntry,
+    gridFocusRequest,
+    handleFindNext,
+    nextFindPositionLabel,
+    resetFocusState,
+    setFocusContainerElement,
+  } = useScheduleFocusNavigation({
+    orderedFindMatches,
+    scheduleState,
+    selectedValue,
+    setSelectedValue,
+    timetableRef,
+    viewBasis,
+    viewMode,
+  })
+
+  useEffect(() => {
+    if (data) resetFocusState()
+  }, [data, resetFocusState])
+
+  const pageTitle = viewBasis === 'class'
+    ? 'View Schedules Based on Class'
+    : viewBasis === 'lecturer'
+      ? 'View Schedules Based on Lecturer'
+      : 'View Schedules Based on Room'
+
+  const viewDescription = selectedValue
+    ? viewMode === 'grid'
+      ? `Highlighting ${BASIS_LABELS[viewBasis].toLowerCase()} ${selectedValue}. Semua jadwal tetap terlihat untuk swap fleksibel.`
+      : `Viewing schedule for ${BASIS_LABELS[viewBasis].toLowerCase()} ${selectedValue}`
+    : `Select a ${BASIS_LABELS[viewBasis].toLowerCase()} to view schedule`
+
+  const entriesByDay = useMemo(() => {
+    const grouped: Record<string, ScheduleEntry[]> = {}
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    days.forEach((day) => {
+      grouped[day] = filteredSchedule
+        .filter((entry) => entry.timeSlot.day === day)
+        .sort((a, b) => a.timeSlot.startTime.localeCompare(b.timeSlot.startTime))
+    })
+    return grouped
+  }, [filteredSchedule])
+
+  const rooms = useMemo(() => {
+    return Array.from(new Set(scheduleState.schedule.map((entry) => entry.room))).sort()
+  }, [scheduleState.schedule])
+
+  const roomCodeToIdMap = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const entry of baseScheduleState.schedule) {
+      if (entry.room && entry._meta?.roomId) {
+        map.set(entry.room, entry._meta.roomId)
+      }
+    }
+    return map
+  }, [baseScheduleState.schedule])
+
+  const effectiveOptimizationId =
+    optimizationId ||
+    scheduleState.schedule.find((entry) => entry._meta?.optimizationId)?._meta?.optimizationId ||
+    null
+
+  const draftChanges = useMemo<ValidateScheduleChange[]>(() => {
+    return buildValidateScheduleChanges(baseScheduleState, scheduleState, roomCodeToIdMap)
+  }, [baseScheduleState, roomCodeToIdMap, scheduleState])
+
+  const {
+    canSaveChanges,
+    draftCheckStatus,
+    draftSignature,
+    draftStatusClass,
+    draftStatusLabel,
+    hardViolationCount,
+    hasPendingChanges,
+  } = useScheduleDraftValidation({
+    bulkSavePending: bulkSaveMutation.isPending,
+    draftChanges,
+    effectiveOptimizationId,
+    lastCheckedSignature,
+    validationResult,
+    validatePending: validateMutation.isPending,
+  })
+  useUnsavedChangesGuard({ enabled: hasPendingChanges })
+
+  const isQuickActionLoading =
+    bulkSaveMutation.isPending || validateMutation.isPending || isCheckingBaseline
+  const QuickActionIcon = isQuickActionLoading
+    ? RefreshCw
+    : canSaveChanges
+      ? Save
+      : hasPendingChanges
+        ? AlertTriangle
+        : Save
+  const quickActionButtonClass = canSaveChanges
+    ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+    : draftCheckStatus === 'checked-invalid'
+      ? 'bg-red-600 text-white hover:bg-red-700'
+      : hasPendingChanges
+        ? 'bg-blue-600 text-white hover:bg-blue-700'
+        : 'border border-border/60 bg-background text-foreground hover:bg-muted'
+  const quickActionButtonLabel = isQuickActionLoading
+    ? 'Checking or saving schedule changes'
+    : canSaveChanges
+      ? 'Ready to save changes'
+      : hasPendingChanges
+        ? 'Draft has pending validation actions'
+        : 'Open validation and save actions'
+
+  const modalResult =
+    hasPendingChanges && validationResult
+      ? validationResult
+      : baselineValidationResult ?? validationResult
+
+  const isDraftViolationView = hasPendingChanges && validationResult === modalResult
+
+  const groupedHardViolations = useMemo(() => {
+    if (!modalResult) return []
+    const source =
+      isDraftViolationView
+        ? modalResult.diff?.addedHardViolations ?? modalResult.hardViolations
+        : modalResult.hardViolations
+    return groupViolations(source)
+  }, [isDraftViolationView, modalResult])
+
+  const groupedSoftViolations = useMemo(() => {
+    if (!modalResult) return []
+    const source =
+      isDraftViolationView
+        ? modalResult.diff?.addedSoftViolations ?? modalResult.softViolations
+        : modalResult.softViolations
+    return groupViolations(source)
+  }, [isDraftViolationView, modalResult])
 
   const handleEdit = useCallback((entry: ScheduleEntry) => {
     setEditingEntry(entry)
@@ -610,67 +838,6 @@ export function useScheduleSimpleState({
     }
   }
 
-  const toggleFullscreen = async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await timetableRef.current?.requestFullscreen()
-      } else {
-        await document.exitFullscreen()
-      }
-    } catch (error) {
-      console.error('Fullscreen error:', error)
-    }
-  }
-
-  const handleZoomIn = () => {
-    setZoomLevel((prev) => Math.min(prev + 0.1, 1.5))
-  }
-
-  const handleZoomOut = () => {
-    setZoomLevel((prev) => Math.max(prev - 0.1, 0.7))
-  }
-
-  const handleResetZoom = () => {
-    setZoomLevel(1)
-  }
-
-  const handleDismissTip = () => {
-    setIsTipDismissed(true)
-    setIsTipDialogOpen(false)
-    persistSharedTipDismissForSession(
-      VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX,
-      session?.id,
-      window.localStorage,
-    )
-  }
-
-  const handleBasisChange = (value: string) => {
-    const basis = value as ScheduleViewBasis
-    setViewBasis(basis)
-    onBasisChange?.(basis)
-  }
-
-  const handleFindNext = useCallback(() => {
-    if (orderedFindMatches.length === 0) return
-
-    const targetEntry = orderedFindMatches[findNextIndex]
-    if (!targetEntry) return
-
-    clearFocusedEntry()
-    setGridFocusRequest({
-      requestId: nextGridFocusRequestIdRef.current + 1,
-      entryIdentity: getEntryIdentity(targetEntry),
-      day: targetEntry.timeSlot.day,
-      startTime: targetEntry.timeSlot.startTime,
-      room: targetEntry.room,
-    })
-    nextGridFocusRequestIdRef.current += 1
-    setFindNextIndex((current) => getNextFindIndex(current, orderedFindMatches.length))
-  }, [clearFocusedEntry, findNextIndex, orderedFindMatches])
-
-  const nextFindPositionLabel =
-    orderedFindMatches.length > 0 ? `${findNextIndex + 1}/${orderedFindMatches.length}` : null
-
   return {
     baselineValidationResult,
     bulkSaveMutation,
@@ -683,7 +850,6 @@ export function useScheduleSimpleState({
     entriesByDay,
     editingEntry,
     filteredSchedule,
-    focusContainerRef,
     focusedEntryIdentity,
     gridFocusRequest,
     groupedHardViolations,
@@ -727,10 +893,7 @@ export function useScheduleSimpleState({
     scheduleState,
     selectedValue,
     selectionOptions,
-    setFocusContainerElement: (node: HTMLDivElement | null) => {
-      timetableRef.current = node
-      focusContainerRef.current = node
-    },
+    setFocusContainerElement,
     setIsEditOpen,
     setIsQuickActionsDialogOpen,
     setIsTipDialogOpen,
