@@ -1,10 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
-
-const globalForPrisma = global as unknown as { 
-  prisma: PrismaClient;
-  prismaInitialized: boolean;
-};
+import type {} from './types/global';
 
 export async function createPrismaClient(): Promise<PrismaClient> {
   const connectionString = process.env.DATABASE_URL;
@@ -25,15 +21,15 @@ export async function createPrismaClient(): Promise<PrismaClient> {
 
 // Initialize Prisma client
 async function initializePrisma(): Promise<PrismaClient> {
-  if (globalForPrisma.prisma) {
-    return globalForPrisma.prisma;
+  if (globalThis.prisma) {
+    return globalThis.prisma;
   }
 
   const prisma = await createPrismaClient();
-  
+
   if (process.env.NODE_ENV !== 'production') {
-    globalForPrisma.prisma = prisma;
-    globalForPrisma.prismaInitialized = true;
+    globalThis.prisma = prisma;
+    globalThis.prismaInitialized = true;
   }
 
   return prisma;
