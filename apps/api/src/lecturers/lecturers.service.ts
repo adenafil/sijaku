@@ -4,7 +4,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import { DayOfWeek, PreferenceLevel, Prisma } from '@prisma/client';
+import { DayOfWeek, PreferenceLevel, Prisma } from '@sijaku/database';
 import { CreateLecturerDto, UpdateLecturerDto } from './dto/lecturer.dto';
 import {
   AddResearchDayDto,

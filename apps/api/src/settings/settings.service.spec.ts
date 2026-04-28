@@ -1,10 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { SemesterType } from '@prisma/client';
+import { SemesterType } from '@sijaku/database';
 import { SettingsService } from './settings.service';
 import { ActivityLogService } from '../common/activity-log.service';
 
 jest.mock('@sijaku/database', () => ({
+  ...jest.requireActual('@sijaku/database'),
   prisma: {
     appSetting: {
       upsert: jest.fn(),

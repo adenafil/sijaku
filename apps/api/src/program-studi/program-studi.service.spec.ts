@@ -4,6 +4,7 @@ import { NotFoundException } from '@nestjs/common';
 
 // Mock the database module
 jest.mock('@sijaku/database', () => ({
+  ...jest.requireActual('@sijaku/database'),
   prisma: {
     programStudi: {
       findMany: jest.fn(),

@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { DayOfWeek } from '@prisma/client';
+import { DayOfWeek } from '@sijaku/database';
 import { LecturersService } from './lecturers.service';
 import {
   CreateLecturerDto,

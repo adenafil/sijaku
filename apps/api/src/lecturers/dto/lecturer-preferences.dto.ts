@@ -1,4 +1,4 @@
-import { DayOfWeek, PreferenceLevel } from '@prisma/client';
+import { DayOfWeek, PreferenceLevel } from '@sijaku/database';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsEnum, IsInt, Min, Max } from 'class-validator';
 

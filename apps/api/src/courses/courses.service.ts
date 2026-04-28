@@ -4,7 +4,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@sijaku/database';
 import {
   CreateCourseDto,
   UpdateCourseDto,

@@ -1,4 +1,4 @@
-import type { RoomType } from '@prisma/client';
+import type { RoomType } from '@sijaku/database';
 
 import type { ExcelRow } from './import-internal.types';
 

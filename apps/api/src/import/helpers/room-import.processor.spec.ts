@@ -1,4 +1,4 @@
-import { RoomType } from '@prisma/client';
+import { RoomType } from '@sijaku/database';
 
 import { processRoomImport } from './room-import.processor';
 

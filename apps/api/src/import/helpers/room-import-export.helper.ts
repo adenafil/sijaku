@@ -1,4 +1,4 @@
-import { RoomType } from '@prisma/client';
+import { RoomType } from '@sijaku/database';
 
 export const ROOM_IMPORT_EXPORT_HEADERS = [
   'Code',

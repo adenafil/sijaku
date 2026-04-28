@@ -8,7 +8,7 @@ jest.mock('./auth', () => ({
 jest.mock('raw-body', () => jest.fn());
 
 import getRawBody from 'raw-body';
-import { ActivityType } from '@prisma/client';
+import { ActivityType } from '@sijaku/database';
 import { auth } from './auth';
 import { AuthController } from './auth.controller';
 

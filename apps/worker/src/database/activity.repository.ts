@@ -1,4 +1,4 @@
-import { ActivityType, Prisma } from '@prisma/client';
+import { ActivityType, Prisma } from '@sijaku/database';
 import { getPrismaClient } from './client.js';
 
 export async function logActivity(

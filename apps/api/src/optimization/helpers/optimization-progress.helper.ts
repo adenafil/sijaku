@@ -1,4 +1,4 @@
-import { OptimizationStatus } from '@prisma/client';
+import { OptimizationStatus } from '@sijaku/database';
 import { OptimizationProgressDto } from '../dto/optimization.dto';
 import {
   OptimizationProgressCalculationInput,

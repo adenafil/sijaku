@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@sijaku/database';
 import { ScheduleFiltersDto } from '../dto/schedule.dto';
 import {
   calculateEndTimeWithBreaks,

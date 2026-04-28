@@ -2,7 +2,7 @@ import {
   ClassType,
   CourseJenis,
   LecturerType,
-} from '@prisma/client';
+} from '@sijaku/database';
 
 import { ImportStats } from '../dto/import.dto';
 import {

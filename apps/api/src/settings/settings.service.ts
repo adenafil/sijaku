@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import type { AppSetting } from '@prisma/client';
-import { ActivityType, SemesterType } from '@prisma/client';
+import type { AppSetting } from '@sijaku/database';
+import { ActivityType, SemesterType } from '@sijaku/database';
 import {
   GeneralSettingsDto,
   UpdateGeneralSettingsDto,

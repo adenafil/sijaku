@@ -7,7 +7,7 @@ import {
   SolveCancelledError,
 } from 'timetable-sa';
 import type { SAConfig, ProgressStats, SolverDiagnostics } from 'timetable-sa';
-import { ActivityType, OptimizationStatus } from '@prisma/client';
+import { ActivityType, OptimizationStatus } from '@sijaku/database';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
 import { generateInitialSolution } from '../utils/initial-solution.js';
 import { calculateEndTime } from '../utils/time.js';

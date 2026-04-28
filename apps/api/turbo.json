@@ -1,5 +1,6 @@
 {
   "extends": ["//"],
+  "tags": ["app", "server"],
   "tasks": {
     "build": {
       "env": ["DATABASE_URL"],
@@ -7,6 +8,16 @@
       "outputs": ["dist/**"]
     },
     "test": {
+      "env": ["DATABASE_URL"],
+      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
+      "outputs": []
+    },
+    "test:integration": {
+      "env": ["DATABASE_URL"],
+      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
+      "outputs": ["coverage/**"]
+    },
+    "test:e2e": {
       "env": ["DATABASE_URL"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": ["coverage/**"]

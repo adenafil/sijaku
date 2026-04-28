@@ -1,4 +1,4 @@
-import { ClassType, CourseJenis, LecturerType } from '@prisma/client';
+import { ClassType, CourseJenis, LecturerType } from '@sijaku/database';
 
 import { processCourseImport } from './course-import.processor';
 

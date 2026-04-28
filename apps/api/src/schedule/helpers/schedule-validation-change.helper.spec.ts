@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { DayOfWeek } from '@prisma/client';
+import { DayOfWeek } from '@sijaku/database';
 
 import {
   applyScheduleValidationChanges,

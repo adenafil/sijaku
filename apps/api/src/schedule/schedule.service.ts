@@ -5,7 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import { ActivityType, Prisma } from '@prisma/client';
+import { ActivityType, Prisma } from '@sijaku/database';
 import { ConstraintChecker } from '@sijaku/worker';
 import {
   CreateScheduleDto,

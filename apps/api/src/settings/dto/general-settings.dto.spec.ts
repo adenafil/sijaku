@@ -1,6 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { SemesterType } from '@prisma/client';
+import { SemesterType } from '@sijaku/database';
 import { UpdateGeneralSettingsDto } from './general-settings.dto';
 
 describe('UpdateGeneralSettingsDto', () => {

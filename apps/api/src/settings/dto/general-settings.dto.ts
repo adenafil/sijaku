@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { SemesterType } from '@prisma/client';
+import { SemesterType } from '@sijaku/database';
 import { IsEnum, IsString, Matches } from 'class-validator';
 
 export class GeneralSettingsDto {

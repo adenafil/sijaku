@@ -3,17 +3,17 @@
   "version": "0.0.1",
   "private": true,
   "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "types": "./src/index.ts",
   "exports": {
     ".": {
       "import": "./dist/index.js",
       "require": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./src/index.ts"
     },
     "./client": {
       "import": "./dist/client.js",
       "require": "./dist/client.js",
-      "types": "./dist/client.d.ts"
+      "types": "./src/client.ts"
     }
   },
   "scripts": {
@@ -23,7 +23,7 @@
     "lint:fix": "eslint \"src/**/*.ts\" \"prisma/**/*.ts\" --fix",
     "format": "prettier --write \"src/**/*.ts\" \"prisma/**/*.ts\"",
     "typecheck": "tsc --noEmit",
-    "test": "echo \"No tests for @sijaku/database yet\"",
+    "test": "bun test test",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
@@ -34,7 +34,6 @@
   "dependencies": {
     "@prisma/adapter-mariadb": "^7.5.0",
     "@prisma/client": "^7.5.0",
-    "@types/node": "^25.5.0",
     "bcryptjs": "^3.0.3",
     "dotenv": "^17.3.1",
     "mariadb": "^3.5.2",
@@ -42,6 +41,9 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@sijaku/eslint-config": "workspace:*",
+    "@sijaku/typescript-config": "workspace:*",
+    "@types/node": "^25.5.0",
     "bcrypt": "^6.0.0",
     "prisma": "^7.5.0",
     "tsx": "^4.21.0",

@@ -3,6 +3,7 @@ import { RoomsService } from './rooms.service';
 import { NotFoundException, ConflictException } from '@nestjs/common';
 
 jest.mock('@sijaku/database', () => ({
+  ...jest.requireActual('@sijaku/database'),
   prisma: {
     room: {
       findMany: jest.fn(),

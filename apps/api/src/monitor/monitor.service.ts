@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import { OptimizationStatus } from '@prisma/client';
+import { OptimizationStatus } from '@sijaku/database';
 import * as os from 'os';
 import {
   SystemMetricsDto,

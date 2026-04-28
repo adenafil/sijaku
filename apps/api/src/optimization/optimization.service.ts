@@ -7,7 +7,7 @@ import {
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { prisma } from '@sijaku/database';
-import { OptimizationStatus, Prisma } from '@prisma/client';
+import { OptimizationStatus, Prisma } from '@sijaku/database';
 import Redis from 'ioredis';
 import { chromium } from 'playwright';
 import {

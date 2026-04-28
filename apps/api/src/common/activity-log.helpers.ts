@@ -4,7 +4,7 @@ import {
   DayOfWeek,
   RoomType,
   SemesterType,
-} from '@prisma/client';
+} from '@sijaku/database';
 
 export type ActivityEntityType =
   | 'course'

@@ -1,4 +1,4 @@
-import type { ClassType, CourseJenis, LecturerType } from '@prisma/client';
+import type { ClassType, CourseJenis, LecturerType } from '@sijaku/database';
 import type { prisma } from '@sijaku/database';
 
 import type { ExcelRow } from './import-internal.types';

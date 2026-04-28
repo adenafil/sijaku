@@ -59,6 +59,7 @@ jest.mock('./helpers/excel.helper', () => ({
 }));
 
 jest.mock('@sijaku/database', () => ({
+  ...jest.requireActual('@sijaku/database'),
   prisma: {
     $transaction: jest.fn((ops) => Promise.all(ops)),
     programStudi: {

@@ -1,4 +1,4 @@
-import { DayOfWeek, PreferenceLevel } from '@prisma/client';
+import { DayOfWeek, PreferenceLevel } from '@sijaku/database';
 
 import { ImportStats } from '../dto/import.dto';
 import {

@@ -1,4 +1,4 @@
-import { OptimizationStatus } from '@prisma/client';
+import { OptimizationStatus } from '@sijaku/database';
 
 export type TimetablePdfVariant = 'color' | 'plain';
 export type TimetablePdfBasis = 'class' | 'lecturer';

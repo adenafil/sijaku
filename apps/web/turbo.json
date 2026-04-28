@@ -1,5 +1,6 @@
 {
   "extends": ["//"],
+  "tags": ["app", "web"],
   "tasks": {
     "build": {
       "outputs": ["dist/**", ".output/**"]

@@ -1,9 +1,11 @@
 {
+  "extends": "@sijaku/typescript-config/node.json",
   "compilerOptions": {
     // Environment setup & latest features
     "lib": ["ESNext"],
     "target": "ESNext",
     "module": "Preserve",
+    "types": ["bun", "node"],
     "moduleDetection": "force",
     "jsx": "react-jsx",
     "allowJs": true,

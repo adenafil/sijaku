@@ -5,6 +5,7 @@ import { ScheduleService } from './schedule.service';
 import { ActivityLogService } from '../common/activity-log.service';
 
 jest.mock('@sijaku/database', () => ({
+  ...jest.requireActual('@sijaku/database'),
   prisma: {
     scheduleEntry: {
       findMany: jest.fn(),

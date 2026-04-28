@@ -3,6 +3,7 @@ import { LecturersService } from './lecturers.service';
 import { NotFoundException } from '@nestjs/common';
 
 jest.mock('@sijaku/database', () => ({
+  ...jest.requireActual('@sijaku/database'),
   prisma: {
     lecturer: {
       findMany: jest.fn(),

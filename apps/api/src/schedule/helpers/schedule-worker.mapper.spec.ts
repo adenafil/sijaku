@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { ClassType, DayOfWeek, RoomType } from '@prisma/client';
+import { ClassType, DayOfWeek, RoomType } from '@sijaku/database';
 import {
   buildWorkerCommonState,
   buildWorkerValidationState,

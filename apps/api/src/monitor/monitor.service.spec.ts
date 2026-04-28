@@ -1,8 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { MonitorService } from './monitor.service';
-import { OptimizationStatus } from '@prisma/client';
+import { OptimizationStatus } from '@sijaku/database';
 
 jest.mock('@sijaku/database', () => ({
+  ...jest.requireActual('@sijaku/database'),
   prisma: {
     optimizationResult: {
       findMany: jest.fn(),

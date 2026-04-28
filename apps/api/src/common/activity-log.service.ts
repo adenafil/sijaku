@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import { ActivityType } from '@prisma/client';
+import { ActivityType } from '@sijaku/database';
 
 @Injectable()
 export class ActivityLogService {

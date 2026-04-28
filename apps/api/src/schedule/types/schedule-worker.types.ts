@@ -6,7 +6,7 @@ import type {
   TimetableState,
   TimeSlot,
 } from '@sijaku/worker';
-import { ClassType, CourseJenis, DayOfWeek, RoomType } from '@prisma/client';
+import { ClassType, CourseJenis, DayOfWeek, RoomType } from '@sijaku/database';
 
 export type WorkerScheduleEntry = ScheduleEntry;
 export type WorkerRoom = Room;

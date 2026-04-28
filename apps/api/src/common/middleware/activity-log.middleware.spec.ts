@@ -1,4 +1,5 @@
 jest.mock('@sijaku/database', () => ({
+  ...jest.requireActual('@sijaku/database'),
   prisma: {
     course: {
       findUnique: jest.fn(),
@@ -15,7 +16,7 @@ jest.mock('@sijaku/database', () => ({
   },
 }));
 
-import { ActivityType } from '@prisma/client';
+import { ActivityType } from '@sijaku/database';
 import { prisma } from '@sijaku/database';
 import { ActivityLogMiddleware } from './activity-log.middleware';
 

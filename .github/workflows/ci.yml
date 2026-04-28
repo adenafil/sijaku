@@ -20,6 +20,8 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      - run: bunx turbo run lint typecheck test build --affected
+      - run: bunx turbo run lint typecheck test --affected
+
+      - run: bunx turbo run build --affected
 
       - run: bunx turbo boundaries

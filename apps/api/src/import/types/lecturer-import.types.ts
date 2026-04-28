@@ -1,4 +1,4 @@
-import type { DayOfWeek, PreferenceLevel } from '@prisma/client';
+import type { DayOfWeek, PreferenceLevel } from '@sijaku/database';
 
 import type { ExcelRow } from './import-internal.types';
 

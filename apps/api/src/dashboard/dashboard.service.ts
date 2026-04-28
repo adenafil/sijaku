@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import { ActivityType, OptimizationStatus } from '@prisma/client';
+import { ActivityType, OptimizationStatus } from '@sijaku/database';
 import {
   DashboardStatsDto,
   DashboardOptimizationProgressDto,

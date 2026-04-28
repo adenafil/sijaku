@@ -1,4 +1,4 @@
-import { ActivityType } from '@prisma/client';
+import { ActivityType } from '@sijaku/database';
 
 import { algorithmToReadable } from '../../common/activity-log.helpers';
 

@@ -1,4 +1,4 @@
-import { AlgorithmType, OptimizationStatus } from '@prisma/client';
+import { AlgorithmType, OptimizationStatus } from '@sijaku/database';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {

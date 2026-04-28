@@ -12,13 +12,17 @@
     "lint": "turbo run lint",
     "lint:fix": "turbo run lint:fix",
     "test": "turbo run test",
+    "test:integration": "turbo run test:integration",
+    "test:e2e": "turbo run test:e2e",
     "typecheck": "turbo run typecheck",
     "boundaries": "turbo boundaries",
+    "check:monorepo": "turbo run lint typecheck test && turbo boundaries",
     "clean": "turbo run clean",
     "format": "turbo run format"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
+    "@sijaku/eslint-config": "workspace:*",
     "eslint": "^9.39.4",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^16.5.0",
@@ -26,8 +30,5 @@
     "turbo": "^2.8.20",
     "typescript-eslint": "^8.57.2"
   },
-  "packageManager": "bun@1.2.4",
-  "dependencies": {
-    "@tanstack/zod-form-adapter": "^0.42.1"
-  }
+  "packageManager": "bun@1.2.4"
 }

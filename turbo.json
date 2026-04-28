@@ -24,12 +24,31 @@
       "cache": false
     },
     "typecheck": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^typecheck"],
       "outputs": []
     },
     "test": {
+      "outputs": ["coverage/**"]
+    },
+    "test:integration": {
       "dependsOn": ["build"],
       "outputs": ["coverage/**"]
+    },
+    "test:e2e": {
+      "dependsOn": ["build"],
+      "outputs": ["coverage/**"]
+    },
+    "db:generate": {
+      "cache": false
+    },
+    "db:migrate": {
+      "cache": false
+    },
+    "db:push": {
+      "cache": false
+    },
+    "db:seed": {
+      "cache": false
     },
     "clean": {
       "cache": false
@@ -39,6 +58,30 @@
     },
     "boundaries": {
       "outputs": []
+    }
+  },
+  "boundaries": {
+    "tags": {
+      "package": {
+        "dependencies": {
+          "deny": ["app"]
+        }
+      },
+      "web": {
+        "dependencies": {
+          "deny": ["database", "worker"]
+        }
+      },
+      "database": {
+        "dependencies": {
+          "deny": ["app"]
+        }
+      },
+      "config": {
+        "dependencies": {
+          "deny": ["app"]
+        }
+      }
     }
   }
 }

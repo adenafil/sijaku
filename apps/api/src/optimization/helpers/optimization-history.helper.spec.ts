@@ -1,4 +1,4 @@
-import { DayOfWeek } from '@prisma/client';
+import { DayOfWeek } from '@sijaku/database';
 
 import {
   formatDuration,

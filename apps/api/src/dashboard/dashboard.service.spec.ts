@@ -1,11 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardService } from './dashboard.service';
-import { ActivityType } from '@prisma/client';
+import { ActivityType } from '@sijaku/database';
 import { SettingsService } from '../settings/settings.service';
 import { ActivityLogService } from '../common/activity-log.service';
 import { activityTypeToEntityType } from '../common/activity-log.helpers';
 
 jest.mock('@sijaku/database', () => ({
+  ...jest.requireActual('@sijaku/database'),
   prisma: {
     course: {
       count: jest.fn(),

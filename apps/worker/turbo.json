@@ -1,5 +1,6 @@
 {
   "extends": ["//"],
+  "tags": ["app", "worker"],
   "tasks": {
     "build": {
       "env": ["DATABASE_URL"],

@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { SemesterType } from '@prisma/client';
+import { SemesterType } from '@sijaku/database';
 import { SettingsController } from './settings.controller';
 import { SettingsService } from './settings.service';
 

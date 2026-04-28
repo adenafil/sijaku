@@ -1,5 +1,6 @@
 {
   "extends": ["//"],
+  "tags": ["package", "database"],
   "tasks": {
     "build": {
       "env": ["DATABASE_URL"],
@@ -11,6 +12,29 @@
         "prisma/migrations/**"
       ],
       "outputs": ["dist/**"]
+    },
+    "test": {
+      "outputs": []
+    },
+    "db:generate": {
+      "env": ["DATABASE_URL"],
+      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example", "prisma/schema.prisma"],
+      "outputs": ["src/generated/**"]
+    },
+    "db:migrate": {
+      "env": ["DATABASE_URL"],
+      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example", "prisma/schema.prisma", "prisma/migrations/**"],
+      "cache": false
+    },
+    "db:push": {
+      "env": ["DATABASE_URL"],
+      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example", "prisma/schema.prisma"],
+      "cache": false
+    },
+    "db:seed": {
+      "env": ["DATABASE_URL"],
+      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example", "prisma/seed.ts"],
+      "cache": false
     }
   }
 }

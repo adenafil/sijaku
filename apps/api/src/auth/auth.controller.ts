@@ -7,7 +7,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { ActivityType } from '@prisma/client';
+import { ActivityType } from '@sijaku/database';
 import { Public } from './decorators/public.decorator';
 import { initAuth, auth } from './auth';
 import { ActivityLogService } from '../common/activity-log.service';

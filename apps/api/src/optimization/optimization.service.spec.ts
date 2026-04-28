@@ -1,4 +1,4 @@
-import { OptimizationStatus, SemesterType } from '@prisma/client';
+import { OptimizationStatus, SemesterType } from '@sijaku/database';
 import { prisma } from '@sijaku/database';
 import Redis from 'ioredis';
 import { OptimizationService } from './optimization.service';
@@ -13,6 +13,7 @@ jest.mock('ioredis', () =>
 );
 
 jest.mock('@sijaku/database', () => ({
+  ...jest.requireActual('@sijaku/database'),
   prisma: {
     optimizationResult: {
       findUnique: jest.fn(),

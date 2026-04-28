@@ -10,6 +10,7 @@ jest.mock('../import/helpers/excel.helper', () => ({
 }));
 
 jest.mock('@sijaku/database', () => ({
+  ...jest.requireActual('@sijaku/database'),
   prisma: {
     course: {
       findMany: jest.fn(),

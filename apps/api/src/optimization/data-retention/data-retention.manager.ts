@@ -9,7 +9,7 @@
  */
 
 import { Logger } from '@nestjs/common';
-import { PrismaClient, OptimizationStatus } from '@prisma/client';
+import { PrismaClient, OptimizationStatus } from '@sijaku/database';
 
 export interface RetentionConfig {
   iterationRetentionDays: number

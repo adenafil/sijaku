@@ -1,4 +1,4 @@
-import { RoomType } from '@prisma/client';
+import { RoomType } from '@sijaku/database';
 
 import { ImportStats } from '../dto/import.dto';
 import { getFieldValue, parseRoomType } from './excel.helper';

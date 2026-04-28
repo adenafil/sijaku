@@ -1,0 +1,11 @@
+{
+  "name": "@sijaku/typescript-config",
+  "version": "0.0.1",
+  "private": true,
+  "exports": {
+    "./base.json": "./base.json",
+    "./node.json": "./node.json",
+    "./web.json": "./web.json",
+    "./nest.json": "./nest.json"
+  }
+}
