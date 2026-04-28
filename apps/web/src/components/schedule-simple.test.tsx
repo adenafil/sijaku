@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   VIEW_SIMPLE_TIP_DISMISS_KEY_PREFIX,
   buildScheduleSimpleSegments,
+  filterScheduleByBasis,
   getNextFindIndex,
   getOrderedFindMatches,
   getTipDialogState,
@@ -170,6 +171,40 @@ describe('ScheduleSimple helpers', () => {
     expect(getNextFindIndex(2, 3)).toBe(0)
     expect(getNextFindIndex(0, 1)).toBe(0)
     expect(getNextFindIndex(0, 0)).toBe(0)
+  })
+
+  it('filters schedule entries by class, lecturer, and room basis', () => {
+    const entries = [
+      {
+        ...createFindEntry({
+          classId: 'CLS-1',
+          className: 'Algoritma A',
+          day: 'Monday',
+          startTime: '07:30',
+          endTime: '09:10',
+          room: 'R-101',
+        }),
+        class: 'IF-1A, IF-1B',
+        lecturers: ['Dr. Alpha', 'Dr. Beta'],
+      },
+      {
+        ...createFindEntry({
+          classId: 'CLS-2',
+          className: 'Basis Data',
+          day: 'Tuesday',
+          startTime: '09:10',
+          endTime: '10:50',
+          room: 'R-202',
+        }),
+        class: 'IF-2A',
+        lecturers: ['Dr. Gamma'],
+      },
+    ]
+
+    expect(filterScheduleByBasis(entries, 'class', 'IF-1B')).toEqual([entries[0]])
+    expect(filterScheduleByBasis(entries, 'lecturer', 'Dr. Gamma')).toEqual([entries[1]])
+    expect(filterScheduleByBasis(entries, 'room', 'R-101')).toEqual([entries[0]])
+    expect(filterScheduleByBasis(entries, 'class', '')).toEqual([])
   })
 })
 

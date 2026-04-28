@@ -1,5 +1,9 @@
 import { OptimizationStatus, type OptimizationCompletionEvent, type OptimizationProgressView } from './optimization.types'
 
+/**
+ * Merges a completion event with the latest progress snapshot so completed
+ * optimizations keep live metrics while becoming terminal in the UI cache.
+ */
 export function buildCompletedOptimizationProgressView(
   optimizationId: string,
   completionEvent: OptimizationCompletionEvent,

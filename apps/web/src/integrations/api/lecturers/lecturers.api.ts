@@ -2,10 +2,14 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
 import { throwApiError } from '@/lib/auth-state';
 import type {
+  AddPreferredTimeDto,
+  AddResearchDayDto,
   BulkDeleteResult,
+  CreateLecturerDto,
   Lecturer,
   LecturerFilters,
   PaginatedLecturers,
+  UpdateLecturerDto,
 } from './lecturers.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
@@ -87,7 +91,7 @@ export const getAllLecturers = createServerFn({ method: 'GET' })
   });
 
 export const createLecturer = createServerFn({ method: 'POST' })
-  .inputValidator((data: { data: any }) => data)
+  .inputValidator((data: { data: CreateLecturerDto }) => data)
   .handler(async ({ data }): Promise<Lecturer> => {
     const response = await fetch(`${API_URL}${BASE_URL}`, {
       method: 'POST',
@@ -105,7 +109,7 @@ export const createLecturer = createServerFn({ method: 'POST' })
   });
 
 export const updateLecturer = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string; data: any }) => data)
+  .inputValidator((data: { id: string; data: UpdateLecturerDto }) => data)
   .handler(async ({ data }): Promise<Lecturer> => {
     const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
       method: 'PUT',
@@ -156,7 +160,7 @@ export const bulkDeleteLecturers = createServerFn({ method: 'POST' })
   });
 
 export const addResearchDay = createServerFn({ method: 'POST' })
-  .inputValidator((data: { lecturerId: string; data: any }) => data)
+  .inputValidator((data: { lecturerId: string; data: AddResearchDayDto }) => data)
   .handler(async ({ data }): Promise<void> => {
     const response = await fetch(`${API_URL}${BASE_URL}/${data.lecturerId}/research-days`, {
       method: 'POST',
@@ -187,7 +191,7 @@ export const removeResearchDay = createServerFn({ method: 'POST' })
   });
 
 export const addPreferredTime = createServerFn({ method: 'POST' })
-  .inputValidator((data: { lecturerId: string; data: any }) => data)
+  .inputValidator((data: { lecturerId: string; data: AddPreferredTimeDto }) => data)
   .handler(async ({ data }): Promise<void> => {
     const response = await fetch(`${API_URL}${BASE_URL}/${data.lecturerId}/preferred-times`, {
       method: 'POST',

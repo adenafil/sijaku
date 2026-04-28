@@ -76,6 +76,11 @@ export interface OptimizationResult {
   createdAt: string
   status: 'completed' | 'running' | 'failed' | 'stopped' | 'pending'
   config: Partial<SAConfig>
+  finalCost?: number
+  bestCost?: number
+  hardViolations?: number
+  softViolations?: number
+  duration?: string
   // Metrics are now calculated from history data (API no longer returns metrics field)
   metrics?: {
     finalCost: number

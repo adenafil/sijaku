@@ -1,3 +1,3 @@
-export * from './dashboard/dashboard.types';
-export * from './dashboard/dashboard.api';
-export * from './dashboard/dashboard.hooks';
+export * from './dashboard.types';
+export * from './dashboard.api';
+export * from './dashboard.hooks';

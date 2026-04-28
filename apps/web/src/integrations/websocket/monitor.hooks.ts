@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { socketClient } from '@/integrations/websocket/socket-client';
 import type { SystemMetrics, PerformanceMetrics } from '@/integrations/api/monitor/monitor.types';
 

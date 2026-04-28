@@ -85,4 +85,5 @@ export interface RoomAvailabilityQuery {
   startTime?: string;
   endTime?: string;
   courseId?: string;
+  minCapacity?: number;
 }

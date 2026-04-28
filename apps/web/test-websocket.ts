@@ -7,12 +7,9 @@
  * Example: bun test-websocket.ts cmmjl7nz40001hj9dslfncjf4
  */
 
-import { io, Socket } from 'socket.io-client';
-import { existsSync, readFileSync } from 'fs';
-import { join } from 'path';
+import { io } from 'socket.io-client';
 
 const API_BASE = 'http://localhost:3000';
-const COOKIE_FILE = join(process.cwd(), '.test-cookies.txt');
 
 // Colors
 const c = {
@@ -31,19 +28,12 @@ function log(type: 'success' | 'error' | 'warning' | 'info', message: string) {
   console.log(`${colors[type]}${prefix}${c.reset} ${message}`);
 }
 
-function section(title: string) {
-  console.log(`\n${c.magenta}${'='.repeat(60)}${c.reset}`);
-  console.log(`${c.magenta}  ${title}${c.reset}`);
-  console.log(`${c.magenta}${'='.repeat(60)}${c.reset}\n`);
-}
-
 async function testWebSocketConnection(optimizationId: string) {
   log('info', `Connecting to WebSocket for optimization: ${optimizationId}`);
   
   return new Promise<void>((resolve, reject) => {
     let eventCount = 0;
-    let lastProgress: any = null;
-    let startTime = Date.now();
+    const startTime = Date.now();
     
     const socket = io(`${API_BASE}/optimization`, {
       withCredentials: true,
@@ -78,7 +68,6 @@ async function testWebSocketConnection(optimizationId: string) {
 
     socket.on('optimization-progress', (data) => {
       eventCount++;
-      lastProgress = data;
       const progress = data.progress?.toFixed(1) || 'N/A';
       log('info', 
         `[Event ${eventCount}] Iteration: ${c.cyan}${data.iteration}${c.reset} | ` +
@@ -88,7 +77,7 @@ async function testWebSocketConnection(optimizationId: string) {
       );
     });
 
-    socket.on('optimization-completed', (data) => {
+    socket.on('optimization-completed', () => {
       log('success', '✨ Optimization completed!');
       clearTimeout(timeout);
       socket.disconnect();

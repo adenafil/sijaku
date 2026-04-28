@@ -1,10 +1,18 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
 import { throwApiError } from '@/lib/auth-state';
-import type { ProgramStudi } from './program-studi.types';
+import type {
+  CreateProgramStudiDto,
+  ProgramStudi,
+  UpdateProgramStudiDto,
+} from './program-studi.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/program-studi';
+
+type ProgramStudiIdInput = { id: string };
+type CreateProgramStudiInput = { data: CreateProgramStudiDto };
+type UpdateProgramStudiInput = { id: string; data: UpdateProgramStudiDto };
 
 // Helper to forward cookies from backend to client
 function forwardCookies(response: Response) {
@@ -42,7 +50,8 @@ export const getProgramStudi = createServerFn({ method: 'GET' })
   });
 
 export const getProgramStudiById = createServerFn({ method: 'GET' })
-  .handler(async ({ data }: { data: { id: string } }): Promise<ProgramStudi> => {
+  .inputValidator((data: ProgramStudiIdInput) => data)
+  .handler(async ({ data }): Promise<ProgramStudi> => {
     const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
       headers: getAuthHeaders(),
     });
@@ -55,7 +64,8 @@ export const getProgramStudiById = createServerFn({ method: 'GET' })
   });
 
 export const createProgramStudi = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { data: any } }): Promise<ProgramStudi> => {
+  .inputValidator((data: CreateProgramStudiInput) => data)
+  .handler(async ({ data }): Promise<ProgramStudi> => {
     const response = await fetch(`${API_URL}${BASE_URL}`, {
       method: 'POST',
       headers: getAuthHeaders(),
@@ -72,7 +82,8 @@ export const createProgramStudi = createServerFn({ method: 'POST' })
   });
 
 export const updateProgramStudi = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { id: string; data: any } }): Promise<ProgramStudi> => {
+  .inputValidator((data: UpdateProgramStudiInput) => data)
+  .handler(async ({ data }): Promise<ProgramStudi> => {
     const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
       method: 'PUT',
       headers: getAuthHeaders(),
@@ -89,7 +100,8 @@ export const updateProgramStudi = createServerFn({ method: 'POST' })
   });
 
 export const deleteProgramStudi = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { id: string } }): Promise<void> => {
+  .inputValidator((data: ProgramStudiIdInput) => data)
+  .handler(async ({ data }): Promise<void> => {
     const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
       method: 'DELETE',
       headers: getAuthHeaders(),

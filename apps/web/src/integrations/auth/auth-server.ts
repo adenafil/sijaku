@@ -1,7 +1,15 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server';
 import { throwApiError } from '@/lib/auth-state';
-import type { AuthSession, SignUpDto, SignInDto } from './auth.types';
+import type {
+  AuthSession,
+  ChangePasswordDto,
+  RequestPasswordResetDto,
+  ResetPasswordDto,
+  SignInDto,
+  SignUpDto,
+  UpdateUserDto,
+} from './auth.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
 
@@ -15,7 +23,10 @@ interface User {
   updatedAt: Date;
 }
 
-// Helper to forward cookies from backend to client
+/**
+ * Copies backend Set-Cookie headers into the TanStack Start response so auth
+ * mutations update the browser session after server-side proxy calls.
+ */
 function forwardCookies(response: Response) {
   const setCookieHeader = response.headers.get('set-cookie');
   if (setCookieHeader) {
@@ -29,7 +40,8 @@ function forwardCookies(response: Response) {
 }
 
 export const serverSignUp = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: SignUpDto }): Promise<AuthSession> => {
+  .inputValidator((data: SignUpDto) => data)
+  .handler(async ({ data }): Promise<AuthSession> => {
     const headers = getRequestHeaders();
     const response = await fetch(`${API_URL}/api/auth/sign-up/email`, {
       method: 'POST',
@@ -53,7 +65,8 @@ export const serverSignUp = createServerFn({ method: 'POST' })
   });
 
 export const serverSignIn = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: SignInDto }): Promise<AuthSession> => {
+  .inputValidator((data: SignInDto) => data)
+  .handler(async ({ data }): Promise<AuthSession> => {
     const headers = getRequestHeaders();
     const response = await fetch(`${API_URL}/api/auth/sign-in/email`, {
       method: 'POST',
@@ -132,7 +145,8 @@ export const serverGetSession = createServerFn({ method: 'GET' })
   });
 
 export const serverUpdateUser = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { name?: string; image?: string } }): Promise<User> => {
+  .inputValidator((data: UpdateUserDto) => data)
+  .handler(async ({ data }): Promise<User> => {
     const headers = getRequestHeaders();
     const response = await fetch(`${API_URL}/api/auth/update-user`, {
       method: 'POST',
@@ -152,7 +166,8 @@ export const serverUpdateUser = createServerFn({ method: 'POST' })
   });
 
 export const serverChangePassword = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { currentPassword: string; newPassword: string; revokeOtherSessions?: boolean } }): Promise<{ success: boolean }> => {
+  .inputValidator((data: ChangePasswordDto) => data)
+  .handler(async ({ data }): Promise<{ success: boolean }> => {
     const headers = getRequestHeaders();
     const response = await fetch(`${API_URL}/api/auth/change-password`, {
       method: 'POST',
@@ -172,7 +187,8 @@ export const serverChangePassword = createServerFn({ method: 'POST' })
   });
 
 export const serverRequestPasswordReset = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { email: string } }): Promise<{ success: boolean }> => {
+  .inputValidator((data: RequestPasswordResetDto) => data)
+  .handler(async ({ data }): Promise<{ success: boolean }> => {
     const headers = getRequestHeaders();
     const response = await fetch(`${API_URL}/api/auth/request-password-reset`, {
       method: 'POST',
@@ -192,7 +208,8 @@ export const serverRequestPasswordReset = createServerFn({ method: 'POST' })
   });
 
 export const serverResetPassword = createServerFn({ method: 'POST' })
-  .handler(async ({ data }: { data: { token: string; newPassword: string } }): Promise<{ success: boolean }> => {
+  .inputValidator((data: ResetPasswordDto) => data)
+  .handler(async ({ data }): Promise<{ success: boolean }> => {
     const headers = getRequestHeaders();
     const response = await fetch(`${API_URL}/api/auth/reset-password`, {
       method: 'POST',

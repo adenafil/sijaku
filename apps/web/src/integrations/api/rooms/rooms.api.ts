@@ -3,9 +3,12 @@ import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/ser
 import { throwApiError } from '@/lib/auth-state';
 import type {
   BulkDeleteResult,
+  CreateRoomDto,
   PaginatedRooms,
   Room,
+  RoomAvailabilityQuery,
   RoomFilters,
+  UpdateRoomDto,
 } from './rooms.types';
 
 const API_URL = process.env.API_URL || 'http://localhost:3000';
@@ -74,7 +77,7 @@ export const getRoomById = createServerFn({ method: 'GET' })
   });
 
 export const createRoom = createServerFn({ method: 'POST' })
-  .inputValidator((data: { data: any }) => data)
+  .inputValidator((data: { data: CreateRoomDto }) => data)
   .handler(async ({ data }): Promise<Room> => {
     const response = await fetch(`${API_URL}${BASE_URL}`, {
       method: 'POST',
@@ -92,7 +95,7 @@ export const createRoom = createServerFn({ method: 'POST' })
   });
 
 export const updateRoom = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string; data: any }) => data)
+  .inputValidator((data: { id: string; data: UpdateRoomDto }) => data)
   .handler(async ({ data }): Promise<Room> => {
     const response = await fetch(`${API_URL}${BASE_URL}/${data.id}`, {
       method: 'PUT',
@@ -143,7 +146,7 @@ export const bulkDeleteRooms = createServerFn({ method: 'POST' })
   });
 
 export const getAvailableRooms = createServerFn({ method: 'GET' })
-  .inputValidator((data?: { query?: any }) => data)
+  .inputValidator((data?: { query?: RoomAvailabilityQuery }) => data)
   .handler(async ({ data }): Promise<Room[]> => {
     const params = new URLSearchParams();
     if (data?.query?.minCapacity) {

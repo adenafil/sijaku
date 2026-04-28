@@ -14,8 +14,6 @@ export const {
   getSession,
   updateUser,
   changePassword,
-  forgetPassword,
-  resetPassword,
 } = authClient;
 
 export type AuthClient = typeof authClient;

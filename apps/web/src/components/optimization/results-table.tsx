@@ -58,6 +58,16 @@ interface ResultsTableProps {
   selectedId?: string
 }
 
+function getResultMetrics(result: OptimizationResult) {
+  return {
+    finalCost: result.metrics?.finalCost ?? result.finalCost ?? result.bestCost ?? 0,
+    improvement: result.metrics?.improvement ?? 0,
+    hardViolations: result.metrics?.hardViolations ?? result.hardViolations ?? 0,
+    softViolations: result.metrics?.softViolations ?? result.softViolations ?? 0,
+    duration: result.metrics?.duration ?? result.duration ?? 'N/A',
+  }
+}
+
 export function ResultsTable({
   results,
   onDelete,
@@ -209,128 +219,132 @@ export function ResultsTable({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {results.map((result) => (
-                <TableRow
-                  key={result.id}
-                  className={
-                    selectedId === result.id
-                      ? 'bg-primary/5 hover:bg-primary/10'
-                      : 'hover:bg-muted/50'
-                  }
-                  onClick={() => onSelect?.(result)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <Checkbox
-                      checked={selectedIds.includes(result.id)}
-                      onCheckedChange={() => toggleSelect(result.id)}
-                      aria-label={`Select ${result.name}`}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <div className="space-y-1">
-                      <div className="font-medium">{result.name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {formatDate(result.createdAt)}
+              {results.map((result) => {
+                const metrics = getResultMetrics(result)
+
+                return (
+                  <TableRow
+                    key={result.id}
+                    className={
+                      selectedId === result.id
+                        ? 'bg-primary/5 hover:bg-primary/10'
+                        : 'hover:bg-muted/50'
+                    }
+                    onClick={() => onSelect?.(result)}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
+                        checked={selectedIds.includes(result.id)}
+                        onCheckedChange={() => toggleSelect(result.id)}
+                        aria-label={`Select ${result.name}`}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <div className="space-y-1">
+                        <div className="font-medium">{result.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {formatDate(result.createdAt)}
+                        </div>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>{getStatusBadge(result.status)}</TableCell>
-                  <TableCell className="text-right font-mono text-sm">
-                    {result.metrics.finalCost.toLocaleString()}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <span className="font-semibold text-success">
-                      {result.metrics.improvement.toFixed(1)}%
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <span
-                        className={
-                          result.metrics.hardViolations > 0
-                            ? 'text-destructive'
-                            : 'text-muted-foreground'
-                        }
-                      >
-                        H:{result.metrics.hardViolations}
+                    </TableCell>
+                    <TableCell>{getStatusBadge(result.status)}</TableCell>
+                    <TableCell className="text-right font-mono text-sm">
+                      {metrics.finalCost.toLocaleString()}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <span className="font-semibold text-success">
+                        {metrics.improvement.toFixed(1)}%
                       </span>
-                      <span className="text-muted-foreground">
-                        S:{result.metrics.softViolations}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right text-sm text-muted-foreground">
-                    {result.metrics.duration}
-                  </TableCell>
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="size-8">
-                          <MoreHorizontal className="size-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <Link to="/optimization/$id" params={{ id: result.id }}>
-                          <DropdownMenuItem>
-                            <Eye className="mr-2 size-4" />
-                            View Details
-                          </DropdownMenuItem>
-                        </Link>
-                        <DropdownMenuSeparator />
-                        <Link to="/optimization/$id/view-simple" params={{ id: result.id }} search={{ basis: 'class' }}>
-                          <DropdownMenuItem>
-                            <Calendar className="mr-2 size-4" />
-                            View Schedules Based on Class
-                          </DropdownMenuItem>
-                        </Link>
-                        <Link to="/optimization/$id/view-simple" params={{ id: result.id }} search={{ basis: 'lecturer' }}>
-                          <DropdownMenuItem>
-                            <Users className="mr-2 size-4" />
-                            View Schedules Based on Lecturer
-                          </DropdownMenuItem>
-                        </Link>
-                        <Link to="/optimization/$id/view-simple" params={{ id: result.id }} search={{ basis: 'room' }}>
-                          <DropdownMenuItem>
-                            <MapPin className="mr-2 size-4" />
-                            View Schedules Based on Room
-                          </DropdownMenuItem>
-                        </Link>
-                        <Link to="/optimization/$id/view-complex" params={{ id: result.id }}>
-                          <DropdownMenuItem>
-                            <BarChart3 className="mr-2 size-4" />
-                            View Detailed Schedule
-                          </DropdownMenuItem>
-                        </Link>
-                        {result.status === 'running' && (
-                          <Link to="/optimization/$id/monitor" params={{ id: result.id }}>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <span
+                          className={
+                            metrics.hardViolations > 0
+                              ? 'text-destructive'
+                              : 'text-muted-foreground'
+                          }
+                        >
+                          H:{metrics.hardViolations}
+                        </span>
+                        <span className="text-muted-foreground">
+                          S:{metrics.softViolations}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right text-sm text-muted-foreground">
+                      {metrics.duration}
+                    </TableCell>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="size-8">
+                            <MoreHorizontal className="size-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <Link to="/optimization/detail/$id" params={{ id: result.id }}>
                             <DropdownMenuItem>
-                              <Activity className="mr-2 size-4" />
-                              Monitor Progress
+                              <Eye className="mr-2 size-4" />
+                              View Details
                             </DropdownMenuItem>
                           </Link>
-                        )}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => onRerun?.(result)}>
-                          <Play className="mr-2 size-4" />
-                          Rerun
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          onClick={() => {
-                            setItemToDelete(result.id)
-                            setDeleteDialogOpen(true)
-                          }}
-                          className="text-destructive focus:text-destructive"
-                        >
-                          <Trash2 className="mr-2 size-4" />
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
+                          <DropdownMenuSeparator />
+                          <Link to="/optimization/$id/view-simple" params={{ id: result.id }} search={{ basis: 'class' }}>
+                            <DropdownMenuItem>
+                              <Calendar className="mr-2 size-4" />
+                              View Schedules Based on Class
+                            </DropdownMenuItem>
+                          </Link>
+                          <Link to="/optimization/$id/view-simple" params={{ id: result.id }} search={{ basis: 'lecturer' }}>
+                            <DropdownMenuItem>
+                              <Users className="mr-2 size-4" />
+                              View Schedules Based on Lecturer
+                            </DropdownMenuItem>
+                          </Link>
+                          <Link to="/optimization/$id/view-simple" params={{ id: result.id }} search={{ basis: 'room' }}>
+                            <DropdownMenuItem>
+                              <MapPin className="mr-2 size-4" />
+                              View Schedules Based on Room
+                            </DropdownMenuItem>
+                          </Link>
+                          <Link to="/optimization/$id/view-complex" params={{ id: result.id }}>
+                            <DropdownMenuItem>
+                              <BarChart3 className="mr-2 size-4" />
+                              View Detailed Schedule
+                            </DropdownMenuItem>
+                          </Link>
+                          {result.status === 'running' && (
+                            <Link to="/optimization/monitor/$id" params={{ id: result.id }}>
+                              <DropdownMenuItem>
+                                <Activity className="mr-2 size-4" />
+                                Monitor Progress
+                              </DropdownMenuItem>
+                            </Link>
+                          )}
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onClick={() => onRerun?.(result)}>
+                            <Play className="mr-2 size-4" />
+                            Rerun
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setItemToDelete(result.id)
+                              setDeleteDialogOpen(true)
+                            }}
+                            className="text-destructive focus:text-destructive"
+                          >
+                            <Trash2 className="mr-2 size-4" />
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
               {results.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">

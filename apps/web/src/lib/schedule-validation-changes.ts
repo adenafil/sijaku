@@ -1,15 +1,15 @@
-import type { ValidateScheduleChange } from '@/integrations/api/schedules'
+import { DayOfWeek, type ValidateScheduleChange } from '@/integrations/api/schedules'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
 import { TIME_SLOTS } from '@/lib/schedule-types'
 import { getScheduleEntryIdentity, toMinutes } from '@/lib/schedule-placement'
 
-const DAY_TO_API_ENUM: Record<string, string> = {
-  Monday: 'MONDAY',
-  Tuesday: 'TUESDAY',
-  Wednesday: 'WEDNESDAY',
-  Thursday: 'THURSDAY',
-  Friday: 'FRIDAY',
-  Saturday: 'SATURDAY',
+const DAY_TO_API_ENUM: Record<string, DayOfWeek> = {
+  Monday: DayOfWeek.MONDAY,
+  Tuesday: DayOfWeek.TUESDAY,
+  Wednesday: DayOfWeek.WEDNESDAY,
+  Thursday: DayOfWeek.THURSDAY,
+  Friday: DayOfWeek.FRIDAY,
+  Saturday: DayOfWeek.SATURDAY,
 }
 
 function startTimeToSlot(startTime: string): number {
@@ -24,6 +24,10 @@ function computeDurationSlots(entry: ScheduleEntry): number {
   )
 }
 
+/**
+ * Builds the minimal worker validation payload by diffing draft schedule edits
+ * against the saved baseline and translating UI day/time values to API fields.
+ */
 export function buildValidateScheduleChanges(
   baseSchedule: ScheduleData,
   currentSchedule: ScheduleData,
@@ -54,7 +58,7 @@ export function buildValidateScheduleChanges(
     const baseRoomId = baseEntry._meta?.roomId
 
     const data: ValidateScheduleChange['data'] = {}
-    if (nextDay && nextDay !== baseDay) data.day = nextDay as any
+    if (nextDay && nextDay !== baseDay) data.day = nextDay
     if (nextStartSlot !== baseStartSlot) data.startSlot = nextStartSlot
     if (nextDuration !== baseDuration) data.duration = nextDuration
     if (nextRoomId && nextRoomId !== baseRoomId) data.roomId = nextRoomId

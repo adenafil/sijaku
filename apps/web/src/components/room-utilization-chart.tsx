@@ -69,7 +69,7 @@ export function RoomUtilizationChart({ data }: RoomUtilizationChartProps) {
               <ChartTooltip
                 content={
                   <ChartTooltipContent
-                    formatter={(value, name, props) => [
+                    formatter={(value, _name, props) => [
                       `Used: ${props.payload.scheduledHours}/${props.payload.totalHours} hours (${Math.round(Number(value))}%)`,
                       'Room utilization',
                     ]}

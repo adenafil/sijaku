@@ -1,3 +1,3 @@
-export * from './monitor/monitor.types';
-export * from './monitor/monitor.api';
-export * from './monitor/monitor.hooks';
+export * from './monitor.types';
+export * from './monitor.api';
+export * from './monitor.hooks';
