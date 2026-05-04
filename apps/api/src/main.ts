@@ -40,7 +40,7 @@ async function bootstrap() {
     .setDescription(
       'Sistem Informasi Penjadwalan Kuliah UISI - API Documentation',
     )
-    .setVersion('1.0')
+    .setVersion('2.0')
     .addBearerAuth()
     .build();
 

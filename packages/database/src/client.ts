@@ -35,25 +35,36 @@ async function initializePrisma(): Promise<PrismaClient> {
   return prisma;
 }
 
-// Singleton instance that will be initialized
-let prismaInstance: PrismaClient | null = null;
+function getStoredPrisma(): PrismaClient | undefined {
+  return globalThis.prisma;
+}
+
+function setStoredPrisma(prisma: PrismaClient | undefined): void {
+  globalThis.prisma = prisma;
+  globalThis.prismaInitialized = Boolean(prisma);
+}
 
 export async function getPrisma(): Promise<PrismaClient> {
-  if (!prismaInstance) {
-    prismaInstance = await initializePrisma();
+  const existingPrisma = getStoredPrisma();
+  if (existingPrisma) {
+    return existingPrisma;
   }
-  return prismaInstance;
+
+  const prisma = await initializePrisma();
+  setStoredPrisma(prisma);
+  return prisma;
 }
 
 // For modules that need sync access but will be initialized
 export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
   get(target, prop, receiver) {
-    if (!prismaInstance) {
+    const prismaClient = getStoredPrisma();
+    if (!prismaClient) {
       throw new Error(
         'Prisma client not initialized. Call getPrisma() first or ensure prisma is initialized before use.'
       );
     }
-    return Reflect.get(prismaInstance, prop, receiver);
+    return Reflect.get(prismaClient, prop, receiver);
   },
 });
 
@@ -64,22 +75,27 @@ if (process.env.NODE_ENV === 'production') {
 
 // Graceful shutdown
 process.on('beforeExit', async () => {
-  if (prismaInstance) {
-    await prismaInstance.$disconnect();
-    prismaInstance = null;
+  const prismaClient = getStoredPrisma();
+  if (prismaClient) {
+    await prismaClient.$disconnect();
+    setStoredPrisma(undefined);
   }
 });
 
 process.on('SIGINT', async () => {
-  if (prismaInstance) {
-    await prismaInstance.$disconnect();
+  const prismaClient = getStoredPrisma();
+  if (prismaClient) {
+    await prismaClient.$disconnect();
+    setStoredPrisma(undefined);
   }
   process.exit(0);
 });
 
 process.on('SIGTERM', async () => {
-  if (prismaInstance) {
-    await prismaInstance.$disconnect();
+  const prismaClient = getStoredPrisma();
+  if (prismaClient) {
+    await prismaClient.$disconnect();
+    setStoredPrisma(undefined);
   }
   process.exit(0);
 });
