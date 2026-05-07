@@ -9,7 +9,6 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 export {
   BulkDeleteDto,
-  BulkDeleteResultDto,
 } from '../../common/dto/bulk-delete.dto';
 
 export enum RoomType {

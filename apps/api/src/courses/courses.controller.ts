@@ -28,7 +28,6 @@ import {
   GetCoursesQueryDto,
   BulkDeleteDto,
 } from './dto/course.dto';
-import { normalizeBulkDeleteIds } from '../common/helpers/bulk-delete.helper';
 
 @ApiTags('Courses')
 @Controller('courses')
@@ -110,9 +109,18 @@ export class CoursesController {
 
   @Post('bulk-delete')
   @ApiOperation({ summary: 'Bulk delete courses' })
-  @ApiResponse({ status: 200, description: 'Bulk delete completed' })
+  @ApiResponse({
+    status: 200,
+    description: 'Bulk delete completed',
+    schema: {
+      type: 'object',
+      properties: {
+        count: { type: 'number', example: 2 },
+      },
+    },
+  })
   bulkDelete(@Body() dto: BulkDeleteDto) {
-    return this.coursesService.bulkDelete(normalizeBulkDeleteIds(dto));
+    return this.coursesService.bulkDelete(dto.ids);
   }
 
   @Post(':id/lecturers')

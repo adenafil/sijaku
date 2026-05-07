@@ -9,8 +9,6 @@ import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
 import { generateExcelBuffer } from '../import/helpers/excel.helper';
 import { createPaginatedResponse, calculateSkip } from '../common/helpers/pagination.helper';
 import { PaginationQueryDto, PaginatedResponse } from '../common/dto/pagination.dto';
-import type { BulkDeleteResultDto } from '../common/dto/bulk-delete.dto';
-import { runBulkDelete } from '../common/helpers/bulk-delete.helper';
 
 const roomListInclude = {
   courses: {
@@ -185,8 +183,10 @@ export class RoomsService {
     return prisma.room.delete({ where: { id } });
   }
 
-  async bulkDelete(ids: string[]): Promise<BulkDeleteResultDto> {
-    return runBulkDelete(ids, (id) => this.remove(id));
+  async bulkDelete(ids: string[]): Promise<Prisma.BatchPayload> {
+    return prisma.room.deleteMany({
+      where: { id: { in: ids } },
+    });
   }
 
   async toggleActive(id: string) {

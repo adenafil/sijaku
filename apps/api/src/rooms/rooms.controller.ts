@@ -26,7 +26,6 @@ import {
   BulkDeleteDto,
 } from './dto/room.dto';
 import { PaginationQueryDto } from '../common/dto/pagination.dto';
-import { normalizeBulkDeleteIds } from '../common/helpers/bulk-delete.helper';
 
 @ApiTags('Rooms')
 @Controller('rooms')
@@ -132,9 +131,18 @@ export class RoomsController {
 
   @Post('bulk-delete')
   @ApiOperation({ summary: 'Bulk delete rooms' })
-  @ApiResponse({ status: 200, description: 'Bulk delete completed' })
+  @ApiResponse({
+    status: 200,
+    description: 'Bulk delete completed',
+    schema: {
+      type: 'object',
+      properties: {
+        count: { type: 'number', example: 2 },
+      },
+    },
+  })
   bulkDelete(@Body() dto: BulkDeleteDto) {
-    return this.roomsService.bulkDelete(normalizeBulkDeleteIds(dto));
+    return this.roomsService.bulkDelete(dto.ids);
   }
 
   @Post(':id/toggle-active')

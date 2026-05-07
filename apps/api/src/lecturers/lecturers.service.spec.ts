@@ -12,6 +12,7 @@ jest.mock('@sijaku/database', () => ({
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      deleteMany: jest.fn(),
     },
     courseLecturer: {
       findMany: jest.fn(),
@@ -155,48 +156,14 @@ describe('LecturersService', () => {
 
   describe('bulkDelete', () => {
     it('should delete all requested lecturers', async () => {
-      (prisma.lecturer.findUnique as jest.Mock).mockResolvedValue({
-        id: '1',
-        code: 'D001',
-      });
-      (prisma.lecturer.delete as jest.Mock).mockResolvedValue({ id: '1' });
+      (prisma.lecturer.deleteMany as jest.Mock).mockResolvedValue({ count: 2 });
 
       const result = await service.bulkDelete(['1', '2']);
 
-      expect(result.deleted).toBe(2);
-      expect(result.failed).toBe(0);
-    });
-
-    it('should preserve partial success when some lecturers are missing', async () => {
-      (prisma.lecturer.findUnique as jest.Mock)
-        .mockResolvedValueOnce({ id: '1', code: 'D001' })
-        .mockResolvedValueOnce(null);
-      (prisma.lecturer.delete as jest.Mock).mockResolvedValue({ id: '1' });
-
-      const result = await service.bulkDelete(['1', 'missing']);
-
-      expect(result.results).toEqual([
-        { id: '1', success: true },
-        { id: 'missing', success: false, message: 'Record not found' },
-      ]);
-    });
-
-    it('should map foreign key failures to a safe message', async () => {
-      (prisma.lecturer.findUnique as jest.Mock).mockResolvedValue({
-        id: '1',
-        code: 'D001',
+      expect(result).toEqual({ count: 2 });
+      expect(prisma.lecturer.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: ['1', '2'] } },
       });
-      (prisma.lecturer.delete as jest.Mock).mockRejectedValue({ code: 'P2003' });
-
-      const result = await service.bulkDelete(['1']);
-
-      expect(result.results).toEqual([
-        {
-          id: '1',
-          success: false,
-          message: 'Record is still referenced by related data',
-        },
-      ]);
     });
   });
 });

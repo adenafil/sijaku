@@ -13,8 +13,6 @@ import {
 import { generateExcelBuffer } from '../import/helpers/excel.helper';
 import { createPaginatedResponse, calculateSkip } from '../common/helpers/pagination.helper';
 import { PaginationQueryDto, PaginatedResponse } from '../common/dto/pagination.dto';
-import type { BulkDeleteResultDto } from '../common/dto/bulk-delete.dto';
-import { runBulkDelete } from '../common/helpers/bulk-delete.helper';
 
 const lecturerListInclude = {
   prodi: true,
@@ -195,8 +193,10 @@ export class LecturersService {
     return prisma.lecturer.delete({ where: { id } });
   }
 
-  async bulkDelete(ids: string[]): Promise<BulkDeleteResultDto> {
-    return runBulkDelete(ids, (id) => this.remove(id));
+  async bulkDelete(ids: string[]): Promise<Prisma.BatchPayload> {
+    return prisma.lecturer.deleteMany({
+      where: { id: { in: ids } },
+    });
   }
 
   async getCourses(id: string) {

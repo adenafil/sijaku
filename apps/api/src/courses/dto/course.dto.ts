@@ -11,7 +11,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 export {
   BulkDeleteDto,
-  BulkDeleteResultDto,
 } from '../../common/dto/bulk-delete.dto';
 
 export enum CourseJenis {

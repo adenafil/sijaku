@@ -1,12 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-  ArrayMinSize,
-  IsArray,
-  IsBoolean,
-  IsInt,
-  IsOptional,
-  IsString,
-} from 'class-validator';
+import { Transform } from 'class-transformer';
+import { ArrayMinSize, IsArray, IsString } from 'class-validator';
 
 export class BulkDeleteDto {
   @ApiProperty({
@@ -14,44 +8,20 @@ export class BulkDeleteDto {
     type: [String],
     example: ['cmabc123', 'cmdef456'],
   })
+  @Transform(({ value }) =>
+    Array.isArray(value)
+      ? Array.from(
+          new Set(
+            value
+              .filter((item): item is string => typeof item === 'string')
+              .map((id) => id.trim())
+              .filter(Boolean),
+          ),
+        )
+      : value,
+  )
   @IsArray()
   @ArrayMinSize(1)
   @IsString({ each: true })
   ids: string[];
-}
-
-export class BulkDeleteItemResultDto {
-  @ApiProperty({ example: 'cmabc123' })
-  @IsString()
-  id: string;
-
-  @ApiProperty({ example: true })
-  @IsBoolean()
-  success: boolean;
-
-  @ApiProperty({ example: 'Record not found', required: false })
-  @IsOptional()
-  @IsString()
-  message?: string;
-}
-
-export class BulkDeleteResultDto {
-  @ApiProperty({ example: 10 })
-  @IsInt()
-  requested: number;
-
-  @ApiProperty({ example: 8 })
-  @IsInt()
-  processed: number;
-
-  @ApiProperty({ example: 7 })
-  @IsInt()
-  deleted: number;
-
-  @ApiProperty({ example: 1 })
-  @IsInt()
-  failed: number;
-
-  @ApiProperty({ type: [BulkDeleteItemResultDto] })
-  results: BulkDeleteItemResultDto[];
 }

@@ -25,7 +25,6 @@ import {
   AddPreferredTimeDto,
 } from './dto/lecturer-preferences.dto';
 import { PaginationQueryDto } from '../common/dto/pagination.dto';
-import { normalizeBulkDeleteIds } from '../common/helpers/bulk-delete.helper';
 
 @ApiTags('Lecturers')
 @Controller('lecturers')
@@ -116,9 +115,18 @@ export class LecturersController {
 
   @Post('bulk-delete')
   @ApiOperation({ summary: 'Bulk delete lecturers' })
-  @ApiResponse({ status: 200, description: 'Bulk delete completed' })
+  @ApiResponse({
+    status: 200,
+    description: 'Bulk delete completed',
+    schema: {
+      type: 'object',
+      properties: {
+        count: { type: 'number', example: 2 },
+      },
+    },
+  })
   bulkDelete(@Body() dto: BulkDeleteDto) {
-    return this.lecturersService.bulkDelete(normalizeBulkDeleteIds(dto));
+    return this.lecturersService.bulkDelete(dto.ids);
   }
 
   @Get(':id/courses')

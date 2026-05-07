@@ -1,7 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { plainToInstance } from 'class-transformer';
 import { RoomsController } from './rooms.controller';
 import { RoomsService } from './rooms.service';
-import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
+import { CreateRoomDto, UpdateRoomDto, BulkDeleteDto } from './dto/room.dto';
 
 describe('RoomsController', () => {
   let controller: RoomsController;
@@ -136,19 +137,11 @@ describe('RoomsController', () => {
 
   describe('bulkDelete', () => {
     it('should bulk delete rooms with deduplicated ids', async () => {
-      const mockResult = {
-        requested: 2,
-        processed: 2,
-        deleted: 2,
-        failed: 0,
-        results: [
-          { id: '1', success: true },
-          { id: '2', success: true },
-        ],
-      };
+      const mockResult = { count: 2 };
       mockRoomsService.bulkDelete.mockResolvedValue(mockResult);
+      const dto = plainToInstance(BulkDeleteDto, { ids: ['1', '2', '1'] });
 
-      const result = await controller.bulkDelete({ ids: ['1', '2', '1'] });
+      const result = await controller.bulkDelete(dto);
 
       expect(result).toEqual(mockResult);
       expect(service.bulkDelete).toHaveBeenCalledWith(['1', '2']);
