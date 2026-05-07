@@ -63,7 +63,6 @@ export interface Course {
       code: string;
       capacity?: number;
     };
-    priority: number;
   }>;
   preferredRooms?: Array<{
     id: string;
@@ -72,7 +71,6 @@ export interface Course {
       name: string;
       code: string;
     };
-    priority: number;
   }>;
 }
 
@@ -110,7 +108,6 @@ export interface AssignLecturerDto {
 
 export interface AssignRoomDto {
   roomId: string;
-  priority?: number;
 }
 
 export interface CourseFilters {

@@ -761,7 +761,7 @@ describe('ImportService', () => {
             { lecturerType: 'PRIMARY_1', lecturer: { code: 'NGT' } },
             { lecturerType: 'EXTERNAL_1', lecturer: { code: 'EXT01' } },
           ],
-          rooms: [{ priority: 2, room: { code: 'CM-101' } }],
+          rooms: [{ room: { code: 'CM-101' } }],
         },
       ]);
 

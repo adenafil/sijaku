@@ -225,7 +225,7 @@ async function resolveCourseImportRows(
         };
       });
 
-      const roomsForRow = row.roomCodes.map((roomCode, index) => {
+      const roomsForRow = row.roomCodes.map((roomCode) => {
         const room = roomLookup.get(roomCode.toLowerCase());
 
         if (!room) {
@@ -234,7 +234,6 @@ async function resolveCourseImportRows(
 
         return {
           roomId: room.id,
-          priority: Math.min(index + 1, 5),
         };
       });
 
@@ -302,10 +301,7 @@ export async function persistCourseImportRows(
       string,
       Array<{ lecturerId: string; lecturerType: LecturerType }>
     >();
-    const roomRowsByCourse = new Map<
-      string,
-      Array<{ roomId: string; priority: number }>
-    >();
+    const roomRowsByCourse = new Map<string, Array<{ roomId: string }>>();
 
     for (const row of chunk) {
       const existingCourse = existingCourseMap.get(row.key);
@@ -397,7 +393,6 @@ export async function persistCourseImportRows(
       (roomRowsByCourse.get(courseId) || []).map((room) => ({
         courseId,
         roomId: room.roomId,
-        priority: room.priority,
       })),
     );
 

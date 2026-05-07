@@ -127,7 +127,7 @@ Constraint yang sebaiknya dipenuhi untuk menghasilkan jadwal yang optimal, namun
 | No | Kode | Constraint | Deskripsi |
 |----|------|------------|-----------|
 | 1 | SC-01 | Preferred Time | Mengupayakan jadwal sesuai dengan preferensi waktu mengajar dosen |
-| 2 | SC-02 | Preferred Room | Mengupayakan penggunaan ruangan sesuai preferensi yang telah ditentukan |
+| 2 | SC-02 | Allowed Room | Mengupayakan penempatan pada ruangan yang terhubung ke mata kuliah |
 | 3 | SC-03 | Load Balancing | Mendistribusikan beban mengajar dosen secara merata dalam seminggu |
 | 4 | SC-04 | Consecutive Classes | Mengupayakan kelas yang berurutan untuk kelas yang sama berada pada hari dan ruangan yang sama |
 | 5 | SC-05 | Time Spread | Menyebar jadwal mata kuliah secara merata dalam seminggu |

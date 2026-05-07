@@ -81,9 +81,6 @@ export class RoomsService {
               },
             },
           },
-          orderBy: {
-            priority: 'asc',
-          },
         },
       },
     });

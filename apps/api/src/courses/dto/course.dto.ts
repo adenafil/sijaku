@@ -157,16 +157,6 @@ export class AssignRoomDto {
   @ApiProperty({ description: 'Room ID', example: 'cm8z3b1d80001abc123def456' })
   @IsString()
   roomId: string;
-
-  @ApiPropertyOptional({
-    description: 'Priority (1-5, lower is higher priority)',
-    example: 1,
-  })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(5)
-  priority?: number;
 }
 
 export class GetCoursesQueryDto extends PaginationQueryDto {

@@ -197,14 +197,12 @@ describe('CoursesService', () => {
       const courseId = '1';
       const assignDto: AssignRoomDto = {
         roomId: '2',
-        priority: 1,
       };
       const mockCourse = { id: courseId, name: 'Test Course' };
       const mockAssignment = {
         id: '3',
         courseId,
         roomId: '2',
-        priority: 1,
         room: { id: '2', name: 'Room 101' },
       };
 
@@ -249,7 +247,7 @@ describe('CoursesService', () => {
             { lecturerType: 'PRIMARY_1', lecturer: { code: 'NGT' } },
             { lecturerType: 'EXTERNAL_1', lecturer: { code: 'EXT01' } },
           ],
-          rooms: [{ priority: 1, room: { code: 'CM-101' } }],
+          rooms: [{ room: { code: 'CM-101' } }],
         },
       ]);
       (prisma.course.count as jest.Mock).mockResolvedValue(1);

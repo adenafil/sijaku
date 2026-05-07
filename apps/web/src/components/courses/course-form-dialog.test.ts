@@ -9,7 +9,7 @@ describe('course form dialog room terminology', () => {
     expect(source).toContain('<Label htmlFor="rooms">Rooms</Label>')
     expect(source).toContain('Search rooms by code or name')
     expect(source).toContain(
-      'Select one or more rooms allowed for this course. Selection order sets assignment priority.',
+      'Select one or more rooms allowed for this course.',
     )
     expect(source).not.toContain('Preferred Rooms')
   })

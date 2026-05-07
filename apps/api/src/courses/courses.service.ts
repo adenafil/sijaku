@@ -103,9 +103,6 @@ export class CoursesService {
           include: {
             room: true,
           },
-          orderBy: {
-            priority: 'asc',
-          },
         },
       },
     });
@@ -284,7 +281,6 @@ export class CoursesService {
       data: {
         courseId,
         roomId: data.roomId,
-        priority: data.priority ?? 1,
       },
       include: {
         room: true,

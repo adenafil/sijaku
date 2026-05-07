@@ -689,7 +689,6 @@ async function seedCourses(courses: any[]) {
     // Add preferred rooms
     if (course.rooms) {
       const roomCodes = course.rooms.split(',').map((r: string) => r.trim());
-      let priority = 1;
       
       for (const roomCode of roomCodes) {
         const room = roomByCode.get(roomCode);
@@ -701,14 +700,12 @@ async function seedCourses(courses: any[]) {
                 roomId: room.id,
               },
             },
-            update: { priority },
+            update: {},
             create: {
               courseId: courseRecord.id,
               roomId: room.id,
-              priority: Math.min(priority, 5),
             },
           });
-          priority++;
         }
       }
     }

@@ -45,6 +45,5 @@ export type PreparedCourseRow = {
   }>;
   rooms: Array<{
     roomId: string;
-    priority: number;
   }>;
 };

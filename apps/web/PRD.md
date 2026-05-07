@@ -592,7 +592,6 @@ model CourseRoom {
   id        String   @id @default(uuid()) @db.VarChar(36)
   courseId  String   @db.VarChar(36)
   roomId    String   @db.VarChar(36)
-  priority  Int      @default(1)  // 1-5, lower = higher priority
   createdAt DateTime @default(now()) @db.DateTime(0)
 
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -775,7 +774,7 @@ enum OptimizationStatus {
 | Kode | Constraint | Implementasi | Penalti |
 |------|-----------|--------------|---------|
 | **SC-01** | Preferred Time | Cek `LecturerPreferredTime` | 10/slot |
-| **SC-02** | Preferred Room | Cek `CourseRoom.priority` | 5-25 (by priority) |
+| **SC-02** | Allowed Room | Cek apakah room termasuk relasi `CourseRoom` | 10 |
 | **SC-03** | Load Balancing | Distribusi SKS merata per dosen/hari | 15/deviasi |
 | **SC-04** | Consecutive Classes | Kelas sama di hari & ruang sama | -5 (bonus) |
 | **SC-05** | Time Spread | Sebar jadwal merata dalam minggu | 20/clustering |
@@ -906,13 +905,7 @@ const defaultConfig: OptimizationConfig = {
   weights: {
     hard: 1000000,           // Infinity proxy
     preferredTime: 10,
-    preferredRoom: {
-      1: 5,   // Highest priority
-      2: 10,
-      3: 15,
-      4: 20,
-      5: 25,  // Lowest priority
-    },
+    preferredRoom: 10,
     loadBalance: 15,
     consecutive: -5,         // Negative = bonus
     timeSpread: 20,
@@ -976,7 +969,7 @@ interface CoursesPageProps {
 // Features:
 // - Data table dengan filter
 // - Form: Assign multiple lecturers [KF-04]
-// - Form: Room preferences with priority
+// - Form: Assign multiple rooms
 // - Excel import [KF-06]
 
 // Rooms (/rooms)

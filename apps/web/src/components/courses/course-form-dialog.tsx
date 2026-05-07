@@ -217,7 +217,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
       
       const courseRooms = course.rooms ?? course.preferredRooms ?? []
       const rooms = [...courseRooms]
-        .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))
+        .sort((a, b) => (a.room?.code ?? '').localeCompare(b.room?.code ?? ''))
         .map((assignment) => assignment.room?.id?.trim())
         .filter((roomId): roomId is string => Boolean(roomId))
 
@@ -318,42 +318,31 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
     roomIds: string[],
     currentCourse?: Course
   ) {
-    const targetAssignments = roomIds.map((roomId, index) => ({
-      roomId,
-      priority: Math.min(index + 1, 5),
-    }))
-
     const currentAssignments = ((currentCourse?.rooms ?? currentCourse?.preferredRooms ?? []) as Array<{
       room?: { id?: string }
       roomId?: string
-      priority?: number
     }>)
-      .map((assignment) => ({
-        roomId: assignment.room?.id ?? assignment.roomId,
-        priority: assignment.priority ?? 1,
-      }))
-      .filter((assignment): assignment is { roomId: string; priority: number } => Boolean(assignment.roomId))
+      .map((assignment) => assignment.room?.id ?? assignment.roomId)
+      .filter((roomId): roomId is string => Boolean(roomId))
 
-    const currentByRoomId = new Map(currentAssignments.map((assignment) => [assignment.roomId, assignment]))
-    const targetByRoomId = new Map(targetAssignments.map((assignment) => [assignment.roomId, assignment]))
+    const currentRoomIds = new Set(currentAssignments)
+    const targetRoomIds = new Set(roomIds)
 
     const removeOps: Promise<void>[] = []
     const addOps: Promise<void>[] = []
 
-    for (const current of currentAssignments) {
-      const target = targetByRoomId.get(current.roomId)
-      if (!target || target.priority !== current.priority) {
-        removeOps.push(removeRoom.mutateAsync({ courseId: targetCourseId, roomId: current.roomId }))
+    for (const currentRoomId of currentAssignments) {
+      if (!targetRoomIds.has(currentRoomId)) {
+        removeOps.push(removeRoom.mutateAsync({ courseId: targetCourseId, roomId: currentRoomId }))
       }
     }
 
-    for (const target of targetAssignments) {
-      const current = currentByRoomId.get(target.roomId)
-      if (!current || current.priority !== target.priority) {
+    for (const roomId of roomIds) {
+      if (!currentRoomIds.has(roomId)) {
         addOps.push(
           assignRoom.mutateAsync({
             courseId: targetCourseId,
-            data: { roomId: target.roomId, priority: target.priority },
+            data: { roomId },
           })
         )
       }
@@ -651,7 +640,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
             </ScrollArea>
 
             <p className="text-xs text-muted-foreground">
-              Select one or more rooms allowed for this course. Selection order sets assignment priority.
+              Select one or more rooms allowed for this course.
             </p>
             {isRoomsError && (
               <p className="text-xs text-destructive">

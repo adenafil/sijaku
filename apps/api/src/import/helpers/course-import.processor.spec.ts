@@ -87,7 +87,7 @@ describe('course import processor', () => {
       skipDuplicates: true,
     });
     expect(prisma.courseRoom.createMany).toHaveBeenCalledWith({
-      data: [{ courseId: 'course-1', roomId: 'room-1', priority: 1 }],
+      data: [{ courseId: 'course-1', roomId: 'room-1' }],
       skipDuplicates: true,
     });
   });

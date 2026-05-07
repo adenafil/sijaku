@@ -156,7 +156,7 @@ describe('CoursesController', () => {
 
   describe('assignRoom', () => {
     it('should assign a room to a course', async () => {
-      const assignDto: AssignRoomDto = { roomId: '2', priority: 1 };
+      const assignDto: AssignRoomDto = { roomId: '2' };
       const mockAssignment = { id: '3', ...assignDto };
       mockCoursesService.assignRoom.mockResolvedValue(mockAssignment);
 

@@ -311,10 +311,17 @@ Tabel 3.x.12 Daftar Kolom Tabel CourseRoom
 | 1 | id | VARCHAR(36) | PRIMARY KEY, NOT NULL | UUID unique identifier |
 | 2 | courseId | VARCHAR(36) | FOREIGN KEY - Course.id | Referensi ke mata kuliah |
 | 3 | roomId | VARCHAR(36) | FOREIGN KEY - Room.id | Referensi ke ruangan |
-| 4 | priority | INT | DEFAULT 1 | Prioritas ruangan (1-5) |
-| 5 | createdAt | DATETIME | DEFAULT NOW() | Tanggal pembuatan |
+| 4 | createdAt | DATETIME | DEFAULT NOW() | Tanggal pembuatan |
 
-Tabel CourseRoom berfungsi sebagai tabel junction untuk menangani relasi many-to-many antara tabel Course dan Room, yang memungkinkan satu mata kuliah dapat menggunakan beberapa ruangan alternatif dengan tingkat prioritas berbeda. Atribut utamanya adalah id sebagai Primary Key. Kolom courseId merupakan Foreign Key yang mereferensi ke tabel Course untuk mengetahui mata kuliah yang bersangkutan. Kolom roomId merupakan Foreign Key yang mereferensi ke tabel Room untuk mengetahui ruangan yang tersedia. Kolom priority bertipe INT dengan DEFAULT 1 untuk menentukan prioritas ruangan, dimana nilai lebih rendah menunjukkan prioritas lebih tinggi (skala 1-5). Terdapat UNIQUE constraint pada kombinasi courseId dan roomId untuk mencegah duplikasi data. Kolom createdAt mencatat waktu pembuatan data menggunakan format DATETIME MySQL dengan DEFAULT NOW(). Tabel ini digunakan oleh algoritma optimasi untuk memilih ruangan terbaik berdasarkan kapasitas dan prioritas.
+Tabel CourseRoom berfungsi sebagai tabel junction untuk menangani relasi
+many-to-many antara tabel Course dan Room, yang memungkinkan satu mata kuliah
+dihubungkan dengan beberapa ruangan yang diizinkan. Atribut utamanya adalah id
+sebagai Primary Key. Kolom courseId merupakan Foreign Key yang mereferensi ke
+tabel Course untuk mengetahui mata kuliah yang bersangkutan. Kolom roomId
+merupakan Foreign Key yang mereferensi ke tabel Room untuk mengetahui ruangan
+yang tersedia. Terdapat UNIQUE constraint pada kombinasi courseId dan roomId
+untuk mencegah duplikasi data. Kolom createdAt mencatat waktu pembuatan data
+menggunakan format DATETIME MySQL dengan DEFAULT NOW().
 
 ---
 
@@ -678,7 +685,6 @@ model CourseRoom {
   id        String   @id @default(uuid()) @db.VarChar(36)
   courseId  String   @db.VarChar(36)
   roomId    String   @db.VarChar(36)
-  priority  Int      @default(1)
   createdAt DateTime @default(now()) @db.DateTime(0)
 
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -942,4 +948,3 @@ Desain database ini mendukung:
 6. **Audit Trail** dengan createdBy/updatedBy
 
 **Total tabel: 20 tabel** (4 Better Auth + 16 Custom UCTP)
-

@@ -286,7 +286,6 @@ Table course_rooms {
   id varchar(36) [primary key]
   course_id varchar(36) [not null]
   room_id varchar(36) [not null]
-  priority int [not null, default: 1]
   created_at datetime [not null, default: `now()`]
   
   indexes {

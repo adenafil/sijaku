@@ -261,7 +261,6 @@ model CourseRoom {
   id        String   @id @default(uuid()) @db.VarChar(36)
   courseId  String   @db.VarChar(36)
   roomId    String   @db.VarChar(36)
-  priority  Int      @default(1)  // 1-5, lower = higher priority
   createdAt DateTime @default(now()) @db.DateTime(0)
 
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)

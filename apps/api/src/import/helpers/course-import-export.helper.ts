@@ -43,7 +43,6 @@ type CourseImportExportLecturer = {
 };
 
 type CourseImportExportRoom = {
-  priority?: number;
   room: {
     code: string;
   };
@@ -76,9 +75,8 @@ function getLecturerCode(
 export function createCourseImportExportRow(
   source: CourseImportExportSource,
 ): CourseImportExportRow {
-  const sortedRooms = [...(source.rooms ?? [])].sort(
-    (left, right) => (left.priority ?? Number.MAX_SAFE_INTEGER)
-      - (right.priority ?? Number.MAX_SAFE_INTEGER),
+  const sortedRooms = [...(source.rooms ?? [])].sort((left, right) =>
+    left.room.code.localeCompare(right.room.code),
   );
 
   return {
