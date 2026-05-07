@@ -75,10 +75,6 @@ function getLecturerCode(
 export function createCourseImportExportRow(
   source: CourseImportExportSource,
 ): CourseImportExportRow {
-  const sortedRooms = [...(source.rooms ?? [])].sort((left, right) =>
-    left.room.code.localeCompare(right.room.code),
-  );
-
   return {
     Prodi: source.prodi?.name ?? '',
     Kelas: source.kelas,
@@ -93,7 +89,7 @@ export function createCourseImportExportRow(
     Kode_Dosen_Prodi_Lain2: getLecturerCode(source.lecturers, 'EXTERNAL_2'),
     Class_Type: source.classType.toLowerCase() === 'sore' ? 'sore' : 'pagi',
     should_on_the_lab: source.shouldOnTheLab ? 'yes' : 'no',
-    rooms: sortedRooms.map((item) => item.room.code).join(', '),
+    rooms: (source.rooms ?? []).map((item) => item.room.code).join(', '),
   };
 }
 
