@@ -89,7 +89,7 @@ export async function getOptimizationData() {
           },
         },
         rooms: {
-          include: {
+          select: {
             room: true,
           },
         },
@@ -110,7 +110,7 @@ export async function getOptimizationData() {
     prisma.room.findMany({
       include: {
         courses: {
-          include: {
+          select: {
             course: true,
           },
         },

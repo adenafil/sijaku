@@ -39,7 +39,6 @@ export function transformCoursesData(courses: any[]) {
       should_on_the_lab: course.shouldOnTheLab ? 'yes' : 'no',
       rooms:
         [...(course.rooms ?? [])]
-          .sort((a: any, b: any) => (a?.priority ?? 999) - (b?.priority ?? 999))
           .map((assignment: any) => assignment.room?.code)
           .filter(Boolean)
           .join(', ') || '',
