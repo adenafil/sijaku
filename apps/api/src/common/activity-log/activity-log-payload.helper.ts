@@ -15,8 +15,55 @@ import {
 } from './activity-log.types';
 
 /**
- * Builds course audit payloads with stable entity labels, details, and changed
- * fields for update events.
+ * Builds the final activity-log payload for course actions.
+ *
+ * This helper converts raw course snapshots into the shape expected by
+ * `ActivityLogService.logActivity(...)`:
+ * - `type`: specific activity enum such as `COURSE_CREATED`
+ * - `description`: one-line summary shown in the log
+ * - `metadata`: structured information used by the UI or detail view
+ *
+ * `source = after ?? before` means:
+ * - for `create` and `update`, use `after` as the main display source
+ * - for `delete`, use `before` because the record no longer exists afterward
+ *
+ * The `changed.before` and `changed.after` sections are only populated for
+ * `update`, because only update has both an old and a new snapshot to compare.
+ *
+ * @example
+ * buildCourseActivityPayload(
+ *   'update',
+ *   {
+ *     id: 'course-1',
+ *     code: 'IF101',
+ *     name: 'Algoritma',
+ *     kelas: 'A',
+ *     sks: 2,
+ *     prodi: { id: 'p1', code: 'IF', name: 'Informatika' },
+ *     lecturers: [],
+ *   },
+ *   {
+ *     id: 'course-1',
+ *     code: 'IF101',
+ *     name: 'Algoritma Lanjut',
+ *     kelas: 'A',
+ *     sks: 3,
+ *     prodi: { id: 'p1', code: 'IF', name: 'Informatika' },
+ *     lecturers: [],
+ *   },
+ *   'Admin',
+ * );
+ * // {
+ * //   type: ActivityType.COURSE_UPDATED,
+ * //   description: 'Course updated: IF101 - Algoritma Lanjut - A',
+ * //   metadata: {
+ * //     entityType: 'course',
+ * //     action: 'update',
+ * //     before: { name: 'Algoritma', sks: 2 },
+ * //     after: { name: 'Algoritma Lanjut', sks: 3 },
+ * //     ...
+ * //   }
+ * // }
  */
 export function buildCourseActivityPayload(
   action: ActivityActionKind,
@@ -91,8 +138,40 @@ export function buildCourseActivityPayload(
 }
 
 /**
- * Builds lecturer audit payloads with the subset of fields used by the current
- * audit log contract.
+ * Builds the final activity-log payload for lecturer actions.
+ *
+ * The payload includes:
+ * - a stable lecturer label for display
+ * - `details` with the current lecturer summary
+ * - `before/after` field diffs when the action is `update`
+ *
+ * Only the subset of fields relevant to the current audit-log contract is
+ * compared and exposed. That keeps the log focused and avoids leaking the full
+ * database row when it is not needed.
+ *
+ * @example
+ * buildLecturerActivityPayload(
+ *   'update',
+ *   {
+ *     id: 'lec-1',
+ *     code: 'L001',
+ *     name: 'Dr. Budi',
+ *     prodi: { id: 'p1', code: 'IF', name: 'Informatika' },
+ *     preferredRoom: 'LAB-1',
+ *     maxDailyPeriods: 4,
+ *   },
+ *   {
+ *     id: 'lec-1',
+ *     code: 'L001',
+ *     name: 'Dr. Budi',
+ *     prodi: { id: 'p1', code: 'IF', name: 'Informatika' },
+ *     preferredRoom: 'LAB-2',
+ *     maxDailyPeriods: 5,
+ *   },
+ *   'Admin',
+ * );
+ * // metadata.before: { preferredRoom: 'LAB-1', maxDailyPeriods: 4 }
+ * // metadata.after: { preferredRoom: 'LAB-2', maxDailyPeriods: 5 }
  */
 export function buildLecturerActivityPayload(
   action: ActivityActionKind,
@@ -152,8 +231,34 @@ export function buildLecturerActivityPayload(
 }
 
 /**
- * Builds room audit payloads and normalizes enum-like room types to the same
- * readable labels used by prior middleware behavior.
+ * Builds the final activity-log payload for room actions.
+ *
+ * Room type values are normalized through `roomTypeToReadable(...)` before they
+ * are put into `details` or compared in `before/after`. This is important so
+ * the log stores the same human-readable value that users see in the UI, such
+ * as `'Lab Multimedia'` instead of `'LAB_MULTIMEDIA'`.
+ *
+ * @example
+ * buildRoomActivityPayload(
+ *   'create',
+ *   null,
+ *   {
+ *     id: 'room-1',
+ *     code: 'LAB-1',
+ *     name: 'Lab Dasar',
+ *     type: 'LAB_MULTIMEDIA',
+ *     capacity: 30,
+ *   },
+ *   'Admin',
+ * );
+ * // {
+ * //   type: ActivityType.ROOM_CREATED,
+ * //   description: 'Room created: LAB-1 - Lab Dasar',
+ * //   metadata: {
+ * //     details: { type: 'Lab Multimedia', capacity: 30 },
+ * //     ...
+ * //   }
+ * // }
  */
 export function buildRoomActivityPayload(
   action: ActivityActionKind,
