@@ -15,11 +15,11 @@ export class RoomUtilizationItemDto {
   @ApiProperty({ description: 'Utilization percentage (0-100)' })
   utilizationPercentage: number;
 
-  @ApiProperty({ description: 'Number of scheduled hours' })
+  @ApiProperty({ description: 'Scheduled wall-clock hours for the room' })
   scheduledHours: number;
 
   @ApiProperty({
-    description: 'Total available hours (typically 12 hours/day * 6 days)',
+    description: 'Total available wall-clock hours per week based on configured schedule slots',
   })
   totalHours: number;
 }

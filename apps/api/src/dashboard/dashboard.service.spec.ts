@@ -208,13 +208,18 @@ describe('DashboardService', () => {
           id: '1',
           code: 'R101',
           name: 'Room 101',
-          scheduleEntries: [{ duration: 2 }, { duration: 3 }],
+          scheduleEntries: [
+            { startSlot: 1, duration: 2, startTime: '07:30', endTime: '09:10' },
+            { startSlot: 5, duration: 2, startTime: '10:50', endTime: '13:20' },
+          ],
         },
         {
           id: '2',
           code: 'R102',
           name: 'Room 102',
-          scheduleEntries: [{ duration: 4 }],
+          scheduleEntries: [
+            { startSlot: 15, duration: 3, startTime: '18:30', endTime: '21:00' },
+          ],
         },
       ];
 
@@ -227,6 +232,12 @@ describe('DashboardService', () => {
       expect(result.rooms).toHaveLength(2);
       expect(result.rooms[0]).toHaveProperty('utilizationPercentage');
       expect(result.rooms[0]).toHaveProperty('scheduledHours');
+      expect(result.rooms[0]?.scheduledHours).toBe(4.2);
+      expect(result.rooms[0]?.totalHours).toBe(81);
+      expect(result.rooms[0]?.utilizationPercentage).toBe(5);
+      expect(result.rooms[1]?.scheduledHours).toBe(2.5);
+      expect(result.rooms[1]?.utilizationPercentage).toBe(3);
+      expect(result.averageUtilization).toBe(4);
     });
 
     it('should return zero utilization when no rooms exist', async () => {

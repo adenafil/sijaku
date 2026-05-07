@@ -11,6 +11,12 @@ import {
 import { SettingsService } from '../settings/settings.service';
 import { ActivityLogService } from '../common/activity-log.service';
 import { activityTypeToEntityType } from '../common/activity-log.helpers';
+import {
+  calculateEndTimeWithBreaks,
+  SLOT_TIME_RANGES,
+  slotToTime,
+  timeToMinutes,
+} from '../common/schedule-time';
 
 @Injectable()
 export class DashboardService {
@@ -78,50 +84,6 @@ export class DashboardService {
   }
 
   /**
-   * Count schedule conflicts
-   */
-  private async countConflicts(): Promise<number> {
-    // Get all schedule entries with their details
-    const schedules = await prisma.scheduleEntry.findMany({
-      include: {
-        course: true,
-        lecturer: true,
-        room: true,
-      },
-    });
-
-    let conflicts = 0;
-
-    // Check for conflicts
-    for (let i = 0; i < schedules.length; i++) {
-      for (let j = i + 1; j < schedules.length; j++) {
-        const a = schedules[i];
-        const b = schedules[j];
-
-        // Check if they overlap in time
-        const aEndSlot = a.startSlot + a.duration;
-        const bEndSlot = b.startSlot + b.duration;
-
-        const timeOverlap =
-          a.day === b.day && a.startSlot < bEndSlot && b.startSlot < aEndSlot;
-
-        if (timeOverlap) {
-          // Check lecturer conflict
-          if (a.lecturerId === b.lecturerId) conflicts++;
-
-          // Check room conflict
-          if (a.roomId === b.roomId) conflicts++;
-
-          // Check class/course conflict (same class scheduled twice)
-          if (a.course.kelas === b.course.kelas) conflicts++;
-        }
-      }
-    }
-
-    return conflicts;
-  }
-
-  /**
    * Get room utilization data
    */
   async getRoomUtilization(): Promise<RoomUtilizationDto> {
@@ -131,15 +93,19 @@ export class DashboardService {
       },
     });
 
-    // Calculate total available hours (12 hours/day * 6 days = 72 hours/week)
-    const totalAvailableHours = 72;
+    const totalAvailableMinutes = this.getTotalAvailableMinutesPerWeek();
+    const totalAvailableHours = this.roundHours(totalAvailableMinutes / 60);
 
     const roomUtilizations = rooms.map((room) => {
-      // Calculate scheduled hours
-      const scheduledHours = room.scheduleEntries.reduce((total, entry) => {
-        return total + entry.duration;
+      // Calculate scheduled wall-clock hours using the effective start/end time.
+      const scheduledMinutes = room.scheduleEntries.reduce((total, entry) => {
+        const startTime = entry.startTime || slotToTime(entry.startSlot);
+        const endTime = entry.endTime || calculateEndTimeWithBreaks(startTime, entry.duration);
+
+        return total + Math.max(0, timeToMinutes(endTime) - timeToMinutes(startTime));
       }, 0);
 
+      const scheduledHours = this.roundHours(scheduledMinutes / 60);
       const utilizationPercentage = Math.round(
         (scheduledHours / totalAvailableHours) * 100,
       );
@@ -169,6 +135,52 @@ export class DashboardService {
       averageUtilization,
       rooms: roomUtilizations,
     };
+  }
+
+  /**
+   * Calculates weekly room availability in wall-clock minutes using the first
+   * configured slot start and the last configured slot end.
+   *
+   * The slot table currently starts at `07:30` and ends at `21:00`, so the
+   * daily range is `810` minutes (`13.5` hours). Dashboard analytics define the
+   * active week as Monday through Saturday, so the weekly total becomes
+   * `4860` minutes.
+   *
+   * Input:
+   * - Uses the static `SLOT_TIME_RANGES` configuration.
+   * - No runtime parameters are required.
+   *
+   * Example:
+   * - First slot: `{ start: '07:30', end: '08:20' }`
+   * - Last slot: `{ start: '20:10', end: '21:00' }`
+   * - Result: `4860`
+   */
+  private getTotalAvailableMinutesPerWeek(): number {
+    const firstSlot = SLOT_TIME_RANGES[0];
+    const lastSlot = SLOT_TIME_RANGES[SLOT_TIME_RANGES.length - 1];
+    const dailyMinutes =
+      timeToMinutes(lastSlot.end) - timeToMinutes(firstSlot.start);
+
+    // Dashboard weekly analytics are defined Monday 'till Saturday.
+    return dailyMinutes * 6;
+  }
+
+  /**
+   * Rounds a decimal hour value to one digit after the decimal point.
+   *
+   * Input:
+   * - `hours`: a wall-clock duration already converted to hours.
+   *
+   * Example:
+   * - Input: `4.1666667`
+   * - Result: `4.2`
+   *
+   * Example:
+   * - Input: `81`
+   * - Result: `81`
+   */
+  private roundHours(hours: number): number {
+    return Math.round(hours * 10) / 10;
   }
 
   /**
