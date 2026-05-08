@@ -19,6 +19,50 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/**
+ * Parses raw room import rows into normalized room payloads for the persistence
+ * phase.
+ *
+ * The parser reads required room fields such as `code`/`Code` and `name`/`Name`,
+ * normalizes the room code for later overwrite/existence lookup, and converts
+ * optional fields like `type` and `capacity` into the internal room import
+ * shape. When a row is invalid, the failure is recorded in `stats` and parsing
+ * continues with the remaining rows.
+ *
+ * @param rows - Raw Excel rows from the room import file.
+ * @param stats - Mutable import statistics accumulator used for row-level
+ * error reporting.
+ * @returns Parsed room rows plus the lowercase room codes collected for the
+ * database lookup stage.
+ *
+ * @example
+ * ```ts
+ * const stats = createEmptyStats(rows.length);
+ * const { parsedRows, roomCodes } = parseRoomImportRows(
+ *   [
+ *     {
+ *       Code: 'LAB-1',
+ *       Name: 'Laboratorium 1',
+ *       Type: 'LAB',
+ *       Capacity: '40',
+ *     },
+ *   ],
+ *   stats,
+ * );
+ *
+ * console.log(parsedRows[0]);
+ * // {
+ * //   row: { Code: 'LAB-1', Name: 'Laboratorium 1', Type: 'LAB', Capacity: '40' },
+ * //   rowNum: 2,
+ * //   code: 'LAB-1',
+ * //   name: 'Laboratorium 1',
+ * //   type: 'LAB',
+ * //   capacity: 40,
+ * // }
+ *
+ * console.log(roomCodes.has('lab-1')); // true
+ * ```
+ */
 function parseRoomImportRows(
   rows: ExcelRow[],
   stats: ImportStats,
@@ -60,6 +104,47 @@ function parseRoomImportRows(
   return { parsedRows, roomCodes };
 }
 
+/**
+ * Persists parsed room import rows by creating new rooms or updating existing
+ * ones, depending on the `overwrite` flag.
+ *
+ * The function first loads existing rooms for the collected `roomCodes`, then
+ * processes `parsedRows` in batches using `chunkArray`. For each row, it:
+ * - skips the row when the room already exists and overwrite mode is disabled
+ * - updates the existing room when overwrite mode is enabled
+ * - creates a new room when no existing room is found
+ *
+ * Import statistics are mutated in place:
+ * - `stats.imported` increases for newly created rooms
+ * - `stats.updated` increases for overwritten rooms
+ * - `stats.skipped` and `stats.errors` are updated for skipped rows
+ * - `stats.failed` and `stats.errors` are updated when persistence throws
+ *
+ * @param prismaClient - Prisma client used to query and persist room records.
+ * @param parsedRows - Normalized room rows produced by `parseRoomImportRows`.
+ * @param roomCodes - Lowercase room codes collected for existing-room lookup.
+ * @param overwrite - Whether existing rooms should be updated instead of skipped.
+ * @param stats - Mutable import statistics accumulator.
+ * @returns A promise that resolves when all room rows have been processed.
+ *
+ * @example
+ * ```ts
+ * const stats = createEmptyStats(rows.length);
+ * const { parsedRows, roomCodes } = parseRoomImportRows(rows, stats);
+ *
+ * await persistRoomImportRows(
+ *   prismaClient,
+ *   parsedRows,
+ *   roomCodes,
+ *   false,
+ *   stats,
+ * );
+ *
+ * console.log(stats.imported);
+ * console.log(stats.updated);
+ * console.log(stats.skipped);
+ * ```
+ */
 async function persistRoomImportRows(
   prismaClient: PrismaImportClient,
   parsedRows: PreparedRoomRow[],
@@ -123,8 +208,43 @@ async function persistRoomImportRows(
 }
 
 /**
- * Imports room rows from parsed Excel data while preserving overwrite and skip
- * semantics from the import facade.
+ * Processes a room import file from raw Excel rows into persisted room records.
+ *
+ * This function is the room-import facade used by the import service. It
+ * orchestrates the full flow by:
+ * - creating the initial `ImportStats` object
+ * - parsing raw Excel rows into normalized room payloads
+ * - persisting those rows with create, update, skip, and error handling
+ *
+ * The returned `stats` object summarizes the import result, including imported,
+ * updated, skipped, and failed row counts plus row-level diagnostics.
+ *
+ * @param rows - Raw room rows read from the import spreadsheet.
+ * @param overwrite - Whether existing rooms should be updated instead of skipped.
+ * @param prismaClient - Prisma client used for room persistence.
+ * @returns Import statistics describing the final outcome of the room import.
+ *
+ * @example
+ * ```ts
+ * const stats = await processRoomImport(
+ *   [
+ *     {
+ *       Code: 'LAB-1',
+ *       Name: 'Laboratorium 1',
+ *       Type: 'LAB',
+ *       Capacity: '40',
+ *     },
+ *   ],
+ *   false,
+ *   prismaClient,
+ * );
+ *
+ * console.log(stats.totalRows); // 1
+ * console.log(stats.imported);
+ * console.log(stats.updated);
+ * console.log(stats.skipped);
+ * console.log(stats.failed);
+ * ```
  */
 export async function processRoomImport(
   rows: ExcelRow[],
