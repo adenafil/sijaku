@@ -22,6 +22,17 @@ const ROOM_TYPE_IMPORT_ALIASES: Record<string, RoomType> = {
   laboratory: 'LAB_MULTIMEDIA',
 };
 
+/**
+ * Parses the room type from the import format to the internal contract format.
+ * @param type from the Excel file, it's expected to be something like "theory", "lab multimedia", etc.
+ * @returns The normalized room type, but if it doesn't match known types, we fallback to 'THEORY'.
+ * 
+ * @example
+ * parseRoomTypeContract('theory') // returns 'THEORY'
+ * parseRoomTypeContract('Lab Multimedia') // returns 'LAB_MULTIMEDIA'
+ * parseRoomTypeContract('lab') // returns 'LAB_MULTIMEDIA'
+ * parseRoomTypeContract('unknown') // returns 'THEORY' (default)
+ */
 export function parseRoomTypeContract(type: unknown): RoomType {
   const normalized = String(type ?? '').toLowerCase().trim();
 
