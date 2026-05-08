@@ -1,3 +1,30 @@
+/**
+ * Defines the official column order for lecturer import/export spreadsheets.
+ *
+ * The import service uses this header list when generating lecturer template
+ * files and export rows, so the resulting sheet matches the contract expected
+ * by the lecturer import processor and its accepted field aliases.
+ *
+ * @returns A readonly list of lecturer spreadsheet headers in export order.
+ *
+ * @example
+ * ```ts
+ * const headers = [...LECTURER_IMPORT_EXPORT_HEADERS];
+ *
+ * // Passed to the Excel export builder for the dosen template/export sheet.
+ * console.log(headers);
+ * // [
+ * //   'Prodi',
+ * //   'Code',
+ * //   'Name',
+ * //   'Prefered_Time',
+ * //   'Research_Day',
+ * //   'Transit_Time',
+ * //   'Max_Daily_Periods',
+ * //   'Prefered_Room',
+ * // ]
+ * ```
+ */
 export const LECTURER_IMPORT_EXPORT_HEADERS = [
   'Prodi',
   'Code',
@@ -20,6 +47,20 @@ export type LecturerImportExportRow = {
   Prefered_Room: string;
 };
 
+/**
+ * Normalizes database and local day labels to the English labels used by the
+ * lecturer import/export spreadsheet contract.
+ *
+ * `formatDayForLecturerContract` reads this map so values such as `MONDAY`
+ * and `JUMAT` are exported consistently as `Monday` and `Friday` in lecturer
+ * template rows, preferred-time labels, and research-day fields.
+ *
+ * @example
+ * ```ts
+ * formatDayForLecturerContract('MONDAY'); // 'Monday'
+ * formatDayForLecturerContract('JUMAT'); // 'Friday'
+ * ```
+ */
 const DAY_TO_ENGLISH_MAP: Record<string, string> = {
   MONDAY: 'Monday',
   TUESDAY: 'Tuesday',
@@ -109,16 +150,119 @@ function slotToEndTimeLabel(slot: number) {
   return SLOT_TIME_RANGES[slot - 1]?.end ?? SLOT_TIME_RANGES[0].end;
 }
 
+/**
+ * Formats a day label into the English wording used by lecturer import/export
+ * spreadsheets.
+ *
+ * The helper normalizes the input to uppercase, looks it up in
+ * `DAY_TO_ENGLISH_MAP`, and returns the original value when no mapping is
+ * available. It is used when exporting lecturer research days and preferred
+ * time ranges so both database enum values like `MONDAY` and local labels like
+ * `JUMAT` become the contract format expected by the spreadsheet.
+ *
+ * @param day - Day label from database enums or localized source values.
+ * @returns The English day label used in lecturer contract rows.
+ *
+ * @example
+ * ```ts
+ * formatDayForLecturerContract('MONDAY'); // 'Monday'
+ * formatDayForLecturerContract('JUMAT'); // 'Friday'
+ *
+ * const row = createLecturerImportExportRow({
+ *   prodi: { name: 'Informatika' },
+ *   code: 'NGT',
+ *   name: 'Dr. Nama',
+ *   transitTime: 15,
+ *   maxDailyPeriods: 9,
+ *   researchDays: [{ day: 'FRIDAY' }],
+ *   preferredTimes: [{ day: 'MONDAY', startSlot: 1, endSlot: 12 }],
+ * });
+ *
+ * console.log(row.Research_Day); // 'Friday'
+ * console.log(row.Prefered_Time); // '07.30 - 17.00 Monday'
+ * ```
+ */
 export function formatDayForLecturerContract(day: string): string {
   return DAY_TO_ENGLISH_MAP[String(day ?? '').toUpperCase()] || String(day ?? '');
 }
 
+/**
+ * Formats a lecturer preferred-time range into the spreadsheet contract used
+ * by lecturer import/export files.
+ *
+ * The helper converts `startSlot` and `endSlot` into time labels using the
+ * scheduler slot table, then appends the normalized English day label from
+ * `formatDayForLecturerContract`. It is used when exporting
+ * `preferredTimes` into the `Prefered_Time` column.
+ *
+ * @param time - Preferred-time source with day and slot boundaries.
+ * @returns A formatted time range such as `07.30 - 17.00 Monday`.
+ *
+ * @example
+ * ```ts
+ * formatPreferredTimeForLecturerContract({
+ *   day: 'MONDAY',
+ *   startSlot: 1,
+ *   endSlot: 12,
+ * }); // '07.30 - 17.00 Monday'
+ *
+ * const row = createLecturerImportExportRow({
+ *   prodi: { name: 'Informatika' },
+ *   code: 'NGT',
+ *   name: 'Dr. Nama',
+ *   transitTime: 15,
+ *   maxDailyPeriods: 9,
+ *   preferredTimes: [{ day: 'MONDAY', startSlot: 1, endSlot: 12 }],
+ * });
+ *
+ * console.log(row.Prefered_Time); // '07.30 - 17.00 Monday'
+ * ```
+ */
 export function formatPreferredTimeForLecturerContract(
   time: PreferredTimeSource,
 ): string {
   return `${slotToStartTimeLabel(time.startSlot)} - ${slotToEndTimeLabel(time.endSlot)} ${formatDayForLecturerContract(time.day)}`;
 }
 
+/**
+ * Creates one lecturer spreadsheet row in the official import/export contract
+ * shape.
+ *
+ * The helper maps lecturer domain data into the fixed column structure defined
+ * by `LECTURER_IMPORT_EXPORT_HEADERS`, formatting preferred times and research
+ * days into the spreadsheet-friendly strings expected by the import template
+ * and export flow.
+ *
+ * @param source - Lecturer data source from the database/export layer.
+ * @returns A row object ready to be written into the lecturer import/export
+ * sheet.
+ *
+ * @example
+ * ```ts
+ * const row = createLecturerImportExportRow({
+ *   prodi: { name: 'Informatika' },
+ *   code: 'NGT',
+ *   name: 'Dr. Nama',
+ *   transitTime: 15,
+ *   maxDailyPeriods: 9,
+ *   preferredRoom: 'CM-206',
+ *   researchDays: [{ day: 'FRIDAY' }],
+ *   preferredTimes: [{ day: 'MONDAY', startSlot: 1, endSlot: 12 }],
+ * });
+ *
+ * console.log(row);
+ * // {
+ * //   Prodi: 'Informatika',
+ * //   Code: 'NGT',
+ * //   Name: 'Dr. Nama',
+ * //   Prefered_Time: '07.30 - 17.00 Monday',
+ * //   Research_Day: 'Friday',
+ * //   Transit_Time: 15,
+ * //   Max_Daily_Periods: 9,
+ * //   Prefered_Room: 'CM-206',
+ * // }
+ * ```
+ */
 export function createLecturerImportExportRow(
   source: LecturerImportExportSource,
 ): LecturerImportExportRow {
@@ -138,10 +282,30 @@ export function createLecturerImportExportRow(
   };
 }
 
+/**
+ * Returns the field aliases used for lecturer import operations.
+ * @returns a readonly object mapping lecturer import fields to their accepted header aliases.
+ *
+ * The lecturer import processor uses the aliases defined in `CONTRACT_FIELD_ALIASES`
+ * to read values from imported Excel rows, so this helper provides a single source of truth
+ * for the expected column headers and their variations.
+ *
+ * @example
+ * ```ts
+ * const aliases = getLecturerImportFieldAliases();
+ *
+ * console.log(aliases.code);
+ * // ['Code', 'code']
+ * ```
+ */
 export function getLecturerImportFieldAliases() {
   return CONTRACT_FIELD_ALIASES;
 }
 
+/**
+ * Returns an array of template rows for the lecturer export sheet. so the almighty adminstrator can have a reference when creating the import file.
+ * @returns An array of `LecturerImportExportRow` objects representing the template rows.
+ */
 export function getLecturersTemplateRows(): LecturerImportExportRow[] {
   return [
     {
