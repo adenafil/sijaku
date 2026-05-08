@@ -452,7 +452,6 @@ async function seedProdiAndLecturers(lecturers: any[], courses: any[]) {
           day: time.day as any,
           startSlot: time.startSlot,
           endSlot: time.endSlot,
-          preferenceLevel: 'HIGH',
         },
       });
     }

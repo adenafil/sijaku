@@ -1,6 +1,6 @@
-import { DayOfWeek, PreferenceLevel } from '@sijaku/database';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsEnum, IsInt, Min, Max } from 'class-validator';
+import { DayOfWeek } from '@sijaku/database';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsEnum, IsInt, Min, Max } from 'class-validator';
 
 export class AddResearchDayDto {
   @ApiProperty({
@@ -42,13 +42,4 @@ export class AddPreferredTimeDto {
   @Min(1)
   @Max(17)
   endSlot: number;
-
-  @ApiPropertyOptional({
-    description: 'Preference level',
-    enum: PreferenceLevel,
-    default: PreferenceLevel.HIGH,
-  })
-  @IsOptional()
-  @IsEnum(PreferenceLevel)
-  preferenceLevel?: PreferenceLevel;
 }

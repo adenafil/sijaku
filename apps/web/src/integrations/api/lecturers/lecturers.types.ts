@@ -32,7 +32,6 @@ export interface Lecturer {
     day: string;
     startSlot: number;
     endSlot: number;
-    priority: number;
   }>;
 }
 
@@ -67,7 +66,6 @@ export interface AddPreferredTimeDto {
   day: string;
   startSlot: number;
   endSlot: number;
-  priority?: number;
 }
 
 // Pagination Types

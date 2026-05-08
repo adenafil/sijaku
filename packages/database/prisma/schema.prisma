@@ -222,13 +222,12 @@ model LecturerResearchDay {
 }
 
 model LecturerPreferredTime {
-  id              String           @id @default(uuid()) @db.VarChar(36)
-  lecturerId      String           @db.VarChar(36)
-  day             DayOfWeek
-  startSlot       Int              // 1-17 (slot per hari)
-  endSlot         Int              // 1-17
-  preferenceLevel PreferenceLevel  @default(HIGH)
-  createdAt       DateTime         @default(now()) @db.DateTime(0)
+  id         String    @id @default(uuid()) @db.VarChar(36)
+  lecturerId String    @db.VarChar(36)
+  day        DayOfWeek
+  startSlot  Int       // 1-17 (slot per hari)
+  endSlot    Int       // 1-17
+  createdAt  DateTime  @default(now()) @db.DateTime(0)
 
   lecturer Lecturer @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
 
@@ -574,12 +573,6 @@ enum DayOfWeek {
   FRIDAY
   SATURDAY
   SUNDAY
-}
-
-enum PreferenceLevel {
-  HIGH
-  MEDIUM
-  LOW
 }
 
 enum LecturerType {

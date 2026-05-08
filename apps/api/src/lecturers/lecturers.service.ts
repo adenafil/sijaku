@@ -4,7 +4,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import { DayOfWeek, PreferenceLevel, Prisma } from '@sijaku/database';
+import { DayOfWeek, Prisma } from '@sijaku/database';
 import { CreateLecturerDto, UpdateLecturerDto } from './dto/lecturer.dto';
 import {
   AddResearchDayDto,
@@ -309,7 +309,6 @@ export class LecturersService {
         day: data.day,
         startSlot: data.startSlot,
         endSlot: data.endSlot,
-        preferenceLevel: data.preferenceLevel ?? PreferenceLevel.HIGH,
       },
     });
   }

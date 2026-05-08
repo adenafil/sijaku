@@ -13,6 +13,11 @@ import type { PrismaImportClient } from '../types/course-import.types';
 import type { ExcelRow } from '../types/import-internal.types';
 import type { PreparedRoomRow } from '../types/room-import.types';
 
+/**
+ * The chunk size for batch processing room imports. Adjust this value based on the expected import file size and database performance characteristics.
+ * A smaller chunk size may reduce memory usage and transaction contention, while a larger chunk size may improve throughput for large imports. Testing with typical import files is recommended to find the optimal value.
+ * Gracias🏵️
+ */
 const IMPORT_CHUNK_SIZE = 100;
 
 function getErrorMessage(error: unknown): string {

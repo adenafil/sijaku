@@ -1,4 +1,4 @@
-import { DayOfWeek, PreferenceLevel } from '@sijaku/database';
+import { DayOfWeek } from '@sijaku/database';
 
 import { processLecturerImport } from './lecturer-import.processor';
 
@@ -60,7 +60,6 @@ describe('lecturer import processor', () => {
           day: DayOfWeek.MONDAY,
           startSlot: 1,
           endSlot: 1,
-          preferenceLevel: PreferenceLevel.HIGH,
         },
       ],
       skipDuplicates: true,

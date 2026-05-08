@@ -1,4 +1,4 @@
-import type { DayOfWeek, PreferenceLevel } from '@sijaku/database';
+import type { DayOfWeek } from '@sijaku/database';
 
 import type { ExcelRow } from './import-internal.types';
 
@@ -16,6 +16,5 @@ export type PreparedLecturerRow = {
     day: DayOfWeek;
     startSlot: number;
     endSlot: number;
-    preferenceLevel: PreferenceLevel;
   }>;
 };
