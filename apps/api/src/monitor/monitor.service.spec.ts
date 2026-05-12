@@ -8,7 +8,6 @@ jest.mock('@sijaku/database', () => ({
     optimizationResult: {
       findMany: jest.fn(),
     },
-    $queryRaw: jest.fn(),
   },
 }));
 
@@ -59,35 +58,6 @@ describe('MonitorService', () => {
 
       // Status should be determined based on metrics
       expect(['healthy', 'degraded', 'down']).toContain(result.status);
-    });
-  });
-
-  describe('getPerformanceMetrics', () => {
-    it('should return performance metrics', async () => {
-      const mockDbStats = {
-        count: [{ count: 5 }],
-      };
-      (prisma.$queryRaw as jest.Mock).mockResolvedValue([{ count: 5 }]);
-
-      const result = await service.getPerformanceMetrics();
-
-      expect(result).toHaveProperty('averageResponseTime');
-      expect(result).toHaveProperty('databaseQueriesPerSecond');
-      expect(result).toHaveProperty('activeConnections');
-      expect(result).toHaveProperty('timestamp');
-
-      expect(result.averageResponseTime).toBeGreaterThanOrEqual(0);
-    });
-
-    it('should handle database query errors gracefully', async () => {
-      (prisma.$queryRaw as jest.Mock).mockRejectedValue(new Error('DB Error'));
-
-      const result = await service.getPerformanceMetrics();
-
-      expect(result).toHaveProperty('averageResponseTime');
-      expect(result).toHaveProperty('databaseQueriesPerSecond');
-      expect(result.activeConnections).toBe(8); // Fallback value
-      expect(result.databaseQueriesPerSecond).toBe(120); // Fallback value
     });
   });
 
@@ -162,21 +132,6 @@ describe('MonitorService', () => {
         }),
       );
       expect(result.runs).toHaveLength(5);
-    });
-  });
-
-  describe('recordRequest', () => {
-    it('should record request metrics', async () => {
-      service.recordRequest(50);
-      service.recordRequest(100);
-      service.recordRequest(150);
-
-      // Get metrics to verify recording worked
-      (prisma.$queryRaw as jest.Mock).mockResolvedValue([{ count: 3 }]);
-      const result = await service.getPerformanceMetrics();
-
-      // Average should be calculated from recorded requests
-      expect(result.averageResponseTime).toBeGreaterThan(0);
     });
   });
 

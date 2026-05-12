@@ -8,7 +8,6 @@ import {
 import { MonitorService } from './monitor.service';
 import {
   SystemMetricsDto,
-  PerformanceMetricsDto,
   OptimizationHistoryDto,
 } from './dto/monitor.dto';
 
@@ -27,17 +26,6 @@ export class MonitorController {
   })
   async getSystemMetrics(): Promise<SystemMetricsDto> {
     return this.monitorService.getSystemMetrics();
-  }
-
-  @Get('performance-metrics')
-  @ApiOperation({ summary: 'Get performance metrics' })
-  @ApiResponse({
-    status: 200,
-    description: 'Performance metrics',
-    type: PerformanceMetricsDto,
-  })
-  async getPerformanceMetrics(): Promise<PerformanceMetricsDto> {
-    return this.monitorService.getPerformanceMetrics();
   }
 
   @Get('optimization-history')

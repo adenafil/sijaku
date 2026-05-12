@@ -48,20 +48,6 @@ export class SystemMetricsDto {
   timestamp: Date;
 }
 
-export class PerformanceMetricsDto {
-  @ApiProperty({ description: 'Average response time in milliseconds' })
-  averageResponseTime: number;
-
-  @ApiProperty({ description: 'Database queries per second' })
-  databaseQueriesPerSecond: number;
-
-  @ApiProperty({ description: 'Number of active connections' })
-  activeConnections: number;
-
-  @ApiProperty({ description: 'Timestamp' })
-  timestamp: Date;
-}
-
 export class OptimizationHistoryDto {
   @ApiProperty({
     description: 'Recent optimization runs',

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { socketClient } from '@/integrations/websocket/socket-client';
-import type { SystemMetrics, PerformanceMetrics } from '@/integrations/api/monitor/monitor.types';
+import type { SystemMetrics } from '@/integrations/api/monitor/monitor.types';
 
 export function useWebSocketSystemMetrics() {
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
@@ -13,26 +13,6 @@ export function useWebSocketSystemMetrics() {
     };
 
     const unsubscribe = socketClient.subscribeToSystemMetrics(handleMetrics);
-
-    return () => {
-      unsubscribe();
-    };
-  }, []);
-
-  return { metrics, isConnected };
-}
-
-export function useWebSocketPerformanceMetrics() {
-  const [metrics, setMetrics] = useState<PerformanceMetrics | null>(null);
-  const [isConnected, setIsConnected] = useState(false);
-
-  useEffect(() => {
-    const handleMetrics = (data: PerformanceMetrics) => {
-      setMetrics(data);
-      setIsConnected(true);
-    };
-
-    const unsubscribe = socketClient.subscribeToPerformanceMetrics(handleMetrics);
 
     return () => {
       unsubscribe();

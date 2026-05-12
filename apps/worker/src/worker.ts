@@ -7,6 +7,7 @@
 
 import { createOptimizationWorker } from './queue/optimization.worker.js';
 import { prisma, getPrisma } from './database/index.js';
+import { startWorkerHeartbeat } from './monitoring/worker-heartbeat.js';
 
 console.log('='.repeat(70));
 console.log('  SIJAKU OPTIMIZATION WORKER');
@@ -35,10 +36,12 @@ async function start() {
 
     // Create and start optimization worker
     const worker = createOptimizationWorker();
+    const stopHeartbeat = startWorkerHeartbeat();
 
     // Handle graceful shutdown
     process.on('SIGINT', async () => {
       console.log('\n\n🛑 Received SIGINT, shutting down gracefully...');
+      stopHeartbeat();
       await worker.close();
       await prisma.$disconnect();
       console.log('✅ Worker stopped');
@@ -47,6 +50,7 @@ async function start() {
 
     process.on('SIGTERM', async () => {
       console.log('\n\n🛑 Received SIGTERM, shutting down gracefully...');
+      stopHeartbeat();
       await worker.close();
       await prisma.$disconnect();
       console.log('✅ Worker stopped');

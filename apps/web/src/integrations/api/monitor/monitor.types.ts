@@ -19,13 +19,6 @@ export interface SystemMetrics {
   timestamp: Date;
 }
 
-export interface PerformanceMetrics {
-  averageResponseTime: number;
-  databaseQueriesPerSecond: number;
-  activeConnections: number;
-  timestamp: Date;
-}
-
 export interface OptimizationHistory {
   runs: OptimizationRun[];
 }

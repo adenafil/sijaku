@@ -17,6 +17,7 @@ import { ImportModule } from './import/import.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { MonitorModule } from './monitor/monitor.module';
 import { SettingsModule } from './settings/settings.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { SettingsModule } from './settings/settings.module';
     DashboardModule,
     MonitorModule,
     SettingsModule,
+    HealthModule,
   ],
   controllers: [AppController],
   providers: [AppService],

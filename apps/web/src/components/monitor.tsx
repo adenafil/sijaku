@@ -1,14 +1,11 @@
-import { Activity, Clock, Cpu, HardDrive, Zap, TrendingUp, Calendar } from 'lucide-react'
+import { Activity, Clock, Cpu, HardDrive, TrendingUp, Calendar } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  useWebSocketSystemMetrics,
-  useWebSocketPerformanceMetrics,
-} from '@/integrations/websocket/monitor.hooks'
+import { useWebSocketSystemMetrics } from '@/integrations/websocket/monitor.hooks'
 import { useOptimizationHistory } from '@/integrations/api/monitor/monitor.hooks'
 
 function formatUptime(seconds: number): string {
@@ -38,16 +35,14 @@ function formatDate(dateStr: string | Date): string {
 
 export default function MonitorPage() {
   const { metrics: systemMetrics, isConnected: systemConnected } = useWebSocketSystemMetrics()
-  const { metrics: performanceMetrics, isConnected: performanceConnected } = useWebSocketPerformanceMetrics()
   const { data: optimizationHistory, isLoading: historyLoading } = useOptimizationHistory()
   const systemLoading = !systemConnected && !systemMetrics
-  const performanceLoading = !performanceConnected && !performanceMetrics
 
   return (
     <>
         <DashboardHeader
           title="Monitor"
-          description="System performance and optimization monitoring"
+          description="System health and optimization monitoring"
         />
         <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
           <div className="mx-auto max-w-7xl space-y-6">
@@ -185,61 +180,7 @@ export default function MonitorPage() {
               </Card>
             </div>
 
-            {/* Performance Metrics */}
-            <div className="grid gap-6 lg:grid-cols-2">
-              <Card className="border-border/60 shadow-sm">
-                <CardHeader>
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-xl bg-chart-4/10 border border-chart-4/20">
-                      <Zap className="h-5 w-5 text-chart-4" />
-                    </div>
-                    <div>
-                      <CardTitle>Performance Metrics</CardTitle>
-                      <p className="text-sm text-muted-foreground">System performance over time</p>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {performanceLoading ? (
-                      <div className="space-y-4">
-                        {[1, 2, 3].map((i) => (
-                          <div key={i} className="space-y-2">
-                            <div className="flex items-center justify-between">
-                              <Skeleton className="h-4 w-32" />
-                              <Skeleton className="h-4 w-16" />
-                            </div>
-                            <Skeleton className="h-2 w-full" />
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      [
-                        { label: 'Average Response Time', value: performanceMetrics?.averageResponseTime ?? 0, unit: 'ms', color: 'bg-chart-1', max: 200 },
-                        { label: 'Database Queries/sec', value: performanceMetrics?.databaseQueriesPerSecond ?? 0, unit: 'qps', color: 'bg-chart-2', max: 500 },
-                        { label: 'Active Connections', value: performanceMetrics?.activeConnections ?? 0, unit: 'users', color: 'bg-chart-3', max: 50 },
-                      ].map((metric) => (
-                        <div key={metric.label} className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm text-muted-foreground">{metric.label}</span>
-                            <span className="text-sm font-medium text-foreground">
-                              {metric.value} {metric.unit}
-                            </span>
-                          </div>
-                          <div className="h-2 rounded-full bg-muted overflow-hidden">
-                            <div 
-                              className={`h-full rounded-full ${metric.color} transition-all duration-500`}
-                              style={{ width: `${Math.min((metric.value / metric.max) * 100, 100)}%` }}
-                            />
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Optimization History */}
+            <div>
               <Card className="border-border/60 shadow-sm">
                 <CardHeader>
                   <div className="flex items-center gap-3">

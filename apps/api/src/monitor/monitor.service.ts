@@ -4,15 +4,11 @@ import { OptimizationStatus } from '@sijaku/database';
 import * as os from 'os';
 import {
   SystemMetricsDto,
-  PerformanceMetricsDto,
   OptimizationHistoryDto,
 } from './dto/monitor.dto';
 
 @Injectable()
 export class MonitorService {
-  private requestCount = 0;
-  private totalResponseTime = 0;
-  private lastResetTime = Date.now();
   private lastCpuTimes: { idle: number; total: number } | null = null;
 
   /**
@@ -55,96 +51,73 @@ export class MonitorService {
   }
 
   /**
-   * Get CPU usage percentage using delta calculation
-   * This provides real-time CPU usage by comparing samples over time
+   * Calculate the CPU usage percentage from two consecutive CPU time samples.
+   *
+   * Node.js exposes CPU times as cumulative counters since the operating system
+   * started. Because those values only grow, this method compares the current
+   * sample with the previous sample and derives usage from the difference
+   * between them.
+   *
+   * The calculation is:
+   *
+   * `CPU usage = 100 - ((idle delta / total delta) * 100)`
+   *
+   * On the first call, there is no previous sample to compare against, so the
+   * method stores the current counters as the baseline and returns `0`.
+   *
+   * @returns CPU usage percentage in the inclusive range `0` to `100`.
+   *
+   * @example
+   * ```ts
+   * // First sample: only captures the baseline counters.
+   * const firstSample = this.getCPUUsage();
+   * // firstSample === 0
+   *
+   * // A later sample can be compared with the previous counters.
+   * const secondSample = this.getCPUUsage();
+   * // secondSample may be, for example, 37
+   * ```
    */
   private getCPUUsage(): number {
+    // Read a per-core CPU snapshot from the operating system.
     const cpus = os.cpus();
+    // Accumulate how long all CPU cores stayed idle in this snapshot.
     let totalIdle = 0;
+    // Accumulate all CPU time counters, also called total ticks.
     let totalTick = 0;
 
+    // Visit every logical CPU core returned by Node.js.
     cpus.forEach((cpu) => {
+      // Sum each cumulative time counter, such as user, system, and idle time.
       for (const type in cpu.times) {
         totalTick += cpu.times[type];
       }
+      // Track only the idle counter so it can be compared separately later.
       totalIdle += cpu.times.idle;
     });
 
-    // If we have a previous sample, calculate the delta
+    // A previous sample is required to calculate a delta between two snapshots.
     if (this.lastCpuTimes) {
+      // Delta means "change since the last sample" for idle CPU time.
       const idleDelta = totalIdle - this.lastCpuTimes.idle;
+      // Delta means "change since the last sample" for total CPU time.
       const totalDelta = totalTick - this.lastCpuTimes.total;
-      
+
+      // Prevent division by zero or invalid sampling intervals.
       if (totalDelta > 0) {
+        // Convert the idle ratio into active CPU usage percentage.
         const usagePercent = 100 - Math.round((idleDelta / totalDelta) * 100);
-        // Update last times for next calculation
+        // Store the latest counters so the next call has a new baseline.
         this.lastCpuTimes = { idle: totalIdle, total: totalTick };
+        // Clamp the value so rounding anomalies stay inside the valid range.
         return Math.max(0, Math.min(100, usagePercent));
       }
     }
 
-    // First call - store the values and return 0
+    // Store the first or unusable sample as the baseline for the next call.
     this.lastCpuTimes = { idle: totalIdle, total: totalTick };
+    // Return zero because one snapshot alone cannot describe CPU activity.
     return 0;
-  }
-
-  /**
-   * Get performance metrics
-   */
-  async getPerformanceMetrics(): Promise<PerformanceMetricsDto> {
-    // Calculate average response time
-    const avgResponseTime =
-      this.requestCount > 0 ? this.totalResponseTime / this.requestCount : 45; // Default value
-
-    // Reset counters every minute
-    const now = Date.now();
-    if (now - this.lastResetTime > 60000) {
-      this.requestCount = 0;
-      this.totalResponseTime = 0;
-      this.lastResetTime = now;
-    }
-
-    // Get active database connections (MySQL specific)
-    const dbStats = await this.getDatabaseStats();
-
-    return {
-      averageResponseTime: Math.round(avgResponseTime),
-      databaseQueriesPerSecond: dbStats.queriesPerSecond,
-      activeConnections: dbStats.activeConnections,
-      timestamp: new Date(),
-    };
-  }
-
-  /**
-   * Get database statistics
-   */
-  private async getDatabaseStats(): Promise<{
-    queriesPerSecond: number;
-    activeConnections: number;
-  }> {
-    try {
-      // Get active connections
-      const connections = await prisma.$queryRaw<Array<{ count: number }>>`
-        SELECT COUNT(*) as count 
-        FROM information_schema.processlist 
-        WHERE command != 'Sleep'
-      `;
-      const activeConnections = Number(connections[0]?.count || 0);
-
-      // Simulated queries per second (in production, track actual queries)
-      const queriesPerSecond = Math.round(80 + Math.random() * 80);
-
-      return {
-        queriesPerSecond,
-        activeConnections,
-      };
-    } catch (error) {
-      // Fallback if query fails
-      return {
-        queriesPerSecond: 120,
-        activeConnections: 8,
-      };
-    }
   }
 
   /**
@@ -200,14 +173,5 @@ export class MonitorService {
     const ss = (seconds % 60).toString().padStart(2, '0');
 
     return `${hh}:${mm}:${ss}`;
-  }
-
-  /**
-   * Record a request for performance tracking
-   * Call this from middleware or interceptor
-   */
-  recordRequest(responseTime: number): void {
-    this.requestCount++;
-    this.totalResponseTime += responseTime;
   }
 }

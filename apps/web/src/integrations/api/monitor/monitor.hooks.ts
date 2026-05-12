@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   getSystemMetrics,
-  getPerformanceMetrics,
   getOptimizationHistory,
 } from './monitor.api';
 
@@ -12,14 +11,6 @@ export function useSystemMetrics() {
     queryKey: [MONITOR_KEY, 'system'],
     queryFn: () => getSystemMetrics(),
     refetchInterval: 10000,
-  });
-}
-
-export function usePerformanceMetrics() {
-  return useQuery({
-    queryKey: [MONITOR_KEY, 'performance'],
-    queryFn: () => getPerformanceMetrics(),
-    refetchInterval: 30000,
   });
 }
 

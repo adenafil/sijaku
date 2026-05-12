@@ -21,6 +21,7 @@ build
 .env.test
 .env.production
 
+
 # IDE
 .vscode/*
 !.vscode/settings.json

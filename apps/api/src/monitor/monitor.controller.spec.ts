@@ -3,7 +3,6 @@ import { MonitorController } from './monitor.controller';
 import { MonitorService } from './monitor.service';
 import {
   SystemMetricsDto,
-  PerformanceMetricsDto,
   OptimizationHistoryDto,
 } from './dto/monitor.dto';
 
@@ -13,7 +12,6 @@ describe('MonitorController', () => {
 
   const mockMonitorService = {
     getSystemMetrics: jest.fn(),
-    getPerformanceMetrics: jest.fn(),
     getOptimizationHistory: jest.fn(),
   };
 
@@ -78,39 +76,6 @@ describe('MonitorController', () => {
       const result = await controller.getSystemMetrics();
 
       expect(result.status).toBe('degraded');
-    });
-  });
-
-  describe('getPerformanceMetrics', () => {
-    it('should return performance metrics', async () => {
-      const mockMetrics: PerformanceMetricsDto = {
-        averageResponseTime: 45,
-        databaseQueriesPerSecond: 120,
-        activeConnections: 8,
-        timestamp: new Date(),
-      };
-
-      mockMonitorService.getPerformanceMetrics.mockResolvedValue(mockMetrics);
-
-      const result = await controller.getPerformanceMetrics();
-
-      expect(result).toEqual(mockMetrics);
-      expect(result.averageResponseTime).toBe(45);
-    });
-
-    it('should return metrics with zero values', async () => {
-      const mockMetrics: PerformanceMetricsDto = {
-        averageResponseTime: 0,
-        databaseQueriesPerSecond: 0,
-        activeConnections: 0,
-        timestamp: new Date(),
-      };
-
-      mockMonitorService.getPerformanceMetrics.mockResolvedValue(mockMetrics);
-
-      const result = await controller.getPerformanceMetrics();
-
-      expect(result.activeConnections).toBe(0);
     });
   });
 

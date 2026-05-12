@@ -7,7 +7,7 @@ import type {
   OptimizationStartedResponse,
   RunOptimizationDto,
 } from '@/integrations/api/optimization/optimization.types';
-import type { SystemMetrics, PerformanceMetrics } from '@/integrations/api/monitor/monitor.types';
+import type { SystemMetrics } from '@/integrations/api/monitor/monitor.types';
 import { logger } from '@/lib/logger';
 
 const WS_URL = import.meta.env.VITE_WS_URL || 'http://localhost:3000';
@@ -22,7 +22,6 @@ type OptimizationCallback = (
 ) => void;
 type WebSocketPayload = unknown;
 type SystemMetricsCallback = (data: SystemMetrics) => void;
-type PerformanceMetricsCallback = (data: PerformanceMetrics) => void;
 type ListUpdateCallback = () => void;
 type StatusChangeCallback = (data: { optimizationId: string; status: string; timestamp: number }) => void;
 
@@ -37,7 +36,6 @@ class SocketClient {
   private socket: Socket | null = null;
   private optimizationCallbacks: Map<string, OptimizationCallback[]> = new Map();
   private systemMetricsCallbacks: SystemMetricsCallback[] = [];
-  private performanceMetricsCallbacks: PerformanceMetricsCallback[] = [];
   private listUpdateCallbacks: ListUpdateCallback[] = [];
   private statusChangeCallbacks: Map<string, StatusChangeCallback[]> = new Map();
   private isConnecting = false;
@@ -235,10 +233,6 @@ class SocketClient {
       this.systemMetricsCallbacks.forEach((cb) => cb(data));
     });
 
-    this.monitorNamespace.on('performance-metrics', (data: PerformanceMetrics) => {
-      this.performanceMetricsCallbacks.forEach((cb) => cb(data));
-    });
-
     this.monitorNamespace.on('disconnect', () => {
       logger.debug('Monitor WebSocket disconnected');
     });
@@ -267,30 +261,10 @@ class SocketClient {
     };
   }
 
-  subscribeToPerformanceMetrics(callback: PerformanceMetricsCallback): () => void {
-    if (!this.monitorNamespace) {
-      this.connectToMonitor();
-    }
-
-    this.performanceMetricsCallbacks.push(callback);
-    this.monitorNamespace?.emit('subscribe-performance');
-
-    return () => {
-      const index = this.performanceMetricsCallbacks.indexOf(callback);
-      if (index > -1) {
-        this.performanceMetricsCallbacks.splice(index, 1);
-      }
-      if (this.performanceMetricsCallbacks.length === 0) {
-        this.monitorNamespace?.emit('unsubscribe-performance');
-      }
-    };
-  }
-
   disconnectFromMonitor() {
     this.monitorNamespace?.disconnect();
     this.monitorNamespace = null;
     this.systemMetricsCallbacks = [];
-    this.performanceMetricsCallbacks = [];
   }
 
   disconnect() {
