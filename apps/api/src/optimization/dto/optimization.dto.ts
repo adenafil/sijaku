@@ -302,13 +302,6 @@ export class RunOptimizationDto {
   @Type(() => OptimizationParamsDto)
   parameters?: OptimizationParamsDto;
 
-  @ApiPropertyOptional({
-    description: 'Clear existing optimized schedules before running',
-    default: true,
-  })
-  @IsOptional()
-  @IsBoolean()
-  clearExisting?: boolean;
 }
 
 export class OptimizationFiltersDto {
@@ -329,14 +322,6 @@ export class OptimizationFiltersDto {
   @IsOptional()
   @IsEnum(OptimizationStatus)
   status?: OptimizationStatus;
-
-  @ApiPropertyOptional({
-    description: 'Filter by applied to schedule',
-    example: true,
-  })
-  @IsOptional()
-  @IsBoolean()
-  appliedToSchedule?: boolean;
 
   @ApiPropertyOptional({
     description: 'Page number (1-based)',
@@ -361,16 +346,6 @@ export class OptimizationFiltersDto {
   @Min(1)
   @Max(100)
   pageSize?: number;
-}
-
-export class ApplyOptimizationDto {
-  @ApiPropertyOptional({
-    description: 'Clear existing optimized schedules before applying',
-    default: true,
-  })
-  @IsOptional()
-  @IsBoolean()
-  clearExisting?: boolean;
 }
 
 export class OptimizationProgressDto {
@@ -545,9 +520,6 @@ export class OptimizationResultSummaryDto {
 
   @ApiProperty({ description: 'Total iterations' })
   iterations?: number;
-
-  @ApiProperty({ description: 'Whether applied to schedule' })
-  appliedToSchedule: boolean;
 
   @ApiProperty({ description: 'Creation date' })
   createdAt: Date;

@@ -13,7 +13,6 @@ import { chromium } from 'playwright';
 import {
   RunOptimizationDto,
   OptimizationFiltersDto,
-  ApplyOptimizationDto,
   OptimizationProgressDto,
 } from './dto/optimization.dto';
 import {
@@ -39,7 +38,6 @@ import {
   RedisOptimizationProgress,
 } from './types/optimization-internal.types';
 import {
-  buildOptimizationAppliedActivity,
   buildOptimizationCancelledActivity,
   buildOptimizationDeletedActivity,
   buildOptimizationRetriedActivity,
@@ -91,10 +89,6 @@ export class OptimizationService {
     if (filters?.status) {
       where.status = filters.status;
     }
-    if (filters?.appliedToSchedule !== undefined) {
-      where.appliedToSchedule = filters.appliedToSchedule;
-    }
-
     // Pagination settings
     const page = filters?.page || 1;
     const pageSize = filters?.pageSize || 10;
@@ -244,7 +238,6 @@ export class OptimizationService {
         userId,
         algorithmType: data.algorithmType,
         parameters: normalizedParameters,
-        clearExisting: data.clearExisting ?? true,
       },
       {
         jobId: optimizationResult.id,
@@ -256,7 +249,6 @@ export class OptimizationService {
 
     const activity = buildOptimizationStartedActivity(
       optimizationResult,
-      data.clearExisting ?? true,
     );
     await this.activityLogService.logActivity(
       userId,
@@ -361,77 +353,6 @@ export class OptimizationService {
     return {
       message: 'Optimization cancelled successfully',
       optimization: updated,
-    };
-  }
-
-  /**
-   * Copies completed optimization entries into the active schedule table while
-   * preserving the existing clear-existing behavior and audit payload.
-   */
-  async applyToSchedule(
-    id: string,
-    data: ApplyOptimizationDto,
-    actor?: { userId?: string | null; actorName?: string | null },
-  ) {
-    const result = await this.findOne(id);
-
-    if (result.status !== OptimizationStatus.COMPLETED) {
-      throw new Error(
-        `Cannot apply optimization with status ${result.status}. Must be COMPLETED.`,
-      );
-    }
-
-    if (data.clearExisting !== false) {
-      // Clear existing optimized schedules
-      await prisma.scheduleEntry.deleteMany({
-        where: { isOptimized: true },
-      });
-    }
-
-    // Create schedule entries from optimization result
-    const scheduleEntries = result.scheduleEntries.map((entry) => ({
-      courseId: entry.courseId,
-      lecturerId: entry.lecturerId,
-      roomId: entry.roomId,
-      day: entry.day,
-      startSlot: entry.startSlot,
-      duration: entry.duration,
-      isOptimized: true,
-      isManualEdit: false,
-      optimizationId: entry.optimizationId,
-    }));
-
-    // Bulk create entries
-    await prisma.scheduleEntry.createMany({
-      data: scheduleEntries,
-      skipDuplicates: true,
-    });
-
-    // Update optimization result
-    const updated = await prisma.optimizationResult.update({
-      where: { id },
-      data: {
-        appliedToSchedule: true,
-        appliedAt: new Date(),
-      },
-    });
-
-    const activity = buildOptimizationAppliedActivity(updated, {
-      entriesCreated: scheduleEntries.length,
-      clearExisting: data.clearExisting !== false,
-      actorName: actor?.actorName ?? null,
-    });
-    await this.activityLogService.logActivity(
-      actor?.userId ?? result.userId ?? null,
-      activity.type,
-      activity.description,
-      activity.metadata,
-    );
-
-    return {
-      message: 'Optimization applied to schedule successfully',
-      optimization: updated,
-      entriesCreated: scheduleEntries.length,
     };
   }
 

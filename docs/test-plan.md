@@ -68,7 +68,6 @@ export default function OptimizationPage() {
         name: `Semester Ganjil ${new Date().getFullYear()}/${new Date().getFullYear() + 1} - Run 1`,
         algorithmType: 'HYBRID',
         parameters: config,
-        clearExisting: true,
       });
       
       // Connect to WebSocket for real-time updates
@@ -485,7 +484,6 @@ events:
 optimization_results    - Main result record
 optimization_iterations - Per-iteration data
 optimization_jobs       - Queue job tracking
-schedule_backups        - Pre-optimization backups
 ```
 
 ---

@@ -68,15 +68,6 @@ export const cancelOptimization = createServerFn({ method: 'POST' })
     })
   })
 
-export const applyOptimization = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string }) => data)
-  .handler(async ({ data }): Promise<void> => {
-    await apiFetchJson<void>(`${BASE_URL}/${data.id}/apply`, {
-      errorMessage: 'Failed to apply optimization',
-      method: 'POST',
-    })
-  })
-
 export const retryOptimization = createServerFn({ method: 'POST' })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }): Promise<void> => {

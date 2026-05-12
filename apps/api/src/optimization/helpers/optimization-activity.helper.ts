@@ -27,7 +27,6 @@ export type OptimizationActivityPayload = {
 
 export function buildOptimizationStartedActivity(
   optimization: OptimizationActivitySource,
-  clearExisting: boolean,
 ): OptimizationActivityPayload {
   return {
     type: ActivityType.OPTIMIZATION_STARTED,
@@ -41,7 +40,6 @@ export function buildOptimizationStartedActivity(
         optimizationId: optimization.id,
         name: optimization.name,
         algorithmType: optimization.algorithmType,
-        clearExisting,
       },
     },
   };
@@ -64,45 +62,6 @@ export function buildOptimizationCancelledActivity(
         optimizationId: optimization.id,
         name: optimization.name,
         algorithmType: optimization.algorithmType,
-      },
-    },
-  };
-}
-
-/**
- * Builds the audit payload for applying optimization entries to schedules,
- * including the copied entry count and final violation summary.
- */
-export function buildOptimizationAppliedActivity(
-  optimization: OptimizationActivitySource & {
-    finalCost?: unknown;
-    hardViolations?: number | null;
-    softViolations?: number | null;
-  },
-  input: {
-    entriesCreated: number;
-    clearExisting: boolean;
-    actorName?: string | null;
-  },
-): OptimizationActivityPayload {
-  return {
-    type: ActivityType.OPTIMIZATION_APPLIED,
-    description: `Optimization applied to schedule: ${optimization.name} (${input.entriesCreated} entries)`,
-    metadata: {
-      entityType: 'optimization',
-      entityId: optimization.id,
-      entityLabel: optimization.name,
-      action: 'apply',
-      actorName: input.actorName ?? null,
-      details: {
-        optimizationId: optimization.id,
-        name: optimization.name,
-        algorithmType: optimization.algorithmType,
-        entriesCreated: input.entriesCreated,
-        clearExisting: input.clearExisting,
-        finalCost: optimization.finalCost ? Number(optimization.finalCost) : null,
-        hardViolations: optimization.hardViolations,
-        softViolations: optimization.softViolations,
       },
     },
   };

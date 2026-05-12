@@ -171,7 +171,6 @@ GET    /api/optimization-results        # List optimization history
 POST   /api/optimization-results        # Start new optimization
 GET    /api/optimization-results/:id    # Get result details
 GET    /api/optimization-results/:id/iterations  # Get iteration data
-POST   /api/optimization-results/:id/apply       # Apply to schedule
 POST   /api/optimization-results/:id/cancel      # Cancel running
 ```
 
@@ -656,8 +655,6 @@ model OptimizationResult {
   iterations        Int?
   status            OptimizationStatus  @default(RUNNING)
   errorMessage      String?             @db.Text
-  appliedToSchedule Boolean             @default(false)
-  appliedAt         DateTime?           @db.DateTime(0)
   createdAt         DateTime            @default(now()) @db.DateTime(0)
   updatedAt         DateTime            @updatedAt @db.DateTime(0)
 
@@ -668,7 +665,6 @@ model OptimizationResult {
   @@index([userId])
   @@index([status])
   @@index([algorithmType])
-  @@index([appliedToSchedule])
   @@map("optimization_results")
 }
 
@@ -1228,11 +1224,6 @@ interface GetOptimizationResponse {
 // GET /api/optimization-results/:id/iterations
 interface GetIterationsResponse {
   data: OptimizationIteration[];
-}
-
-// POST /api/optimization-results/:id/apply
-interface ApplyOptimizationRequest {
-  replaceExisting: boolean; // true = replace, false = merge
 }
 
 // POST /api/optimization-results/:id/cancel

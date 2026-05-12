@@ -386,23 +386,20 @@ Tabel 3.x.14 Daftar Kolom Tabel OptimizationResult
 | 12 | iterations | INT | NULL | Total iterasi |
 | 13 | status | ENUM | DEFAULT 'RUNNING' | Status optimasi |
 | 14 | errorMessage | TEXT | NULL | Pesan error (jika gagal) |
-| 15 | appliedToSchedule | BOOLEAN | DEFAULT FALSE | Sudah diterapkan ke jadwal |
-| 16 | appliedAt | DATETIME | NULL | Waktu diterapkan |
-| 17 | createdAt | DATETIME | DEFAULT NOW() | Tanggal pembuatan |
-| 18 | updatedAt | DATETIME | DEFAULT NOW() | Tanggal update |
+| 15 | createdAt | DATETIME | DEFAULT NOW() | Tanggal pembuatan |
+| 16 | updatedAt | DATETIME | DEFAULT NOW() | Tanggal update |
 
 **Indeks:**
 - `idx_opt_user` pada `userId`
 - `idx_opt_status` pada `status`
 - `idx_opt_algorithm` pada `algorithmType`
-- `idx_opt_applied` pada `appliedToSchedule`
 
 **Relasi:**
 - Many-to-One dengan `User`
 - One-to-Many dengan `OptimizationIteration`
 - One-to-Many dengan `ScheduleEntry`
 
-Tabel OptimizationResult berfungsi untuk menyimpan hasil dan konfigurasi proses optimasi jadwal kuliah yang dilakukan menggunakan algoritma Simulated Annealing, Tabu Search, atau Hybrid. Atribut utamanya adalah id sebagai Primary Key. Kolom userId merupakan Foreign Key ke tabel User untuk melacat siapa yang menjalankan proses optimasi. Kolom name berisi nama atau keterangan dari proses optimasi tersebut. Kolom algorithmType menggunakan ENUM dengan nilai SA (Simulated Annealing), TS (Tabu Search), atau HYBRID untuk menentukan tipe algoritma yang digunakan. Kolom parameters bertipe JSON untuk menyimpan parameter konfigurasi algoritma seperti temperature awal, cooling rate, dan tabu list size. Kolom initialCost dan finalCost bertipe DECIMAL untuk menyimpan nilai cost sebelum dan sesudah optimasi. Kolom improvement bertipe DECIMAL untuk menyimpan persentase perbaikan cost. Kolom hardViolations dan softViolations bertipe INT untuk menghitung jumlah pelanggaran hard constraint dan soft constraint. Kolom executionTime bertipe INT untuk mencatat waktu eksekusi dalam milidetik. Kolom iterations bertipe INT untuk mencatat total iterasi yang dijalankan. Kolom status menggunakan ENUM dengan nilai RUNNING, COMPLETED, FAILED, atau CANCELLED untuk mengetahui status proses optimasi. Kolom errorMessage bertipe TEXT untuk menyimpan pesan error jika optimasi gagal. Kolom appliedToSchedule bertipe BOOLEAN dengan DEFAULT FALSE untuk menandai apakah hasil optimasi sudah diterapkan ke jadwal. Kolom appliedAt bertipe DATETIME untuk mencatat waktu penerapan hasil optimasi.
+Tabel OptimizationResult berfungsi untuk menyimpan hasil dan konfigurasi proses optimasi jadwal kuliah yang dilakukan menggunakan algoritma Simulated Annealing, Tabu Search, atau Hybrid. Atribut utamanya adalah id sebagai Primary Key. Kolom userId merupakan Foreign Key ke tabel User untuk melacat siapa yang menjalankan proses optimasi. Kolom name berisi nama atau keterangan dari proses optimasi tersebut. Kolom algorithmType menggunakan ENUM dengan nilai SA (Simulated Annealing), TS (Tabu Search), atau HYBRID untuk menentukan tipe algoritma yang digunakan. Kolom parameters bertipe JSON untuk menyimpan parameter konfigurasi algoritma seperti temperature awal, cooling rate, dan tabu list size. Kolom initialCost dan finalCost bertipe DECIMAL untuk menyimpan nilai cost sebelum dan sesudah optimasi. Kolom improvement bertipe DECIMAL untuk menyimpan persentase perbaikan cost. Kolom hardViolations dan softViolations bertipe INT untuk menghitung jumlah pelanggaran hard constraint dan soft constraint. Kolom executionTime bertipe INT untuk mencatat waktu eksekusi dalam milidetik. Kolom iterations bertipe INT untuk mencatat total iterasi yang dijalankan. Kolom status menggunakan ENUM dengan nilai RUNNING, COMPLETED, FAILED, atau CANCELLED untuk mengetahui status proses optimasi. Kolom errorMessage bertipe TEXT untuk menyimpan pesan error jika optimasi gagal.
 
 **c. Tabel OptimizationIteration**
 
@@ -746,8 +743,6 @@ model OptimizationResult {
   iterations        Int?
   status            OptimizationStatus  @default(RUNNING)
   errorMessage      String?             @db.Text
-  appliedToSchedule Boolean             @default(false)
-  appliedAt         DateTime?           @db.DateTime(0)
   createdAt         DateTime            @default(now()) @db.DateTime(0)
   updatedAt         DateTime            @updatedAt @db.DateTime(0)
 
@@ -758,7 +753,6 @@ model OptimizationResult {
   @@index([userId])
   @@index([status])
   @@index([algorithmType])
-  @@index([appliedToSchedule])
   @@map("optimization_results")
 }
 

@@ -24,7 +24,6 @@ import { OptimizationService } from './optimization.service';
 import {
   RunOptimizationDto,
   OptimizationFiltersDto,
-  ApplyOptimizationDto,
   OptimizationProgressDto,
   OptimizationResultDetailDto,
   PaginatedOptimizationResponseDto,
@@ -224,30 +223,6 @@ export class OptimizationController {
       userId: req.session?.user?.id ?? null,
       actorName: req.session?.user?.name ?? null,
     });
-  }
-
-  @Post(':id/apply')
-  @ApiOperation({ summary: 'Apply optimization result to schedule' })
-  @ApiParam({ name: 'id', description: 'Optimization result ID' })
-  @ApiResponse({
-    status: 200,
-    description: 'Optimization applied successfully',
-  })
-  @ApiResponse({ status: 400, description: 'Optimization not completed' })
-  @ApiResponse({ status: 404, description: 'Optimization result not found' })
-  applyToSchedule(
-    @Req() req: Request,
-    @Param('id') id: string,
-    @Body() applyOptimizationDto?: ApplyOptimizationDto,
-  ) {
-    return this.optimizationService.applyToSchedule(
-      id,
-      applyOptimizationDto || {},
-      {
-        userId: req.session?.user?.id ?? null,
-        actorName: req.session?.user?.name ?? null,
-      },
-    );
   }
 
   @Post(':id/retry')

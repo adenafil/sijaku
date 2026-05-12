@@ -1,7 +1,6 @@
 import { ActivityType } from '@sijaku/database';
 
 import {
-  buildOptimizationAppliedActivity,
   buildOptimizationCancelledActivity,
   buildOptimizationDeletedActivity,
   buildOptimizationRetriedActivity,
@@ -16,7 +15,7 @@ describe('optimization activity helper', () => {
   };
 
   it('builds stable started activity metadata', () => {
-    const activity = buildOptimizationStartedActivity(optimization, true);
+    const activity = buildOptimizationStartedActivity(optimization);
 
     expect(activity.type).toBe(ActivityType.OPTIMIZATION_STARTED);
     expect(activity.description).toBe('Optimization started: Run 1 (TABU_SEARCH)');
@@ -24,7 +23,6 @@ describe('optimization activity helper', () => {
       optimizationId: 'opt-1',
       name: 'Run 1',
       algorithmType: 'TABU_SEARCH',
-      clearExisting: true,
     });
   });
 
@@ -48,27 +46,4 @@ describe('optimization activity helper', () => {
     });
   });
 
-  it('includes applied entry count, clear mode, cost, and violations', () => {
-    const activity = buildOptimizationAppliedActivity(
-      {
-        ...optimization,
-        finalCost: '12.5',
-        hardViolations: 1,
-        softViolations: 2,
-      },
-      { entriesCreated: 8, clearExisting: false },
-    );
-
-    expect(activity.type).toBe(ActivityType.OPTIMIZATION_APPLIED);
-    expect(activity.description).toBe(
-      'Optimization applied to schedule: Run 1 (8 entries)',
-    );
-    expect(activity.metadata.details).toMatchObject({
-      entriesCreated: 8,
-      clearExisting: false,
-      finalCost: 12.5,
-      hardViolations: 1,
-      softViolations: 2,
-    });
-  });
 });

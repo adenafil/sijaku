@@ -175,7 +175,6 @@ export default function OptimizationPage() {
         name: `Optimization ${new Date().toLocaleDateString('id-ID')} - ${paginatedOptimizations?.meta?.totalItems ? paginatedOptimizations.meta.totalItems + 1 : 1}`,
         algorithmType: AlgorithmType.HYBRID,
         parameters: buildOptimizationParamsPayload(config),
-        clearExisting: true,
       })
 
       const optimizationId =

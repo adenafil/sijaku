@@ -172,7 +172,6 @@ export interface RunOptimizationDto {
   name: string;
   algorithmType: AlgorithmType;
   parameters?: OptimizationParams;
-  clearExisting?: boolean;
 }
 
 export interface OptimizationStartedResponse {
@@ -201,5 +200,4 @@ export interface OptimizationFilters {
   pageSize?: number;
   algorithmType?: AlgorithmType;
   status?: OptimizationStatus;
-  appliedToSchedule?: boolean;
 }

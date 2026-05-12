@@ -1,18 +1,15 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
-  DASHBOARD_ROOM_UTILIZATION_QUERY_KEY,
   DASHBOARD_STATS_QUERY_KEY,
-  DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY,
 } from '../dashboard/dashboard.hooks'
 import { invalidateMany } from '../query-invalidation'
-import { optimizationKeys, scheduleKeys } from '../query-keys'
+import { optimizationKeys } from '../query-keys'
 import {
   getOptimizations,
   getOptimizationById,
   runOptimization,
   cancelOptimization,
-  applyOptimization,
   retryOptimization,
   getOptimizationProgress,
   getQueueStatus,
@@ -94,24 +91,6 @@ export function useCancelOptimization() {
         optimizationKeys.all,
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
         DASHBOARD_STATS_QUERY_KEY,
-      ])
-    },
-  })
-}
-
-export function useApplyOptimization() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (id: string) => applyOptimization({ data: { id } }),
-    onSuccess: async () => {
-      await invalidateMany(queryClient, [
-        optimizationKeys.all,
-        scheduleKeys.all,
-        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
-        DASHBOARD_STATS_QUERY_KEY,
-        DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY,
-        DASHBOARD_ROOM_UTILIZATION_QUERY_KEY,
       ])
     },
   })

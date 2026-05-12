@@ -150,8 +150,6 @@
       "iterations": 20000,
       "status": "COMPLETED",
       "errorMessage": null,
-      "appliedToSchedule": false,
-      "appliedAt": null,
       "createdAt": "2026-03-23T16:48:03.000Z",
       "updatedAt": "2026-03-23T16:49:01.000Z",
       "convergenceIteration": 11353,

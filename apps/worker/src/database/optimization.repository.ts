@@ -59,7 +59,6 @@ export async function updateOptimizationResult(
     executionTime?: number;
     iterations?: number;
     errorMessage?: string | null;
-    appliedToSchedule?: boolean;
   }
 ) {
   const prisma = await getPrismaClient();

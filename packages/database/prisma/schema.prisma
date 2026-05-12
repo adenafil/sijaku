@@ -348,8 +348,6 @@ model OptimizationResult {
   iterations        Int?
   status            OptimizationStatus  @default(RUNNING)
   errorMessage      String?             @db.Text
-  appliedToSchedule Boolean             @default(false)
-  appliedAt         DateTime?           @db.DateTime(0)
   createdAt         DateTime            @default(now()) @db.DateTime(0)
   updatedAt         DateTime            @updatedAt @db.DateTime(0)
 
@@ -369,16 +367,14 @@ model OptimizationResult {
   scheduleEntries ScheduleEntry[]
   operatorStats   OptimizationOperatorStat[] // Operator performance statistics
   violations      OptimizationViolation[]     // Constraint violations found
-  backups         ScheduleBackup[]        // Schedule backups before applying
   job             OptimizationJob?        @relation(fields: [jobId], references: [id])
   jobId           String?                 @db.VarChar(36)
 
   @@index([userId])
   @@index([status])
   @@index([algorithmType])
-  @@index([appliedToSchedule])
-  @@index([createdAt])              // For data retention queries
-  @@index([status, createdAt])      // Compound index for cleanup jobs
+  @@index([createdAt])
+  @@index([status, createdAt])
   @@index([jobId])
   @@map("optimization_results")
 }
@@ -416,7 +412,7 @@ model OptimizationIteration {
   @@unique([optimizationId, iteration])
   @@index([optimizationId])
   @@index([iteration])
-  @@index([optimizationId, createdAt])  // For data retention
+  @@index([optimizationId, createdAt])
   @@map("optimization_iterations")
 }
 
@@ -454,32 +450,6 @@ model OptimizationViolation {
   @@index([optimizationId])
   @@index([constraintType])
   @@map("optimization_violations")
-}
-
-// Schedule backups before applying optimization
-model ScheduleBackup {
-  id                String   @id @default(uuid()) @db.VarChar(36)
-  optimizationId    String   @db.VarChar(36)
-  backupData        Json     // Full backup of schedule entries
-  backupType        ScheduleBackupType @default(FULL)
-  entryCount        Int      // Number of entries backed up
-  originalStatus    String   @db.VarChar(20)  // DRFT, PUBLISHED, etc.
-  createdAt         DateTime @default(now()) @db.DateTime(0)
-  restoredAt        DateTime? @db.DateTime(0)
-  restoredBy        String?  @db.VarChar(36)
-  
-  // Relation
-  result            OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
-  
-  @@index([optimizationId])
-  @@index([createdAt])
-  @@index([backupType])
-  @@map("schedule_backups")
-}
-
-enum ScheduleBackupType {
-  FULL       // Complete schedule backup
-  INCREMENTAL // Only changes (for future use)
 }
 
 // Job queue tracking and management
