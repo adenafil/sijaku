@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ConflictException,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -70,12 +71,48 @@ const redisClient = new Redis({
 @Injectable()
 export class OptimizationService {
   private readonly logger = new Logger(OptimizationService.name);
+  private readonly deletionPollIntervalMs = 250;
+  private readonly deletionPollTimeoutMs = 5000;
 
   constructor(
     @InjectQueue('optimization') private readonly optimizationQueue: Queue,
     private readonly settingsService: SettingsService,
     private readonly activityLogService: ActivityLogService,
   ) {}
+
+  private async getMasterDataSummary() {
+    const [courses, lecturers, rooms, courseLecturers, courseRooms] =
+      await Promise.all([
+        prisma.course.count(),
+        prisma.lecturer.count(),
+        prisma.room.count(),
+        prisma.courseLecturer.count(),
+        prisma.courseRoom.count(),
+      ]);
+
+    return {
+      courses,
+      lecturers,
+      rooms,
+      courseLecturers,
+      courseRooms,
+    };
+  }
+
+  private async assertMasterDataAvailable() {
+    const summary = await this.getMasterDataSummary();
+
+    if (
+      summary.courses === 0 ||
+      summary.lecturers === 0 ||
+      summary.rooms === 0 ||
+      summary.courseLecturers === 0
+    ) {
+      throw new ServiceUnavailableException(
+        `Master data unavailable for optimization: courses=${summary.courses}, lecturers=${summary.lecturers}, rooms=${summary.rooms}, courseLecturers=${summary.courseLecturers}, courseRooms=${summary.courseRooms}`,
+      );
+    }
+  }
 
   /**
    * Get all optimization results with optional filters and pagination
@@ -215,6 +252,8 @@ export class OptimizationService {
    * Run new optimization job
    */
   async runOptimization(userId: string, data: RunOptimizationDto) {
+    await this.assertMasterDataAvailable();
+
     const normalizedParameters = normalizeOptimizationParameters(
       data.parameters,
     );
@@ -267,8 +306,21 @@ export class OptimizationService {
   }
 
   /**
-   * Get optimization progress
-   * Uses Redis for real-time data during execution, fallback to database
+   * Builds the current optimization progress snapshot for a given optimization job.
+   *
+   * The returned progress is composed from multiple sources with the following
+   * precedence:
+   * 1. Redis progress cache for near real-time execution metrics.
+   * 2. The latest persisted optimization iteration from the database.
+   * 3. The optimization result record for static or terminal metadata.
+   *
+   * BullMQ is queried separately to derive the current runtime job state. Redis
+   * read failures do not fail the request; the method logs a warning and falls
+   * back to database-backed progress data.
+   *
+   * @param optimizationId Optimization result id and BullMQ job id.
+   * @returns A normalized progress DTO containing iteration, cost, status,
+   * timing, and other execution metrics.
    */
   async getProgress(optimizationId: string): Promise<OptimizationProgressDto> {
     const result = await this.findOne(optimizationId);
@@ -363,11 +415,7 @@ export class OptimizationService {
     // Verify optimization exists (will throw NotFoundException if not)
     const existing = await this.findOne(id);
 
-    // Remove job from queue if exists
-    const job = await this.optimizationQueue.getJob(id);
-    if (job) {
-      await job.remove();
-    }
+    await this.removeQueueJobForOptimization(id, existing.status, actor);
 
     // Delete optimization iterations (handled by cascade, but explicit for clarity)
     await prisma.optimizationIteration.deleteMany({
@@ -387,6 +435,108 @@ export class OptimizationService {
     );
 
     return deleted;
+  }
+
+  private async removeQueueJobForOptimization(
+    id: string,
+    status: OptimizationStatus,
+    actor?: { userId?: string | null },
+  ) {
+    let job = await this.optimizationQueue.getJob(id);
+    if (!job) {
+      await this.clearOptimizationRedisKeys(id);
+      return;
+    }
+
+    const state = await job.getState();
+    if (state === 'active') {
+      await this.requestCancellationForDeletion(id, status, actor);
+      const unlocked = await this.waitForJobToLeaveActiveState(id);
+
+      if (!unlocked) {
+        throw new ConflictException(
+          'Optimization is still stopping in the worker. Try deleting it again in a few seconds.',
+        );
+      }
+
+      job = await this.optimizationQueue.getJob(id);
+      if (!job) {
+        await this.clearOptimizationRedisKeys(id);
+        return;
+      }
+    }
+
+    try {
+      await job.remove();
+      await this.clearOptimizationRedisKeys(id);
+    } catch (error) {
+      if (this.isBullMqLockError(error)) {
+        throw new ConflictException(
+          'Optimization is still locked by the worker. Try deleting it again in a few seconds.',
+        );
+      }
+
+      throw error;
+    }
+  }
+
+  private async requestCancellationForDeletion(
+    id: string,
+    status: OptimizationStatus,
+    actor?: { userId?: string | null },
+  ) {
+    await redisClient.set(`optimization:cancel:${id}`, '1', 'EX', 3600);
+
+    if (status !== OptimizationStatus.RUNNING) {
+      return;
+    }
+
+    await prisma.optimizationResult.update({
+      where: { id },
+      data: {
+        status: OptimizationStatus.CANCELLED,
+        canceledAt: new Date(),
+        canceledBy: actor?.userId ?? null,
+      },
+    });
+  }
+
+  private async waitForJobToLeaveActiveState(id: string) {
+    const deadline = Date.now() + this.deletionPollTimeoutMs;
+
+    while (Date.now() < deadline) {
+      await this.sleep(this.deletionPollIntervalMs);
+
+      const job = await this.optimizationQueue.getJob(id);
+      if (!job) {
+        return true;
+      }
+
+      const state = await job.getState();
+      if (state !== 'active') {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  private async clearOptimizationRedisKeys(id: string) {
+    await Promise.allSettled([
+      redisClient.del(`optimization:cancel:${id}`),
+      redisClient.del(`optimization:progress:${id}`),
+    ]);
+  }
+
+  private isBullMqLockError(error: unknown) {
+    return (
+      error instanceof Error &&
+      error.message.includes('could not be removed because it is locked')
+    );
+  }
+
+  private sleep(ms: number) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   /**

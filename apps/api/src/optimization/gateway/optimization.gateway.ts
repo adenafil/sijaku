@@ -9,29 +9,18 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
-import type { QueueEvents } from 'bullmq';
+import { QueueEvents } from 'bullmq';
 import { OptimizationService } from '../optimization.service';
 import { RunOptimizationDto } from '../dto/optimization.dto';
 import type { OptimizationFiltersDto } from '../dto/optimization.dto';
-import { getAuthenticatedUserFromSocket } from './optimization-gateway-auth.helper';
+import { auth } from '../../auth/auth';
 import { validateDto } from './optimization-gateway-validation.helper';
-import {
-  buildGatewayError,
-  optimizationRoom,
-  shouldThrottleBroadcast,
-} from './optimization-gateway-events.helper';
 import {
   buildOptimizationCompletedPayload,
   buildOptimizationErrorPayload,
   buildOptimizationProgressPayload,
   buildOptimizationStatusChangedPayload,
 } from './optimization-gateway-broadcast.helper';
-import {
-  removeClientSubscription,
-  subscribeClientToOptimization,
-  unsubscribeClientFromOptimization,
-} from './optimization-gateway-subscription.helper';
-import { createOptimizationQueueEvents } from './optimization-gateway-queue-events.helper';
 import type {
   AuthenticatedSocketUser,
   CancelOptimizationPayload,
@@ -71,7 +60,7 @@ export class OptimizationGateway
 
   private initializeQueueEvents() {
     try {
-      this.queueEvents = createOptimizationQueueEvents();
+      this.queueEvents = this.createQueueEvents();
 
       // Listen for progress events
       this.queueEvents.on('progress', ({ jobId, data }) => {
@@ -105,7 +94,7 @@ export class OptimizationGateway
     this.connectedClients.set(client.id, client);
 
     try {
-      const user = await getAuthenticatedUserFromSocket(client);
+      const user = await this.getAuthenticatedUserFromSocket(client);
       if (user) {
         this.authenticatedUsers.set(client.id, user);
         this.logger.log(`Client ${client.id} authenticated as ${user.email}`);
@@ -125,12 +114,80 @@ export class OptimizationGateway
   handleDisconnect(client: Socket) {
     this.logger.log(`Client disconnected: ${client.id}`);
     this.connectedClients.delete(client.id);
-    removeClientSubscription(this.clientSubscriptions, client.id);
+    this.clientSubscriptions.delete(client.id);
     this.authenticatedUsers.delete(client.id);
+  }
+
+  private createQueueEvents() {
+    return new QueueEvents('optimization', {
+      connection: {
+        host: process.env.REDIS_HOST || 'localhost',
+        port: parseInt(process.env.REDIS_PORT || '6379', 10),
+      },
+    });
+  }
+
+  private async getAuthenticatedUserFromSocket(
+    client: Socket,
+  ): Promise<AuthenticatedSocketUser | null> {
+    const cookieHeader = client.handshake.headers.cookie;
+    if (!cookieHeader) {
+      return null;
+    }
+
+    const headers = new Headers();
+    headers.set('cookie', cookieHeader);
+
+    const session = await auth.api.getSession({ headers });
+    if (!session?.user) {
+      return null;
+    }
+
+    return {
+      id: session.user.id,
+      email: session.user.email,
+      name: session.user.name,
+    };
   }
 
   private getAuthenticatedUser(client: Socket): AuthenticatedSocketUser | null {
     return this.authenticatedUsers.get(client.id) || null;
+  }
+
+  private optimizationRoom(optimizationId: string) {
+    return `optimization:${optimizationId}`;
+  }
+
+  private buildGatewayError(message: string) {
+    return { error: true, message };
+  }
+
+  private emitError(client: Socket, event: string, message: string) {
+    client.emit(event, this.buildGatewayError(message));
+  }
+
+  private emitListUpdated() {
+    this.server.emit('optimizations-list-updated');
+  }
+
+  private emitStatusChanged(
+    optimizationId: string,
+    status: 'CANCELLED' | 'COMPLETED' | 'FAILED',
+    timestamp = Date.now(),
+  ) {
+    this.server
+      .to(this.optimizationRoom(optimizationId))
+      .emit(
+        'optimization-status-changed',
+        buildOptimizationStatusChangedPayload(optimizationId, status, timestamp),
+      );
+  }
+
+  private shouldThrottleBroadcast(
+    lastBroadcastAt: number | undefined,
+    now: number,
+  ) {
+    return now - (lastBroadcastAt ?? 0) < this.THROTTLE_MS;
   }
 
   @SubscribeMessage('subscribe-optimization')
@@ -141,15 +198,12 @@ export class OptimizationGateway
     const { optimizationId } = data;
 
     if (!optimizationId) {
-      client.emit('error', { message: 'optimizationId is required' });
+      this.emitError(client, 'error', 'optimizationId is required');
       return;
     }
 
-    subscribeClientToOptimization(
-      this.clientSubscriptions,
-      client,
-      optimizationId,
-    );
+    client.join(this.optimizationRoom(optimizationId));
+    this.clientSubscriptions.set(client.id, optimizationId);
 
     this.logger.log(
       `Client ${client.id} subscribed to optimization ${optimizationId}`,
@@ -168,11 +222,10 @@ export class OptimizationGateway
   ) {
     const { optimizationId } = data;
 
-    unsubscribeClientFromOptimization(
-      this.clientSubscriptions,
-      client,
-      optimizationId,
-    );
+    if (optimizationId) {
+      client.leave(this.optimizationRoom(optimizationId));
+    }
+    this.clientSubscriptions.delete(client.id);
 
     this.logger.log(
       `Client ${client.id} unsubscribed from optimization ${optimizationId}`,
@@ -200,11 +253,11 @@ export class OptimizationGateway
       const result = await this.optimizationService.findAll(data as OptimizationFiltersDto);
       client.emit('optimizations-list', result);
     } catch (error) {
-      client.emit('optimizations-list', {
-        ...buildGatewayError(
-          error instanceof Error ? error.message : 'Failed to fetch optimizations',
-        ),
-      });
+      this.emitError(
+        client,
+        'optimizations-list',
+        error instanceof Error ? error.message : 'Failed to fetch optimizations',
+      );
     }
   }
 
@@ -215,17 +268,17 @@ export class OptimizationGateway
   ) {
     try {
       if (!data?.id) {
-        client.emit('optimization-detail', buildGatewayError('id is required'));
+        this.emitError(client, 'optimization-detail', 'id is required');
         return;
       }
       const result = await this.optimizationService.getResultWithHistory(data.id);
       client.emit('optimization-detail', result);
     } catch (error) {
-      client.emit('optimization-detail', {
-        ...buildGatewayError(
-          error instanceof Error ? error.message : 'Failed to fetch optimization',
-        ),
-      });
+      this.emitError(
+        client,
+        'optimization-detail',
+        error instanceof Error ? error.message : 'Failed to fetch optimization',
+      );
     }
   }
 
@@ -236,33 +289,36 @@ export class OptimizationGateway
   ) {
     const user = this.getAuthenticatedUser(client);
     if (!user) {
-      client.emit('optimization-started', {
-        ...buildGatewayError('Authentication required to run optimization'),
-      });
+      this.emitError(
+        client,
+        'optimization-started',
+        'Authentication required to run optimization',
+      );
       return;
     }
 
     try {
       const validated = await validateDto(RunOptimizationDto, data);
       if (!validated.data) {
-        client.emit('optimization-started', {
-          ...buildGatewayError(validated.error || 'Invalid payload'),
-        });
+        this.emitError(
+          client,
+          'optimization-started',
+          validated.error || 'Invalid payload',
+        );
         return;
       }
 
       const result = await this.optimizationService.runOptimization(user.id, validated.data);
       client.emit('optimization-started', result);
 
-      // Broadcast to all clients that the list has changed
-      this.server.emit('optimizations-list-updated');
+      this.emitListUpdated();
     } catch (error) {
       this.logger.error('run-optimization WS handler failed', error);
-      client.emit('optimization-started', {
-        ...buildGatewayError(
-          error instanceof Error ? error.message : 'Failed to run optimization',
-        ),
-      });
+      this.emitError(
+        client,
+        'optimization-started',
+        error instanceof Error ? error.message : 'Failed to run optimization',
+      );
     }
   }
 
@@ -273,36 +329,30 @@ export class OptimizationGateway
   ) {
     const user = this.getAuthenticatedUser(client);
     if (!user) {
-      client.emit('optimization-cancelled', {
-        ...buildGatewayError('Authentication required to cancel optimization'),
-      });
+      this.emitError(
+        client,
+        'optimization-cancelled',
+        'Authentication required to cancel optimization',
+      );
       return;
     }
 
     try {
       if (!data?.id) {
-        client.emit('optimization-cancelled', buildGatewayError('id is required'));
+        this.emitError(client, 'optimization-cancelled', 'id is required');
         return;
       }
       const result = await this.optimizationService.cancelOptimization(data.id);
       client.emit('optimization-cancelled', result);
 
-      // Notify the optimization room about status change
-      this.server
-        .to(optimizationRoom(data.id))
-        .emit(
-          'optimization-status-changed',
-          buildOptimizationStatusChangedPayload(data.id, 'CANCELLED', Date.now()),
-        );
-
-      // Broadcast to all clients that the list has changed
-      this.server.emit('optimizations-list-updated');
+      this.emitStatusChanged(data.id, 'CANCELLED');
+      this.emitListUpdated();
     } catch (error) {
-      client.emit('optimization-cancelled', {
-        ...buildGatewayError(
-          error instanceof Error ? error.message : 'Failed to cancel optimization',
-        ),
-      });
+      this.emitError(
+        client,
+        'optimization-cancelled',
+        error instanceof Error ? error.message : 'Failed to cancel optimization',
+      );
     }
   }
 
@@ -313,28 +363,29 @@ export class OptimizationGateway
   ) {
     const user = this.getAuthenticatedUser(client);
     if (!user) {
-      client.emit('optimization-deleted', {
-        ...buildGatewayError('Authentication required to delete optimization'),
-      });
+      this.emitError(
+        client,
+        'optimization-deleted',
+        'Authentication required to delete optimization',
+      );
       return;
     }
 
     try {
       if (!data?.id) {
-        client.emit('optimization-deleted', buildGatewayError('id is required'));
+        this.emitError(client, 'optimization-deleted', 'id is required');
         return;
       }
       await this.optimizationService.remove(data.id);
       client.emit('optimization-deleted', { id: data.id, success: true });
 
-      // Broadcast to all clients that the list has changed
-      this.server.emit('optimizations-list-updated');
+      this.emitListUpdated();
     } catch (error) {
-      client.emit('optimization-deleted', {
-        ...buildGatewayError(
-          error instanceof Error ? error.message : 'Failed to delete optimization',
-        ),
-      });
+      this.emitError(
+        client,
+        'optimization-deleted',
+        error instanceof Error ? error.message : 'Failed to delete optimization',
+      );
     }
   }
 
@@ -349,20 +400,20 @@ export class OptimizationGateway
   ) {
     const now = Date.now();
     const payload = buildOptimizationProgressPayload(jobId, data, now);
-    const room = optimizationRoom(jobId);
+    const room = this.optimizationRoom(jobId);
 
     if (payload.statusPayload) {
       this.server
         .to(room)
         .emit('optimization-status-changed', payload.statusPayload);
-      this.server.emit('optimizations-list-updated');
+      this.emitListUpdated();
       this.lastBroadcastTime.delete(jobId);
       return;
     }
 
     const lastTime = this.lastBroadcastTime.get(jobId);
 
-    if (shouldThrottleBroadcast(lastTime, now, this.THROTTLE_MS)) {
+    if (this.shouldThrottleBroadcast(lastTime, now)) {
       return;
     }
 
@@ -379,14 +430,14 @@ export class OptimizationGateway
     jobId: string,
     result: OptimizationCompletionEventPayload,
   ) {
-    const room = optimizationRoom(jobId);
+    const room = this.optimizationRoom(jobId);
     const payload = buildOptimizationCompletedPayload(jobId, result, Date.now());
 
     if (payload.statusPayload.status === 'CANCELLED') {
       this.server
         .to(room)
         .emit('optimization-status-changed', payload.statusPayload);
-      this.server.emit('optimizations-list-updated');
+      this.emitListUpdated();
       this.lastBroadcastTime.delete(jobId);
       return;
     }
@@ -398,8 +449,7 @@ export class OptimizationGateway
       .to(room)
       .emit('optimization-status-changed', payload.statusPayload);
 
-    // Broadcast list update signal
-    this.server.emit('optimizations-list-updated');
+    this.emitListUpdated();
 
     // Cleanup throttle tracking
     this.lastBroadcastTime.delete(jobId);
@@ -411,7 +461,7 @@ export class OptimizationGateway
    * Broadcast failure to subscribed clients
    */
   private broadcastFailure(jobId: string, error: string) {
-    const room = optimizationRoom(jobId);
+    const room = this.optimizationRoom(jobId);
     const timestamp = Date.now();
 
     this.server
@@ -426,8 +476,7 @@ export class OptimizationGateway
         buildOptimizationStatusChangedPayload(jobId, 'FAILED', timestamp),
       );
 
-    // Broadcast list update signal
-    this.server.emit('optimizations-list-updated');
+    this.emitListUpdated();
 
     // Cleanup throttle tracking
     this.lastBroadcastTime.delete(jobId);
@@ -443,7 +492,7 @@ export class OptimizationGateway
     event: string,
     data: Record<string, unknown>,
   ) {
-    const room = optimizationRoom(optimizationId);
+    const room = this.optimizationRoom(optimizationId);
     this.server.to(room).emit(event, {
       optimizationId,
       ...data,

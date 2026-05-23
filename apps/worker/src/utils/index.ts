@@ -49,7 +49,6 @@ export {
   TIME_SLOTS_SORE,
   TIME_SLOTS,
   initializeTimeSlots,
-  setCustomTimeSlots,
 } from './timeslot-generator.js';
 
 export {

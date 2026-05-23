@@ -160,4 +160,27 @@ describe('course import processor', () => {
     expect(missingRoom.failed).toBe(1);
     expect(missingRoom.errors[0].message).toBe('Room not found: R101');
   });
+
+  it('rejects rows without lecturer assignments before touching course relations', async () => {
+    const prisma = createPrismaMock();
+
+    const result = await processCourseImport(
+      [
+        {
+          ...validCourseRow,
+          kodeDosen1: '',
+        },
+      ],
+      true,
+      prisma as any,
+    );
+
+    expect(result.failed).toBe(1);
+    expect(result.errors[0].message).toBe(
+      'At least one lecturer is required for course MK001 - IF-1A, IF-1B',
+    );
+    expect(prisma.course.create).not.toHaveBeenCalled();
+    expect(prisma.course.update).not.toHaveBeenCalled();
+    expect(prisma.courseLecturer.deleteMany).not.toHaveBeenCalled();
+  });
 });

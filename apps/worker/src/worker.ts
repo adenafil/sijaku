@@ -1,3 +1,5 @@
+import './bootstrap-env.js';
+
 /**
  * Runtime entrypoint for the BullMQ optimization queue consumer.
  *
@@ -6,8 +8,9 @@
  */
 
 import { createOptimizationWorker } from './queue/optimization.worker.js';
-import { prisma, getPrisma } from './database/index.js';
+import { prisma, getPrisma, getOptimizationMasterDataCounts } from './database/index.js';
 import { startWorkerHeartbeat } from './monitoring/worker-heartbeat.js';
+import { getMaskedDatabaseIdentity } from './utils/database-diagnostics.js';
 
 console.log('='.repeat(70));
 console.log('  SIJAKU OPTIMIZATION WORKER');
@@ -28,11 +31,30 @@ async function testDatabaseConnection() {
   }
 }
 
+async function logDatabaseDiagnostics() {
+  const identity = getMaskedDatabaseIdentity();
+  console.log('🧭 Worker database target:', identity);
+
+  const masterDataCounts = await getOptimizationMasterDataCounts();
+  console.log('📊 Worker master data counts:', masterDataCounts);
+
+  if (
+    masterDataCounts.courses === 0 ||
+    masterDataCounts.lecturers === 0 ||
+    masterDataCounts.rooms === 0
+  ) {
+    console.warn(
+      '⚠️  Worker database appears empty for optimization master data. Optimization jobs will fail until the worker points to the populated database.',
+    );
+  }
+}
+
 // Start worker
 async function start() {
   try {
     // Test database connection
     await testDatabaseConnection();
+    await logDatabaseDiagnostics();
 
     // Create and start optimization worker
     const worker = createOptimizationWorker();

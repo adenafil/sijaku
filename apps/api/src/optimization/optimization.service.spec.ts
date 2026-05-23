@@ -9,18 +9,37 @@ jest.mock('ioredis', () =>
   jest.fn().mockImplementation(() => ({
     get: jest.fn(),
     set: jest.fn(),
+    del: jest.fn(),
   })),
 );
 
 jest.mock('@sijaku/database', () => ({
   ...jest.requireActual('@sijaku/database'),
   prisma: {
+    course: {
+      count: jest.fn(),
+    },
+    lecturer: {
+      count: jest.fn(),
+    },
+    room: {
+      count: jest.fn(),
+    },
+    courseLecturer: {
+      count: jest.fn(),
+    },
+    courseRoom: {
+      count: jest.fn(),
+    },
     optimizationResult: {
+      create: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
+      delete: jest.fn(),
     },
     optimizationIteration: {
       findFirst: jest.fn(),
+      deleteMany: jest.fn(),
     },
   },
 }));
@@ -39,12 +58,24 @@ describe('OptimizationService', () => {
   const redisInstance = (Redis as unknown as jest.Mock).mock.results[0].value;
   const mockRedisGet = redisInstance.get as jest.Mock;
   const mockRedisSet = redisInstance.set as jest.Mock;
+  const mockRedisDel = redisInstance.del as jest.Mock;
   const mockOptimizationResultFindUnique = prisma.optimizationResult
     .findUnique as jest.Mock;
+  const mockOptimizationResultCreate = prisma.optimizationResult
+    .create as jest.Mock;
   const mockOptimizationResultUpdate = prisma.optimizationResult
     .update as jest.Mock;
+  const mockOptimizationResultDelete = prisma.optimizationResult
+    .delete as jest.Mock;
   const mockOptimizationIterationFindFirst = prisma.optimizationIteration
     .findFirst as jest.Mock;
+  const mockOptimizationIterationDeleteMany = prisma.optimizationIteration
+    .deleteMany as jest.Mock;
+  const mockCourseCount = prisma.course.count as jest.Mock;
+  const mockLecturerCount = prisma.lecturer.count as jest.Mock;
+  const mockRoomCount = prisma.room.count as jest.Mock;
+  const mockCourseLecturerCount = prisma.courseLecturer.count as jest.Mock;
+  const mockCourseRoomCount = prisma.courseRoom.count as jest.Mock;
   const mockSettingsService = {
     getGeneralSettings: jest.fn(),
   };
@@ -54,11 +85,13 @@ describe('OptimizationService', () => {
 
   let service: OptimizationService;
   let mockQueue: {
+    add: jest.Mock;
     getJob: jest.Mock;
   };
 
   beforeEach(() => {
     mockQueue = {
+      add: jest.fn(),
       getJob: jest.fn(),
     };
     service = new OptimizationService(
@@ -67,12 +100,41 @@ describe('OptimizationService', () => {
       mockActivityLogService as any,
     );
     jest.clearAllMocks();
+    mockCourseCount.mockResolvedValue(10);
+    mockLecturerCount.mockResolvedValue(12);
+    mockRoomCount.mockResolvedValue(8);
+    mockCourseLecturerCount.mockResolvedValue(14);
+    mockCourseRoomCount.mockResolvedValue(9);
     mockSettingsService.getGeneralSettings.mockResolvedValue({
       academicYear: '2026/2027',
       semesterType: SemesterType.GANJIL,
       semesterLabel: 'Semester Ganjil 2026/2027',
       pdfTitle: 'Jadwal Perkuliahan TA 2026-2027 Ganjil',
     });
+    mockOptimizationIterationDeleteMany.mockResolvedValue({ count: 0 });
+    mockOptimizationResultDelete.mockResolvedValue({ id: 'opt-1' });
+    mockRedisDel.mockResolvedValue(1);
+  });
+
+  it('runOptimization rejects when optimization master data is empty', async () => {
+    mockCourseCount.mockResolvedValue(0);
+    mockLecturerCount.mockResolvedValue(0);
+    mockRoomCount.mockResolvedValue(0);
+    mockCourseLecturerCount.mockResolvedValue(0);
+    mockCourseRoomCount.mockResolvedValue(0);
+
+    await expect(
+      service.runOptimization('user-1', {
+        name: 'Optimization 1',
+        algorithmType: 'HYBRID' as any,
+        parameters: { maxIterations: 20000 },
+      }),
+    ).rejects.toThrow(
+      'Master data unavailable for optimization: courses=0, lecturers=0, rooms=0, courseLecturers=0, courseRooms=0',
+    );
+
+    expect(mockOptimizationResultCreate).not.toHaveBeenCalled();
+    expect(mockQueue.add).not.toHaveBeenCalled();
   });
 
   it('should use pdfTitle from settings when exporting timetable pdf', async () => {
@@ -186,5 +248,92 @@ describe('OptimizationService', () => {
     const progress = await service.getProgress('opt-1');
 
     expect(progress.status).toBe(OptimizationStatus.CANCELLED);
+  });
+
+  it('remove waits for an active job to stop before deleting queue state and DB data', async () => {
+    const existingOptimization = {
+      id: 'opt-1',
+      name: 'Optimization 1',
+      status: OptimizationStatus.CANCELLED,
+      userId: 'owner-1',
+      algorithmType: 'SIMULATED_ANNEALING',
+    };
+    const activeJob = {
+      getState: jest.fn().mockResolvedValue('active'),
+    };
+    const completedJob = {
+      getState: jest.fn().mockResolvedValue('completed'),
+      remove: jest.fn().mockResolvedValue(undefined),
+    };
+
+    mockOptimizationResultFindUnique.mockResolvedValue(existingOptimization);
+    mockQueue.getJob
+      .mockResolvedValueOnce(activeJob)
+      .mockResolvedValueOnce(completedJob)
+      .mockResolvedValueOnce(completedJob);
+    jest
+      .spyOn(service as any, 'sleep')
+      .mockImplementation(() => Promise.resolve());
+
+    await service.remove('opt-1', {
+      userId: 'actor-1',
+      actorName: 'Admin',
+    });
+
+    expect(mockRedisSet).toHaveBeenCalledWith(
+      'optimization:cancel:opt-1',
+      '1',
+      'EX',
+      3600,
+    );
+    expect(completedJob.remove).toHaveBeenCalled();
+    expect(mockOptimizationIterationDeleteMany).toHaveBeenCalledWith({
+      where: { optimizationId: 'opt-1' },
+    });
+    expect(mockOptimizationResultDelete).toHaveBeenCalledWith({
+      where: { id: 'opt-1' },
+    });
+    expect(mockRedisDel).toHaveBeenCalledWith('optimization:cancel:opt-1');
+    expect(mockRedisDel).toHaveBeenCalledWith('optimization:progress:opt-1');
+  });
+
+  it('remove marks a running optimization as cancelled before waiting for worker shutdown', async () => {
+    const existingOptimization = {
+      id: 'opt-1',
+      name: 'Optimization 1',
+      status: OptimizationStatus.RUNNING,
+      userId: 'owner-1',
+      algorithmType: 'SIMULATED_ANNEALING',
+    };
+    const activeJob = {
+      getState: jest.fn().mockResolvedValue('active'),
+    };
+    const waitingJob = {
+      getState: jest.fn().mockResolvedValue('waiting'),
+      remove: jest.fn().mockResolvedValue(undefined),
+    };
+
+    mockOptimizationResultFindUnique.mockResolvedValue(existingOptimization);
+    mockQueue.getJob
+      .mockResolvedValueOnce(activeJob)
+      .mockResolvedValueOnce(waitingJob)
+      .mockResolvedValueOnce(waitingJob);
+    jest
+      .spyOn(service as any, 'sleep')
+      .mockImplementation(() => Promise.resolve());
+
+    await service.remove('opt-1', {
+      userId: 'actor-1',
+      actorName: 'Admin',
+    });
+
+    expect(mockOptimizationResultUpdate).toHaveBeenCalledWith({
+      where: { id: 'opt-1' },
+      data: {
+        status: OptimizationStatus.CANCELLED,
+        canceledAt: expect.any(Date),
+        canceledBy: 'actor-1',
+      },
+    });
   });
 });

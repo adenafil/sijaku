@@ -21,10 +21,15 @@ import {
   updateOptimizationResult,
   saveScheduleEntries,
   getOptimizationData,
+  summarizeOptimizationMasterData,
   getOptimizationResult,
   saveOperatorStats,
   saveViolations,
 } from '../database/index.js';
+import {
+  buildOptimizationMasterDataUnavailableMessage,
+  hasOptimizationMasterData,
+} from '../database/optimization-master-data.js';
 import {
   createIterationBatchWriter,
   bulkInsertIterations,
@@ -59,6 +64,14 @@ export function mapOptimizationErrorMessage(error: unknown): string {
     return error.message;
   }
   return 'Unknown error';
+}
+
+function assertOptimizationMasterDataAvailable(
+  summary: ReturnType<typeof summarizeOptimizationMasterData>,
+) {
+  if (!hasOptimizationMasterData(summary)) {
+    throw new Error(buildOptimizationMasterDataUnavailableMessage(summary));
+  }
 }
 
 export function summarizeDiagnostics(
@@ -139,9 +152,9 @@ export async function processOptimizationJob(job: Job) {
     },
   });
 
-  const memoryProfiler = new MemoryProfiler({ maxSnapshots: 100 });
-  const performanceCollector = new PerformanceCollector();
-  performanceCollector.start();
+  // const memoryProfiler = new MemoryProfiler({ maxSnapshots: 100 });
+  // const performanceCollector = new PerformanceCollector();
+  // performanceCollector.start();
 
   const lockExtensionInterval = setInterval(async () => {
     try {
@@ -199,8 +212,8 @@ export async function processOptimizationJob(job: Job) {
       console.error('Error destroying batch writer:', error);
     }
 
-    memoryProfiler.destroy();
-    performanceCollector.destroy();
+    // memoryProfiler.destroy();
+    // performanceCollector.destroy();
     clearAllCaches();
     clearPreferredTimeCache();
 
@@ -219,8 +232,11 @@ export async function processOptimizationJob(job: Job) {
 
     console.log('📂 Loading optimization data from database...');
     const data = await getOptimizationData();
+    const masterDataSummary = summarizeOptimizationMasterData(data);
+    console.log('📊 Optimization master data summary:', masterDataSummary);
+    assertOptimizationMasterDataAvailable(masterDataSummary);
 
-    console.log(memoryProfiler.getFormattedStats());
+    // console.log(memoryProfiler.getFormattedStats());
     console.log('Worker Runtime Stats:', {
       batchWriter: batchWriter.getStats(),
       caches: getCacheStats(),
@@ -242,6 +258,12 @@ export async function processOptimizationJob(job: Job) {
       randomize: true,
       seed: initialSolutionSeed,
     });
+
+    if (initialState.schedule.length === 0) {
+      throw new Error(
+        `Initial schedule generation produced 0 entries. ${buildOptimizationMasterDataUnavailableMessage(masterDataSummary)}`,
+      );
+    }
 
     const moveGenerators = buildMoveGenerators();
 
@@ -394,11 +416,11 @@ export async function processOptimizationJob(job: Job) {
         if (abortController.signal.aborted) {
           return;
         }
-        performanceCollector.recordIteration(0);
+        // performanceCollector.recordIteration(0);
 
         if (iteration % 1000 === 0) {
           console.log(`\n📊 Iteration ${iteration}:`);
-          console.log(memoryProfiler.getFormattedStats());
+          // console.log(memoryProfiler.getFormattedStats());
           console.log('Cache Stats:', {
             ...getCacheStats(),
             preferredTimeCache: getPreferredTimeCacheStats(),
@@ -427,11 +449,17 @@ export async function processOptimizationJob(job: Job) {
     const totalIterations = solution.iterations;
     const executionTime = Date.now() - startTime;
 
+    if (solution.state.schedule.length === 0) {
+      throw new Error(
+        `Optimization produced 0 schedule entries. ${buildOptimizationMasterDataUnavailableMessage(masterDataSummary)}`,
+      );
+    }
+
     await batchWriter.flush();
 
     console.log('\n📈 Performance Metrics:');
-    console.log(performanceCollector.getReport());
-    console.log(memoryProfiler.getFormattedStats());
+    // console.log(performanceCollector.getReport());
+    // console.log(memoryProfiler.getFormattedStats());
 
     console.log('\n✨ OPTIMIZATION COMPLETE!');
     console.log(`   Final fitness: ${solution.fitness.toFixed(2)}`);

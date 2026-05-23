@@ -1,7 +1,7 @@
-import * as dotenv from 'dotenv';
+import { loadEnvironmentVariables } from '@sijaku/database';
 
 // Load environment variables before any other imports
-dotenv.config();
+loadEnvironmentVariables();
 
 import { NestFactory } from '@nestjs/core';
 import { Logger, ValidationPipe } from '@nestjs/common';

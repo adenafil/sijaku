@@ -574,6 +574,7 @@ describe('ImportService', () => {
           kodeMatakuliah: 'IF13KA14',
           mataKuliah: 'Kalkulus',
           sks: 3,
+          kodeDosen1: 'NGT',
           rooms: 'CM-404',
         },
       ]);
@@ -583,6 +584,31 @@ describe('ImportService', () => {
       expect(result.failed).toBe(1);
       expect(result.errors[0].message).toContain('Room not found: CM-404');
       expect(prisma.course.create).not.toHaveBeenCalled();
+    });
+
+    it('should reject course rows without lecturers and keep relations untouched', async () => {
+      const mockExcelBuffer = Buffer.from('mock excel data');
+
+      (parseExcelFile as jest.Mock).mockReturnValue([
+        {
+          prodi: 'Informatika',
+          kelas: 'IF-3A',
+          kodeMatakuliah: 'IF13KA14',
+          mataKuliah: 'Kalkulus',
+          sks: 3,
+          rooms: 'CM-101',
+        },
+      ]);
+
+      const result = await service.importCourses(mockExcelBuffer, true);
+
+      expect(result.failed).toBe(1);
+      expect(result.errors[0].message).toContain(
+        'At least one lecturer is required for course IF13KA14 - IF-3A',
+      );
+      expect(prisma.course.create).not.toHaveBeenCalled();
+      expect(prisma.course.update).not.toHaveBeenCalled();
+      expect(prisma.courseLecturer.deleteMany).not.toHaveBeenCalled();
     });
 
     it('should keep processing after an invalid row', async () => {

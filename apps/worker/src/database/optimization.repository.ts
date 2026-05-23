@@ -1,5 +1,9 @@
 import { OptimizationStatus } from '@sijaku/database';
 import { getPrismaClient } from './client.js';
+import {
+  summarizeOptimizationMasterData,
+  type OptimizationMasterDataSummary,
+} from './optimization-master-data.js';
 
 /**
  * Save optimization iteration data
@@ -125,6 +129,29 @@ export async function getOptimizationData() {
     programStudis,
   };
 }
+
+export async function getOptimizationMasterDataCounts(): Promise<OptimizationMasterDataSummary> {
+  const prisma = await getPrismaClient();
+
+  const [courses, lecturers, rooms, courseLecturers, courseRooms] =
+    await Promise.all([
+      prisma.course.count(),
+      prisma.lecturer.count(),
+      prisma.room.count(),
+      prisma.courseLecturer.count(),
+      prisma.courseRoom.count(),
+    ]);
+
+  return {
+    courses,
+    lecturers,
+    rooms,
+    courseLecturers,
+    courseRooms,
+  };
+}
+
+export { summarizeOptimizationMasterData };
 
 /**
  * Get optimization result by ID

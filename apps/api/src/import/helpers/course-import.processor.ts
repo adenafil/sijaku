@@ -149,6 +149,12 @@ function parseCourseImportRows(
           .filter(Boolean),
       };
 
+      if (parsed.lecturerCodes.length === 0) {
+        throw new Error(
+          `At least one lecturer is required for course ${parsed.code} - ${parsed.kelas}`,
+        );
+      }
+
       parsed.lecturerCodes.forEach((assignment) =>
         lecturerCodes.add(assignment.code.toLowerCase()),
       );

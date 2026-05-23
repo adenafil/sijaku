@@ -13,12 +13,111 @@ jest.mock('../../auth/auth', () => ({
 }));
 
 import { OptimizationGateway } from './optimization.gateway';
+import { QueueEvents } from 'bullmq';
+import { auth } from '../../auth/auth';
+
+const MockedQueueEvents = QueueEvents as unknown as jest.Mock;
+const mockGetSession = auth.api.getSession as unknown as jest.Mock;
 
 describe('OptimizationGateway', () => {
+  let gateways: OptimizationGateway[];
+
+  const createGateway = () => {
+    const gateway = new OptimizationGateway({} as any);
+    gateways.push(gateway);
+    return gateway;
+  };
+
+  beforeEach(() => {
+    gateways = [];
+    MockedQueueEvents.mockClear();
+    MockedQueueEvents.mockImplementation(() => ({
+      on: jest.fn(),
+      close: jest.fn(),
+    }));
+    mockGetSession.mockReset();
+    delete process.env.REDIS_HOST;
+    delete process.env.REDIS_PORT;
+  });
+
+  afterEach(() => {
+    gateways.forEach((gateway) => gateway.onModuleDestroy());
+  });
+
+  it('initializes queue events with Redis defaults', () => {
+    createGateway();
+
+    expect(MockedQueueEvents).toHaveBeenCalledWith('optimization', {
+      connection: { host: 'localhost', port: 6379 },
+    });
+  });
+
+  it('stores authenticated socket users during connection', async () => {
+    mockGetSession.mockResolvedValue({
+      user: { id: 'user-1', email: 'user@example.com', name: 'User' },
+    });
+
+    const client = {
+      id: 'client-1',
+      handshake: { headers: { cookie: 'better-auth.session=token' } },
+      emit: jest.fn(),
+    };
+    const gateway = createGateway();
+
+    await gateway.handleConnection(client as any);
+
+    expect(mockGetSession).toHaveBeenCalledWith({
+      headers: expect.any(Headers),
+    });
+    expect(client.emit).toHaveBeenCalledWith('connected', {
+      clientId: 'client-1',
+      authenticated: true,
+      message: 'Connected to optimization gateway',
+    });
+    expect((gateway as any).authenticatedUsers.get('client-1')).toMatchObject({
+      id: 'user-1',
+      email: 'user@example.com',
+      name: 'User',
+    });
+  });
+
+  it('joins and leaves optimization rooms when subscribing', () => {
+    const client = {
+      id: 'client-1',
+      join: jest.fn(),
+      leave: jest.fn(),
+      emit: jest.fn(),
+    };
+    const gateway = createGateway();
+
+    gateway.handleSubscribe({ optimizationId: 'opt-1' }, client as any);
+    expect(client.join).toHaveBeenCalledWith('optimization:opt-1');
+    expect((gateway as any).clientSubscriptions.get('client-1')).toBe('opt-1');
+
+    gateway.handleUnsubscribe({ optimizationId: 'opt-1' }, client as any);
+    expect(client.leave).toHaveBeenCalledWith('optimization:opt-1');
+    expect((gateway as any).clientSubscriptions.has('client-1')).toBe(false);
+  });
+
+  it('removes tracked client state on disconnect', () => {
+    const gateway = createGateway();
+    const client = { id: 'client-1' };
+
+    (gateway as any).connectedClients.set('client-1', client);
+    (gateway as any).clientSubscriptions.set('client-1', 'opt-1');
+    (gateway as any).authenticatedUsers.set('client-1', { id: 'user-1' });
+
+    gateway.handleDisconnect(client as any);
+
+    expect((gateway as any).connectedClients.has('client-1')).toBe(false);
+    expect((gateway as any).clientSubscriptions.has('client-1')).toBe(false);
+    expect((gateway as any).authenticatedUsers.has('client-1')).toBe(false);
+  });
+
   it('broadcastCompletion includes additive terminal iteration metadata', () => {
     const emit = jest.fn();
     const to = jest.fn(() => ({ emit }));
-    const gateway = new OptimizationGateway({} as any);
+    const gateway = createGateway();
 
     (gateway as any).server = { to, emit: jest.fn() };
     (gateway as any).lastBroadcastTime = new Map([['job-1', Date.now()]]);
@@ -57,7 +156,7 @@ describe('OptimizationGateway', () => {
     const emit = jest.fn();
     const to = jest.fn(() => ({ emit }));
     const serverEmit = jest.fn();
-    const gateway = new OptimizationGateway({} as any);
+    const gateway = createGateway();
 
     (gateway as any).server = { to, emit: serverEmit };
     (gateway as any).lastBroadcastTime = new Map([['job-1', Date.now()]]);
@@ -89,7 +188,7 @@ describe('OptimizationGateway', () => {
     const emit = jest.fn();
     const to = jest.fn(() => ({ emit }));
     const serverEmit = jest.fn();
-    const gateway = new OptimizationGateway({} as any);
+    const gateway = createGateway();
 
     (gateway as any).server = { to, emit: serverEmit };
 

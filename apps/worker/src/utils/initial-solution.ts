@@ -34,8 +34,39 @@ function writeDebugSchedule(path: string, schedule: ScheduleEntry[]): void {
 }
 
 /**
- * Simple seeded random number generator (Mulberry32)
- * Deterministic untuk reproducible results
+ * Creates a deterministic pseudo-random number generator based on the
+ * Mulberry32 algorithm.
+ *
+ * This helper is used by `shuffleArray()` so randomized class ordering can
+ * be reproduced when the same `seed` is provided to
+ * `generateInitialSolution(...)`.
+ *
+ * The returned function yields floating-point values in the range
+ * `[0, 1)`, matching the shape expected from `Math.random()`.
+ *
+ * Reference:
+ * https://github.com/cprosche/mulberry32
+ *
+ * @param seed Initial 32-bit seed value used to derive the deterministic
+ * random sequence.
+ * @returns A `Math.random()`-compatible function that produces the same
+ * sequence for the same seed.
+ *
+ * @example
+ * const random = createSeededRandom(12345);
+ * random();
+ * // => deterministic value in [0, 1)
+ *
+ * @example
+ * const randomA = createSeededRandom(42);
+ * const randomB = createSeededRandom(42);
+ * randomA() === randomB();
+ * // => true
+ *
+ * @example
+ * const shuffled = shuffleArray(classes, 12345);
+ * // => uses createSeededRandom(12345) internally to keep class
+ * // order reproducible across runs
  */
 function createSeededRandom(seed: number): () => number {
   return function() {
@@ -47,7 +78,38 @@ function createSeededRandom(seed: number): () => number {
 }
 
 /**
- * Shuffle array using Fisher-Yates algorithm with optional seed
+ * Returns a shuffled copy of an array using the Fisher-Yates algorithm.
+ *
+ * In this worker, the function is used to randomize class placement order
+ * before `generateInitialSolution(...)` runs its greedy scheduling pass.
+ * That matters because greedy placement is order-sensitive: changing the
+ * order of `classes` can produce a different initial timetable.
+ *
+ * When `seed` is provided, the shuffle becomes deterministic through
+ * `createSeededRandom(seed)`, which makes randomized runs reproducible for
+ * debugging, profiling, and result comparison. Without a seed, the function
+ * falls back to `Math.random()`.
+ *
+ * Reference:
+ * https://github.com/JDSherbert/Fisher-Yates-Shuffle/blob/main/TypeScript/Shuffle.ts
+ *
+ * @typeParam T Item type contained in the array.
+ * @param array Source array to shuffle. The input array is not mutated.
+ * @param seed Optional seed for deterministic shuffling.
+ * @returns A new array containing the same items in shuffled order.
+ *
+ * @example
+ * const shuffled = shuffleArray(classes, 12345);
+ * // => deterministic class order for generateInitialSolution(...),
+ * // useful when config.randomize is enabled
+ *
+ * @example
+ * const classesToPlace = config.randomize ? shuffleArray(classes, seed) : classes;
+ * // => exact usage pattern in generateInitialSolution(...)
+ *
+ * @example
+ * shuffleArray(["IF101", "IF102", "IF103"]);
+ * // => returns a shuffled copy, leaving the original array unchanged
  */
 function shuffleArray<T>(array: T[], seed?: number): T[] {
   const shuffled = [...array];
@@ -55,7 +117,7 @@ function shuffleArray<T>(array: T[], seed?: number): T[] {
   
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
   }
   return shuffled;
 }
@@ -200,7 +262,7 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
       const { preferred, fallback } = partitionRoomsByWhitelist(
         { allowedRooms },
         suitableRooms,
-        (room) => room.Code,
+        (candidateRoom) => candidateRoom.Code,
       );
       const prioritizedRooms = preferred.length > 0 ? preferred : fallback;
       if (prioritizedRooms.length === 0) continue;

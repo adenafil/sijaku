@@ -58,22 +58,6 @@ export async function saveScheduleEntries(
     }),
   ]);
 
-  console.log(`✅ Found in database: ${courses.length}/${courseCodes.length} courses, ${lecturers.length}/${lecturerCodes.length} lecturers, ${rooms.length}/${roomCodes.length} rooms`);
-
-  // Log duplicate course codes
-  const codeCount = new Map<string, number>();
-  courses.forEach(c => {
-    codeCount.set(c.code, (codeCount.get(c.code) || 0) + 1);
-  });
-  const duplicates = Array.from(codeCount.entries()).filter(([code, count]) => count > 1);
-  if (duplicates.length > 0) {
-    console.log(`⚠️  Found ${duplicates.length} course codes with multiple classes:`);
-    duplicates.forEach(([code, count]) => {
-      const classes = courses.filter(c => c.code === code).map(c => c.kelas);
-      console.log(`   - ${code}: ${count} entries (${classes.join(', ')})`);
-    });
-  }
-
   // Create lookup maps - use composite key for courses (code + class)
   const courseMap = new Map<string, string>();
   courses.forEach(c => {
