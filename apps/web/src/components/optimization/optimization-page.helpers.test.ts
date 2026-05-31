@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_SA_CONFIG,
+  DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES,
   buildOptimizationParamsPayload,
 } from '@/lib/optimization-types'
 import {
@@ -33,6 +34,15 @@ function createOptimization(
 }
 
 describe('optimization page helpers', () => {
+  it('keeps web defaults aligned with the worker active repair operators', () => {
+    expect(DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES).toEqual([
+      'Fix Lecturer Conflict',
+      'Fix Room Conflict',
+      'Fix Max Daily Periods',
+      'Fix Room Capacity',
+    ])
+  })
+
   it('selects the newest running or pending optimization as active', () => {
     const selected = selectNewestActiveOptimization([
       createOptimization('old-running', OptimizationStatus.RUNNING, '2026-04-20T10:00:00.000Z'),
@@ -69,6 +79,20 @@ describe('optimization page helpers', () => {
 
     expect(payload.intensificationTargetedOperatorNames).toEqual(['Fix Room Conflict'])
     expect('logging' in payload).toBe(false)
+  })
+
+  it('falls back to the active worker repair operators when the target list is empty', () => {
+    const payload = buildOptimizationParamsPayload({
+      ...DEFAULT_SA_CONFIG,
+      intensificationTargetedOperatorNames: [' ', ''],
+    })
+
+    expect(payload.intensificationTargetedOperatorNames).toEqual([
+      'Fix Lecturer Conflict',
+      'Fix Room Conflict',
+      'Fix Max Daily Periods',
+      'Fix Room Capacity',
+    ])
   })
 
   it('toggles targeted operators without mutating the original list', () => {

@@ -43,8 +43,6 @@ export interface SAConfig {
 export type OptimizationApiParams = Omit<SAConfig, 'logging'>
 
 export const DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES = [
-  'Fix Friday Prayer Conflict',
-  'Swap Friday with Non-Friday',
   'Fix Lecturer Conflict',
   'Fix Room Conflict',
   'Fix Max Daily Periods',

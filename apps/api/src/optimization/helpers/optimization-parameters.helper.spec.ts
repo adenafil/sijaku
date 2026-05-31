@@ -1,6 +1,15 @@
 import { normalizeOptimizationParameters } from './optimization-parameters.helper';
 
 describe('optimization parameters helper', () => {
+  it('uses only active worker repair operators as the default targeted operator list', () => {
+    expect(normalizeOptimizationParameters({}).intensificationTargetedOperatorNames).toEqual([
+      'Fix Lecturer Conflict',
+      'Fix Room Conflict',
+      'Fix Max Daily Periods',
+      'Fix Room Capacity',
+    ]);
+  });
+
   it('falls back to defaults for invalid numeric and boolean values', () => {
     const normalized = normalizeOptimizationParameters({
       initialTemperature: 10,

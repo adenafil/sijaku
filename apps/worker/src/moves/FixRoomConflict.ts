@@ -21,6 +21,8 @@ import {
 
 export class FixRoomConflict implements MoveGenerator<TimetableState> {
   name = 'Fix Room Conflict';
+  targetConstraintTypes = ['hard'] as const;
+  targetConstraintKeys = ['no_room_conflict'];
 
   private isLabRoom(state: TimetableState, roomCode: string): boolean {
     const room = state.rooms.find((r) => r.Code === roomCode);

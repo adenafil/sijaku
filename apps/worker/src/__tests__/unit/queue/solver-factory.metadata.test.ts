@@ -1,0 +1,50 @@
+import { describe, expect, test } from 'bun:test';
+import { buildConstraints, buildMoveGenerators } from '../../../queue/solver-factory.js';
+
+describe('solver factory metadata', () => {
+  test('exposes stable keys for hard constraints with active repair operators', () => {
+    const hardConstraints = buildConstraints().filter((constraint) => constraint.type === 'hard');
+    const keyedHardConstraints = new Map(
+      hardConstraints.map((constraint) => [constraint.name, constraint.key]),
+    );
+
+    expect(keyedHardConstraints.get('No Lecturer Conflict')).toBe('no_lecturer_conflict');
+    expect(keyedHardConstraints.get('No Room Conflict')).toBe('no_room_conflict');
+    expect(keyedHardConstraints.get('Max Daily Periods')).toBe('max_daily_periods');
+    expect(keyedHardConstraints.get('Room Capacity')).toBe('room_capacity');
+  });
+
+  test('matches active repair operators to stable hard-constraint metadata', () => {
+    const moveMetadata = new Map(
+      buildMoveGenerators().map((move) => [
+        move.name,
+        {
+          targetConstraintTypes: move.targetConstraintTypes,
+          targetConstraintKeys: move.targetConstraintKeys,
+        },
+      ]),
+    );
+
+    expect(moveMetadata.get('Fix Lecturer Conflict')).toEqual({
+      targetConstraintTypes: ['hard'],
+      targetConstraintKeys: ['no_lecturer_conflict'],
+    });
+    expect(moveMetadata.get('Fix Room Conflict')).toEqual({
+      targetConstraintTypes: ['hard'],
+      targetConstraintKeys: ['no_room_conflict'],
+    });
+    expect(moveMetadata.get('Fix Max Daily Periods')).toEqual({
+      targetConstraintTypes: ['hard'],
+      targetConstraintKeys: ['max_daily_periods'],
+    });
+    expect(moveMetadata.get('Fix Room Capacity')).toEqual({
+      targetConstraintTypes: ['hard'],
+      targetConstraintKeys: ['room_capacity'],
+    });
+
+    expect(moveMetadata.get('Change Time Slot')).toEqual({
+      targetConstraintTypes: undefined,
+      targetConstraintKeys: undefined,
+    });
+  });
+});
