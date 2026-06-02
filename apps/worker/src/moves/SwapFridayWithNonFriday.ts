@@ -16,9 +16,7 @@ import type { TimetableState, ScheduleEntry } from '../types/index.js';
 import {
   calculateEndTime,
   isValidFridayStartTime,
-  canUseExclusiveRoom,
   isRoomAvailable,
-  canUseFallbackRoom,
   partitionRoomsByWhitelist,
 } from '../utils/index.js';
 
@@ -136,11 +134,6 @@ export class SwapFridayWithNonFriday implements MoveGenerator<TimetableState> {
    * Check if a class can use a specific room at a specific day
    */
   private canSwapRoom(state: TimetableState, entry: ScheduleEntry, newRoom: string, _newDay: string): boolean {
-    // Check exclusive room constraints
-    if (!canUseExclusiveRoom(newRoom, entry.className, entry.prodi)) {
-      return false;
-    }
-
     // Check capacity
     const room = state.rooms.find((r) => r.Code === newRoom);
     if (!room || room.Capacity < entry.participants) {
@@ -156,12 +149,20 @@ export class SwapFridayWithNonFriday implements MoveGenerator<TimetableState> {
       .filter((candidateRoom) => {
         if (candidateRoom.Capacity < entry.participants) return false;
         if (entry.needsLab && !candidateRoom.Type.toLowerCase().includes('lab')) return false;
-        if (!canUseExclusiveRoom(candidateRoom.Code, entry.className, entry.prodi)) return false;
         return true;
       })
       .map((candidateRoom) => candidateRoom.Code);
 
-    return canUseFallbackRoom(entry, newRoom, validRoomCodes);
+    if (!validRoomCodes.includes(newRoom)) {
+      return false;
+    }
+
+    const allowedRooms = entry.allowedRooms ?? [];
+    if (allowedRooms.length === 0) {
+      return true;
+    }
+
+    return allowedRooms.includes(newRoom);
   }
 
   /**
@@ -175,9 +176,6 @@ export class SwapFridayWithNonFriday implements MoveGenerator<TimetableState> {
       // Check capacity
       if (room.Capacity < entry.participants) return false;
 
-      // Check exclusive room
-      if (!canUseExclusiveRoom(room.Code, entry.className, entry.prodi)) return false;
-
       // Check lab requirement
       if (entry.needsLab && !room.Type.toLowerCase().includes('lab')) return false;
 
@@ -189,12 +187,12 @@ export class SwapFridayWithNonFriday implements MoveGenerator<TimetableState> {
 
     if (suitableRooms.length === 0) return null;
 
-    const { preferred, fallback } = partitionRoomsByWhitelist(
+    const { preferred } = partitionRoomsByWhitelist(
       entry,
       suitableRooms,
       (room) => room.Code,
     );
-    const prioritizedRooms = preferred.length > 0 ? preferred : fallback;
+    const prioritizedRooms = preferred;
 
     if (prioritizedRooms.length === 0) return null;
 

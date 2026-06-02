@@ -474,22 +474,22 @@ export async function processOptimizationJob(job: Job) {
     console.log(`   Final temperature: ${solution.finalTemperature}`);
     console.log(`   Stop reason: ${stopReason}`);
 
-    const whitelistStats = solution.state.schedule.reduce(
+    const roomAllowlistStats = solution.state.schedule.reduce(
       (acc, entry) => {
         const allowedRooms = entry.allowedRooms ?? [];
         if (allowedRooms.length === 0) return acc;
 
         if (allowedRooms.includes(entry.room)) {
-          acc.preferred += 1;
+          acc.compliant += 1;
         } else {
-          acc.fallback += 1;
+          acc.outsideAllowlist += 1;
         }
         return acc;
       },
-      { preferred: 0, fallback: 0 },
+      { compliant: 0, outsideAllowlist: 0 },
     );
     console.log(
-      `   Room whitelist usage: preferred=${whitelistStats.preferred}, fallback=${whitelistStats.fallback}`,
+      `   Room allowlist usage: compliant=${roomAllowlistStats.compliant}, outsideAllowlist=${roomAllowlistStats.outsideAllowlist}`,
     );
     summarizeDiagnostics(solution.diagnostics, resolvedParameters.enableIntensification);
 

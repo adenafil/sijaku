@@ -10,7 +10,6 @@ import type { MoveGenerator } from 'timetable-sa';
 import type { TimetableState } from '../types/index.js';
 import {
   isRoomAvailable,
-  canUseExclusiveRoom,
   partitionRoomsByWhitelist,
 } from '../utils/index.js';
 
@@ -47,9 +46,6 @@ export class ChangeRoom implements MoveGenerator<TimetableState> {
       // Check capacity
       if (room.Capacity < entry.participants) return false;
 
-      // Check exclusive room permissions
-      if (!canUseExclusiveRoom(room.Code, entry.className, entry.prodi)) return false;
-
       // Check if room is available at this time
       if (!isRoomAvailable(otherSchedule, room.Code, entry.timeSlot, entry.sks)) return false;
 
@@ -64,12 +60,12 @@ export class ChangeRoom implements MoveGenerator<TimetableState> {
       return state;
     }
 
-    const { preferred, fallback } = partitionRoomsByWhitelist(
+    const { preferred } = partitionRoomsByWhitelist(
       entry,
       availableRooms,
       (room) => room.Code,
     );
-    const roomPool = preferred.length > 0 ? preferred : fallback;
+    const roomPool = preferred;
     if (roomPool.length === 0) {
       return state;
     }

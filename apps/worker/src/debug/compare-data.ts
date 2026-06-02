@@ -20,7 +20,6 @@ import {
   ClassTypeTime,
   SaturdayRestriction,
   PrayerTimeStart,
-  ExclusiveRoom,
 } from '../constraints/hard/index.js';
 import {
   Compactness,
@@ -209,7 +208,6 @@ async function runOptimization(data: any, label: string) {
     new ClassTypeTime(),
     new SaturdayRestriction(),
     new PrayerTimeStart(),
-    new ExclusiveRoom(),
     new PreferredTime(10),
     new PreferredRoom(10),
     new TransitTime(5),

@@ -1,8 +1,6 @@
 /**
- * Room type definitions and exclusive room assignments
+ * Room type definitions
  */
-
-import type { ExclusiveRoomConfig } from "../types/index.js";
 
 /**
  * Lab rooms available in the university
@@ -48,13 +46,3 @@ export const NON_LAB_ROOMS = [
   "G4-R3",
   "G4-R4",
 ];
-
-/**
- * Exclusive room assignments - certain rooms can only be used by specific courses/programs
- */
-export const EXCLUSIVE_ROOMS: Record<string, ExclusiveRoomConfig> = {
-  "G5-LabAudioVisual": {
-    courses: ["Fotografi Dasar"],
-    prodi: "DESAIN KOMUNIKASI VISUAL",
-  },
-};

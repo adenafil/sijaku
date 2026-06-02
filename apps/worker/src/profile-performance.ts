@@ -11,7 +11,7 @@ import type { TimetableState, ScheduleEntry } from "./types/index.js";
 import { loadDataFromExcel } from "./data/index.js";
 import { generateInitialSolution } from "./utils/initial-solution.js";
 
-import { NoLecturerConflict, NoRoomConflict, RoomCapacity, NoProdiConflict, MaxDailyPeriods, ClassTypeTime, SaturdayRestriction, PrayerTimeStart, ExclusiveRoom } from "./constraints/hard/index.js";
+import { NoLecturerConflict, NoRoomConflict, RoomCapacity, NoProdiConflict, MaxDailyPeriods, ClassTypeTime, SaturdayRestriction, PrayerTimeStart } from "./constraints/hard/index.js";
 import { Compactness, EveningClassPriority, OverflowPenalty, PrayerTimeOverlap, PreferredRoom, PreferredTime, ResearchDay, TransitTime, ClassDailyCourseLoadPreference } from "./constraints/soft/index.js";
 import { ChangeTimeSlot, ChangeRoom, SwapClasses, ChangeTimeSlotAndRoom, FixLecturerConflict, FixRoomConflict, FixMaxDailyPeriods, FixRoomCapacity } from "./moves/index.js";
 
@@ -231,7 +231,6 @@ const constraints: Constraint<TimetableState>[] = [
   new ClassTypeTime(),
   new SaturdayRestriction(),
   new PrayerTimeStart(),
-  new ExclusiveRoom(),
   new PreferredTime(10),
   new PreferredRoom(10),
   new TransitTime(5),

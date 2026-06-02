@@ -31,10 +31,10 @@ export function createOptimizationWorker() {
     concurrency: 1,
     limiter: {
       max: 1,
-      duration: 1000,
+      duration: 400,
     },
     lockDuration: 600000,
-    maxStalledCount: 5,
+    maxStalledCount: 1,
     stalledInterval: 60000,
   });
 

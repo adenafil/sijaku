@@ -38,11 +38,11 @@ export class NoRoomConflict implements Constraint<TimetableState> {
       // Check for overlaps with short-circuit - O(K)
       for (let i = 0; i < entries.length; i++) {
         const entry1 = entries[i];
-        const end1 = getEndTimeInMinutes(entry1);
+        const end1 = getEndTimeInMinutes(entry1!);
 
         for (let j = i + 1; j < entries.length; j++) {
           const entry2 = entries[j];
-          const start2 = timeToMinutes(entry2.timeSlot.startTime);
+          const start2 = timeToMinutes(entry2!.timeSlot.startTime);
 
           // Short-circuit: if entry2 starts after entry1 ends, no more overlaps possible
           if (startsAfterEnd(end1, start2)) {
@@ -75,17 +75,17 @@ export class NoRoomConflict implements Constraint<TimetableState> {
 
       for (let i = 0; i < entries.length; i++) {
         const entry1 = entries[i];
-        const end1 = getEndTimeInMinutes(entry1);
+        const end1 = getEndTimeInMinutes(entry1!);
 
         for (let j = i + 1; j < entries.length; j++) {
           const entry2 = entries[j];
-          const start2 = timeToMinutes(entry2.timeSlot.startTime);
+          const start2 = timeToMinutes(entry2!.timeSlot.startTime);
 
           if (startsAfterEnd(end1, start2)) {
             break;
           }
 
-          return `Room ${entry1.room} is occupied by both ${entry1.classId} and ${entry2.classId} on ${entry1.timeSlot.day} at ${entry1.timeSlot.startTime}`;
+          return `Room ${entry1!.room} is occupied by both ${entry1!.classId} and ${entry2!.classId} on ${entry1!.timeSlot.day} at ${entry1!.timeSlot.startTime}`;
         }
       }
     }
@@ -109,18 +109,18 @@ export class NoRoomConflict implements Constraint<TimetableState> {
 
       for (let i = 0; i < entries.length; i++) {
         const entry1 = entries[i];
-        const end1 = getEndTimeInMinutes(entry1);
+        const end1 = getEndTimeInMinutes(entry1!);
 
         for (let j = i + 1; j < entries.length; j++) {
           const entry2 = entries[j];
-          const start2 = timeToMinutes(entry2.timeSlot.startTime);
+          const start2 = timeToMinutes(entry2!.timeSlot.startTime);
 
           if (startsAfterEnd(end1, start2)) {
             break;
           }
 
           violations.push(
-            `Room ${entry1.room} is occupied by both ${entry1.classId} (${entry1.timeSlot.startTime}) and ${entry2.classId} (${entry2.timeSlot.startTime}) on ${entry1.timeSlot.day}`
+            `Room ${entry1!.room} is occupied by both ${entry1!.classId} (${entry1!.timeSlot.startTime}) and ${entry2!.classId} (${entry2!.timeSlot.startTime}) on ${entry1!.timeSlot.day}`
           );
         }
       }

@@ -17,7 +17,23 @@ const minutesToTimeCache = new Map<number, string>();
  */
 export const TimeCache = {
   /**
-   * Convert time string (HH:MM) to minutes from midnight - cached
+   * Convert a time string in `HH:MM` format to minutes from midnight.
+   *
+   * Usage:
+   * Use this helper whenever timetable logic needs numeric time comparison,
+   * sorting, overlap checks, or duration arithmetic. The result is memoized,
+   * so repeated conversions of the same time string avoid reparsing.
+   *
+   * @param time Time string in `HH:MM` format.
+   * @returns Total minutes from midnight.
+   *
+   * @example
+   * TimeCache.getMinutes('08:00');
+   * // => 480
+   *
+   * @example
+   * TimeCache.getMinutes('13:20');
+   * // => 800
    */
   getMinutes(time: string): number {
     let result = timeToMinutesCache.get(time);
@@ -30,7 +46,24 @@ export const TimeCache = {
   },
 
   /**
-   * Convert minutes from midnight to time string (HH:MM) - cached
+   * Convert total minutes from midnight into a time string in `HH:MM` format.
+   *
+   * Usage:
+   * Use this helper when timetable calculations produce numeric minute values
+   * and the result needs to be stored, displayed, or compared in the repo's
+   * standard string time format. The formatted result is memoized, so repeated
+   * requests for the same minute value avoid rebuilding the string.
+   *
+   * @param minutes Total minutes from midnight.
+   * @returns Time string in `HH:MM` format.
+   *
+   * @example
+   * TimeCache.getTimeString(480);
+   * // => '08:00'
+   *
+   * @example
+   * TimeCache.getTimeString(800);
+   * // => '13:20'
    */
   getTimeString(minutes: number): string {
     let result = minutesToTimeCache.get(minutes);

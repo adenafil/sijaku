@@ -10,8 +10,6 @@ import type { MoveGenerator } from 'timetable-sa';
 import type { TimetableState } from '../types/index.js';
 import {
   calculateEndTime,
-  canUseExclusiveRoom,
-  canUseFallbackRoom,
 } from '../utils/index.js';
 
 export class SwapClasses implements MoveGenerator<TimetableState> {
@@ -34,7 +32,6 @@ export class SwapClasses implements MoveGenerator<TimetableState> {
       .filter((room) => {
         if (room.Capacity < entry.participants) return false;
         if (entry.needsLab && !room.Type.toLowerCase().includes('lab')) return false;
-        if (!canUseExclusiveRoom(room.Code, entry.className, entry.prodi)) return false;
 
         const hasConflict = state.schedule.some((other, otherIndex) => {
           if (otherIndex === entryIndex) return false;
@@ -68,7 +65,12 @@ export class SwapClasses implements MoveGenerator<TimetableState> {
       return false;
     }
 
-    return canUseFallbackRoom(entry, candidateRoomCode, validRoomCodes);
+    const allowedRooms = entry.allowedRooms ?? [];
+    if (allowedRooms.length === 0) {
+      return true;
+    }
+
+    return allowedRooms.includes(candidateRoomCode);
   }
 
   canApply(state: TimetableState): boolean {

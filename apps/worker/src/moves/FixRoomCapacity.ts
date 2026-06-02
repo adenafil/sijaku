@@ -15,7 +15,6 @@ import type { MoveGenerator } from 'timetable-sa';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
 import {
   getValidTimeSlotAndRoomCombinationsWithPriority,
-  canUseExclusiveRoom,
   partitionRoomsByWhitelist,
 } from '../utils/index.js';
 
@@ -68,12 +67,7 @@ export class FixRoomCapacity implements MoveGenerator<TimetableState> {
       // 2. Check lab requirement
       if (entry.needsLab && !room.Type.toLowerCase().includes('lab')) continue;
 
-      // 3. Check exclusive room constraints
-      if (!canUseExclusiveRoom(room.Code, entry.className, entry.prodi)) {
-        continue;
-      }
-
-      // 4. Check if room is available at current time slot
+      // 3. Check if room is available at current time slot
       const hasConflict = state.schedule.some(other => {
         if (other.classId === entry.classId) return false; // Skip self
         if (other.room !== room.Code) return false; // Different room
@@ -108,13 +102,13 @@ export class FixRoomCapacity implements MoveGenerator<TimetableState> {
     // Sort by capacity (prefer smaller rooms that still fit, to save larger rooms)
     suitableRooms.sort((a, b) => a.capacity - b.capacity);
 
-    const { preferred, fallback } = partitionRoomsByWhitelist(
+    const { preferred } = partitionRoomsByWhitelist(
       entry,
       suitableRooms,
       (room) => room.code,
     );
 
-    return preferred.length > 0 ? preferred : fallback;
+    return preferred;
   }
 
   generate(state: TimetableState, temperature: number): TimetableState {

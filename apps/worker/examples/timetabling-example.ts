@@ -17,7 +17,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getCacheStats } from "../src/utils/cache.js";
 
-import { NoLecturerConflict, NoRoomConflict, RoomCapacity, NoProdiConflict, MaxDailyPeriods, ClassTypeTime, SaturdayRestriction, PrayerTimeStart, ExclusiveRoom } from "../src/constraints/hard/index.js";
+import { NoLecturerConflict, NoRoomConflict, RoomCapacity, NoProdiConflict, MaxDailyPeriods, ClassTypeTime, SaturdayRestriction, PrayerTimeStart } from "../src/constraints/hard/index.js";
 import { Compactness, EveningClassPriority, OverflowPenalty, PrayerTimeOverlap, PreferredRoom, PreferredTime, ResearchDay, TransitTime, ClassDailyCourseLoadPreference } from "../src/constraints/soft/index.js";
 import { ChangeTimeSlot, ChangeRoom, SwapClasses, ChangeTimeSlotAndRoom, FixLecturerConflict, FixRoomConflict, FixMaxDailyPeriods, FixRoomCapacity } from "../src/moves/index.js";
 
@@ -82,7 +82,6 @@ const constraints: Constraint<TimetableState>[] = [
   new ClassTypeTime(),
   new SaturdayRestriction(),
   new PrayerTimeStart(),
-  new ExclusiveRoom(),
 
   // Soft constraints (preferences)
   new PreferredTime(10), // weight = 10

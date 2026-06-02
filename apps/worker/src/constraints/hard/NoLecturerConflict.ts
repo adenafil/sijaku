@@ -49,11 +49,11 @@ export class NoLecturerConflict implements Constraint<TimetableState> {
 
         for (let i = 0; i < lecturerEntries.length; i++) {
           const entry1 = lecturerEntries[i];
-          const end1 = getEndTimeInMinutes(entry1);
+          const end1 = getEndTimeInMinutes(entry1!);
 
           for (let j = i + 1; j < lecturerEntries.length; j++) {
             const entry2 = lecturerEntries[j];
-            const start2 = timeToMinutes(entry2.timeSlot.startTime);
+            const start2 = timeToMinutes(entry2!.timeSlot.startTime);
 
             // Short-circuit: if entry2 starts after entry1 ends, no more overlaps
             if (startsAfterEnd(end1, start2)) {
@@ -91,22 +91,24 @@ export class NoLecturerConflict implements Constraint<TimetableState> {
         }
       }
 
+
+
       for (const [lecturerCode, lecturerEntries] of lecturerIndex) {
         if (lecturerEntries.length < 2) continue;
 
         for (let i = 0; i < lecturerEntries.length; i++) {
           const entry1 = lecturerEntries[i];
-          const end1 = getEndTimeInMinutes(entry1);
+          const end1 = getEndTimeInMinutes(entry1!);
 
           for (let j = i + 1; j < lecturerEntries.length; j++) {
             const entry2 = lecturerEntries[j];
-            const start2 = timeToMinutes(entry2.timeSlot.startTime);
+            const start2 = timeToMinutes(entry2!.timeSlot.startTime);
 
             if (startsAfterEnd(end1, start2)) {
               break;
             }
 
-            return `Lecturer ${lecturerCode} has conflict between ${entry1.classId} and ${entry2.classId} on ${entry1.timeSlot.day}`;
+            return `Lecturer ${lecturerCode} has conflict between ${entry1!.classId} and ${entry2!.classId} on ${entry1!.timeSlot.day}`;
           }
         }
       }
@@ -141,18 +143,18 @@ export class NoLecturerConflict implements Constraint<TimetableState> {
 
         for (let i = 0; i < lecturerEntries.length; i++) {
           const entry1 = lecturerEntries[i];
-          const end1 = getEndTimeInMinutes(entry1);
+          const end1 = getEndTimeInMinutes(entry1!);
 
           for (let j = i + 1; j < lecturerEntries.length; j++) {
             const entry2 = lecturerEntries[j];
-            const start2 = timeToMinutes(entry2.timeSlot.startTime);
+            const start2 = timeToMinutes(entry2!.timeSlot.startTime);
 
             if (startsAfterEnd(end1, start2)) {
               break;
             }
 
             violations.push(
-              `Lecturer ${lecturerCode} has conflict between ${entry1.classId} (${entry1.timeSlot.day} ${entry1.timeSlot.startTime}) and ${entry2.classId} (${entry2.timeSlot.day} ${entry2.timeSlot.startTime})`
+              `Lecturer ${lecturerCode} has conflict between ${entry1!.classId} (${entry1!.timeSlot.day} ${entry1!.timeSlot.startTime}) and ${entry2!.classId} (${entry2!.timeSlot.day} ${entry2!.timeSlot.startTime})`
             );
           }
         }

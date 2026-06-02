@@ -23,7 +23,6 @@ export function groupScheduleByKey<T extends ScheduleEntry>(
     }
     grouped.get(key)!.push(entry);
   }
-
   return grouped;
 }
 
@@ -61,6 +60,16 @@ export function hasTimeOverlap(
 /**
  * Check if entry2 starts after entry1 ends (no overlap possible)
  * Used for short-circuiting in sorted arrays
+ *
+ * @example
+ * // entry1 ends at 09:40, entry2 starts at 09:40
+ * startsAfterEnd(580, 580);
+ * // => true
+ *
+ * @example
+ * // entry1 ends at 09:40, entry2 starts at 09:00
+ * startsAfterEnd(580, 540);
+ * // => false
  */
 export function startsAfterEnd(entry1End: number, entry2Start: number): boolean {
   return entry1End <= entry2Start;

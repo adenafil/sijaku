@@ -6,19 +6,81 @@ import { getBreakWindowsForDay, isTimeInsideBreakWindow } from "./prayer-times.j
 import { TimeCache, EndTimeCache, PrayerOverlapCache } from "./cache.js";
 
 /**
- * Convert time string (HH:MM) to minutes from midnight - CACHED
+ * Convert a time string in `HH:MM` format to minutes from midnight.
+ *
+ * Usage:
+ * Use this helper when timetable logic needs numeric time values for sorting,
+ * overlap checks, duration math, or boundary comparison. This function uses
+ * the shared `TimeCache`, so repeated conversions of the same time string are
+ * returned from cache.
+ *
+ * @param time Time string in `HH:MM` format.
+ * @returns Total minutes from midnight.
+ *
+ * @example
+ * timeToMinutes('08:00');
+ * // => 480
+ *
+ * @example
+ * timeToMinutes('13:20');
+ * // => 800
  */
 export function timeToMinutes(time: string): number {
   return TimeCache.getMinutes(time);
 }
 
 /**
- * Convert minutes from midnight to time string (HH:MM) - CACHED
+ * Convert total minutes from midnight into a time string in `HH:MM` format.
+ *
+ * Usage:
+ * Use this helper after timetable calculations produce minute-based values
+ * and the result needs to be emitted in the repo's standard string format for
+ * storage, display, or further scheduling logic. This function uses the shared
+ * `TimeCache`, so repeated formatting of the same minute value is cached.
+ *
+ * @param minutes Total minutes from midnight.
+ * @returns Time string in `HH:MM` format.
+ *
+ * @example
+ * minutesToTime(480);
+ * // => '08:00'
+ *
+ * @example
+ * minutesToTime(800);
+ * // => '13:20'
  */
 export function minutesToTime(minutes: number): string {
   return TimeCache.getTimeString(minutes);
 }
 
+/**
+ * Simulate the actual timing of a class session in minute space.
+ *
+ * Usage:
+ * This internal helper is used by `calculateEndTime()` and
+ * `getPrayerTimeOverlap()` to model how a class progresses across the day.
+ * It consumes teaching time in blocks of `sks * 50` minutes, pauses whenever
+ * the current time falls inside a prayer/break window for the given day, and
+ * resumes after the break ends. Use this when timetable logic needs the real
+ * finish time of a session rather than a static slot boundary.
+ *
+ * @param startMinutes Class start time expressed as minutes from midnight.
+ * @param sks Credit units for the class. Each SKS contributes 50 teaching minutes.
+ * @param day Day name used to resolve applicable prayer/break windows.
+ * @returns The final end minute and total extra minutes added because of breaks.
+ *
+ * @example
+ * simulateClassTiming(480, 2, 'Monday');
+ * // => { endMinutes: 580, prayerTimeAdded: 0 }
+ *
+ * @example
+ * simulateClassTiming(600, 3, 'Monday');
+ * // => { endMinutes: 800, prayerTimeAdded: 50 }
+ *
+ * @example
+ * simulateClassTiming(850, 5, 'Monday');
+ * // => { endMinutes: 1160, prayerTimeAdded: 60 }
+ */
 function simulateClassTiming(startMinutes: number, sks: number, day: string): { endMinutes: number; prayerTimeAdded: number } {
   let currentMinutes = startMinutes;
   let remainingTeachingMinutes = sks * 50;
@@ -74,7 +136,30 @@ export function getPrayerTimeOverlap(startTime: string, sks: number, day: string
 }
 
 /**
- * Calculate end time for a class including prayer time - CACHED
+ * Calculate the actual class end time from `startTime`, `sks`, and `day`.
+ *
+ * Usage:
+ * Use this when you need the real end time of a class session based on
+ * teaching duration (`sks * 50` minutes) plus any additional time caused by
+ * prayer/break windows on the given day. This is safer than relying on a
+ * pre-filled slot `endTime` when validating overlaps, lecturer conflicts,
+ * room conflicts, or movement constraints.
+ *
+ * Results are cached by `startTime`, `sks`, and `day` to avoid recalculating
+ * the same session timing repeatedly during constraint evaluation.
+ *
+ * @param startTime Class start time in `HH:MM` format.
+ * @param sks Credit units for the class. Each SKS contributes 50 teaching minutes.
+ * @param day Day name used to resolve applicable prayer/break windows.
+ * @returns The computed end time and total extra minutes added because of prayer breaks.
+ *
+ * @example
+ * calculateEndTime('08:00', 2, 'Monday');
+ * // => { endTime: '09:40', prayerTimeAdded: 0 }
+ *
+ * @example
+ * calculateEndTime('10:00', 3, 'Monday');
+ * // => { endTime: '13:20', prayerTimeAdded: 50 }
  */
 export function calculateEndTime(
   startTime: string,

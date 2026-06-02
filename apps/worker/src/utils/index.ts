@@ -14,14 +14,12 @@ export {
 export {
   isRoomAvailable,
   getAvailableRooms,
-  canUseExclusiveRoom,
 } from './room-availability.js';
 
 export {
   normalizeAllowedRooms,
   partitionRoomsByWhitelist,
   pickRoomWithWhitelistPriority,
-  canUseFallbackRoom,
 } from './room-whitelist.js';
 
 export {
@@ -40,7 +38,6 @@ export {
 export {
   LAB_ROOMS,
   NON_LAB_ROOMS,
-  EXCLUSIVE_ROOMS,
 } from './room-constants.js';
 
 export {

@@ -11,7 +11,6 @@ import {
   FridayTimeRestriction,
   NoFridayPrayConflict,
   PrayerTimeStart,
-  ExclusiveRoom,
 } from '../constraints/hard/index.js';
 import {
   Compactness,
@@ -35,28 +34,35 @@ import {
   FixRoomCapacity,
 } from '../moves/index.js';
 
+const HARD_CONSTRAINTS: Constraint<TimetableState>[] = [
+  new NoLecturerConflict(),
+  new NoRoomConflict(),
+  new RoomCapacity(),
+  new NoProdiConflict(),
+  new MaxDailyPeriods(),
+  new ClassTypeTime(),
+  new SaturdayRestriction(),
+  new FridayTimeRestriction(),
+  new NoFridayPrayConflict(),
+  new PrayerTimeStart(),
+];
+
+const SOFT_CONSTRAINTS: Constraint<TimetableState>[] = [
+  new PreferredTime(10),
+  new PreferredRoom(10),
+  new TransitTime(5),
+  new Compactness(15),
+  new PrayerTimeOverlap(20),
+  new EveningClassPriority(20),
+  new ResearchDay(10),
+  new OverflowPenalty(1),
+  new ClassDailyCourseLoadPreference(35),
+];
+
 export function buildConstraints(): Constraint<TimetableState>[] {
   return [
-    new NoLecturerConflict(),
-    new NoRoomConflict(),
-    new RoomCapacity(),
-    new NoProdiConflict(),
-    new MaxDailyPeriods(),
-    new ClassTypeTime(),
-    new SaturdayRestriction(),
-    new FridayTimeRestriction(),
-    new NoFridayPrayConflict(),
-    new PrayerTimeStart(),
-    new ExclusiveRoom(),
-    new PreferredTime(10),
-    new PreferredRoom(10),
-    new TransitTime(5),
-    new Compactness(15),
-    new PrayerTimeOverlap(20),
-    new EveningClassPriority(20),
-    new ResearchDay(10),
-    new OverflowPenalty(1),
-    new ClassDailyCourseLoadPreference(35),
+    ...HARD_CONSTRAINTS,
+    ...SOFT_CONSTRAINTS,
   ];
 }
 

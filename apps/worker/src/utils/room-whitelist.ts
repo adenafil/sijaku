@@ -49,13 +49,13 @@ export function normalizeAllowedRooms(roomsRaw?: string | null): string[] {
 }
 
 /**
- * Splits candidate rooms or room-like objects into whitelist-matching and
- * fallback buckets.
+ * Splits candidate rooms or room-like objects into allowlist-matching and
+ * non-matching buckets.
  *
  * When `entry.allowedRooms` is empty, every candidate is treated as
- * preferred so the caller can proceed without whitelist restrictions. When a
- * whitelist exists, each candidate is classified by comparing its room code
- * against that whitelist using the provided `getRoomCode` selector.
+ * preferred so the caller can proceed without room restrictions. When an
+ * allowlist exists, each candidate is classified by comparing its room code
+ * against that allowlist using the provided `getRoomCode` selector.
  *
  * In this codebase, the result is commonly used to prioritize room
  * assignment in `generateInitialSolution(...)` and to order valid
@@ -67,7 +67,9 @@ export function normalizeAllowedRooms(roomsRaw?: string | null): string[] {
  * @param candidates Candidate rooms or room-like values to partition.
  * @param getRoomCode Selector used to read the room code from each candidate.
  * @returns Two buckets:
- * `preferred` for whitelist matches, and `fallback` for the rest.
+ * `preferred` for allowlist matches, and `fallback` for non-matching rooms.
+ * Callers that enforce strict room assignments should ignore `fallback` when
+ * `allowedRooms` is non-empty.
  *
  * @example
  * const { preferred, fallback } = partitionRoomsByWhitelist(
@@ -78,9 +80,9 @@ export function normalizeAllowedRooms(roomsRaw?: string | null): string[] {
  * // => exact usage pattern in generateInitialSolution(...)
  *
  * @example
- * const prioritizedRooms = preferred.length > 0 ? preferred : fallback;
- * // => callers try whitelist-matching rooms first, then fall back only if
- * // no preferred room is available
+ * const allowedRoomsOnly = allowedRooms.length > 0 ? preferred : candidates;
+ * // => strict room assignment callers use only allowlist matches when an
+ * // allowlist exists
  *
  * @example
  * const { preferred, fallback } = partitionRoomsByWhitelist(
@@ -134,28 +136,9 @@ export function pickRoomWithWhitelistPriority<T>(
     return selectFromPool(preferred);
   }
 
-  if (fallback.length > 0) {
+  if ((entry.allowedRooms ?? []).length === 0 && fallback.length > 0) {
     return selectFromPool(fallback);
   }
 
   return null;
-}
-
-export function canUseFallbackRoom(
-  entry: Pick<ScheduleEntry, 'allowedRooms'>,
-  candidateRoomCode: string,
-  validRoomCodes: string[],
-): boolean {
-  const allowedRooms = entry.allowedRooms ?? [];
-  if (allowedRooms.length === 0) return true;
-
-  if (allowedRooms.includes(candidateRoomCode)) {
-    return true;
-  }
-
-  const validAllowedRooms = validRoomCodes.filter((roomCode) =>
-    allowedRooms.includes(roomCode),
-  );
-
-  return validAllowedRooms.length === 0;
 }

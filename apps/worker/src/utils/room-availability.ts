@@ -3,24 +3,9 @@
  */
 
 import type { Room, ClassRequirement, ScheduleEntry, TimeSlot } from "../types/index.js";
-import { LAB_ROOMS, NON_LAB_ROOMS, EXCLUSIVE_ROOMS } from "./room-constants.js";
+import { LAB_ROOMS, NON_LAB_ROOMS } from "./room-constants.js";
 import { calculateEndTime, timeToMinutes } from "./time.js";
 import { normalizeAllowedRooms } from './room-whitelist.js';
-
-/**
- * Check if a course can use an exclusive room
- */
-export function canUseExclusiveRoom(roomCode: string, courseName: string, prodi: string): boolean {
-  const exclusiveConfig = EXCLUSIVE_ROOMS[roomCode];
-  if (!exclusiveConfig) return true;
-
-  const courseMatch = exclusiveConfig.courses.some((c) =>
-    courseName.toLowerCase().includes(c.toLowerCase())
-  );
-  const prodiMatch = !exclusiveConfig.prodi || prodi.toLowerCase().includes(exclusiveConfig.prodi.toLowerCase());
-
-  return courseMatch && prodiMatch;
-}
 
 /**
  * Check if a room is available at a given time slot
@@ -54,12 +39,11 @@ export function isRoomAvailable(
 /**
  * Get available rooms for a class at a given time slot
  * Priority order:
- * 1. Exclusive rooms (if required)
- * 2. Specific rooms from requirement
- * 3. Lab rooms for lab classes
- * 4. Non-lab rooms for non-lab classes
- * 5. Overflow to lab (non-lab classes using lab rooms)
- * 6. Any available room
+ * 1. Specific rooms from requirement (strict allowlist when present)
+ * 2. Lab rooms for lab classes
+ * 3. Non-lab rooms for non-lab classes
+ * 4. Overflow to lab (non-lab classes using lab rooms)
+ * 5. Any available room
  */
 export function getAvailableRooms(
   allRooms: Room[],
@@ -68,30 +52,14 @@ export function getAvailableRooms(
   timeSlot: TimeSlot,
   participants: number,
   needsLab: boolean,
-  courseName: string,
-  prodi: string
+  _courseName: string,
+  _prodi: string
 ): string[] {
   const sks = classReq.SKS || 3;
 
-  // Priority 1: Exclusive room - STRICT ENFORCEMENT
-  for (const [roomCode, config] of Object.entries(EXCLUSIVE_ROOMS)) {
-    const courseMatch = config.courses.some((c) => courseName.toLowerCase().includes(c.toLowerCase()));
-    const prodiMatch = !config.prodi || prodi.toLowerCase().includes(config.prodi.toLowerCase());
-
-    if (courseMatch && prodiMatch) {
-      const room = allRooms.find((r) => r.Code === roomCode);
-      if (room && room.Capacity >= participants) {
-        if (isRoomAvailable(schedule, roomCode, timeSlot, sks)) {
-          return [roomCode];
-        }
-      }
-      return [];
-    }
-  }
-
   let roomCodes: string[] = [];
 
-  // Priority 2: Specific rooms from requirement
+  // Priority 1: Specific rooms from requirement - strict allowlist
   const allowedRooms = normalizeAllowedRooms(classReq.rooms);
   if (allowedRooms.length > 0) {
     roomCodes = allowedRooms
@@ -104,14 +72,14 @@ export function getAvailableRooms(
   }
 
   if (roomCodes.length > 0) return roomCodes;
+  if (allowedRooms.length > 0) return [];
 
-  // Priority 3: Lab rooms for lab classes
+  // Priority 2: Lab rooms for lab classes
   if (needsLab) {
     roomCodes = allRooms
       .filter((r) => {
         if (!LAB_ROOMS.includes(r.Code)) return false;
         if (r.Capacity < participants) return false;
-        if (!canUseExclusiveRoom(r.Code, courseName, prodi)) return false;
         return isRoomAvailable(schedule, r.Code, timeSlot, sks);
       })
       .map((r) => r.Code);
@@ -119,7 +87,7 @@ export function getAvailableRooms(
     if (roomCodes.length > 0) return roomCodes;
   }
 
-  // Priority 4: Non-lab rooms for non-lab classes
+  // Priority 3: Non-lab rooms for non-lab classes
   if (!needsLab) {
     roomCodes = allRooms
       .filter((r) => {
@@ -131,12 +99,11 @@ export function getAvailableRooms(
 
     if (roomCodes.length > 0) return roomCodes;
 
-    // Priority 5: Overflow to lab
+    // Priority 4: Overflow to lab
     roomCodes = allRooms
       .filter((r) => {
         if (!LAB_ROOMS.includes(r.Code)) return false;
         if (r.Capacity < participants) return false;
-        if (!canUseExclusiveRoom(r.Code, courseName, prodi)) return false;
         return isRoomAvailable(schedule, r.Code, timeSlot, sks);
       })
       .map((r) => r.Code);
@@ -144,11 +111,10 @@ export function getAvailableRooms(
     return roomCodes;
   }
 
-  // Priority 6: Any available room
+  // Priority 5: Any available room
   roomCodes = allRooms
     .filter((r) => {
       if (r.Capacity < participants) return false;
-      if (!canUseExclusiveRoom(r.Code, courseName, prodi)) return false;
       return isRoomAvailable(schedule, r.Code, timeSlot, sks);
     })
     .map((r) => r.Code);

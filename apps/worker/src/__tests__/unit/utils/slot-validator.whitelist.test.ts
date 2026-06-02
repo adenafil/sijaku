@@ -74,7 +74,7 @@ describe('slot-validator whitelist priority', () => {
     expect(combinations.acceptable.length).toBe(0);
   });
 
-  test('returns fallback combinations when whitelist rooms are not feasible', () => {
+  test('returns no combinations outside allowed rooms when allowlist is not feasible', () => {
     const entry = createMockEntry({ allowedRooms: ['R999'] });
     const state = createMockState([entry]);
 
@@ -84,9 +84,7 @@ describe('slot-validator whitelist priority', () => {
     );
 
     expect(combinations.preferred.length).toBe(0);
-    expect(combinations.acceptable.length).toBeGreaterThan(0);
-    expect(combinations.acceptable.some((combo) => combo.room === 'R101')).toBe(
-      true,
-    );
+    expect(combinations.acceptable).toEqual([]);
+    expect(combinations.all).toEqual([]);
   });
 });

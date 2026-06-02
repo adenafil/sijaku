@@ -46,7 +46,7 @@ export interface ClassRequirement {
   Kode_Dosen_Prodi_Lain2: string;     // External lecturer 2
   Class_Type: string;                  // "pagi" or "sore" (morning/evening)
   should_on_the_lab: string;           // "yes" or "no"
-  rooms: string;                       // Preferred room
+  rooms: string;                       // Allowed room codes (comma-separated)
 }
 
 /**
@@ -72,14 +72,6 @@ export interface PrayerTime {
   start: number;    // Start time in minutes from midnight
   end: number;      // End time in minutes from midnight
   duration: number; // Duration in minutes
-}
-
-/**
- * Exclusive room configuration
- */
-export interface ExclusiveRoomConfig {
-  courses: string[];  // List of course names that can use this room
-  prodi?: string;     // Optional: restrict to specific program
 }
 
 /**

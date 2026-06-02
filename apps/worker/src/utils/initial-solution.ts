@@ -259,12 +259,12 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
 
       if (suitableRooms.length === 0) continue;
 
-      const { preferred, fallback } = partitionRoomsByWhitelist(
+      const { preferred } = partitionRoomsByWhitelist(
         { allowedRooms },
         suitableRooms,
         (candidateRoom) => candidateRoom.Code,
       );
-      const prioritizedRooms = preferred.length > 0 ? preferred : fallback;
+      const prioritizedRooms = preferred;
       if (prioritizedRooms.length === 0) continue;
 
       // Try each suitable room until find one without conflict

@@ -28,7 +28,6 @@ export {
   SaturdayRestriction,
   FridayTimeRestriction,
   PrayerTimeStart,
-  ExclusiveRoom,
 } from "./src/constraints/hard/index.js";
 
 export {

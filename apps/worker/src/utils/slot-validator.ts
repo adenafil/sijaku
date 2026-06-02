@@ -10,7 +10,6 @@ import {
   TIME_SLOTS_PAGI,
   TIME_SLOTS_SORE,
   calculateEndTime,
-  canUseExclusiveRoom,
   timeToMinutes,
   isStartingDuringPrayerTime,
   isValidFridayStartTime,
@@ -666,20 +665,15 @@ export function getValidTimeSlotAndRoomCombinations(
 
       if (hasConflict) return false;
 
-      // 4. Check exclusive room constraints (if applicable)
-      if (!canUseExclusiveRoom(room.Code, entry.className, entry.prodi)) {
-        return false;
-      }
-
       return true;
     });
 
-    const { preferred, fallback } = partitionRoomsByWhitelist(
+    const { preferred } = partitionRoomsByWhitelist(
       entry,
       suitableRooms,
       (room) => room.Code,
     );
-    const prioritizedRooms = preferred.length > 0 ? preferred : fallback;
+    const prioritizedRooms = preferred;
 
     // Add all combinations of this time slot with prioritized rooms
     for (const room of prioritizedRooms) {
@@ -745,10 +739,12 @@ export function getValidTimeSlotAndRoomCombinationsWithPriority(
     ...whitelistCombinations.filter((combo) => combo.timeSlot.day !== 'Friday'),
     ...whitelistCombinations.filter((combo) => combo.timeSlot.day === 'Friday'),
   ];
-  const acceptable = [
-    ...fallbackCombinations.filter((combo) => combo.timeSlot.day !== 'Friday'),
-    ...fallbackCombinations.filter((combo) => combo.timeSlot.day === 'Friday'),
-  ];
+  const acceptable = entry.allowedRooms && entry.allowedRooms.length > 0
+    ? []
+    : [
+        ...fallbackCombinations.filter((combo) => combo.timeSlot.day !== 'Friday'),
+        ...fallbackCombinations.filter((combo) => combo.timeSlot.day === 'Friday'),
+      ];
 
   return {
     preferred,

@@ -13,5 +13,4 @@ export { ClassTypeTime } from './ClassTypeTime.js';
 export { SaturdayRestriction } from './SaturdayRestriction.js';
 export { FridayTimeRestriction } from './FridayTimeRestriction.js';
 export { PrayerTimeStart } from './PrayerTimeStart.js';
-export { ExclusiveRoom } from './ExclusiveRoom.js';
 export { NoFridayPrayConflict } from './NoFridayPrayConflit.js';

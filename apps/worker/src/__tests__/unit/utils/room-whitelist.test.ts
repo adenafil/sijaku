@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  canUseFallbackRoom,
   normalizeAllowedRooms,
   partitionRoomsByWhitelist,
 } from '../../../utils/room-whitelist.js';
@@ -23,11 +22,12 @@ describe('room-whitelist utils', () => {
     expect(buckets.fallback.map((room) => room.Code)).toEqual(['R201']);
   });
 
-  test('canUseFallbackRoom allows fallback only when no valid preferred rooms remain', () => {
+  test('partitionRoomsByWhitelist keeps non-matching rooms separate from allowed rooms', () => {
     const entry = { allowedRooms: ['R101'] };
+    const candidates = [{ Code: 'R101' }, { Code: 'R201' }];
+    const buckets = partitionRoomsByWhitelist(entry, candidates, (room) => room.Code);
 
-    expect(canUseFallbackRoom(entry, 'R201', ['R101', 'R201'])).toBe(false);
-    expect(canUseFallbackRoom(entry, 'R201', ['R201'])).toBe(true);
-    expect(canUseFallbackRoom(entry, 'R101', ['R101', 'R201'])).toBe(true);
+    expect(buckets.preferred.map((room) => room.Code)).toEqual(['R101']);
+    expect(buckets.fallback.map((room) => room.Code)).toEqual(['R201']);
   });
 });

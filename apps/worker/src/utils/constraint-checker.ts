@@ -20,7 +20,6 @@ import {
   FridayTimeRestriction,
   NoFridayPrayConflict,
   PrayerTimeStart,
-  ExclusiveRoom,
 } from '../constraints/hard/index.js';
 
 // Soft constraints
@@ -128,7 +127,6 @@ export class ConstraintChecker {
       new FridayTimeRestriction(),
       new NoFridayPrayConflict(),
       new PrayerTimeStart(),
-      new ExclusiveRoom(),
     ];
 
     // Initialize soft constraints with configurable weights

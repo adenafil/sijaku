@@ -12,7 +12,7 @@
 
 import type { MoveGenerator } from 'timetable-sa';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
-import { getValidTimeSlotAndRoomCombinationsWithPriority, calculateEndTime, isValidFridayStartTime, canUseExclusiveRoom, isRoomAvailable } from '../utils/index.js';
+import { getValidTimeSlotAndRoomCombinationsWithPriority, calculateEndTime, isValidFridayStartTime } from '../utils/index.js';
 
 export class FixFridayPrayerConflict implements MoveGenerator<TimetableState> {
   name = 'Fix Friday Prayer Conflict';

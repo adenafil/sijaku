@@ -9,7 +9,6 @@ export type {
   TimeSlot,
   TimeSlotGenerationConfig,
   PrayerTime,
-  ExclusiveRoomConfig,
   TimetableInput,
 } from './Domain.js';
 

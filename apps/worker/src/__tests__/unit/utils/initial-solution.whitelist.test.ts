@@ -53,14 +53,12 @@ describe('generateInitialSolution room whitelist', () => {
     expect(result.schedule[0]?.allowedRooms).toEqual(['R102']);
   });
 
-  test('falls back to non-whitelist room when preferred room is not feasible', () => {
+  test('does not place class when allowed rooms are not feasible', () => {
     const result = generateInitialSolution(createInput('R999'), {
       randomize: false,
       seed: 42,
     });
 
-    expect(result.schedule).toHaveLength(1);
-    expect(result.schedule[0]?.room).toBe('R101');
-    expect(result.schedule[0]?.allowedRooms).toEqual(['R999']);
+    expect(result.schedule).toHaveLength(0);
   });
 });
