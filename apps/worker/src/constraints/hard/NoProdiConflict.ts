@@ -38,11 +38,11 @@ export class NoProdiConflict implements Constraint<TimetableState> {
       // Check for overlaps - O(K²) but K is small (same prodi + same day)
       for (let i = 0; i < entries.length; i++) {
         const entry1 = entries[i];
-        const end1 = getEndTimeInMinutes(entry1);
+        const end1 = getEndTimeInMinutes(entry1!);
 
         for (let j = i + 1; j < entries.length; j++) {
           const entry2 = entries[j];
-          const start2 = timeToMinutes(entry2.timeSlot.startTime);
+          const start2 = timeToMinutes(entry2!.timeSlot.startTime);
 
           // Short-circuit: if entry2 starts after entry1 ends, no more time overlaps
           if (startsAfterEnd(end1, start2)) {
@@ -50,7 +50,7 @@ export class NoProdiConflict implements Constraint<TimetableState> {
           }
 
           // Check if class sections overlap (A with AB, AB with B, etc.)
-          if (hasClassOverlap(entry1.class, entry2.class)) {
+          if (hasClassOverlap(entry1!.class, entry2!.class)) {
             violationCount++;
           }
         }
@@ -75,18 +75,18 @@ export class NoProdiConflict implements Constraint<TimetableState> {
 
       for (let i = 0; i < entries.length; i++) {
         const entry1 = entries[i];
-        const end1 = getEndTimeInMinutes(entry1);
+        const end1 = getEndTimeInMinutes(entry1!);
 
         for (let j = i + 1; j < entries.length; j++) {
           const entry2 = entries[j];
-          const start2 = timeToMinutes(entry2.timeSlot.startTime);
+          const start2 = timeToMinutes(entry2!.timeSlot.startTime);
 
           if (startsAfterEnd(end1, start2)) {
             break;
           }
 
-          if (hasClassOverlap(entry1.class, entry2.class)) {
-            return `Prodi ${entry1.prodi} has overlapping classes ${entry1.classId} (${entry1.class}) and ${entry2.classId} (${entry2.class}) on ${entry1.timeSlot.day}`;
+          if (hasClassOverlap(entry1!.class, entry2!.class)) {
+            return `Prodi ${entry1!.prodi} has overlapping classes ${entry1!.classId} (${entry1!.class}) and ${entry2!.classId} (${entry2!.class}) on ${entry1!.timeSlot.day}`;
           }
         }
       }
@@ -110,19 +110,19 @@ export class NoProdiConflict implements Constraint<TimetableState> {
 
       for (let i = 0; i < entries.length; i++) {
         const entry1 = entries[i];
-        const end1 = getEndTimeInMinutes(entry1);
+        const end1 = getEndTimeInMinutes(entry1!);
 
         for (let j = i + 1; j < entries.length; j++) {
           const entry2 = entries[j];
-          const start2 = timeToMinutes(entry2.timeSlot.startTime);
+          const start2 = timeToMinutes(entry2!.timeSlot.startTime);
 
           if (startsAfterEnd(end1, start2)) {
             break;
           }
 
-          if (hasClassOverlap(entry1.class, entry2.class)) {
+          if (hasClassOverlap(entry1!.class, entry2!.class)) {
             violations.push(
-              `Prodi ${entry1.prodi} has overlapping classes ${entry1.classId} (${entry1.class}, ${entry1.timeSlot.day} ${entry1.timeSlot.startTime}) and ${entry2.classId} (${entry2.class}, ${entry2.timeSlot.day} ${entry2.timeSlot.startTime})`
+              `Prodi ${entry1!.prodi} has overlapping classes ${entry1!.classId} (${entry1!.class}, ${entry1!.timeSlot.day} ${entry1!.timeSlot.startTime}) and ${entry2!.classId} (${entry2!.class}, ${entry2!.timeSlot.day} ${entry2!.timeSlot.startTime})`
             );
           }
         }
