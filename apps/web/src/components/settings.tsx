@@ -2,6 +2,7 @@ import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -11,9 +12,10 @@ import {
 } from '@/components/ui/select'
 import { useTheme } from '@/components/theme-provider'
 import { useGeneralSettings, useUpdateGeneralSettings, type SemesterType } from '@/integrations/api/settings'
+import { useAuth } from '@/hooks/use-auth'
 import { toast } from 'sonner'
 import { useEffect, useMemo, useState } from 'react'
-import { Moon, Sun, Monitor, Settings2, Save } from 'lucide-react'
+import { Moon, Sun, Monitor, Settings2, Save, LockKeyhole, Loader2 } from 'lucide-react'
 
 const SEMESTER_OPTIONS: Array<{ value: SemesterType; label: string }> = [
   { value: 'GANJIL', label: 'Ganjil' },
@@ -32,10 +34,15 @@ function toPdfTitle(academicYear: string, semesterType: SemesterType) {
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme()
+  const { changePassword } = useAuth()
   const { data, isLoading } = useGeneralSettings()
   const updateGeneralSettings = useUpdateGeneralSettings()
   const [academicYear, setAcademicYear] = useState('')
   const [semesterType, setSemesterType] = useState<SemesterType>('GENAP')
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmNewPassword, setConfirmNewPassword] = useState('')
+  const [isChangingPassword, setIsChangingPassword] = useState(false)
 
   useEffect(() => {
     if (!data) return
@@ -78,6 +85,43 @@ export default function SettingsPage() {
       toast.success(`General settings disimpan: ${result.semesterLabel}`)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Gagal menyimpan general settings')
+    }
+  }
+
+  const isPasswordFormIncomplete = !currentPassword || !newPassword || !confirmNewPassword
+
+  async function handleChangePassword() {
+    if (!currentPassword) {
+      toast.error('Current password wajib diisi')
+      return
+    }
+
+    if (!newPassword) {
+      toast.error('New password wajib diisi')
+      return
+    }
+
+    if (newPassword.length < 8) {
+      toast.error('New password minimal 8 karakter')
+      return
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      toast.error('Confirm password tidak cocok')
+      return
+    }
+
+    try {
+      setIsChangingPassword(true)
+      await changePassword({ currentPassword, newPassword })
+      toast.success('Password berhasil diperbarui')
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmNewPassword('')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Gagal memperbarui password')
+    } finally {
+      setIsChangingPassword(false)
     }
   }
 
@@ -214,6 +258,80 @@ export default function SettingsPage() {
                   >
                     <Save className="h-4 w-4" />
                     {updateGeneralSettings.isPending ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/60 shadow-sm">
+              <CardHeader>
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-xl bg-chart-4/10 border border-chart-4/20">
+                    <LockKeyhole className="h-5 w-5 text-chart-4" />
+                  </div>
+                  <div>
+                    <CardTitle>Password</CardTitle>
+                    <CardDescription>
+                      Perbarui password akun untuk menjaga keamanan akses Anda
+                    </CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-2">
+                  <Label htmlFor="current-password">Current Password</Label>
+                  <Input
+                    id="current-password"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(event) => setCurrentPassword(event.target.value)}
+                    placeholder="Masukkan password saat ini"
+                    disabled={isChangingPassword}
+                    className="max-w-sm bg-secondary/50 border-border/60"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="new-password">New Password</Label>
+                  <Input
+                    id="new-password"
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    placeholder="Masukkan password baru"
+                    disabled={isChangingPassword}
+                    className="max-w-sm bg-secondary/50 border-border/60"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="confirm-new-password">Confirm New Password</Label>
+                  <Input
+                    id="confirm-new-password"
+                    type="password"
+                    value={confirmNewPassword}
+                    onChange={(event) => setConfirmNewPassword(event.target.value)}
+                    placeholder="Ulangi password baru"
+                    disabled={isChangingPassword}
+                    className="max-w-sm bg-secondary/50 border-border/60"
+                  />
+                </div>
+                <div className="rounded-xl border border-border/60 bg-secondary/30 p-4">
+                  <p className="text-sm font-medium text-foreground">Password requirements</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Gunakan minimal 8 karakter dan pastikan confirm password sama dengan password baru.
+                  </p>
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    onClick={handleChangePassword}
+                    disabled={isChangingPassword || isPasswordFormIncomplete}
+                    className="bg-gradient-to-r from-chart-4 to-chart-4/90 hover:opacity-90 shadow-lg shadow-chart-4/20"
+                  >
+                    {isChangingPassword ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <LockKeyhole className="h-4 w-4" />
+                    )}
+                    {isChangingPassword ? 'Updating...' : 'Set Password'}
                   </Button>
                 </div>
               </CardContent>
