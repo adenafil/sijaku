@@ -7,6 +7,7 @@ export type PreparedRoomRow = {
   rowNum: number;
   code: string;
   name: string;
+  location: 'A' | 'B';
   type: RoomType;
   capacity: number;
 };

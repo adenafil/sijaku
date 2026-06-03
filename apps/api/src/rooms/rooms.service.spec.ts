@@ -23,7 +23,7 @@ jest.mock('../import/helpers/excel.helper', () => ({
 }));
 
 import { prisma } from '@sijaku/database';
-import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
+import { CreateRoomDto, RoomLocation, UpdateRoomDto } from './dto/room.dto';
 
 describe('RoomsService', () => {
   let service: RoomsService;
@@ -48,6 +48,7 @@ describe('RoomsService', () => {
           id: '1',
           code: 'R101',
           name: 'Room 101',
+          location: 'B',
           type: 'THEORY',
           capacity: 40,
           courses: [],
@@ -68,6 +69,7 @@ describe('RoomsService', () => {
         id: '1',
         code: 'R101',
         name: 'Room 101',
+        location: 'B',
         type: 'THEORY',
         capacity: 40,
         courses: [],
@@ -92,6 +94,7 @@ describe('RoomsService', () => {
         id: '1',
         code: 'R101',
         name: 'Room 101',
+        location: 'B',
         type: 'THEORY',
         capacity: 40,
       };
@@ -143,6 +146,7 @@ describe('RoomsService', () => {
       const createDto: CreateRoomDto = {
         code: 'R101',
         name: 'Room 101',
+        location: RoomLocation.B,
         capacity: 40,
       };
       const mockRoom = {
@@ -163,6 +167,7 @@ describe('RoomsService', () => {
       const createDto: CreateRoomDto = {
         code: 'R101',
         name: 'Room 101',
+        location: RoomLocation.B,
         capacity: 40,
       };
       (prisma.room.findUnique as jest.Mock).mockResolvedValue({ id: '1' });
@@ -176,7 +181,7 @@ describe('RoomsService', () => {
   describe('update', () => {
     it('should update a room', async () => {
       const updateDto: UpdateRoomDto = { name: 'Room 101 Updated' };
-      const existingRoom = { id: '1', code: 'R101', name: 'Room 101' };
+      const existingRoom = { id: '1', code: 'R101', name: 'Room 101', location: 'B' };
       const updatedRoom = { ...existingRoom, ...updateDto };
 
       (prisma.room.findUnique as jest.Mock).mockResolvedValue(existingRoom);
@@ -223,6 +228,7 @@ describe('RoomsService', () => {
           id: '1',
           code: 'R101',
           name: 'Room 101',
+          location: 'B',
           type: 'THEORY',
           capacity: 40,
           isActive: true,
@@ -239,6 +245,7 @@ describe('RoomsService', () => {
           id: '2',
           code: 'R102',
           name: 'Room 102',
+          location: 'A',
           type: 'LAB_MULTIMEDIA',
           capacity: 30,
           isActive: false,

@@ -271,6 +271,7 @@ export function buildRoomActivityPayload(
 
   const entityLabel = buildRoomLabel(source);
   const details = {
+    location: source.location,
     type: roomTypeToReadable(source.type),
     capacity: source.capacity,
   };
@@ -280,16 +281,18 @@ export function buildRoomActivityPayload(
           {
             code: before.code,
             name: before.name,
+            location: before.location,
             type: roomTypeToReadable(before.type),
             capacity: before.capacity,
           },
           {
             code: after.code,
             name: after.name,
+            location: after.location,
             type: roomTypeToReadable(after.type),
             capacity: after.capacity,
           },
-          ['code', 'name', 'type', 'capacity'],
+          ['code', 'name', 'location', 'type', 'capacity'],
         )
       : { before: undefined, after: undefined };
 

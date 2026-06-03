@@ -184,6 +184,7 @@ model Room {
   id        String   @id @default(uuid()) @db.VarChar(36)
   code      String   @unique @db.VarChar(20)
   name      String   @db.VarChar(255)
+  location  RoomLocation
   type      RoomType @default(THEORY)
   capacity  Int
   isActive  Boolean  @default(true)
@@ -533,6 +534,11 @@ enum ClassType {
 enum RoomType {
   THEORY
   LAB_MULTIMEDIA
+}
+
+enum RoomLocation {
+  A
+  B
 }
 
 enum DayOfWeek {

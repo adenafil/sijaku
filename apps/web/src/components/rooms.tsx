@@ -32,6 +32,7 @@ interface RoomDisplay {
   id: string
   code: string
   name: string
+  location: 'A' | 'B'
   type: 'theory' | 'lab_multimedia'
   capacity: number
   isActive: boolean
@@ -42,6 +43,7 @@ function mapApiRoomToDisplay(apiRoom: ApiRoom): RoomDisplay {
     id: apiRoom.id,
     code: apiRoom.code,
     name: apiRoom.name,
+    location: apiRoom.location,
     type: apiRoom.type.toLowerCase() as 'theory' | 'lab_multimedia',
     capacity: apiRoom.capacity,
     isActive: apiRoom.isActive,
@@ -147,6 +149,15 @@ export default function RoomsPage() {
           className={`capitalize font-medium ${getRoomTypeColor(room.type)}`}
         >
           {getRoomTypeLabel(room.type)}
+        </Badge>
+      ),
+    },
+    {
+      key: 'location',
+      header: 'Location',
+      cell: (room) => (
+        <Badge variant="outline" className="font-medium">
+          Kampus {room.location}
         </Badge>
       ),
     },
@@ -318,7 +329,7 @@ export default function RoomsPage() {
             
             <CardContent className="pt-0">
               {isInitialLoading ? (
-                <TableSkeleton columns={5} rows={8} />
+                <TableSkeleton columns={6} rows={8} />
               ) : (
                 <>
                   <div aria-busy={isUpdatingList}>

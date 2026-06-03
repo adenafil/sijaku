@@ -13,7 +13,8 @@ export const ROOM_REQUIRED_FIELDS: RequiredField[] = [
     example: 'Lab Multimedia',
   },
   { name: 'Capacity', description: 'Room capacity', example: '40' },
+  { name: 'Location', description: 'Official values: A or B', example: 'B' },
 ]
 
 export const ROOMS_IMPORT_DIALOG_DESCRIPTION =
-  'Import room data from an Excel file (.xlsx or .xls). The uploaded file must follow the official room template columns: Code, Name, Type, and Capacity.'
+  'Import room data from an Excel file (.xlsx or .xls). The uploaded file must follow the official room template columns: Code, Name, Type, Capacity, and Location.'

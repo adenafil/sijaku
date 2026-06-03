@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
 import { RoomsController } from './rooms.controller';
 import { RoomsService } from './rooms.service';
-import { CreateRoomDto, UpdateRoomDto, BulkDeleteDto } from './dto/room.dto';
+import { CreateRoomDto, UpdateRoomDto, BulkDeleteDto, RoomLocation } from './dto/room.dto';
 
 describe('RoomsController', () => {
   let controller: RoomsController;
@@ -102,6 +102,7 @@ describe('RoomsController', () => {
       const createDto: CreateRoomDto = {
         code: 'R101',
         name: 'Room 101',
+        location: RoomLocation.B,
         capacity: 40,
       };
       const mockRoom = { id: '1', ...createDto };

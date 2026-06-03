@@ -28,13 +28,18 @@ describe('rooms import/export copy', () => {
         description: 'Room capacity',
         example: '40',
       },
+      {
+        name: 'Location',
+        description: 'Official values: A or B',
+        example: 'B',
+      },
     ])
   })
 
   it('explains that operational uploads stay in Excel format', () => {
     expect(ROOMS_IMPORT_DIALOG_DESCRIPTION).toContain('.xlsx or .xls')
     expect(ROOMS_IMPORT_DIALOG_DESCRIPTION).toContain(
-      'Code, Name, Type, and Capacity',
+      'Code, Name, Type, Capacity, and Location',
     )
   })
 })

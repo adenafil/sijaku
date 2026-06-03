@@ -11,14 +11,14 @@ import type {
 // ==================== MOCK DATA SESUAI STRUCTURE DATA_UISI.XLSX ====================
 
 export const mockRooms: Room[] = [
-  { id: 'room-1', code: 'CM-101', name: 'Cendekia Merdeka 101', type: 'theory', capacity: 50 },
-  { id: 'room-2', code: 'CM-102', name: 'Cendekia Merdeka 102', type: 'theory', capacity: 50 },
-  { id: 'room-3', code: 'CM-Lab1', name: 'Lab Komputer 1', type: 'lab_multimedia', capacity: 40 },
-  { id: 'room-4', code: 'CM-Lab2', name: 'Lab Komputer 2', type: 'lab_multimedia', capacity: 40 },
-  { id: 'room-5', code: 'G4-R1', name: 'Gedung 4 Ruang 1', type: 'theory', capacity: 60 },
-  { id: 'room-6', code: 'G4-R2', name: 'Gedung 4 Ruang 2', type: 'theory', capacity: 60 },
-  { id: 'room-7', code: 'G5-Lab1', name: 'Lab Gedung 5', type: 'lab_multimedia', capacity: 30 },
-  { id: 'room-8', code: 'B3-R1', name: 'Blok 3 Ruang 1', type: 'theory', capacity: 25 },
+  { id: 'room-1', code: 'CM-101', name: 'Cendekia Merdeka 101', location: 'A', type: 'theory', capacity: 50 },
+  { id: 'room-2', code: 'CM-102', name: 'Cendekia Merdeka 102', location: 'A', type: 'theory', capacity: 50 },
+  { id: 'room-3', code: 'CM-Lab1', name: 'Lab Komputer 1', location: 'A', type: 'lab_multimedia', capacity: 40 },
+  { id: 'room-4', code: 'CM-Lab2', name: 'Lab Komputer 2', location: 'A', type: 'lab_multimedia', capacity: 40 },
+  { id: 'room-5', code: 'G4-R1', name: 'Gedung 4 Ruang 1', location: 'B', type: 'theory', capacity: 60 },
+  { id: 'room-6', code: 'G4-R2', name: 'Gedung 4 Ruang 2', location: 'B', type: 'theory', capacity: 60 },
+  { id: 'room-7', code: 'G5-Lab1', name: 'Lab Gedung 5', location: 'B', type: 'lab_multimedia', capacity: 30 },
+  { id: 'room-8', code: 'B3-R1', name: 'Blok 3 Ruang 1', location: 'B', type: 'theory', capacity: 25 },
 ]
 
 export const mockLecturers: Lecturer[] = [

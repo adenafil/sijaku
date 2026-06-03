@@ -17,7 +17,7 @@ describe('room import processor', () => {
     const prisma = createPrismaMock();
 
     const result = await processRoomImport(
-      [{ code: 'R101', name: 'Room 101', type: 'theory', capacity: 40 }],
+      [{ code: 'R101', name: 'Room 101', location: 'B', type: 'theory', capacity: 40 }],
       false,
       prisma as any,
     );
@@ -27,6 +27,7 @@ describe('room import processor', () => {
       data: {
         code: 'R101',
         name: 'Room 101',
+        location: 'B',
         type: RoomType.THEORY,
         capacity: 40,
       },
@@ -38,7 +39,7 @@ describe('room import processor', () => {
     prisma.room.findMany.mockResolvedValue([{ id: 'room-1', code: 'R101' }]);
 
     const result = await processRoomImport(
-      [{ code: 'R101', name: 'Room 101' }],
+      [{ code: 'R101', name: 'Room 101', location: 'B' }],
       false,
       prisma as any,
     );
@@ -53,7 +54,7 @@ describe('room import processor', () => {
     prisma.room.findMany.mockResolvedValue([{ id: 'room-1', code: 'R101' }]);
 
     const result = await processRoomImport(
-      [{ code: 'R101', name: 'Updated Room', type: 'lab_multimedia' }],
+      [{ code: 'R101', name: 'Updated Room', location: 'A', type: 'lab_multimedia' }],
       true,
       prisma as any,
     );
@@ -63,6 +64,7 @@ describe('room import processor', () => {
       where: { id: 'room-1' },
       data: {
         name: 'Updated Room',
+        location: 'A',
         type: RoomType.LAB_MULTIMEDIA,
         capacity: 30,
       },

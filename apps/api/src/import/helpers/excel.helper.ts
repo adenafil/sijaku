@@ -1,7 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 
-import { parseRoomTypeContract } from './room-import-export.helper';
+import {
+  parseRoomLocationContract,
+  parseRoomTypeContract,
+} from './room-import-export.helper';
 import type { ExcelCellValue, ExcelRow } from '../types/import-internal.types';
 
 /**
@@ -232,6 +235,10 @@ export function parsePreferredTime(
  */
 export function parseRoomType(type: string): string {
   return parseRoomTypeContract(type);
+}
+
+export function parseRoomLocation(location: string): 'A' | 'B' {
+  return parseRoomLocationContract(location);
 }
 
 /**

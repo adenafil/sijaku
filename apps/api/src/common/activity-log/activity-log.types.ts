@@ -26,6 +26,7 @@ export type RoomActivitySnapshot = {
   id: string;
   code?: string | null;
   name?: string | null;
+  location?: string | null;
   type?: string | null;
   capacity?: number | null;
 };

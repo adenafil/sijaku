@@ -16,6 +16,11 @@ export enum RoomType {
   LAB_MULTIMEDIA = 'LAB_MULTIMEDIA',
 }
 
+export enum RoomLocation {
+  A = 'A',
+  B = 'B',
+}
+
 export class CreateRoomDto {
   @ApiProperty({ description: 'Room code', example: 'R101' })
   @IsString()
@@ -36,6 +41,10 @@ export class CreateRoomDto {
   @IsOptional()
   @IsEnum(RoomType)
   type?: RoomType;
+
+  @ApiProperty({ description: 'Room campus location', enum: RoomLocation, example: RoomLocation.B })
+  @IsEnum(RoomLocation)
+  location: RoomLocation;
 
   @ApiProperty({ description: 'Room capacity', example: 40 })
   @IsInt()
@@ -69,6 +78,11 @@ export class UpdateRoomDto {
   @IsOptional()
   @IsEnum(RoomType)
   type?: RoomType;
+
+  @ApiPropertyOptional({ description: 'Room campus location', enum: RoomLocation })
+  @IsOptional()
+  @IsEnum(RoomLocation)
+  location?: RoomLocation;
 
   @ApiPropertyOptional({ description: 'Room capacity', example: 40 })
   @IsOptional()

@@ -21,6 +21,9 @@ jest.mock('./helpers/excel.helper', () => ({
 
     return 'THEORY';
   }),
+  parseRoomLocation: jest.fn((value) => {
+    return String(value ?? '').trim().toUpperCase() === 'A' ? 'A' : 'B';
+  }),
   parseCourseType: jest.fn((type) => type?.toUpperCase() || 'WAJIB'),
   parseClassType: jest.fn((type) => type?.toUpperCase() || 'PAGI'),
   parseLabFlag: jest.fn((value) => {
@@ -142,12 +145,14 @@ describe('ImportService', () => {
         {
           code: 'CM-101',
           name: 'Cendekia Merdeka 101',
+          location: 'B',
           type: 'theory',
           capacity: 40,
         },
         {
           code: 'Lab-1',
           name: 'Laboratorium Multimedia 1',
+          location: 'A',
           type: 'lab_multimedia',
           capacity: 30,
         },
@@ -169,6 +174,7 @@ describe('ImportService', () => {
           Name: 'Laboratorium Multimedia 1',
           Type: 'Lab Multimedia',
           Capacity: 30,
+          Location: 'A',
         },
       ]);
 
@@ -179,6 +185,7 @@ describe('ImportService', () => {
         data: {
           code: 'Lab-1',
           name: 'Laboratorium Multimedia 1',
+          location: 'A',
           type: 'LAB_MULTIMEDIA',
           capacity: 30,
         },
@@ -192,6 +199,7 @@ describe('ImportService', () => {
         {
           code: 'Lab-2',
           name: 'Laboratorium Multimedia 2',
+          location: 'B',
           type: 'lab_multimedia',
           capacity: 24,
         },
@@ -204,6 +212,7 @@ describe('ImportService', () => {
         data: {
           code: 'Lab-2',
           name: 'Laboratorium Multimedia 2',
+          location: 'B',
           type: 'LAB_MULTIMEDIA',
           capacity: 24,
         },
@@ -225,6 +234,7 @@ describe('ImportService', () => {
         {
           code: 'CM-101',
           name: 'Cendekia Merdeka 101',
+          location: 'B',
           type: 'theory',
           capacity: 40,
         },
@@ -257,6 +267,7 @@ describe('ImportService', () => {
         {
           code: 'CM-101',
           name: 'Cendekia Merdeka 101',
+          location: 'B',
           type: 'theory',
           capacity: 40,
         },
@@ -274,6 +285,7 @@ describe('ImportService', () => {
       (parseExcelFile as jest.Mock).mockReturnValue([
         {
           name: 'Room Without Code',
+          location: 'B',
           type: 'theory',
           capacity: 40,
         },
@@ -678,6 +690,7 @@ describe('ImportService', () => {
           id: '1',
           code: 'CM-101',
           name: 'Cendekia Merdeka 101',
+          location: 'B',
           type: 'THEORY',
           capacity: 40,
         },
@@ -685,6 +698,7 @@ describe('ImportService', () => {
           id: '2',
           code: 'Lab-1',
           name: 'Laboratorium 1',
+          location: 'A',
           type: 'LAB_MULTIMEDIA',
           capacity: 30,
         },
@@ -695,19 +709,21 @@ describe('ImportService', () => {
 
       expect(buffer).toBeInstanceOf(Buffer);
       expect(prisma.room.findMany).toHaveBeenCalled();
-      expect(Object.keys(data[0])).toEqual(['Code', 'Name', 'Type', 'Capacity']);
+      expect(Object.keys(data[0])).toEqual(['Code', 'Name', 'Type', 'Capacity', 'Location']);
       expect(data).toEqual([
         {
           Code: 'CM-101',
           Name: 'Cendekia Merdeka 101',
           Type: 'theory',
           Capacity: 40,
+          Location: 'B',
         },
         {
           Code: 'Lab-1',
           Name: 'Laboratorium 1',
           Type: 'Lab Multimedia',
           Capacity: 30,
+          Location: 'A',
         },
       ]);
     });
@@ -837,19 +853,21 @@ describe('ImportService', () => {
       const data = JSON.parse(buffer.toString());
 
       expect(buffer).toBeInstanceOf(Buffer);
-      expect(Object.keys(data[0])).toEqual(['Code', 'Name', 'Type', 'Capacity']);
+      expect(Object.keys(data[0])).toEqual(['Code', 'Name', 'Type', 'Capacity', 'Location']);
       expect(data).toEqual([
         {
           Code: 'CM-101',
           Name: 'Cendekia Merdeka 101',
           Type: 'theory',
           Capacity: 40,
+          Location: 'B',
         },
         {
           Code: 'Lab-1',
           Name: 'Laboratorium Multimedia 1',
           Type: 'Lab Multimedia',
           Capacity: 30,
+          Location: 'A',
         },
       ]);
     });

@@ -13,6 +13,7 @@ export interface Room {
   Name: string;
   Type: string;      // e.g., "Lecture Hall", "Lab", "Seminar Room"
   Capacity: number;
+  Location?: 'A' | 'B';
 }
 
 /**

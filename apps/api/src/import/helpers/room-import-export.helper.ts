@@ -1,10 +1,13 @@
 import { RoomType } from '@sijaku/database';
 
+export type RoomLocation = 'A' | 'B';
+
 export const ROOM_IMPORT_EXPORT_HEADERS = [
   'Code',
   'Name',
   'Type',
   'Capacity',
+  'Location',
 ] as const;
 
 export type RoomImportExportRow = {
@@ -12,6 +15,7 @@ export type RoomImportExportRow = {
   Name: string;
   Type: 'theory' | 'Lab Multimedia';
   Capacity: number;
+  Location: RoomLocation;
 };
 
 const ROOM_TYPE_IMPORT_ALIASES: Record<string, RoomType> = {
@@ -45,17 +49,23 @@ export function formatRoomTypeForExport(
   return type === 'LAB_MULTIMEDIA' ? 'Lab Multimedia' : 'theory';
 }
 
+export function parseRoomLocationContract(location: unknown): RoomLocation {
+  return String(location ?? '').trim().toUpperCase() === 'A' ? 'A' : 'B';
+}
+
 export function createRoomImportExportRow(room: {
   code: string;
   name: string;
   type: RoomType | string;
   capacity: number;
+  location: RoomLocation | string;
 }): RoomImportExportRow {
   return {
     Code: room.code,
     Name: room.name,
     Type: formatRoomTypeForExport(room.type),
     Capacity: room.capacity,
+    Location: parseRoomLocationContract(room.location),
   };
 }
 
@@ -66,12 +76,14 @@ export function getRoomsTemplateRows(): RoomImportExportRow[] {
       name: 'Cendekia Merdeka 101',
       type: 'THEORY',
       capacity: 40,
+      location: 'B',
     }),
     createRoomImportExportRow({
       code: 'Lab-1',
       name: 'Laboratorium Multimedia 1',
       type: 'LAB_MULTIMEDIA',
       capacity: 30,
+      location: 'A',
     }),
   ];
 }

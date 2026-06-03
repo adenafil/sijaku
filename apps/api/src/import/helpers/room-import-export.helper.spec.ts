@@ -2,6 +2,7 @@ import {
   ROOM_IMPORT_EXPORT_HEADERS,
   createRoomImportExportRow,
   formatRoomTypeForExport,
+  parseRoomLocationContract,
   getRoomsTemplateRows,
   parseRoomTypeContract,
 } from './room-import-export.helper';
@@ -20,12 +21,19 @@ describe('room-import-export helper', () => {
     expect(parseRoomTypeContract('lab_multimedia')).toBe('LAB_MULTIMEDIA');
   });
 
+  it('parses room location contract values', () => {
+    expect(parseRoomLocationContract('A')).toBe('A');
+    expect(parseRoomLocationContract(' b ')).toBe('B');
+    expect(parseRoomLocationContract(undefined)).toBe('B');
+  });
+
   it('creates rows with the official header order', () => {
     const row = createRoomImportExportRow({
       code: 'CM-101',
       name: 'Cendekia Merdeka 101',
       type: 'THEORY',
       capacity: 40,
+      location: 'B',
     });
 
     expect(Object.keys(row)).toEqual([...ROOM_IMPORT_EXPORT_HEADERS]);
@@ -34,6 +42,7 @@ describe('room-import-export helper', () => {
       Name: 'Cendekia Merdeka 101',
       Type: 'theory',
       Capacity: 40,
+      Location: 'B',
     });
   });
 
@@ -46,12 +55,14 @@ describe('room-import-export helper', () => {
         Name: 'Cendekia Merdeka 101',
         Type: 'theory',
         Capacity: 40,
+        Location: 'B',
       },
       {
         Code: 'Lab-1',
         Name: 'Laboratorium Multimedia 1',
         Type: 'Lab Multimedia',
         Capacity: 30,
+        Location: 'A',
       },
     ]);
   });

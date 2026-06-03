@@ -70,6 +70,7 @@ describe('activity log payload helper', () => {
           id: 'room-1',
           code: 'R1',
           name: 'Room 1',
+          location: 'B',
           type: 'LAB_MULTIMEDIA',
           capacity: 30,
         },
@@ -78,7 +79,7 @@ describe('activity log payload helper', () => {
     ).toMatchObject({
       type: ActivityType.ROOM_CREATED,
       metadata: {
-        details: { type: 'Lab Multimedia', capacity: 30 },
+        details: { location: 'B', type: 'Lab Multimedia', capacity: 30 },
       },
     });
   });

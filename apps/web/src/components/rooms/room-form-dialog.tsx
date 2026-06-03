@@ -4,7 +4,7 @@ import {
   useCreateRoom,
   useUpdateRoom,
 } from '@/integrations/api/rooms'
-import { RoomType } from '@/integrations/api/rooms/rooms.types'
+import { RoomLocation, RoomType } from '@/integrations/api/rooms/rooms.types'
 
 import {
   Sheet,
@@ -37,6 +37,7 @@ interface RoomFormDialogProps {
 interface FormData {
   code: string
   name: string
+  location: RoomLocation
   type: RoomType
   capacity: number
 }
@@ -54,6 +55,7 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
   const [formData, setFormData] = useState<FormData>({
     code: '',
     name: '',
+    location: RoomLocation.B,
     type: RoomType.THEORY,
     capacity: 40,
   })
@@ -62,6 +64,7 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
     setFormData({
       code: '',
       name: '',
+      location: RoomLocation.B,
       type: RoomType.THEORY,
       capacity: 40,
     })
@@ -74,6 +77,7 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
       setFormData({
         code: room.code,
         name: room.name,
+        location: room.location,
         type: room.type,
         capacity: room.capacity,
       })
@@ -150,6 +154,23 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
               placeholder="e.g., Cendekia Merdeka 101"
               disabled={isSubmitting}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Room Location</Label>
+            <Select
+              value={formData.location}
+              onValueChange={(value: RoomLocation) => setFormData({ ...formData, location: value })}
+              disabled={isSubmitting}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select campus location" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={RoomLocation.A}>Kampus A</SelectItem>
+                <SelectItem value={RoomLocation.B}>Kampus B</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           
           {/* Room Type Select */}

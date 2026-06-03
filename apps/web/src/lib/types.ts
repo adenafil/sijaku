@@ -5,6 +5,7 @@ export interface Room {
   id: string
   code: string
   name: string
+  location: 'A' | 'B'
   type: 'theory' | 'lab_multimedia'
   capacity: number
 }
@@ -110,6 +111,7 @@ export interface Schedule {
 export interface RoomFormData {
   code: string
   name: string
+  location: 'A' | 'B'
   type: 'theory' | 'lab_multimedia'
   capacity: number
 }

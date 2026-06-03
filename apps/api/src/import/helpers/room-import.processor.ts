@@ -1,7 +1,7 @@
 import { RoomType } from '@sijaku/database';
 
 import { ImportStats } from '../dto/import.dto';
-import { getFieldValue, parseRoomType } from './excel.helper';
+import { getFieldValue, parseRoomLocation, parseRoomType } from './excel.helper';
 import { getRequiredField } from './import-lookup.helper';
 import {
   chunkArray,
@@ -92,6 +92,9 @@ function parseRoomImportRows(
         rowNum,
         code,
         name: String(nameValue).trim(),
+        location: parseRoomLocation(
+          String(getRequiredField(row, 'location is required', 'location', 'Location')),
+        ),
         type: parseRoomType(
           String(getFieldValue(row, 'type', 'Type') || ''),
         ) as RoomType,
@@ -185,6 +188,7 @@ async function persistRoomImportRows(
               where: { id: existingRoom.id },
               data: {
                 name: row.name,
+                location: row.location,
                 type: row.type,
                 capacity: row.capacity,
               },
@@ -193,6 +197,7 @@ async function persistRoomImportRows(
               data: {
                 code: row.code,
                 name: row.name,
+                location: row.location,
                 type: row.type,
                 capacity: row.capacity,
               },

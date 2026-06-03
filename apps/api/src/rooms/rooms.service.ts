@@ -233,6 +233,7 @@ export class RoomsService {
     const data = rooms.map((room) => ({
       code: room.code,
       name: room.name,
+      location: room.location,
       type: room.type,
       capacity: room.capacity,
       isActive: room.isActive ? 'yes' : 'no',

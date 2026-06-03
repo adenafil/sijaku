@@ -3,6 +3,11 @@ export enum RoomType {
   LAB_MULTIMEDIA = 'LAB_MULTIMEDIA',
 }
 
+export enum RoomLocation {
+  A = 'A',
+  B = 'B',
+}
+
 export type {
   BulkDeleteDto,
   BulkDeleteResult,
@@ -27,6 +32,7 @@ export interface Room {
   id: string;
   code: string;
   name: string;
+  location: RoomLocation;
   type: RoomType;
   capacity: number;
   isActive: boolean;
@@ -56,6 +62,7 @@ export interface Room {
 export interface CreateRoomDto {
   code: string;
   name: string;
+  location: RoomLocation;
   type?: RoomType;
   capacity: number;
   isActive?: boolean;
@@ -64,6 +71,7 @@ export interface CreateRoomDto {
 export interface UpdateRoomDto {
   code?: string;
   name?: string;
+  location?: RoomLocation;
   type?: RoomType;
   capacity?: number;
   isActive?: boolean;

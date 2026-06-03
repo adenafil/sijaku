@@ -247,6 +247,10 @@ function parseRoomType(type: string): string {
   return typeMap[type?.trim()] || 'THEORY';
 }
 
+function parseRoomLocation(location: string): 'A' | 'B' {
+  return String(location ?? '').trim().toUpperCase() === 'A' ? 'A' : 'B';
+}
+
 // Parse course type
 function parseCourseType(type: string): string {
   return type?.toUpperCase() === 'WAJIB' ? 'WAJIB' : 'PILIHAN';
@@ -321,12 +325,14 @@ async function seedRooms(rooms: any[]) {
       where: { code: room.Code },
       update: {
         name: room.Name,
+        location: parseRoomLocation(room.Location),
         type: parseRoomType(room.Type),
         capacity: parseInt(room.Capacity) || 30,
       },
       create: {
         code: room.Code,
         name: room.Name,
+        location: parseRoomLocation(room.Location),
         type: parseRoomType(room.Type),
         capacity: parseInt(room.Capacity) || 30,
         isActive: true,
