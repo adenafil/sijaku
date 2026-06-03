@@ -19,4 +19,17 @@ describe('course form dialog room terminology', () => {
     expect(source).toContain('course.rooms ?? course.preferredRooms ?? []')
     expect(source).toContain('currentCourse?.rooms ?? currentCourse?.preferredRooms ?? []')
   })
+
+  it('filters visible rooms by participant capacity and lab requirement', () => {
+    expect(source).toContain('room.capacity < peserta')
+    expect(source).toContain("room.type !== RoomType.LAB_MULTIMEDIA")
+    expect(source).toContain('Visible rooms are filtered by the current student count and lab requirement.')
+    expect(source).toContain('No rooms match the current student count and lab requirement')
+  })
+
+  it('keeps selected invalid rooms visible with a warning state', () => {
+    expect(source).toContain('selected room')
+    expect(source).toContain('no longer eligible for the current student count or lab requirement')
+    expect(source).toContain('Capacity {room.capacity}')
+  })
 })

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   useCourse,
@@ -10,7 +10,7 @@ import {
   useRemoveRoom,
 } from '@/integrations/api/courses'
 import { useAllLecturers } from '@/integrations/api/lecturers'
-import { useRooms } from '@/integrations/api/rooms'
+import { RoomType, useRooms } from '@/integrations/api/rooms'
 import { useProgramStudi } from '@/integrations/api/program-studi'
 import { CourseJenis, ClassType } from '@/integrations/api/courses'
 import type { Course } from '@/integrations/api/courses/courses.types'
@@ -67,8 +67,25 @@ type LecturerType = 'PRIMARY_1' | 'PRIMARY_2' | 'EXTERNAL_1' | 'EXTERNAL_2'
 
 const COURSES_KEY = 'courses'
 
+function getRoomIneligibilityReason(
+  room: { capacity: number; type: RoomType },
+  peserta: number,
+  shouldOnTheLab: boolean,
+): string | null {
+  if (room.capacity < peserta) {
+    return `Capacity ${room.capacity} is below ${peserta} students.`
+  }
+
+  if (shouldOnTheLab && room.type !== RoomType.LAB_MULTIMEDIA) {
+    return 'Room is not a lab.'
+  }
+
+  return null
+}
+
 export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialogProps) {
   const queryClient = useQueryClient()
+  const hasHydratedFormRef = useRef(false)
   const isEditing = !!courseId
   const { data: course, isPending: isLoadingCourse, fetchStatus } = useCourse(courseId || '')
   const { data: lecturersList = [] } = useAllLecturers()
@@ -91,6 +108,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
   const createCourse = useCreateCourse()
   const updateCourse = useUpdateCourse()
   const roomsList = roomsResponse?.data ?? []
+  const roomMap = new Map(roomsList.map((room) => [room.id, room] as const))
   const selectedRoomCodeMap = new Map(
     [...(course?.rooms ?? course?.preferredRooms ?? [])]
       .map((assignment) => [assignment.room?.id, assignment.room?.code] as const)
@@ -116,6 +134,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
   const [roomSearchQuery, setRoomSearchQuery] = useState('')
 
   const resetForm = () => {
+    hasHydratedFormRef.current = false
     setFormData({
       prodiId: '',
       kelas: '',
@@ -136,109 +155,146 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
   }
 
   const isSubmitting = createCourse.isPending || updateCourse.isPending || assignLecturer.isPending || removeLecturer.isPending || assignRoom.isPending || removeRoom.isPending || isActuallyLoadingCourse || isLoadingProgramStudi
+  const normalizedParticipants = Number.isFinite(formData.peserta) && formData.peserta > 0 ? formData.peserta : 0
+  const selectedRooms = formData.rooms.map((roomId) => {
+    const room = roomMap.get(roomId)
+    const label = room?.code ?? selectedRoomCodeMap.get(roomId) ?? roomId
+    const reason = room
+      ? getRoomIneligibilityReason(room, normalizedParticipants, formData.shouldOnTheLab)
+      : null
+
+    return {
+      roomId,
+      room,
+      label,
+      reason,
+      isEligible: reason === null,
+    }
+  })
+  const invalidSelectedRooms = selectedRooms.filter((selectedRoom) => !selectedRoom.isEligible)
+  const eligibleRooms = roomsList.filter((room) =>
+    getRoomIneligibilityReason(room, normalizedParticipants, formData.shouldOnTheLab) === null,
+  )
+  const filteredSelectableRooms = eligibleRooms.filter((room) => {
+    if (!roomSearchQuery.trim()) return true
+    const query = roomSearchQuery.toLowerCase()
+    return room.code.toLowerCase().includes(query) || room.name.toLowerCase().includes(query)
+  })
 
   // Filter lecturers based on prodi code
   // Primary lecturers = non-LB (dosen dalam kampus)
   // External lecturers = LB (dosen luar biasa/luar kampus)
   const primaryLecturers = lecturersList.filter(l => l.prodi?.code !== "LB")
   const externalLecturers = lecturersList.filter(l => l.prodi?.code === "LB")
-  
 
   useEffect(() => {
-    if (course && lecturersList.length > 0) {
-      // Helper to check if a lecturer is LB
-      const isLbLecturer = (lecturerId: string | undefined): boolean => {
-        if (!lecturerId) return false
-        const lecturer = lecturersList.find(l => l.id === lecturerId)
-        return lecturer?.prodi?.code === 'LB'
-      }
-      
-      const allLecturers = course.lecturers || []
-      
-      // Get lecturers by their assigned type from API
-      const assignedPrimary1 = allLecturers.find(l => l.lecturerType === 'PRIMARY_1')?.lecturer?.id
-      const assignedPrimary2 = allLecturers.find(l => l.lecturerType === 'PRIMARY_2')?.lecturer?.id
-      const assignedExternal1 = allLecturers.find(l => l.lecturerType === 'EXTERNAL_1')?.lecturer?.id
-      const assignedExternal2 = allLecturers.find(l => l.lecturerType === 'EXTERNAL_2')?.lecturer?.id
-      
-      // Check if any primary lecturers are actually LB lecturers (wrong assignment)
-      const primary1IsLb = isLbLecturer(assignedPrimary1)
-      const primary2IsLb = isLbLecturer(assignedPrimary2)
-      
-      // Build final lists ensuring LB lecturers go to external fields only
-      let lecturerId1 = ''
-      let lecturerId2 = ''
-      let externalLecturerId1 = ''
-      let externalLecturerId2 = ''
-      
-      // Handle PRIMARY_1 assignment
-      if (assignedPrimary1) {
-        if (primary1IsLb) {
-          // LB lecturer wrongly assigned as primary -> move to external
-          externalLecturerId1 = assignedPrimary1
-        } else {
-          // Non-LB lecturer correctly assigned as primary
-          lecturerId1 = assignedPrimary1
-        }
-      }
-      
-      // Handle PRIMARY_2 assignment
-      if (assignedPrimary2) {
-        if (primary2IsLb) {
-          // LB lecturer wrongly assigned as primary -> move to external
-          if (!externalLecturerId1) {
-            externalLecturerId1 = assignedPrimary2
-          } else {
-            externalLecturerId2 = assignedPrimary2
-          }
-        } else {
-          // Non-LB lecturer correctly assigned as primary
-          lecturerId2 = assignedPrimary2
-        }
-      }
-      
-      // Handle EXTERNAL_1 assignment
-      if (assignedExternal1 && isLbLecturer(assignedExternal1)) {
-        if (!externalLecturerId1) {
-          externalLecturerId1 = assignedExternal1
-        } else if (!externalLecturerId2) {
-          externalLecturerId2 = assignedExternal1
-        }
-      }
-      
-      // Handle EXTERNAL_2 assignment
-      if (assignedExternal2 && isLbLecturer(assignedExternal2)) {
-        if (!externalLecturerId1) {
-          externalLecturerId1 = assignedExternal2
-        } else if (!externalLecturerId2) {
-          externalLecturerId2 = assignedExternal2
-        }
-      }
-      
-      const courseRooms = course.rooms ?? course.preferredRooms ?? []
-      const rooms = [...courseRooms]
-        .sort((a, b) => (a.room?.code ?? '').localeCompare(b.room?.code ?? ''))
-        .map((assignment) => assignment.room?.id?.trim())
-        .filter((roomId): roomId is string => Boolean(roomId))
-
-      setFormData({
-        prodiId: course.prodiId,
-        kelas: course.kelas,
-        code: course.code,
-        name: course.name,
-        sks: course.sks,
-        jenis: course.jenis,
-        peserta: course.peserta,
-        classType: course.classType,
-        shouldOnTheLab: course.shouldOnTheLab,
-        lecturerId1,
-        lecturerId2,
-        externalLecturerId1,
-        externalLecturerId2,
-        rooms,
-      })
+    if (!isOpen) {
+      hasHydratedFormRef.current = false
+      return
     }
-  }, [course, lecturersList])
+
+    hasHydratedFormRef.current = false
+  }, [courseId, isOpen])
+
+  useEffect(() => {
+    if (!isOpen || hasHydratedFormRef.current || !course || lecturersList.length === 0) {
+      return
+    }
+
+    // Helper to check if a lecturer is LB
+    const isLbLecturer = (lecturerId: string | undefined): boolean => {
+      if (!lecturerId) return false
+      const lecturer = lecturersList.find(l => l.id === lecturerId)
+      return lecturer?.prodi?.code === 'LB'
+    }
+
+    const allLecturers = course.lecturers || []
+
+    // Get lecturers by their assigned type from API
+    const assignedPrimary1 = allLecturers.find(l => l.lecturerType === 'PRIMARY_1')?.lecturer?.id
+    const assignedPrimary2 = allLecturers.find(l => l.lecturerType === 'PRIMARY_2')?.lecturer?.id
+    const assignedExternal1 = allLecturers.find(l => l.lecturerType === 'EXTERNAL_1')?.lecturer?.id
+    const assignedExternal2 = allLecturers.find(l => l.lecturerType === 'EXTERNAL_2')?.lecturer?.id
+
+    // Check if any primary lecturers are actually LB lecturers (wrong assignment)
+    const primary1IsLb = isLbLecturer(assignedPrimary1)
+    const primary2IsLb = isLbLecturer(assignedPrimary2)
+
+    // Build final lists ensuring LB lecturers go to external fields only
+    let lecturerId1 = ''
+    let lecturerId2 = ''
+    let externalLecturerId1 = ''
+    let externalLecturerId2 = ''
+
+    // Handle PRIMARY_1 assignment
+    if (assignedPrimary1) {
+      if (primary1IsLb) {
+        // LB lecturer wrongly assigned as primary -> move to external
+        externalLecturerId1 = assignedPrimary1
+      } else {
+        // Non-LB lecturer correctly assigned as primary
+        lecturerId1 = assignedPrimary1
+      }
+    }
+
+    // Handle PRIMARY_2 assignment
+    if (assignedPrimary2) {
+      if (primary2IsLb) {
+        // LB lecturer wrongly assigned as primary -> move to external
+        if (!externalLecturerId1) {
+          externalLecturerId1 = assignedPrimary2
+        } else {
+          externalLecturerId2 = assignedPrimary2
+        }
+      } else {
+        // Non-LB lecturer correctly assigned as primary
+        lecturerId2 = assignedPrimary2
+      }
+    }
+
+    // Handle EXTERNAL_1 assignment
+    if (assignedExternal1 && isLbLecturer(assignedExternal1)) {
+      if (!externalLecturerId1) {
+        externalLecturerId1 = assignedExternal1
+      } else if (!externalLecturerId2) {
+        externalLecturerId2 = assignedExternal1
+      }
+    }
+
+    // Handle EXTERNAL_2 assignment
+    if (assignedExternal2 && isLbLecturer(assignedExternal2)) {
+      if (!externalLecturerId1) {
+        externalLecturerId1 = assignedExternal2
+      } else if (!externalLecturerId2) {
+        externalLecturerId2 = assignedExternal2
+      }
+    }
+
+    const courseRooms = course.rooms ?? course.preferredRooms ?? []
+    const rooms = [...courseRooms]
+      .sort((a, b) => (a.room?.code ?? '').localeCompare(b.room?.code ?? ''))
+      .map((assignment) => assignment.room?.id?.trim())
+      .filter((roomId): roomId is string => Boolean(roomId))
+
+    setFormData({
+      prodiId: course.prodiId,
+      kelas: course.kelas,
+      code: course.code,
+      name: course.name,
+      sks: course.sks,
+      jenis: course.jenis,
+      peserta: course.peserta,
+      classType: course.classType,
+      shouldOnTheLab: course.shouldOnTheLab,
+      lecturerId1,
+      lecturerId2,
+      externalLecturerId1,
+      externalLecturerId2,
+      rooms,
+    })
+
+    hasHydratedFormRef.current = true
+  }, [course, isOpen, lecturersList])
 
   // Clear lecturer selections when prodi changes (only when not editing or when prodi actually changes)
   useEffect(() => {
@@ -564,12 +620,24 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
 
             {formData.rooms.length > 0 && (
               <div className="flex flex-wrap gap-2 rounded-md border border-border/60 bg-muted/20 p-2">
-                {formData.rooms.map((roomId, index) => {
-                  const room = roomsList.find((item) => item.id === roomId)
-                  const label = room?.code ?? selectedRoomCodeMap.get(roomId) ?? roomId
+                {selectedRooms.map(({ roomId, label, reason, room }, index) => {
+                  const badgeClassName = reason
+                    ? 'gap-1.5 border-destructive/30 bg-destructive/10 pr-1 text-destructive'
+                    : 'gap-1.5 pr-1'
+
                   return (
-                    <Badge key={roomId} variant="secondary" className="gap-1.5 pr-1">
-                      <span>{index + 1}. {label}</span>
+                    <Badge key={roomId} variant="secondary" className={badgeClassName}>
+                      <span className="flex flex-col items-start gap-0.5 py-0.5">
+                        <span>{index + 1}. {label}</span>
+                        {room && (
+                          <span className="text-[10px] font-normal opacity-80">
+                            Capacity {room.capacity} · {room.type === RoomType.LAB_MULTIMEDIA ? 'Lab' : 'Theory'}
+                          </span>
+                        )}
+                        {reason && (
+                          <span className="text-[10px] font-normal">{reason}</span>
+                        )}
+                      </span>
                       <button
                         type="button"
                         className="rounded-sm p-0.5 hover:bg-muted"
@@ -590,15 +658,15 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
               </div>
             )}
 
+            {invalidSelectedRooms.length > 0 && (
+              <p className="text-xs text-destructive">
+                {invalidSelectedRooms.length} selected room{invalidSelectedRooms.length > 1 ? 's are' : ' is'} no longer eligible for the current student count or lab requirement.
+              </p>
+            )}
+
             <ScrollArea className="h-44 rounded-md border border-border/60">
               <div className="p-1">
-                {roomsList
-                  .filter((room) => {
-                    if (!roomSearchQuery.trim()) return true
-                    const query = roomSearchQuery.toLowerCase()
-                    return room.code.toLowerCase().includes(query) || room.name.toLowerCase().includes(query)
-                  })
-                  .map((room) => {
+                {filteredSelectableRooms.map((room) => {
                     const selected = formData.rooms.includes(room.id)
                     return (
                       <button
@@ -618,6 +686,9 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
                         <div className="min-w-0">
                           <p className="truncate font-medium">{room.code}</p>
                           <p className="truncate text-xs text-muted-foreground">{room.name}</p>
+                          <p className="truncate text-[11px] text-muted-foreground/80">
+                            Capacity {room.capacity} · {room.type === RoomType.LAB_MULTIMEDIA ? 'Lab' : 'Theory'}
+                          </p>
                         </div>
                         {selected && <Check className="h-4 w-4 text-primary" />}
                       </button>
@@ -628,19 +699,21 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
                   <p className="px-3 py-6 text-center text-sm text-muted-foreground">No rooms available</p>
                 )}
 
-                {roomsList.length > 0 &&
-                  roomsList.filter((room) => {
-                    if (!roomSearchQuery.trim()) return true
-                    const query = roomSearchQuery.toLowerCase()
-                    return room.code.toLowerCase().includes(query) || room.name.toLowerCase().includes(query)
-                  }).length === 0 && (
-                    <p className="px-3 py-6 text-center text-sm text-muted-foreground">No rooms match your search</p>
-                  )}
+                {roomsList.length > 0 && filteredSelectableRooms.length === 0 && (
+                  <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+                    {roomSearchQuery.trim()
+                      ? 'No rooms match your search and current eligibility filters'
+                      : 'No rooms match the current student count and lab requirement'}
+                  </p>
+                )}
               </div>
             </ScrollArea>
 
             <p className="text-xs text-muted-foreground">
               Select one or more rooms allowed for this course.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Visible rooms are filtered by the current student count and lab requirement.
             </p>
             {isRoomsError && (
               <p className="text-xs text-destructive">
