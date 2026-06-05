@@ -40,6 +40,8 @@ export {
   EveningClassPriority,
   ResearchDay,
   OverflowPenalty,
+  ClassDailyCourseLoadPreference,
+  DailyCampusConsistency,
 } from "./src/constraints/soft/index.js";
 
 // Export utilities

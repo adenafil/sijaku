@@ -6,7 +6,7 @@ import type {
   TimetableState,
   TimeSlot,
 } from '@sijaku/worker';
-import { ClassType, CourseJenis, DayOfWeek, RoomType } from '@sijaku/database';
+import { ClassType, CourseJenis, DayOfWeek, RoomLocation, RoomType } from '@sijaku/database';
 
 export type WorkerScheduleEntry = ScheduleEntry;
 export type WorkerRoom = Room;
@@ -50,6 +50,7 @@ export type WorkerRoomPayload = {
   id: string;
   code: string;
   name: string;
+  location: RoomLocation;
   type: RoomType;
   capacity: number;
 };

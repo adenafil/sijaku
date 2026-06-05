@@ -22,6 +22,7 @@ import {
   ResearchDay,
   TransitTime,
   ClassDailyCourseLoadPreference,
+  DailyCampusConsistency,
 } from '../constraints/soft/index.js';
 import {
   ChangeTimeSlot,
@@ -48,15 +49,7 @@ const HARD_CONSTRAINTS: Constraint<TimetableState>[] = [
 ];
 
 const SOFT_CONSTRAINTS: Constraint<TimetableState>[] = [
-  new PreferredTime(10),
-  new PreferredRoom(10),
-  new TransitTime(5),
-  // new Compactness(15),
-  // new PrayerTimeOverlap(20),
-  // new EveningClassPriority(20),
-  new ResearchDay(10),
-  // new OverflowPenalty(1),
-  new ClassDailyCourseLoadPreference(35),
+  new DailyCampusConsistency(15),
 ];
 
 export function buildConstraints(): Constraint<TimetableState>[] {

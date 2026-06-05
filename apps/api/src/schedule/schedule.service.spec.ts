@@ -39,7 +39,6 @@ describe('ScheduleService (worker validation)', () => {
     'Class Type Time Match',
     'Saturday Restriction',
     'No Prayer Time Start',
-    'Exclusive Room',
     'Preferred Time',
     'Preferred Room',
     'Transit Time',
@@ -49,14 +48,15 @@ describe('ScheduleService (worker validation)', () => {
     'Research Day',
     'Overflow Penalty',
     'Class Daily Course Load Preference',
+    'Daily Campus Consistency',
   ] as const;
 
   const optimizationId = 'opt-1';
 
   const rooms = [
-    { id: 'room-1', code: 'G3-R1', name: 'G3-R1', type: 'THEORY', capacity: 40 },
-    { id: 'room-2', code: 'G3-R2', name: 'G3-R2', type: 'THEORY', capacity: 40 },
-    { id: 'room-3', code: 'CM-206', name: 'CM-206', type: 'THEORY', capacity: 40 },
+    { id: 'room-1', code: 'G3-R1', name: 'G3-R1', location: 'A', type: 'THEORY', capacity: 40 },
+    { id: 'room-2', code: 'G3-R2', name: 'G3-R2', location: 'A', type: 'THEORY', capacity: 40 },
+    { id: 'room-3', code: 'CM-206', name: 'CM-206', location: 'B', type: 'THEORY', capacity: 40 },
   ];
 
   const lecturers = [
@@ -295,5 +295,59 @@ describe('ScheduleService (worker validation)', () => {
         (violation) => violation.constraintName === 'Preferred Room',
       ),
     ).toBe(false);
+  });
+
+  it('should report daily campus consistency when a lecturer switches campus after the first class', async () => {
+    (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: 'schedule-1',
+        courseId: 'course-1',
+        lecturerId: 'lec-1',
+        roomId: 'room-1',
+        day: 'MONDAY',
+        startSlot: 1,
+        duration: 2,
+      },
+      {
+        id: 'schedule-2',
+        courseId: 'course-2',
+        lecturerId: 'lec-1',
+        roomId: 'room-2',
+        day: 'MONDAY',
+        startSlot: 3,
+        duration: 2,
+      },
+    ]);
+    (prisma.course.findMany as jest.Mock).mockResolvedValue([
+      {
+        ...courses[0],
+        lecturers: [{ lecturer: { code: 'D001' } }],
+      },
+      {
+        ...courses[1],
+        lecturers: [{ lecturer: { code: 'D001' } }],
+      },
+    ]);
+
+    const result = await service.validateWithWorker({
+      optimizationId,
+      changes: [
+        {
+          action: 'update',
+          scheduleId: 'schedule-2',
+          data: {
+            roomId: 'room-3',
+            day: 'MONDAY' as any,
+            startSlot: 3,
+          },
+        },
+      ],
+    });
+
+    expect(
+      result.softViolations.some(
+        (violation) => violation.constraintName === 'Daily Campus Consistency',
+      ),
+    ).toBe(true);
   });
 });

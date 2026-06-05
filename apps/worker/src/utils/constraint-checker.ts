@@ -33,6 +33,7 @@ import {
   ResearchDay,
   OverflowPenalty,
   ClassDailyCourseLoadPreference,
+  DailyCampusConsistency,
 } from '../constraints/soft/index.js';
 
 /**
@@ -71,6 +72,7 @@ interface SoftConstraintWeights {
   researchDay?: number;
   overflowPenalty?: number;
   classDailyCourseLoadPreference?: number;
+  dailyCampusConsistency?: number;
 }
 
 interface ConstraintCheckerOptions {
@@ -141,6 +143,7 @@ export class ConstraintChecker {
       new ResearchDay(weights.researchDay ?? 10),
       new OverflowPenalty(weights.overflowPenalty ?? 10),
       new ClassDailyCourseLoadPreference(weights.classDailyCourseLoadPreference ?? 35),
+      new DailyCampusConsistency(weights.dailyCampusConsistency ?? 15),
     ];
   }
 

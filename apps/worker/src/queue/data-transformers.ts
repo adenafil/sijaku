@@ -58,6 +58,7 @@ export function transformRoomsData(rooms: any[]) {
     Name: room.name,
     Type: room.type === 'LAB_MULTIMEDIA' ? 'Lab Multimedia' : 'theory',
     Capacity: room.capacity,
+    Location: room.location,
     _id: room.id,
     _isActive: room.isActive,
   }));

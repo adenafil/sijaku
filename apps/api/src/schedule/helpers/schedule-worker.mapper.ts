@@ -112,6 +112,7 @@ export function buildWorkerRoomPayload(room: WorkerRoomPayload): WorkerRoom {
   return {
     Code: room.code,
     Name: room.name,
+    Location: room.location,
     Type: room.type,
     Capacity: room.capacity,
   };

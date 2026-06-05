@@ -529,7 +529,7 @@ export class ScheduleService {
         },
       }),
       prisma.room.findMany({
-        select: { id: true, code: true, name: true, type: true, capacity: true },
+        select: { id: true, code: true, name: true, location: true, type: true, capacity: true },
       }),
       prisma.lecturer.findMany({
         include: {

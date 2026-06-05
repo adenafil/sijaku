@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { ClassType, DayOfWeek, RoomType } from '@sijaku/database';
+import { ClassType, DayOfWeek, RoomLocation, RoomType } from '@sijaku/database';
 import {
   buildWorkerCommonState,
   buildWorkerValidationState,
@@ -37,6 +37,7 @@ describe('schedule worker mapper', () => {
         id: 'room-1',
         code: 'LAB-1',
         name: 'Lab 1',
+        location: RoomLocation.A,
         type: RoomType.LAB_MULTIMEDIA,
         capacity: 35,
       },
@@ -137,6 +138,7 @@ describe('schedule worker mapper', () => {
         {
           Code: 'LAB-1',
           Name: 'Lab 1',
+          Location: RoomLocation.A,
           Type: RoomType.LAB_MULTIMEDIA,
           Capacity: 35,
         },

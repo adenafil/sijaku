@@ -14,6 +14,12 @@ describe('solver factory metadata', () => {
     expect(keyedHardConstraints.get('Room Capacity')).toBe('room_capacity');
   });
 
+  test('includes the daily campus consistency soft constraint in active solver constraints', () => {
+    const constraintNames = buildConstraints().map((constraint) => constraint.name);
+
+    expect(constraintNames).toContain('Daily Campus Consistency');
+  });
+
   test('matches active repair operators to stable hard-constraint metadata', () => {
     const moveMetadata = new Map(
       buildMoveGenerators().map((move) => [
