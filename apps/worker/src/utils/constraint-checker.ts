@@ -14,7 +14,6 @@ import {
   NoRoomConflict,
   RoomCapacity,
   NoProdiConflict,
-  MaxDailyPeriods,
   ClassTypeTime,
   SaturdayRestriction,
   FridayTimeRestriction,
@@ -24,6 +23,7 @@ import {
 
 // Soft constraints
 import {
+  MaxDailyPeriods,
   PreferredTime,
   PreferredRoom,
   TransitTime,
@@ -123,7 +123,6 @@ export class ConstraintChecker {
       new NoRoomConflict(),
       new RoomCapacity(),
       new NoProdiConflict(),
-      new MaxDailyPeriods(),
       new ClassTypeTime(),
       new SaturdayRestriction(),
       new FridayTimeRestriction(),
@@ -144,6 +143,7 @@ export class ConstraintChecker {
       new OverflowPenalty(weights.overflowPenalty ?? 10),
       new ClassDailyCourseLoadPreference(weights.classDailyCourseLoadPreference ?? 35),
       new DailyCampusConsistency(weights.dailyCampusConsistency ?? 15),
+      new MaxDailyPeriods(),
     ];
   }
 

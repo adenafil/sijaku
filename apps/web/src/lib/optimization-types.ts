@@ -45,7 +45,6 @@ export type OptimizationApiParams = Omit<SAConfig, 'logging'>
 export const DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES = [
   'Fix Lecturer Conflict',
   'Fix Room Conflict',
-  'Fix Max Daily Periods',
   'Fix Room Capacity',
 ] as const
 

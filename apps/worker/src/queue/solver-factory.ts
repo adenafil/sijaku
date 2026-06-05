@@ -5,7 +5,6 @@ import {
   NoRoomConflict,
   RoomCapacity,
   NoProdiConflict,
-  MaxDailyPeriods,
   ClassTypeTime,
   SaturdayRestriction,
   FridayTimeRestriction,
@@ -15,6 +14,7 @@ import {
 import {
   Compactness,
   EveningClassPriority,
+  MaxDailyPeriods,
   OverflowPenalty,
   PrayerTimeOverlap,
   PreferredRoom,
@@ -31,7 +31,6 @@ import {
   ChangeTimeSlotAndRoom,
   FixLecturerConflict,
   FixRoomConflict,
-  FixMaxDailyPeriods,
   FixRoomCapacity,
 } from '../moves/index.js';
 
@@ -40,7 +39,6 @@ const HARD_CONSTRAINTS: Constraint<TimetableState>[] = [
   new NoRoomConflict(),
   new RoomCapacity(),
   new NoProdiConflict(),
-  new MaxDailyPeriods(),
   new ClassTypeTime(),
   new SaturdayRestriction(),
   new FridayTimeRestriction(),
@@ -50,6 +48,7 @@ const HARD_CONSTRAINTS: Constraint<TimetableState>[] = [
 
 const SOFT_CONSTRAINTS: Constraint<TimetableState>[] = [
   new DailyCampusConsistency(15),
+  new MaxDailyPeriods(),
 ];
 
 export function buildConstraints(): Constraint<TimetableState>[] {
@@ -63,7 +62,6 @@ export function buildMoveGenerators(): MoveGenerator<TimetableState>[] {
   return [
     new FixLecturerConflict(),
     new FixRoomConflict(),
-    new FixMaxDailyPeriods(),
     new FixRoomCapacity(),
     new ChangeTimeSlotAndRoom(),
     new ChangeTimeSlot(),

@@ -23,7 +23,6 @@ export {
   RoomCapacity,
   NoProdiConflict,
   NoFridayPrayConflict,
-  MaxDailyPeriods,
   ClassTypeTime,
   SaturdayRestriction,
   FridayTimeRestriction,
@@ -42,6 +41,7 @@ export {
   OverflowPenalty,
   ClassDailyCourseLoadPreference,
   DailyCampusConsistency,
+  MaxDailyPeriods,
 } from "./src/constraints/soft/index.js";
 
 // Export utilities

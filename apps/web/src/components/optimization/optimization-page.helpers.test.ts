@@ -38,7 +38,6 @@ describe('optimization page helpers', () => {
     expect(DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES).toEqual([
       'Fix Lecturer Conflict',
       'Fix Room Conflict',
-      'Fix Max Daily Periods',
       'Fix Room Capacity',
     ])
   })
@@ -90,7 +89,6 @@ describe('optimization page helpers', () => {
     expect(payload.intensificationTargetedOperatorNames).toEqual([
       'Fix Lecturer Conflict',
       'Fix Room Conflict',
-      'Fix Max Daily Periods',
       'Fix Room Capacity',
     ])
   })

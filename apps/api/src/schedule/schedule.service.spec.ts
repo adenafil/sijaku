@@ -266,6 +266,58 @@ describe('ScheduleService (worker validation)', () => {
     }
   });
 
+  it('should treat max daily periods overload as a soft violation and still allow save', async () => {
+    (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: 'schedule-1',
+        courseId: 'course-1',
+        lecturerId: 'lec-1',
+        roomId: 'room-1',
+        day: 'MONDAY',
+        startSlot: 1,
+        duration: 5,
+      },
+      {
+        id: 'schedule-2',
+        courseId: 'course-2',
+        lecturerId: 'lec-1',
+        roomId: 'room-2',
+        day: 'MONDAY',
+        startSlot: 7,
+        duration: 5,
+      },
+    ]);
+    (prisma.course.findMany as jest.Mock).mockResolvedValue([
+      {
+        ...courses[0],
+        sks: 5,
+        lecturers: [{ lecturer: { code: 'D001' } }],
+      },
+      {
+        ...courses[1],
+        sks: 5,
+        lecturers: [{ lecturer: { code: 'D001' } }],
+      },
+    ]);
+
+    const result = await service.validateWithWorker({
+      optimizationId,
+      changes: [],
+    });
+
+    expect(result.canSave).toBe(true);
+    expect(
+      result.softViolations.some(
+        (violation) => violation.constraintName === 'Max Daily Periods',
+      ),
+    ).toBe(true);
+    expect(
+      result.hardViolations.some(
+        (violation) => violation.constraintName === 'Max Daily Periods',
+      ),
+    ).toBe(false);
+  });
+
   it('should not flag preferred room when assigned room exists in lecturer CSV preference list', async () => {
     (prisma.lecturer.findMany as jest.Mock).mockResolvedValue([
       {

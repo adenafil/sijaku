@@ -5,7 +5,6 @@ describe('optimization parameters helper', () => {
     expect(normalizeOptimizationParameters({}).intensificationTargetedOperatorNames).toEqual([
       'Fix Lecturer Conflict',
       'Fix Room Conflict',
-      'Fix Max Daily Periods',
       'Fix Room Capacity',
     ]);
   });

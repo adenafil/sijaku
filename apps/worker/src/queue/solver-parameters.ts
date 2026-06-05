@@ -1,7 +1,6 @@
 const DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES: string[] = [
   'Fix Lecturer Conflict',
   'Fix Room Conflict',
-  'Fix Max Daily Periods',
   'Fix Room Capacity',
 ];
 

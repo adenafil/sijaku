@@ -11,9 +11,9 @@ import type { TimetableState, ScheduleEntry } from "./types/index.js";
 import { loadDataFromExcel } from "./data/index.js";
 import { generateInitialSolution } from "./utils/initial-solution.js";
 
-import { NoLecturerConflict, NoRoomConflict, RoomCapacity, NoProdiConflict, MaxDailyPeriods, ClassTypeTime, SaturdayRestriction, PrayerTimeStart } from "./constraints/hard/index.js";
-import { Compactness, EveningClassPriority, OverflowPenalty, PrayerTimeOverlap, PreferredRoom, PreferredTime, ResearchDay, TransitTime, ClassDailyCourseLoadPreference } from "./constraints/soft/index.js";
-import { ChangeTimeSlot, ChangeRoom, SwapClasses, ChangeTimeSlotAndRoom, FixLecturerConflict, FixRoomConflict, FixMaxDailyPeriods, FixRoomCapacity } from "./moves/index.js";
+import { NoLecturerConflict, NoRoomConflict, RoomCapacity, NoProdiConflict, ClassTypeTime, SaturdayRestriction, PrayerTimeStart } from "./constraints/hard/index.js";
+import { Compactness, EveningClassPriority, OverflowPenalty, PrayerTimeOverlap, PreferredRoom, PreferredTime, ResearchDay, TransitTime, ClassDailyCourseLoadPreference, MaxDailyPeriods } from "./constraints/soft/index.js";
+import { ChangeTimeSlot, ChangeRoom, SwapClasses, ChangeTimeSlotAndRoom, FixLecturerConflict, FixRoomConflict, FixRoomCapacity } from "./moves/index.js";
 
 // ============================================
 // PROFILING CONFIGURATION
@@ -248,7 +248,6 @@ const softConstraints = constraints.filter((c) => c.type === "soft");
 const moveGenerators: MoveGenerator<TimetableState>[] = [
   new FixLecturerConflict(),
   new FixRoomConflict(),
-  new FixMaxDailyPeriods(),
   new FixRoomCapacity(),
   new ChangeTimeSlotAndRoom(),
   new ChangeTimeSlot(),

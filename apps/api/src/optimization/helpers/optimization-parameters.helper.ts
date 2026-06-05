@@ -33,7 +33,6 @@ export interface NormalizedOptimizationParameters {
 const DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES = [
   'Fix Lecturer Conflict',
   'Fix Room Conflict',
-  'Fix Max Daily Periods',
   'Fix Room Capacity',
 ] as const;
 

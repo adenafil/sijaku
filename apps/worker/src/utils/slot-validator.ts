@@ -194,41 +194,6 @@ function wouldCauseProdiConflictIndexed(
 }
 
 /**
- * Check if using this time slot would violate max daily periods for any lecturer
- */
-function wouldViolateMaxDailyPeriods(
-  state: TimetableState,
-  entry: ScheduleEntry,
-  newTimeSlot: TimeSlotType
-): boolean {
-  const lecturerMap = new Map(state.lecturers.map(l => [l.Code, l]));
-
-  for (const lecturerCode of entry.lecturers) {
-    const lecturer = lecturerMap.get(lecturerCode);
-    if (!lecturer || !lecturer.Max_Daily_Periods) continue;
-
-    // Count current periods for this lecturer on the new day
-    let periodsOnDay = 0;
-    for (const other of state.schedule) {
-      if (other.classId === entry.classId) continue; // Skip self
-      if (!other.lecturers.includes(lecturerCode)) continue;
-      if (other.timeSlot.day === newTimeSlot.day) {
-        periodsOnDay += other.sks;
-      }
-    }
-
-    // Add the periods from this class
-    periodsOnDay += entry.sks;
-
-    if (periodsOnDay > lecturer.Max_Daily_Periods) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-/**
  * Check if class type matches time slot
  * - Evening classes (sore): 15:30 - 17:59
  * - Morning classes (pagi): 07:00 - 15:30
@@ -366,11 +331,6 @@ export function getValidTimeSlots(
 
     // 8. Prodi conflict
     if (isValid && wouldCauseProdiConflict(state, entry, newTimeSlot)) {
-      isValid = false;
-    }
-
-    // 9. Max daily periods
-    if (isValid && wouldViolateMaxDailyPeriods(state, entry, newTimeSlot)) {
       isValid = false;
     }
 
@@ -789,7 +749,6 @@ export function isTimeSlotValid(
   if (wouldCauseLecturerConflict(state, entry, normalizedTimeSlot)) return false;
   if (wouldCauseRoomConflict(state, entry, normalizedTimeSlot)) return false;
   if (wouldCauseProdiConflict(state, entry, normalizedTimeSlot)) return false;
-  if (wouldViolateMaxDailyPeriods(state, entry, normalizedTimeSlot)) return false;
 
   return true;
 }

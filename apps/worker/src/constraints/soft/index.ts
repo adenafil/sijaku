@@ -18,3 +18,4 @@ export { OverflowPenalty } from './OverflowPenalty.js';
 export { ResearchDay } from './ResearchDay.js';
 export { ClassDailyCourseLoadPreference } from './ClassDailyCourseLoadPreference.js';
 export { DailyCampusConsistency } from './DailyCampusConsistency.js';
+export { MaxDailyPeriods } from './MaxDailyPeriods.js';

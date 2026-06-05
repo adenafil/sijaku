@@ -1,11 +1,9 @@
 /**
- * Unit Tests for MaxDailyPeriods Hard Constraint
- * 
- * HC7: Lecturer cannot exceed maximum daily teaching periods
+ * Unit Tests for MaxDailyPeriods Soft Constraint
  */
 
 import { describe, test, expect, beforeEach } from 'bun:test';
-import { MaxDailyPeriods } from '../../../../constraints/hard/MaxDailyPeriods.js';
+import { MaxDailyPeriods } from '../../../../constraints/soft/MaxDailyPeriods.js';
 import type { ScheduleEntry, TimetableState, Lecturer } from '../../../../types/index.js';
 
 function createMockScheduleEntry(overrides: Partial<ScheduleEntry> = {}): ScheduleEntry {
@@ -63,7 +61,7 @@ describe('MaxDailyPeriods', () => {
   });
 
   describe('evaluate', () => {
-    test('returns 1 when lecturer is within limits', () => {
+    test('returns 1 when lecturer is within the global 9-period limit', () => {
       const state = createMockState(
         [
           createMockScheduleEntry({
@@ -73,7 +71,7 @@ describe('MaxDailyPeriods', () => {
           }),
         ],
         [
-          createMockLecturer({ Code: 'D001', Max_Daily_Periods: 6 }),
+          createMockLecturer({ Code: 'D001', Max_Daily_Periods: 1 }),
         ]
       );
 
@@ -81,17 +79,17 @@ describe('MaxDailyPeriods', () => {
       expect(result).toBe(1);
     });
 
-    test('returns 1 when at exact limit', () => {
+    test('returns 1 when lecturer is at the exact global limit', () => {
       const state = createMockState(
         [
           createMockScheduleEntry({
             lecturers: ['D001'],
-            sks: 6,
+            sks: 9,
             timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
           }),
         ],
         [
-          createMockLecturer({ Code: 'D001', Max_Daily_Periods: 6 }),
+          createMockLecturer({ Code: 'D001', Max_Daily_Periods: 1 }),
         ]
       );
 
@@ -99,31 +97,31 @@ describe('MaxDailyPeriods', () => {
       expect(result).toBe(1);
     });
 
-    test('detects violation when exceeding limit', () => {
+    test('returns 0 when a lecturer-day exceeds 9 periods', () => {
       const state = createMockState(
         [
           createMockScheduleEntry({
             lecturers: ['D001'],
-            sks: 4,
+            sks: 5,
             timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
           }),
           createMockScheduleEntry({
             classId: 'CS102',
             lecturers: ['D001'],
-            sks: 4,
+            sks: 5,
             timeSlot: { day: 'Monday', startTime: '10:00', endTime: '11:30', period: 2 },
           }),
         ],
         [
-          createMockLecturer({ Code: 'D001', Max_Daily_Periods: 6 }),
+          createMockLecturer({ Code: 'D001', Max_Daily_Periods: 99 }),
         ]
       );
 
       const result = constraint.evaluate(state);
-      expect(result).toBe(0.5); // 1 violation: 1 / (1 + 1)
+      expect(result).toBe(0);
     });
 
-    test('ignores lecturers without Max_Daily_Periods', () => {
+    test('ignores lecturer-specific Max_Daily_Periods values and uses the global limit', () => {
       const state = createMockState(
         [
           createMockScheduleEntry({
@@ -133,12 +131,12 @@ describe('MaxDailyPeriods', () => {
           }),
         ],
         [
-          createMockLecturer({ Code: 'D001', Max_Daily_Periods: undefined as any }),
+          createMockLecturer({ Code: 'D001', Max_Daily_Periods: 999 }),
         ]
       );
 
       const result = constraint.evaluate(state);
-      expect(result).toBe(1);
+      expect(result).toBe(0);
     });
 
     test('handles multiple lecturers per class', () => {
@@ -157,10 +155,10 @@ describe('MaxDailyPeriods', () => {
       );
 
       const result = constraint.evaluate(state);
-      expect(result).toBe(0.5); // D002 exceeds limit
+      expect(result).toBe(1);
     });
 
-    test('counts violations per exceed occurrence', () => {
+    test('returns averaged score across lecturer-day groups', () => {
       const state = createMockState(
         [
           createMockScheduleEntry({
@@ -174,16 +172,21 @@ describe('MaxDailyPeriods', () => {
             sks: 5,
             timeSlot: { day: 'Monday', startTime: '10:00', endTime: '11:30', period: 2 },
           }),
+          createMockScheduleEntry({
+            classId: 'CS103',
+            lecturers: ['D002'],
+            sks: 3,
+            timeSlot: { day: 'Tuesday', startTime: '08:00', endTime: '09:30', period: 1 },
+          }),
         ],
         [
           createMockLecturer({ Code: 'D001', Max_Daily_Periods: 6 }),
+          createMockLecturer({ Code: 'D002', Max_Daily_Periods: 1 }),
         ]
       );
 
       const result = constraint.evaluate(state);
-      // After first class: 5 periods (ok)
-      // After second class: 10 periods, exceeds by 4, violation counted once per exceed
-      expect(result).toBeLessThan(1);
+      expect(result).toBe(0.5);
     });
 
     test('handles different days independently', () => {
@@ -191,23 +194,23 @@ describe('MaxDailyPeriods', () => {
         [
           createMockScheduleEntry({
             lecturers: ['D001'],
-            sks: 6,
+            sks: 9,
             timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
           }),
           createMockScheduleEntry({
             classId: 'CS102',
             lecturers: ['D001'],
-            sks: 6,
+            sks: 9,
             timeSlot: { day: 'Tuesday', startTime: '08:00', endTime: '09:30', period: 1 },
           }),
         ],
         [
-          createMockLecturer({ Code: 'D001', Max_Daily_Periods: 6 }),
+          createMockLecturer({ Code: 'D001', Max_Daily_Periods: 1 }),
         ]
       );
 
       const result = constraint.evaluate(state);
-      expect(result).toBe(1); // Both days at limit, no violation
+      expect(result).toBe(1);
     });
 
     test('handles empty schedule', () => {
@@ -231,7 +234,7 @@ describe('MaxDailyPeriods', () => {
       );
 
       const result = constraint.evaluate(state);
-      expect(result).toBe(1); // Lecturer not found, no violation
+      expect(result).toBe(0);
     });
   });
 
@@ -259,7 +262,7 @@ describe('MaxDailyPeriods', () => {
         [
           createMockScheduleEntry({
             lecturers: ['D001'],
-            sks: 8,
+            sks: 10,
             timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
           }),
         ],
@@ -270,10 +273,10 @@ describe('MaxDailyPeriods', () => {
 
       const description = constraint.describe(state);
       expect(description).toContain('D001');
-      expect(description).toContain('exceeds max daily periods');
+      expect(description).toContain('exceeds preferred max daily periods');
       expect(description).toContain('Monday');
-      expect(description).toContain('8');
-      expect(description).toContain('6');
+      expect(description).toContain('10');
+      expect(description).toContain('9');
     });
   });
 
@@ -301,13 +304,13 @@ describe('MaxDailyPeriods', () => {
         [
           createMockScheduleEntry({
             lecturers: ['D001'],
-            sks: 8,
+            sks: 10,
             timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
           }),
           createMockScheduleEntry({
             classId: 'CS102',
             lecturers: ['D002'],
-            sks: 5,
+            sks: 10,
             timeSlot: { day: 'Monday', startTime: '10:00', endTime: '11:30', period: 2 },
           }),
         ],
@@ -318,7 +321,7 @@ describe('MaxDailyPeriods', () => {
       );
 
       const violations = constraint.getViolations(state);
-      expect(violations.length).toBeGreaterThanOrEqual(1);
+      expect(violations).toHaveLength(2);
       expect(violations[0]).toContain('D001');
     });
   });
@@ -329,7 +332,7 @@ describe('MaxDailyPeriods', () => {
     });
 
     test('has correct type', () => {
-      expect(constraint.type).toBe('hard');
+      expect(constraint.type).toBe('soft');
     });
   });
 });

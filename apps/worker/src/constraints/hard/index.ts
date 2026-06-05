@@ -8,7 +8,6 @@ export { NoLecturerConflict } from './NoLecturerConflict.js';
 export { NoRoomConflict } from './NoRoomConflict.js';
 export { RoomCapacity } from './RoomCapacity.js';
 export { NoProdiConflict } from './NoProdiConflict.js';
-export { MaxDailyPeriods } from './MaxDailyPeriods.js';
 export { ClassTypeTime } from './ClassTypeTime.js';
 export { SaturdayRestriction } from './SaturdayRestriction.js';
 export { FridayTimeRestriction } from './FridayTimeRestriction.js';

@@ -10,7 +10,6 @@ describe('solver factory metadata', () => {
 
     expect(keyedHardConstraints.get('No Lecturer Conflict')).toBe('no_lecturer_conflict');
     expect(keyedHardConstraints.get('No Room Conflict')).toBe('no_room_conflict');
-    expect(keyedHardConstraints.get('Max Daily Periods')).toBe('max_daily_periods');
     expect(keyedHardConstraints.get('Room Capacity')).toBe('room_capacity');
   });
 
@@ -18,6 +17,13 @@ describe('solver factory metadata', () => {
     const constraintNames = buildConstraints().map((constraint) => constraint.name);
 
     expect(constraintNames).toContain('Daily Campus Consistency');
+    expect(constraintNames).toContain('Max Daily Periods');
+  });
+
+  test('registers max daily periods as a soft constraint', () => {
+    const softConstraints = buildConstraints().filter((constraint) => constraint.type === 'soft');
+
+    expect(softConstraints.map((constraint) => constraint.name)).toContain('Max Daily Periods');
   });
 
   test('matches active repair operators to stable hard-constraint metadata', () => {
@@ -39,14 +45,12 @@ describe('solver factory metadata', () => {
       targetConstraintTypes: ['hard'],
       targetConstraintKeys: ['no_room_conflict'],
     });
-    expect(moveMetadata.get('Fix Max Daily Periods')).toEqual({
-      targetConstraintTypes: ['hard'],
-      targetConstraintKeys: ['max_daily_periods'],
-    });
     expect(moveMetadata.get('Fix Room Capacity')).toEqual({
       targetConstraintTypes: ['hard'],
       targetConstraintKeys: ['room_capacity'],
     });
+
+    expect(moveMetadata.has('Fix Max Daily Periods')).toBe(false);
 
     expect(moveMetadata.get('Change Time Slot')).toEqual({
       targetConstraintTypes: undefined,

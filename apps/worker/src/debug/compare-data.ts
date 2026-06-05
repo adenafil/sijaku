@@ -16,7 +16,6 @@ import {
   NoRoomConflict,
   RoomCapacity,
   NoProdiConflict,
-  MaxDailyPeriods,
   ClassTypeTime,
   SaturdayRestriction,
   PrayerTimeStart,
@@ -24,6 +23,7 @@ import {
 import {
   Compactness,
   EveningClassPriority,
+  MaxDailyPeriods,
   OverflowPenalty,
   PrayerTimeOverlap,
   PreferredRoom,
@@ -39,7 +39,6 @@ import {
   ChangeTimeSlotAndRoom,
   FixLecturerConflict,
   FixRoomConflict,
-  FixMaxDailyPeriods,
   FixRoomCapacity,
 } from '../moves/index.js';
 import fs from 'fs';
@@ -222,7 +221,6 @@ async function runOptimization(data: any, label: string) {
   const moveGenerators: MoveGenerator<TimetableState>[] = [
     new FixLecturerConflict(),
     new FixRoomConflict(),
-    new FixMaxDailyPeriods(),
     new FixRoomCapacity(),
     new ChangeTimeSlotAndRoom(),
     new ChangeTimeSlot(),
