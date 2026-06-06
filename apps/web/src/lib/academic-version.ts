@@ -11,6 +11,13 @@ export function formatSemesterLabel(
   return `Semester ${formatSemesterTypeLabel(semesterType)} ${academicYear}`
 }
 
+export function formatAcademicPdfTitle(
+  academicYear: string,
+  semesterType: SemesterType,
+) {
+  return `Jadwal Perkuliahan TA ${academicYear.replace('/', '-')} ${formatSemesterTypeLabel(semesterType)}`
+}
+
 export function getActiveSemesterLabel(generalSettings?: GeneralSettings) {
   if (!generalSettings) return 'Semester Aktif'
   return generalSettings.semesterLabel

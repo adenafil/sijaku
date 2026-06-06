@@ -44,3 +44,13 @@ export const activateAcademicVersion = createServerFn({ method: 'POST' })
       method: 'PUT',
     })
   })
+
+export const deleteAcademicVersion = createServerFn({ method: 'POST' })
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }): Promise<AcademicVersion> => {
+    return apiFetchJson<AcademicVersion>(`${BASE_URL}/versions/${data.id}`, {
+      errorMessage: 'Failed to delete academic version',
+      forwardCookies: true,
+      method: 'DELETE',
+    })
+  })

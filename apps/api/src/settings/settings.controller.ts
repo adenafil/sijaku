@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -74,6 +75,23 @@ export class SettingsController {
     @Param('id') id: string,
   ): Promise<GeneralSettingsDto> {
     return this.settingsService.activateAcademicVersion(id, {
+      userId: req.session?.user?.id ?? null,
+      actorName: req.session?.user?.name ?? null,
+    });
+  }
+
+  @Delete('versions/:id')
+  @ApiOperation({ summary: 'Delete an inactive academic version' })
+  @ApiResponse({
+    status: 200,
+    description: 'Academic version deleted successfully',
+    type: AcademicVersionDto,
+  })
+  deleteAcademicVersion(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<AcademicVersionDto> {
+    return this.settingsService.deleteAcademicVersion(id, {
       userId: req.session?.user?.id ?? null,
       actorName: req.session?.user?.name ?? null,
     });

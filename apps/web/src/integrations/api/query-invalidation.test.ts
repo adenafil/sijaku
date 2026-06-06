@@ -40,6 +40,13 @@ describe('query invalidation coverage', () => {
     expect(settingsHooks).toContain('dashboardKeys.latestOptimizationProgress()')
   })
 
+  it('invalidates version-scoped data after deleting an academic version', () => {
+    expect(settingsHooks).toContain('export function useDeleteAcademicVersion()')
+    expect(settingsHooks).toContain('deleteAcademicVersion({ data: { id } })')
+    expect(settingsHooks).toContain('retry: false')
+    expect(settingsHooks).toContain('await invalidateAcademicVersionScopedQueries(queryClient)')
+  })
+
   it('disables automatic retries for destructive course mutations', () => {
     const expectRetryDisabled = (hookName: string) => {
       expect(coursesHooks).toMatch(

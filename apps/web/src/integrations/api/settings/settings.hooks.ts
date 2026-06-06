@@ -16,6 +16,7 @@ import {
 import {
   activateAcademicVersion,
   createAcademicVersion,
+  deleteAcademicVersion,
   getAcademicVersions,
   getGeneralSettings,
 } from './settings.api'
@@ -76,6 +77,18 @@ export function useActivateAcademicVersion() {
 
   return useMutation({
     mutationFn: (id: string) => activateAcademicVersion({ data: { id } }),
+    onSuccess: async () => {
+      await invalidateAcademicVersionScopedQueries(queryClient)
+    },
+  })
+}
+
+export function useDeleteAcademicVersion() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: string) => deleteAcademicVersion({ data: { id } }),
+    retry: false,
     onSuccess: async () => {
       await invalidateAcademicVersionScopedQueries(queryClient)
     },

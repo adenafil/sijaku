@@ -1,5 +1,8 @@
 import React, { useMemo } from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import { CalendarDays } from 'lucide-react'
 
+import { VersionEmptyState } from '@/components/version-empty-state'
 import { useSchedules } from '@/integrations/api/schedules'
 import { useGeneralSettings } from '@/integrations/api/settings'
 import { getActiveSemesterLabel } from '@/lib/academic-version'
@@ -386,6 +389,7 @@ export default function Timetable({
   optimizationId,
   enforceBreakEmpty = true,
 }: TimetableProps) {
+  const navigate = useNavigate()
   const { data: generalSettings } = useGeneralSettings()
   const scheduleFilters = useMemo(() => {
     if (!optimizationId) return undefined
@@ -458,11 +462,18 @@ export default function Timetable({
     <div className="min-h-screen  p-3" style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}>
       <div className="mx-auto w-full" style={{ maxWidth: A4_PAGE_WIDTH }}>
         {!hasTimetableEntries ? (
-          <div className="mb-4 rounded-2xl border border-dashed border-neutral-400 bg-neutral-50 px-6 py-5 text-center text-black">
-            <h2 className="text-lg font-semibold">Belum ada timetable untuk {getActiveSemesterLabel(generalSettings)}</h2>
-            <p className="mt-2 text-sm leading-6 text-neutral-700">
-              Hasil cetak per kelas akan muncul setelah semester aktif memiliki data jadwal atau hasil optimasi.
-            </p>
+          <div className="mb-4 text-left" style={{ fontFamily: 'system-ui, sans-serif' }}>
+            <VersionEmptyState
+              icon={CalendarDays}
+              title={`Belum ada timetable untuk ${getActiveSemesterLabel(generalSettings)}`}
+              description="Hasil cetak per kelas akan muncul setelah semester aktif memiliki data jadwal atau hasil optimasi. Jalankan optimasi semester ini atau periksa versi aktif sebelum mengekspor timetable."
+              semesterLabel={getActiveSemesterLabel(generalSettings)}
+              primaryActionLabel="Buka optimization"
+              onPrimaryAction={() => {
+                void navigate({ to: '/optimization' })
+              }}
+              settingsLabel="Periksa versi aktif"
+            />
           </div>
         ) : null}
 

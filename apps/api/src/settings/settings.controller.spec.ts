@@ -10,6 +10,7 @@ describe('SettingsController', () => {
     listAcademicVersions: jest.fn(),
     createAcademicVersion: jest.fn(),
     activateAcademicVersion: jest.fn(),
+    deleteAcademicVersion: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -94,6 +95,27 @@ describe('SettingsController', () => {
 
     await expect(
       controller.activateAcademicVersion(
+        { session: { user: { id: 'user-1', name: 'Admin' } } } as any,
+        'version-2',
+      ),
+    ).resolves.toEqual(payload);
+  });
+
+  it('should delete an inactive academic version', async () => {
+    const payload = {
+      id: 'version-2',
+      academicYear: '2026/2027',
+      semesterType: SemesterType.GANJIL,
+      isActive: false,
+      semesterLabel: 'Semester Ganjil 2026/2027',
+      pdfTitle: 'Jadwal Perkuliahan TA 2026-2027 Ganjil',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    mockSettingsService.deleteAcademicVersion.mockResolvedValue(payload);
+
+    await expect(
+      controller.deleteAcademicVersion(
         { session: { user: { id: 'user-1', name: 'Admin' } } } as any,
         'version-2',
       ),

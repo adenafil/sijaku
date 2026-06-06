@@ -12,32 +12,29 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useTheme } from '@/components/theme-provider'
+import { SettingsVersionDeleteDialog } from '@/components/settings-version-delete-dialog'
 import {
   useAcademicVersions,
   useActivateAcademicVersion,
   useCreateAcademicVersion,
+  useDeleteAcademicVersion,
   useGeneralSettings,
   type SemesterType,
 } from '@/integrations/api/settings'
 import { useAuth } from '@/hooks/use-auth'
+import {
+  formatAcademicPdfTitle,
+  formatSemesterLabel,
+  formatSemesterTypeLabel,
+} from '@/lib/academic-version'
 import { toast } from 'sonner'
 import { useEffect, useMemo, useState } from 'react'
-import { Moon, Sun, Monitor, Settings2, LockKeyhole, Loader2, Plus, CheckCircle2 } from 'lucide-react'
+import { Moon, Sun, Monitor, Settings2, LockKeyhole, Loader2, Plus, CheckCircle2, Trash2 } from 'lucide-react'
 
 const SEMESTER_OPTIONS: Array<{ value: SemesterType; label: string }> = [
   { value: 'GANJIL', label: 'Ganjil' },
   { value: 'GENAP', label: 'Genap' },
 ]
-
-function toSemesterLabel(academicYear: string, semesterType: SemesterType) {
-  const semesterLabel = semesterType === 'GANJIL' ? 'Ganjil' : 'Genap'
-  return `Semester ${semesterLabel} ${academicYear}`
-}
-
-function toPdfTitle(academicYear: string, semesterType: SemesterType) {
-  const semesterLabel = semesterType === 'GANJIL' ? 'Ganjil' : 'Genap'
-  return `Jadwal Perkuliahan TA ${academicYear.replace('/', '-')} ${semesterLabel}`
-}
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme()
@@ -46,12 +43,20 @@ export default function SettingsPage() {
   const { data: versions } = useAcademicVersions()
   const createAcademicVersion = useCreateAcademicVersion()
   const activateAcademicVersion = useActivateAcademicVersion()
+  const deleteAcademicVersion = useDeleteAcademicVersion()
   const [newAcademicYear, setNewAcademicYear] = useState('')
   const [newSemesterType, setNewSemesterType] = useState<SemesterType>('GENAP')
+  const [deleteDialogVersionId, setDeleteDialogVersionId] = useState<string | null>(null)
+  const [deleteConfirmationValue, setDeleteConfirmationValue] = useState('')
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmNewPassword, setConfirmNewPassword] = useState('')
   const [isChangingPassword, setIsChangingPassword] = useState(false)
+
+  const versionToDelete = useMemo(
+    () => (versions ?? []).find((version) => version.id === deleteDialogVersionId) ?? null,
+    [deleteDialogVersionId, versions],
+  )
 
   useEffect(() => {
     if (!generalSettings) return
@@ -74,10 +79,10 @@ export default function SettingsPage() {
   }, [generalSettings?.academicYear])
 
   const previewSemesterLabel = newAcademicYear
-    ? toSemesterLabel(newAcademicYear, newSemesterType)
+    ? formatSemesterLabel(newAcademicYear, newSemesterType)
     : generalSettings?.semesterLabel ?? 'Semester Aktif'
   const previewPdfTitle = newAcademicYear
-    ? toPdfTitle(newAcademicYear, newSemesterType)
+    ? formatAcademicPdfTitle(newAcademicYear, newSemesterType)
     : generalSettings?.pdfTitle ?? 'Jadwal Perkuliahan'
 
   async function handleCreateVersion() {
@@ -103,6 +108,29 @@ export default function SettingsPage() {
       toast.success(`Versi aktif diganti ke ${result.semesterLabel}`)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Gagal mengaktifkan academic version')
+    }
+  }
+
+  function openDeleteDialog(id: string) {
+    setDeleteDialogVersionId(id)
+    setDeleteConfirmationValue('')
+  }
+
+  function closeDeleteDialog() {
+    if (deleteAcademicVersion.isPending) return
+    setDeleteDialogVersionId(null)
+    setDeleteConfirmationValue('')
+  }
+
+  async function handleDeleteVersion() {
+    if (!versionToDelete) return
+
+    try {
+      const result = await deleteAcademicVersion.mutateAsync(versionToDelete.id)
+      toast.success(`Versi dihapus: ${result.semesterLabel}`)
+      closeDeleteDialog()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Gagal menghapus academic version')
     }
   }
 
@@ -296,7 +324,7 @@ export default function SettingsPage() {
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-semibold text-foreground">{version.academicYear}</p>
                           <Badge variant="outline" className="border-border/60 bg-secondary/40">
-                            {version.semesterType === 'GANJIL' ? 'Ganjil' : 'Genap'}
+                            {formatSemesterTypeLabel(version.semesterType)}
                           </Badge>
                           {version.isActive ? (
                             <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
@@ -309,14 +337,30 @@ export default function SettingsPage() {
                         <p className="text-sm text-muted-foreground">PDF title: {version.pdfTitle}</p>
                       </div>
 
-                      <Button
-                        variant={version.isActive ? 'secondary' : 'default'}
-                        disabled={version.isActive || activateAcademicVersion.isPending}
-                        onClick={() => handleActivateVersion(version.id)}
-                        className={version.isActive ? '' : 'bg-gradient-to-r from-chart-1 to-chart-1/90 hover:opacity-90'}
-                      >
-                        {version.isActive ? 'Active Version' : 'Set Active'}
-                      </Button>
+                      {version.isActive ? (
+                        <Button variant="secondary" disabled>
+                          Active Version
+                        </Button>
+                      ) : (
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <Button
+                            disabled={activateAcademicVersion.isPending || deleteAcademicVersion.isPending}
+                            onClick={() => handleActivateVersion(version.id)}
+                            className="bg-gradient-to-r from-chart-1 to-chart-1/90 hover:opacity-90"
+                          >
+                            Set Active
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={activateAcademicVersion.isPending || deleteAcademicVersion.isPending}
+                            onClick={() => openDeleteDialog(version.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            Delete
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -398,6 +442,15 @@ export default function SettingsPage() {
             </Card>
           </div>
         </main>
+        <SettingsVersionDeleteDialog
+          isOpen={!!versionToDelete}
+          version={versionToDelete}
+          confirmationValue={deleteConfirmationValue}
+          onConfirmationValueChange={setDeleteConfirmationValue}
+          onClose={closeDeleteDialog}
+          onConfirm={handleDeleteVersion}
+          isDeleting={deleteAcademicVersion.isPending}
+        />
     </>
   )
 }

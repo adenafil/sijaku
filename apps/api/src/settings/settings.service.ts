@@ -196,6 +196,53 @@ export class SettingsService {
     return this.getGeneralSettings();
   }
 
+  async deleteAcademicVersion(
+    versionId: string,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ): Promise<AcademicVersionDto> {
+    const settings = await this.ensureGeneralSettings();
+
+    const targetVersion = await prisma.academicVersion.findUnique({
+      where: { id: versionId },
+    });
+
+    if (!targetVersion) {
+      throw new ConflictException(`Academic version ${versionId} not found`);
+    }
+
+    if (targetVersion.isActive || settings.activeVersionId === versionId) {
+      throw new ConflictException('Active academic version cannot be deleted');
+    }
+
+    const deletedVersion = await prisma.$transaction(async (tx) => {
+      const deleted = await tx.academicVersion.delete({
+        where: { id: versionId },
+      });
+
+      return deleted;
+    });
+
+    await this.activityLogService.logActivity(
+      actor?.userId ?? null,
+      ActivityType.SETTINGS_UPDATED,
+      `Academic version deleted: ${this.buildSemesterLabel(deletedVersion)}`,
+      {
+        entityType: 'settings',
+        entityId: deletedVersion.id,
+        entityLabel: this.buildSemesterLabel(deletedVersion),
+        action: 'delete-version',
+        actorName: actor?.actorName ?? null,
+        before: {
+          academicYear: deletedVersion.academicYear,
+          semesterType: deletedVersion.semesterType,
+          isActive: deletedVersion.isActive,
+        },
+      },
+    );
+
+    return this.toAcademicVersionDto(deletedVersion);
+  }
+
   buildSemesterLabel(settings: Pick<AcademicVersion, 'academicYear' | 'semesterType'>): string {
     return `Semester ${this.toSemesterTitleCase(settings.semesterType)} ${settings.academicYear}`;
   }

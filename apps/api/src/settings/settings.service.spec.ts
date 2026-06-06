@@ -1,6 +1,6 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { SemesterType } from '@sijaku/database';
+import { ActivityType, SemesterType } from '@sijaku/database';
 import { SettingsService } from './settings.service';
 import { ActivityLogService } from '../common/activity-log.service';
 
@@ -18,6 +18,7 @@ jest.mock('@sijaku/database', () => ({
       findUnique: jest.fn(),
       findMany: jest.fn(),
       create: jest.fn(),
+      delete: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
     },
@@ -116,6 +117,91 @@ describe('SettingsService', () => {
     );
     expect(service.buildPdfTitle(settings)).toBe(
       'Jadwal Perkuliahan TA 2026-2027 Ganjil',
+    );
+  });
+
+  it('should delete an inactive academic version and write an activity log', async () => {
+    const deletedVersion = {
+      id: 'version-2',
+      academicYear: '2026/2027',
+      semesterType: SemesterType.GANJIL,
+      isActive: false,
+      createdAt: new Date('2026-06-06T00:00:00.000Z'),
+      updatedAt: new Date('2026-06-06T00:00:00.000Z'),
+    };
+
+    (prisma.appSetting.findUnique as jest.Mock).mockResolvedValue({
+      id: 'general',
+      activeVersionId: 'version-1',
+    });
+    (prisma.academicVersion.findUnique as jest.Mock).mockResolvedValue(
+      deletedVersion,
+    );
+    (prisma.$transaction as jest.Mock).mockImplementation(async (callback) =>
+      callback({
+        academicVersion: {
+          delete: jest.fn().mockResolvedValue(deletedVersion),
+        },
+      }),
+    );
+
+    await expect(
+      service.deleteAcademicVersion('version-2', {
+        userId: 'user-1',
+        actorName: 'Admin',
+      }),
+    ).resolves.toMatchObject({
+      id: 'version-2',
+      semesterLabel: 'Semester Ganjil 2026/2027',
+      isActive: false,
+    });
+
+    expect(mockActivityLogService.logActivity).toHaveBeenCalledWith(
+      'user-1',
+      ActivityType.SETTINGS_UPDATED,
+      'Academic version deleted: Semester Ganjil 2026/2027',
+      expect.objectContaining({
+        action: 'delete-version',
+        entityId: 'version-2',
+        entityLabel: 'Semester Ganjil 2026/2027',
+        actorName: 'Admin',
+        before: expect.objectContaining({
+          academicYear: '2026/2027',
+          semesterType: SemesterType.GANJIL,
+          isActive: false,
+        }),
+      }),
+    );
+  });
+
+  it('should reject deleting the active academic version', async () => {
+    (prisma.appSetting.findUnique as jest.Mock).mockResolvedValue({
+      id: 'general',
+      activeVersionId: 'version-1',
+    });
+    (prisma.academicVersion.findUnique as jest.Mock).mockResolvedValue({
+      id: 'version-1',
+      academicYear: '2025/2026',
+      semesterType: SemesterType.GENAP,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    await expect(service.deleteAcademicVersion('version-1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('should reject deleting a non-existent academic version', async () => {
+    (prisma.appSetting.findUnique as jest.Mock).mockResolvedValue({
+      id: 'general',
+      activeVersionId: 'version-1',
+    });
+    (prisma.academicVersion.findUnique as jest.Mock).mockResolvedValue(null);
+
+    await expect(service.deleteAcademicVersion('missing')).rejects.toBeInstanceOf(
+      ConflictException,
     );
   });
 });
