@@ -1,4 +1,8 @@
 import { normalizeOptimizationParameters } from './optimization-parameters.helper';
+import {
+  getOptimizationPresetParameters,
+  OptimizationPreset,
+} from './optimization-preset.helper';
 
 describe('optimization parameters helper', () => {
   it('uses only active worker repair operators as the default targeted operator list', () => {
@@ -50,5 +54,44 @@ describe('optimization parameters helper', () => {
         ],
       }).intensificationTargetedOperatorNames,
     ).toEqual(['Fix Room Conflict', 'Fix Lecturer Conflict']);
+  });
+
+  it('stores a normalized legacy logInterval when provided', () => {
+    expect(normalizeOptimizationParameters({ logInterval: 750 }).logInterval).toBe(
+      750,
+    );
+  });
+
+  it('resolves FAST preset parameters from the backend matrix', () => {
+    expect(getOptimizationPresetParameters(OptimizationPreset.FAST)).toEqual({
+      initialTemperature: 100000,
+      minTemperature: 0.0000001,
+      coolingRate: 0.9995,
+      maxIterations: 20_000,
+      hardConstraintWeight: 100000,
+      reheatingThreshold: 500,
+      reheatingFactor: 150,
+      maxReheats: 10,
+      tabuSearchEnabled: false,
+      enableIntensification: false,
+      logInterval: 500,
+    });
+  });
+
+  it('resolves MEDIUM and SLOW preset parameters from the backend matrix', () => {
+    expect(getOptimizationPresetParameters(OptimizationPreset.MEDIUM)).toMatchObject({
+      maxIterations: 350_000,
+      reheatingThreshold: 2_000,
+      reheatingFactor: 500,
+      maxReheats: 20,
+      logInterval: 20_000,
+    });
+    expect(getOptimizationPresetParameters(OptimizationPreset.SLOW)).toMatchObject({
+      maxIterations: 1_000_000,
+      reheatingThreshold: 2_000,
+      reheatingFactor: 500,
+      maxReheats: 100,
+      logInterval: 50_000,
+    });
   });
 });

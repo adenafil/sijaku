@@ -7,12 +7,8 @@ import { DashboardHeader } from '@/components/dashboard-header'
 import { VersionEmptyState } from '@/components/version-empty-state'
 import { toast } from 'sonner'
 import {
-  DEFAULT_SA_CONFIG,
-  buildOptimizationParamsPayload,
-  type SAConfig,
-} from '@/lib/optimization-types'
-import {
   AlgorithmType,
+  type OptimizationPreset,
   OptimizationStatus,
 } from '@/integrations/api/optimization/optimization.types'
 import {
@@ -24,7 +20,11 @@ import {
   useOptimizationWebSocket,
 } from '@/integrations/api/optimization/optimization-websocket.hooks'
 import { useExportOptimizationTimetablePdf } from '@/integrations/api/optimization/optimization.hooks'
-import { useGeneralSettings } from '@/integrations/api/settings'
+import {
+  useGeneralSettings,
+  useUpdateOptimizationPreferences,
+} from '@/integrations/api/settings'
+import type { UpdateOptimizationPreferencesDto } from '@/integrations/api/settings'
 import { ActiveOptimizationCard } from '@/components/optimization/active-optimization-card'
 import type { TimetablePdfDownloadState } from '@/components/optimization/optimization-download-menu-items'
 import { OptimizationDeleteDialog } from '@/components/optimization/optimization-delete-dialog'
@@ -33,7 +33,6 @@ import { OptimizationStartSheet } from '@/components/optimization/optimization-s
 import type { OptimizationListItem } from '@/components/optimization/optimization-page.types'
 import {
   selectNewestActiveOptimization,
-  toggleTargetedOperatorName,
   transformToOptimizationListItems,
 } from '@/components/optimization/use-optimization-page-state'
 import { downloadBase64File } from '@/lib/download-file'
@@ -41,14 +40,6 @@ import { logger } from '@/lib/logger'
 import { getActiveSemesterLabel } from '@/lib/academic-version'
 
 export default function OptimizationPage() {
-  const [config, setConfig] = useState<SAConfig>(DEFAULT_SA_CONFIG)
-  const [expandedSections, setExpandedSections] = useState({
-    core: true,
-    reheating: false,
-    tabu: true,
-    intensification: false,
-  })
-  const [isStartSheetOpen, setIsStartSheetOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [itemToDelete, setItemToDelete] = useState<string | null>(null)
   const [renameDialogOpen, setRenameDialogOpen] = useState(false)
@@ -61,10 +52,12 @@ export default function OptimizationPage() {
     string | null
   >(null)
   const [isStartingOptimization, setIsStartingOptimization] = useState(false)
+  const [startRequestNonce, setStartRequestNonce] = useState(0)
   const [downloadingTimetablePdf, setDownloadingTimetablePdf] =
     useState<TimetablePdfDownloadState>(null)
   const navigate = useNavigate()
   const { data: generalSettings } = useGeneralSettings()
+  const updateOptimizationPreferencesMutation = useUpdateOptimizationPreferences()
 
   // Pagination state
   const [page, setPage] = useState(1)
@@ -138,55 +131,39 @@ export default function OptimizationPage() {
 
   const isRunning = !!activeOptimizationId
 
-  const updateConfig = <K extends keyof SAConfig>(
-    key: K,
-    value: SAConfig[K],
+  const handleSaveOptimizationPreferences = async (
+    data: UpdateOptimizationPreferencesDto,
   ) => {
-    setConfig((prev) => ({ ...prev, [key]: value }))
+    try {
+      await updateOptimizationPreferencesMutation.mutateAsync(data)
+      toast.success('Optimization settings saved')
+    } catch (error) {
+      toast.error('Failed to save optimization settings')
+      throw error
+    }
   }
 
-  const updateMaxIterations = (value: number) => {
-    if (!Number.isFinite(value)) return
-    const rounded = Math.round(value)
-    const clamped = Math.max(1_000, Math.min(1_000_000, rounded))
-    updateConfig('maxIterations', clamped)
-  }
-
-  const toggleSection = (section: keyof typeof expandedSections) => {
-    setExpandedSections((prev) => ({ ...prev, [section]: !prev[section] }))
-  }
-
-  const toggleTargetedOperator = (operatorName: string, enabled: boolean) => {
-    setConfig((prev) => {
-      return {
-        ...prev,
-        intensificationTargetedOperatorNames: toggleTargetedOperatorName(
-          prev.intensificationTargetedOperatorNames,
-          operatorName,
-          enabled,
-        ),
-      }
-    })
-  }
-
-  const handleStartOptimization = async () => {
+  const handleStartOptimization = async (preset: OptimizationPreset) => {
     if (isStartingOptimization) return
 
     setIsStartingOptimization(true)
 
     try {
+      const presetLabel = `${preset.charAt(0)}${preset.slice(1).toLowerCase()}`
+
+      toast.info(`Starting ${presetLabel} optimization...`)
+
       const result = await runOptimization({
         name: `Optimization ${new Date().toLocaleDateString('id-ID')} - ${paginatedOptimizations?.meta?.totalItems ? paginatedOptimizations.meta.totalItems + 1 : 1}`,
         algorithmType: AlgorithmType.HYBRID,
-        parameters: buildOptimizationParamsPayload(config),
+        preset,
       })
 
       const optimizationId =
         result?.id ??
         ('optimization' in result ? result.optimization?.id : undefined)
 
-      setIsStartSheetOpen(false)
-      toast.success('Optimization started successfully!')
+      toast.success(`${presetLabel} optimization started successfully`)
 
       if (optimizationId) {
         setActiveOptimizationId(optimizationId)
@@ -297,6 +274,10 @@ export default function OptimizationPage() {
   const totalOptimizations = paginatedOptimizations?.meta?.totalItems || 0
   const showEmptyOptimizationState = !isLoadingOptimizations && totalOptimizations === 0
 
+  const startOptimizationFlow = () => {
+    setStartRequestNonce((current) => current + 1)
+  }
+
   return (
     <>
       <DashboardHeader title="Optimization" description="Manage and monitor SA + Tabu Search optimization jobs" />
@@ -318,16 +299,12 @@ export default function OptimizationPage() {
             </div>
 
             <OptimizationStartSheet
-              config={config}
-              expandedSections={expandedSections}
-              handleStartOptimization={handleStartOptimization}
-              isStartSheetOpen={isStartSheetOpen}
+              generalSettings={generalSettings}
+              isSavingPreferences={updateOptimizationPreferencesMutation.isPending}
               isStartingOptimization={isStartingOptimization}
-              setIsStartSheetOpen={setIsStartSheetOpen}
-              toggleSection={toggleSection}
-              toggleTargetedOperator={toggleTargetedOperator}
-              updateConfig={updateConfig}
-              updateMaxIterations={updateMaxIterations}
+              startRequestNonce={startRequestNonce}
+              onSavePreferences={handleSaveOptimizationPreferences}
+              onStartOptimization={handleStartOptimization}
             />
           </div>
 
@@ -338,7 +315,7 @@ export default function OptimizationPage() {
               description="Semester aktif ini belum punya riwayat optimasi. Pastikan master data semester ini sudah terisi, lalu jalankan optimasi pertama untuk membuat hasil yang terisolasi per versi akademik."
               semesterLabel={getActiveSemesterLabel(generalSettings)}
               primaryActionLabel="Start first optimization"
-              onPrimaryAction={() => setIsStartSheetOpen(true)}
+              onPrimaryAction={startOptimizationFlow}
               settingsLabel="Lihat versi di settings"
             />
           ) : null}

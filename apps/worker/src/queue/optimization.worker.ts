@@ -28,9 +28,9 @@ export function createOptimizationWorker() {
 
   const worker = new Worker('optimization', processOptimizationJob, {
     connection: getRedisConnectionOptions(),
-    concurrency: 1,
+    concurrency: 2,
     limiter: {
-      max: 1,
+      max: 2,
       duration: 400,
     },
     lockDuration: 600000,

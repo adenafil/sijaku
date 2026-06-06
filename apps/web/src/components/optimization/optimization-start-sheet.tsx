@@ -1,400 +1,766 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ChevronDown,
   ChevronUp,
-  Flame,
-  ListX,
   Loader2,
   Play,
+  RotateCcw,
   Settings2,
-  Sparkles,
+  TimerReset,
   Zap,
 } from 'lucide-react'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet'
-import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
+import type {
+  GeneralSettings,
+  OptimizationPreset,
+  UpdateOptimizationPreferencesDto,
+} from '@/integrations/api/settings'
 import {
-  DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES,
+  applyOptimizationAdvancedOverrides,
+  buildSparseOptimizationOverrides,
+  getPresetConfig,
   type SAConfig,
 } from '@/lib/optimization-types'
-import type {
-  OptimizationExpandedSections,
-  SetBooleanState,
-  UpdateOptimizationConfig,
-} from './optimization-page.types'
+import { cn } from '@/lib/utils'
+
+const PRESET_OPTIONS: Array<{
+  value: OptimizationPreset
+  label: string
+  estimate: string
+  description: string
+}> = [
+  {
+    value: 'FAST',
+    label: 'Fast',
+    estimate: 'Estimasi sekitar 1 menit',
+    description: 'Pilihan tercepat untuk cek cepat kualitas jadwal dan validasi data.',
+  },
+  {
+    value: 'MEDIUM',
+    label: 'Medium',
+    estimate: 'Estimasi sekitar 10 menit',
+    description: 'Pilihan seimbang untuk hasil yang lebih stabil tanpa menunggu terlalu lama.',
+  },
+  {
+    value: 'SLOW',
+    label: 'Slow',
+    estimate: 'Estimasi sekitar 30 menit',
+    description: 'Eksplorasi paling panjang untuk pencarian solusi yang lebih dalam.',
+  },
+]
+
+function getPresetMeta(preset: OptimizationPreset) {
+  return PRESET_OPTIONS.find((option) => option.value === preset) ?? PRESET_OPTIONS[0]
+}
+
+function parseOptionalNumber(value: string) {
+  if (value.trim().length === 0) {
+    return Number.NaN
+  }
+
+  return Number(value)
+}
+
+function parseOperatorNames(value: string) {
+  return value
+    .split(/[\n,]/)
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0)
+}
+
+function buildOperatorNamesInput(value: string[]) {
+  return value.join(', ')
+}
+
+function isOverridden<Key extends keyof ReturnType<typeof buildSparseOptimizationOverrides>>(
+  overrides: ReturnType<typeof buildSparseOptimizationOverrides>,
+  key: Key,
+) {
+  return Object.prototype.hasOwnProperty.call(overrides, key)
+}
+
+function OverrideBadge({ active }: { active: boolean }) {
+  if (!active) return null
+
+  return <Badge variant="secondary">Overridden</Badge>
+}
+
+function FieldShell({
+  label,
+  helper,
+  overridden,
+  children,
+}: {
+  label: string
+  helper?: string
+  overridden: boolean
+  children: ReactNode
+}) {
+  return (
+    <div className="space-y-2 rounded-lg border border-border/60 bg-background/70 p-3">
+      <div className="flex items-center justify-between gap-3">
+        <Label className="text-sm font-medium">{label}</Label>
+        <OverrideBadge active={overridden} />
+      </div>
+      {children}
+      {helper ? <p className="text-xs text-muted-foreground">{helper}</p> : null}
+    </div>
+  )
+}
+
+function NumberField({
+  label,
+  value,
+  overridden,
+  helper,
+  step,
+  onChange,
+}: {
+  label: string
+  value: number
+  overridden: boolean
+  helper?: string
+  step?: number | string
+  onChange: (next: number) => void
+}) {
+  return (
+    <FieldShell label={label} overridden={overridden} helper={helper}>
+      <Input
+        type="number"
+        value={value}
+        step={step}
+        onChange={(event) => {
+          const nextValue = parseOptionalNumber(event.target.value)
+
+          if (Number.isFinite(nextValue)) {
+            onChange(nextValue)
+          }
+        }}
+      />
+    </FieldShell>
+  )
+}
 
 interface OptimizationStartSheetProps {
-  config: SAConfig
-  expandedSections: OptimizationExpandedSections
-  handleStartOptimization: () => void
-  isStartSheetOpen: boolean
+  generalSettings?: GeneralSettings
+  isSavingPreferences: boolean
   isStartingOptimization: boolean
-  setIsStartSheetOpen: SetBooleanState
-  toggleSection: (section: keyof OptimizationExpandedSections) => void
-  toggleTargetedOperator: (operatorName: string, enabled: boolean) => void
-  updateConfig: UpdateOptimizationConfig
-  updateMaxIterations: (value: number) => void
+  startRequestNonce?: number
+  onSavePreferences: (data: UpdateOptimizationPreferencesDto) => Promise<void>
+  onStartOptimization: (preset: OptimizationPreset) => Promise<void>
 }
 
 export function OptimizationStartSheet({
-  config,
-  expandedSections,
-  handleStartOptimization,
-  isStartSheetOpen,
+  generalSettings,
+  isSavingPreferences,
   isStartingOptimization,
-  setIsStartSheetOpen,
-  toggleSection,
-  toggleTargetedOperator,
-  updateConfig,
-  updateMaxIterations,
+  startRequestNonce = 0,
+  onSavePreferences,
+  onStartOptimization,
 }: OptimizationStartSheetProps) {
-  return (
-            <Sheet open={isStartSheetOpen} onOpenChange={setIsStartSheetOpen}>
-              <SheetTrigger asChild>
-                <Button className="bg-gradient-to-r from-primary to-primary/90 shadow-lg shadow-primary/20">
-                  <Play className="mr-2 size-4" />
-                  Create Optimization
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
-                <SheetHeader className="pb-4">
-                  <SheetTitle className="flex items-center gap-2">
-                    <Settings2 className="size-5" />
-                    SA + Tabu Search Configuration
-                  </SheetTitle>
-                  <SheetDescription>Configure parameters for the hybrid optimization algorithm</SheetDescription>
-                </SheetHeader>
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false)
+  const [isStartDialogOpen, setIsStartDialogOpen] = useState(false)
+  const [settingsPreset, setSettingsPreset] = useState<OptimizationPreset>('FAST')
+  const [askBeforeStart, setAskBeforeStart] = useState(true)
+  const [advancedConfig, setAdvancedConfig] = useState<SAConfig>(getPresetConfig('FAST'))
+  const [selectedPreset, setSelectedPreset] = useState<OptimizationPreset>('FAST')
+  const [dontAskAgain, setDontAskAgain] = useState(false)
+  const lastHandledStartRequestRef = useRef(0)
 
-                <div className="mx-4 space-y-6 pb-24">
-                  <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
-                    <p className="text-sm font-medium">Quick Setup</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Core and Tabu sections are essential. Reheating and Intensification are optional tuning knobs.</p>
+  useEffect(() => {
+    if (!generalSettings) return
+
+    setSettingsPreset(generalSettings.defaultOptimizationPreset)
+    setAskBeforeStart(generalSettings.askOptimizationPresetBeforeStart)
+    setSelectedPreset(generalSettings.defaultOptimizationPreset)
+    setAdvancedConfig(
+      applyOptimizationAdvancedOverrides(
+        generalSettings.defaultOptimizationPreset,
+        generalSettings.optimizationAdvancedOverrides,
+      ),
+    )
+  }, [generalSettings])
+
+  useEffect(() => {
+    if (startRequestNonce <= 0 || startRequestNonce === lastHandledStartRequestRef.current) {
+      return
+    }
+
+    lastHandledStartRequestRef.current = startRequestNonce
+
+    if (!generalSettings || isStartingOptimization || isSavingPreferences) {
+      return
+    }
+
+    if (generalSettings.askOptimizationPresetBeforeStart) {
+      setSelectedPreset(generalSettings.defaultOptimizationPreset)
+      setDontAskAgain(false)
+      setIsStartDialogOpen(true)
+      return
+    }
+
+    void onStartOptimization(generalSettings.defaultOptimizationPreset)
+  }, [generalSettings, isSavingPreferences, isStartingOptimization, onStartOptimization, startRequestNonce])
+
+  const activeOverrides = useMemo(
+    () => buildSparseOptimizationOverrides(advancedConfig, settingsPreset),
+    [advancedConfig, settingsPreset],
+  )
+
+  const activeOverrideCount = useMemo(
+    () => Object.keys(activeOverrides).length,
+    [activeOverrides],
+  )
+
+  const updateAdvancedConfig = <K extends keyof SAConfig>(key: K, value: SAConfig[K]) => {
+    setAdvancedConfig((current) => ({ ...current, [key]: value }))
+  }
+
+  const handlePresetChange = (nextPreset: OptimizationPreset) => {
+    const currentOverrides = buildSparseOptimizationOverrides(advancedConfig, settingsPreset)
+    setSettingsPreset(nextPreset)
+    setAdvancedConfig(applyOptimizationAdvancedOverrides(nextPreset, currentOverrides))
+  }
+
+  const handleResetAdvanced = () => {
+    setAdvancedConfig(getPresetConfig(settingsPreset))
+  }
+
+  const handleOpenStart = async () => {
+    if (!generalSettings || isStartingOptimization || isSavingPreferences) {
+      return
+    }
+
+    if (generalSettings.askOptimizationPresetBeforeStart) {
+      setSelectedPreset(generalSettings.defaultOptimizationPreset)
+      setDontAskAgain(false)
+      setIsStartDialogOpen(true)
+      return
+    }
+
+    await onStartOptimization(generalSettings.defaultOptimizationPreset)
+  }
+
+  const handleSaveSettings = async () => {
+    await onSavePreferences({
+      defaultOptimizationPreset: settingsPreset,
+      askOptimizationPresetBeforeStart: askBeforeStart,
+      optimizationAdvancedOverrides: activeOverrides,
+    })
+    setIsSettingsOpen(false)
+  }
+
+  const handleConfirmStart = async () => {
+    if (dontAskAgain) {
+      await onSavePreferences({
+        defaultOptimizationPreset: selectedPreset,
+        askOptimizationPresetBeforeStart: false,
+        optimizationAdvancedOverrides: generalSettings?.optimizationAdvancedOverrides,
+      })
+    }
+
+    await onStartOptimization(selectedPreset)
+    setIsStartDialogOpen(false)
+    setDontAskAgain(false)
+  }
+
+  const isBusy = isStartingOptimization || isSavingPreferences || !generalSettings
+  const defaultPresetMeta = getPresetMeta(generalSettings?.defaultOptimizationPreset ?? 'FAST')
+
+  return (
+    <>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button
+          variant="outline"
+          className="border-border/60 bg-background/80"
+          disabled={isBusy}
+          onClick={() => setIsSettingsOpen(true)}
+        >
+          <Settings2 className="mr-2 size-4" />
+          Settings
+        </Button>
+        <Button
+          className="bg-gradient-to-r from-primary to-primary/90 shadow-lg shadow-primary/20"
+          disabled={isBusy}
+          onClick={() => {
+            void handleOpenStart()
+          }}
+        >
+          {isStartingOptimization ? (
+            <Loader2 className="mr-2 size-4 animate-spin" />
+          ) : (
+            <Play className="mr-2 size-4" />
+          )}
+          Start Optimization
+        </Button>
+      </div>
+
+      <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Settings2 className="size-5" />
+              Optimization Settings
+            </DialogTitle>
+            <DialogDescription>
+              Atur preset default global, prompt start, dan advanced overrides yang akan diterapkan di atas preset backend.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5">
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <Card className="py-0">
+                <CardContent className="space-y-4 p-5">
+                  <div className="space-y-2">
+                    <Label htmlFor="default-preset">Default preset</Label>
+                    <Select value={settingsPreset} onValueChange={(value) => handlePresetChange(value as OptimizationPreset)}>
+                      <SelectTrigger id="default-preset" className="w-full">
+                        <SelectValue placeholder="Select preset" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PRESET_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Default saat ini: {getPresetMeta(settingsPreset).label}. Runtime tetap mengikuti baseline preset backend, lalu advanced override diterapkan di atasnya.
+                    </p>
                   </div>
 
-                  {/* Core SA Parameters */}
-                  <Collapsible open={expandedSections.core} onOpenChange={() => toggleSection("core")}>
-                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm font-medium transition-colors hover:bg-muted">
-                      <span className="flex items-center gap-2">
-                        <div className="p-1.5 rounded-lg bg-chart-4/10">
-                          <Flame className="size-4 text-chart-4" />
-                        </div>
-                        Core SA Parameters
-                      </span>
-                      {expandedSections.core ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-                    </CollapsibleTrigger>
+                  <div className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/30 px-4 py-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="ask-before-start" className="text-sm font-medium">
+                        Ask before start optimization
+                      </Label>
+                      <p className="text-xs text-muted-foreground">
+                        Jika aktif, preset dipilih setiap kali memulai optimization.
+                      </p>
+                    </div>
+                    <Switch
+                      id="ask-before-start"
+                      checked={askBeforeStart}
+                      onCheckedChange={setAskBeforeStart}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
 
-                    <CollapsibleContent className="space-y-4 pt-4">
-                      <div className="space-y-4">
-                        <div className="space-y-2">
-                          <Label className="text-xs font-medium">Initial Temperature</Label>
-                          <Input type="number" value={config.initialTemperature} onChange={(e) => updateConfig("initialTemperature", Number(e.target.value))} className="h-9 bg-secondary/30 border-border/60" />
-                        </div>
+              <Card className="py-0">
+                <CardContent className="space-y-4 p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold">Advanced settings</p>
+                      <p className="text-xs text-muted-foreground">
+                        {activeOverrideCount} override aktif di atas preset {getPresetMeta(settingsPreset).label}.
+                      </p>
+                    </div>
+                    {activeOverrideCount > 0 ? <Badge variant="secondary">{activeOverrideCount} overrides</Badge> : null}
+                  </div>
 
-                        <div className="space-y-2">
-                          <Label className="text-xs font-medium">Min Temperature</Label>
-                          <Input type="number" value={config.minTemperature} onChange={(e) => updateConfig("minTemperature", Number(e.target.value))} className="h-9 bg-secondary/30 border-border/60" step="0.0000001" />
-                        </div>
-
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-xs font-medium">Cooling Rate</Label>
-                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.coolingRate}</span>
-                          </div>
-                          <Slider value={[config.coolingRate * 10000]} onValueChange={([v]) => updateConfig("coolingRate", v / 10000)} min={9900} max={9999} step={1} />
-                        </div>
-
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-xs font-medium">Max Iterations</Label>
-                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxIterations.toLocaleString()}</span>
-                          </div>
-                          <Slider value={[config.maxIterations]} onValueChange={([v]) => updateMaxIterations(v)} min={1000} max={1_000_000} step={1000} />
-                          <Input type="number" value={config.maxIterations} onChange={(e) => updateMaxIterations(Number(e.target.value))} min={1_000} max={1_000_000} step={1000} className="h-9 bg-secondary/30 border-border/60" />
-                        </div>
-
-                        <div className="space-y-2">
-                          <Label className="text-xs font-medium">Hard Constraint Weight</Label>
-                          <Input type="number" value={config.hardConstraintWeight} onChange={(e) => updateConfig("hardConstraintWeight", Number(e.target.value))} className="h-9 bg-secondary/30 border-border/60" />
-                        </div>
-                      </div>
-                    </CollapsibleContent>
-                  </Collapsible>
-
-                  <Separator />
-
-                  {/* Reheating Configuration */}
-                  <Collapsible open={expandedSections.reheating} onOpenChange={() => toggleSection("reheating")}>
-                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm font-medium transition-colors hover:bg-muted">
-                      <span className="flex items-center gap-2">
-                        <div className="p-1.5 rounded-lg bg-amber-500/10">
-                          <Zap className="size-4 text-amber-600 dark:text-amber-400" />
-                        </div>
-                        Reheating
-                      </span>
-                      {expandedSections.reheating ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-                    </CollapsibleTrigger>
-
-                    <CollapsibleContent className="space-y-4 pt-4">
-                      <div className="space-y-4">
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-xs font-medium">Reheating Threshold</Label>
-                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.reheatingThreshold}</span>
-                          </div>
-                          <Slider value={[config.reheatingThreshold]} onValueChange={([v]) => updateConfig("reheatingThreshold", v)} min={100} max={2000} step={50} />
-                        </div>
-
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-xs font-medium">Reheating Factor</Label>
-                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.reheatingFactor}</span>
-                          </div>
-                          <Slider value={[config.reheatingFactor]} onValueChange={([v]) => updateConfig("reheatingFactor", v)} min={10} max={500} step={10} />
-                        </div>
-
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-xs font-medium">Max Reheats</Label>
-                            <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxReheats}</span>
-                          </div>
-                          <Slider value={[config.maxReheats]} onValueChange={([v]) => updateConfig("maxReheats", v)} min={1} max={20} step={1} />
-                        </div>
-                      </div>
-                    </CollapsibleContent>
-                  </Collapsible>
-
-                  <Separator />
-
-                  {/* Tabu Search Configuration */}
-                  <Collapsible open={expandedSections.tabu} onOpenChange={() => toggleSection("tabu")}>
-                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm font-medium transition-colors hover:bg-muted">
-                      <span className="flex items-center gap-2">
-                        <div className="p-1.5 rounded-lg bg-chart-5/10">
-                          <ListX className="size-4 text-chart-5" />
-                        </div>
-                        Tabu Search
-                      </span>
-                      {expandedSections.tabu ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-                    </CollapsibleTrigger>
-
-                    <CollapsibleContent className="space-y-4 pt-4">
-                      <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                        <Label className="text-sm font-medium">Enable Tabu Search</Label>
-                        <Switch checked={config.tabuSearchEnabled} onCheckedChange={(v) => updateConfig("tabuSearchEnabled", v)} className="data-[state=checked]:bg-primary" />
-                      </div>
-
-                      {config.tabuSearchEnabled && (
-                        <div className="space-y-4">
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Tabu Tenure</Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.tabuTenure}</span>
-                            </div>
-                            <Slider value={[config.tabuTenure]} onValueChange={([v]) => updateConfig("tabuTenure", v)} min={10} max={200} step={5} />
-                          </div>
-
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Max Tabu List Size</Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxTabuListSize.toLocaleString()}</span>
-                            </div>
-                            <Slider value={[config.maxTabuListSize]} onValueChange={([v]) => updateConfig("maxTabuListSize", v)} min={100} max={5000} step={100} />
-                          </div>
-
-                          <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                            <Label className="text-sm font-medium">Aspiration Enabled</Label>
-                            <Switch checked={config.aspirationEnabled} onCheckedChange={(v) => updateConfig("aspirationEnabled", v)} className="data-[state=checked]:bg-primary" />
-                          </div>
-                        </div>
-                      )}
-                    </CollapsibleContent>
-                  </Collapsible>
-
-                  <Separator />
-
-                  {/* Intensification Configuration */}
-                  <Collapsible open={expandedSections.intensification} onOpenChange={() => toggleSection("intensification")}>
-                    <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-4 py-3 text-sm font-medium transition-colors hover:bg-muted">
-                      <span className="flex items-center gap-2">
-                        <div className="p-1.5 rounded-lg bg-chart-1/10">
-                          <Zap className="size-4 text-chart-1" />
-                        </div>
-                        Intensification
-                      </span>
-                      {expandedSections.intensification ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-                    </CollapsibleTrigger>
-
-                    <CollapsibleContent className="space-y-4 pt-4">
-                      <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                        <Label className="text-sm font-medium">Enable Intensification</Label>
-                        <Switch checked={config.enableIntensification} onCheckedChange={(v) => updateConfig("enableIntensification", v)} className="data-[state=checked]:bg-primary" />
-                      </div>
-
-                      {config.enableIntensification && (
-                        <div className="space-y-4">
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Intensification Iterations</Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.intensificationIterations.toLocaleString()}</span>
-                            </div>
-                            <Slider value={[config.intensificationIterations]} onValueChange={([v]) => updateConfig("intensificationIterations", v)} min={500} max={10000} step={500} />
-                          </div>
-
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Max Attempts</Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.maxIntensificationAttempts}</span>
-                            </div>
-                            <Slider value={[config.maxIntensificationAttempts]} onValueChange={([v]) => updateConfig("maxIntensificationAttempts", v)} min={1} max={10} step={1} />
-                          </div>
-
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Stagnation Limit</Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.intensificationStagnationLimit}</span>
-                            </div>
-                            <Slider value={[config.intensificationStagnationLimit]} onValueChange={([v]) => updateConfig("intensificationStagnationLimit", v)} min={50} max={2000} step={50} />
-                          </div>
-
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Early Stop (No Best Improve)</Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.intensificationEarlyStopNoBestImproveIterations}</span>
-                            </div>
-                            <Slider value={[config.intensificationEarlyStopNoBestImproveIterations]} onValueChange={([v]) => updateConfig("intensificationEarlyStopNoBestImproveIterations", v)} min={50} max={5000} step={50} />
-                          </div>
-
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Budget Fraction of Max Iterations</Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{config.intensificationBudgetFractionOfMaxIterations.toFixed(2)}</span>
-                            </div>
-                            <Slider value={[config.intensificationBudgetFractionOfMaxIterations]} onValueChange={([v]) => updateConfig("intensificationBudgetFractionOfMaxIterations", Number(v.toFixed(2)))} min={0.01} max={1} step={0.01} />
-                          </div>
-
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-xs font-medium">Targeted Selection Rate</Label>
-                              <span className="text-xs font-mono bg-muted px-2 py-1 rounded">{(config.intensificationTargetedSelectionRate * 100).toFixed(0)}%</span>
-                            </div>
-                            <Slider value={[config.intensificationTargetedSelectionRate]} onValueChange={([v]) => updateConfig("intensificationTargetedSelectionRate", Number(v.toFixed(2)))} min={0} max={1} step={0.05} />
-                          </div>
-
-                          <div className="space-y-2">
-                            <Label className="text-xs font-medium">Start Temperature Mode</Label>
-                            <Select value={config.intensificationStartTemperatureMode} onValueChange={(v) => updateConfig("intensificationStartTemperatureMode", v as SAConfig["intensificationStartTemperatureMode"])}>
-                              <SelectTrigger className="h-9 w-full text-sm bg-secondary/30 border-border/60">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="phase1-end">Phase 1 End</SelectItem>
-                                <SelectItem value="initial-reset">Initial Reset</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-3">
-                            <div className="space-y-2">
-                              <Label className="text-xs font-medium">Start Temp Multiplier</Label>
-                              <Input
-                                type="number"
-                                min={0.01}
-                                step={0.01}
-                                value={config.intensificationStartTempMultiplier}
-                                onChange={(event) => {
-                                  const parsed = Number(event.target.value);
-                                  if (Number.isFinite(parsed)) {
-                                    updateConfig("intensificationStartTempMultiplier", parsed);
-                                  }
-                                }}
-                                className="h-9"
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <Label className="text-xs font-medium">Start Temp Cap Ratio</Label>
-                              <Input
-                                type="number"
-                                min={0.01}
-                                step={0.01}
-                                value={config.intensificationStartTempCapRatio}
-                                onChange={(event) => {
-                                  const parsed = Number(event.target.value);
-                                  if (Number.isFinite(parsed)) {
-                                    updateConfig("intensificationStartTempCapRatio", parsed);
-                                  }
-                                }}
-                                className="h-9"
-                              />
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                            <Label className="text-sm font-medium">Use Tabu in Intensification</Label>
-                            <Switch checked={config.intensificationUseTabu} onCheckedChange={(v) => updateConfig("intensificationUseTabu", v)} className="data-[state=checked]:bg-primary" />
-                          </div>
-
-                          <div className="space-y-2">
-                            <Label className="text-xs font-medium">Operator Selection Mode</Label>
-                            <Select value={config.operatorSelectionMode} onValueChange={(v) => updateConfig("operatorSelectionMode", v as SAConfig["operatorSelectionMode"])}>
-                              <SelectTrigger className="h-9 w-full text-sm bg-secondary/30 border-border/60">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="hybrid">Hybrid</SelectItem>
-                                <SelectItem value="roulette-wheel">Roulette Wheel</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-
-                          <div className="space-y-3 rounded-lg border border-border/60 bg-muted/20 p-3">
-                            <Label className="text-xs font-medium">Targeted Repair Operators</Label>
-                            <div className="space-y-2">
-                              {DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES.map((operatorName) => (
-                                <label key={operatorName} className="flex items-center gap-2 text-sm cursor-pointer">
-                                  <Checkbox checked={config.intensificationTargetedOperatorNames.includes(operatorName)} onCheckedChange={(checked) => toggleTargetedOperator(operatorName, checked === true)} />
-                                  <span>{operatorName}</span>
-                                </label>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </CollapsibleContent>
-                  </Collapsible>
-                </div>
-
-                <SheetFooter className="sticky bottom-0 z-10 mx-4 flex-col gap-2 rounded-t-lg bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:flex-row sm:justify-end">
-                  <SheetClose asChild>
-                    <Button variant="outline" className="w-full sm:w-auto">
-                      Cancel
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setIsAdvancedOpen((current) => !current)}
+                    >
+                      {isAdvancedOpen ? <ChevronUp className="mr-2 size-4" /> : <ChevronDown className="mr-2 size-4" />}
+                      {isAdvancedOpen ? 'Hide advanced settings' : 'Show advanced settings'}
                     </Button>
-                  </SheetClose>
-                  <Button onClick={handleStartOptimization} className="w-full bg-gradient-to-r from-primary to-primary/90 sm:w-auto" disabled={isStartingOptimization}>
-                    {isStartingOptimization ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Sparkles className="mr-2 size-4" />}
-                    {isStartingOptimization ? "Starting..." : "Start Optimization"}
-                  </Button>
-                </SheetFooter>
-              </SheetContent>
-            </Sheet>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={activeOverrideCount === 0}
+                      onClick={handleResetAdvanced}
+                    >
+                      <RotateCcw className="mr-2 size-4" />
+                      Reset to preset defaults
+                    </Button>
+                  </div>
+
+                  <div className="rounded-lg border border-dashed border-border/70 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                    Override hanya diterapkan pada flow start berbasis preset. Legacy raw-parameters payload tetap berjalan tanpa dipengaruhi settings global ini.
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {isAdvancedOpen ? (
+              <div className="grid gap-4 xl:grid-cols-2">
+                <Card className="py-0">
+                  <CardHeader>
+                    <CardTitle className="text-base">Core SA</CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid gap-3 p-5 pt-0">
+                    <NumberField
+                      label="Initial temperature"
+                      value={advancedConfig.initialTemperature}
+                      overridden={isOverridden(activeOverrides, 'initialTemperature')}
+                      onChange={(value) => updateAdvancedConfig('initialTemperature', value)}
+                    />
+                    <NumberField
+                      label="Min temperature"
+                      value={advancedConfig.minTemperature}
+                      overridden={isOverridden(activeOverrides, 'minTemperature')}
+                      step="0.0000001"
+                      onChange={(value) => updateAdvancedConfig('minTemperature', value)}
+                    />
+                    <NumberField
+                      label="Cooling rate"
+                      value={advancedConfig.coolingRate}
+                      overridden={isOverridden(activeOverrides, 'coolingRate')}
+                      step="0.0001"
+                      onChange={(value) => updateAdvancedConfig('coolingRate', value)}
+                    />
+                    <NumberField
+                      label="Max iterations"
+                      value={advancedConfig.maxIterations}
+                      overridden={isOverridden(activeOverrides, 'maxIterations')}
+                      onChange={(value) => updateAdvancedConfig('maxIterations', value)}
+                    />
+                    <NumberField
+                      label="Hard constraint weight"
+                      value={advancedConfig.hardConstraintWeight}
+                      overridden={isOverridden(activeOverrides, 'hardConstraintWeight')}
+                      onChange={(value) => updateAdvancedConfig('hardConstraintWeight', value)}
+                    />
+                    <FieldShell
+                      label="Operator selection mode"
+                      overridden={isOverridden(activeOverrides, 'operatorSelectionMode')}
+                    >
+                      <Select
+                        value={advancedConfig.operatorSelectionMode}
+                        onValueChange={(value) => updateAdvancedConfig('operatorSelectionMode', value as SAConfig['operatorSelectionMode'])}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="hybrid">Hybrid</SelectItem>
+                          <SelectItem value="roulette-wheel">Roulette wheel</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </FieldShell>
+                  </CardContent>
+                </Card>
+
+                <Card className="py-0">
+                  <CardHeader>
+                    <CardTitle className="text-base">Reheating & Logging</CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid gap-3 p-5 pt-0">
+                    <NumberField
+                      label="Reheating threshold"
+                      value={advancedConfig.reheatingThreshold}
+                      overridden={isOverridden(activeOverrides, 'reheatingThreshold')}
+                      onChange={(value) => updateAdvancedConfig('reheatingThreshold', value)}
+                    />
+                    <NumberField
+                      label="Reheating factor"
+                      value={advancedConfig.reheatingFactor}
+                      overridden={isOverridden(activeOverrides, 'reheatingFactor')}
+                      onChange={(value) => updateAdvancedConfig('reheatingFactor', value)}
+                    />
+                    <NumberField
+                      label="Max reheats"
+                      value={advancedConfig.maxReheats}
+                      overridden={isOverridden(activeOverrides, 'maxReheats')}
+                      onChange={(value) => updateAdvancedConfig('maxReheats', value)}
+                    />
+                    <NumberField
+                      label="Log interval"
+                      value={advancedConfig.logging.logInterval}
+                      overridden={isOverridden(activeOverrides, 'logInterval')}
+                      helper="Jumlah iterasi antar log/progress persistence ke worker history."
+                      onChange={(value) =>
+                        updateAdvancedConfig('logging', {
+                          ...advancedConfig.logging,
+                          logInterval: value,
+                        })
+                      }
+                    />
+                  </CardContent>
+                </Card>
+
+                <Card className="py-0">
+                  <CardHeader>
+                    <CardTitle className="text-base">Tabu Search</CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid gap-3 p-5 pt-0">
+                    <FieldShell
+                      label="Enable Tabu Search"
+                      overridden={isOverridden(activeOverrides, 'tabuSearchEnabled')}
+                    >
+                      <Switch
+                        checked={advancedConfig.tabuSearchEnabled}
+                        onCheckedChange={(value) => updateAdvancedConfig('tabuSearchEnabled', value)}
+                      />
+                    </FieldShell>
+                    <NumberField
+                      label="Tabu tenure"
+                      value={advancedConfig.tabuTenure}
+                      overridden={isOverridden(activeOverrides, 'tabuTenure')}
+                      onChange={(value) => updateAdvancedConfig('tabuTenure', value)}
+                    />
+                    <NumberField
+                      label="Max tabu list size"
+                      value={advancedConfig.maxTabuListSize}
+                      overridden={isOverridden(activeOverrides, 'maxTabuListSize')}
+                      onChange={(value) => updateAdvancedConfig('maxTabuListSize', value)}
+                    />
+                    <FieldShell
+                      label="Aspiration enabled"
+                      overridden={isOverridden(activeOverrides, 'aspirationEnabled')}
+                    >
+                      <Switch
+                        checked={advancedConfig.aspirationEnabled}
+                        onCheckedChange={(value) => updateAdvancedConfig('aspirationEnabled', value)}
+                      />
+                    </FieldShell>
+                  </CardContent>
+                </Card>
+
+                <Card className="py-0 xl:col-span-2">
+                  <CardHeader>
+                    <CardTitle className="text-base">Intensification</CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid gap-3 p-5 pt-0 md:grid-cols-2 xl:grid-cols-3">
+                    <FieldShell
+                      label="Enable intensification"
+                      overridden={isOverridden(activeOverrides, 'enableIntensification')}
+                    >
+                      <Switch
+                        checked={advancedConfig.enableIntensification}
+                        onCheckedChange={(value) => updateAdvancedConfig('enableIntensification', value)}
+                      />
+                    </FieldShell>
+                    <NumberField
+                      label="Intensification iterations"
+                      value={advancedConfig.intensificationIterations}
+                      overridden={isOverridden(activeOverrides, 'intensificationIterations')}
+                      onChange={(value) => updateAdvancedConfig('intensificationIterations', value)}
+                    />
+                    <NumberField
+                      label="Max intensification attempts"
+                      value={advancedConfig.maxIntensificationAttempts}
+                      overridden={isOverridden(activeOverrides, 'maxIntensificationAttempts')}
+                      onChange={(value) => updateAdvancedConfig('maxIntensificationAttempts', value)}
+                    />
+                    <NumberField
+                      label="Stagnation limit"
+                      value={advancedConfig.intensificationStagnationLimit}
+                      overridden={isOverridden(activeOverrides, 'intensificationStagnationLimit')}
+                      onChange={(value) => updateAdvancedConfig('intensificationStagnationLimit', value)}
+                    />
+                    <FieldShell
+                      label="Start temperature mode"
+                      overridden={isOverridden(activeOverrides, 'intensificationStartTemperatureMode')}
+                    >
+                      <Select
+                        value={advancedConfig.intensificationStartTemperatureMode}
+                        onValueChange={(value) =>
+                          updateAdvancedConfig(
+                            'intensificationStartTemperatureMode',
+                            value as SAConfig['intensificationStartTemperatureMode'],
+                          )
+                        }
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="phase1-end">Phase 1 end</SelectItem>
+                          <SelectItem value="initial-reset">Initial reset</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </FieldShell>
+                    <NumberField
+                      label="Start temp multiplier"
+                      value={advancedConfig.intensificationStartTempMultiplier}
+                      overridden={isOverridden(activeOverrides, 'intensificationStartTempMultiplier')}
+                      step="0.000001"
+                      onChange={(value) => updateAdvancedConfig('intensificationStartTempMultiplier', value)}
+                    />
+                    <NumberField
+                      label="Start temp cap ratio"
+                      value={advancedConfig.intensificationStartTempCapRatio}
+                      overridden={isOverridden(activeOverrides, 'intensificationStartTempCapRatio')}
+                      step="0.000001"
+                      onChange={(value) => updateAdvancedConfig('intensificationStartTempCapRatio', value)}
+                    />
+                    <FieldShell
+                      label="Use tabu during intensification"
+                      overridden={isOverridden(activeOverrides, 'intensificationUseTabu')}
+                    >
+                      <Switch
+                        checked={advancedConfig.intensificationUseTabu}
+                        onCheckedChange={(value) => updateAdvancedConfig('intensificationUseTabu', value)}
+                      />
+                    </FieldShell>
+                    <NumberField
+                      label="Targeted selection rate"
+                      value={advancedConfig.intensificationTargetedSelectionRate}
+                      overridden={isOverridden(activeOverrides, 'intensificationTargetedSelectionRate')}
+                      step="0.01"
+                      onChange={(value) => updateAdvancedConfig('intensificationTargetedSelectionRate', value)}
+                    />
+                    <NumberField
+                      label="Early stop no-best-improve"
+                      value={advancedConfig.intensificationEarlyStopNoBestImproveIterations}
+                      overridden={isOverridden(activeOverrides, 'intensificationEarlyStopNoBestImproveIterations')}
+                      onChange={(value) =>
+                        updateAdvancedConfig('intensificationEarlyStopNoBestImproveIterations', value)
+                      }
+                    />
+                    <NumberField
+                      label="Budget fraction of max iterations"
+                      value={advancedConfig.intensificationBudgetFractionOfMaxIterations}
+                      overridden={isOverridden(activeOverrides, 'intensificationBudgetFractionOfMaxIterations')}
+                      step="0.01"
+                      onChange={(value) =>
+                        updateAdvancedConfig('intensificationBudgetFractionOfMaxIterations', value)
+                      }
+                    />
+                    <div className="md:col-span-2 xl:col-span-3">
+                      <FieldShell
+                        label="Targeted operator names"
+                        overridden={isOverridden(activeOverrides, 'intensificationTargetedOperatorNames')}
+                        helper="Pisahkan nama operator dengan koma atau baris baru."
+                      >
+                        <Textarea
+                          rows={4}
+                          value={buildOperatorNamesInput(
+                            advancedConfig.intensificationTargetedOperatorNames,
+                          )}
+                          onChange={(event) =>
+                            updateAdvancedConfig(
+                              'intensificationTargetedOperatorNames',
+                              parseOperatorNames(event.target.value),
+                            )
+                          }
+                        />
+                      </FieldShell>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            ) : null}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsSettingsOpen(false)}>
+              Cancel
+            </Button>
+            <Button disabled={isSavingPreferences} onClick={() => void handleSaveSettings()}>
+              {isSavingPreferences ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+              Save settings
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isStartDialogOpen} onOpenChange={setIsStartDialogOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <TimerReset className="size-5" />
+              Choose optimization preset
+            </DialogTitle>
+            <DialogDescription>
+              Pilih preset yang ingin dijalankan. Durasi di bawah ini hanya estimasi, bukan jaminan runtime pasti.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            {PRESET_OPTIONS.map((option) => {
+              const isSelected = selectedPreset === option.value
+
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={cn(
+                    'text-left transition-transform hover:-translate-y-0.5',
+                    isSelected ? 'rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-background' : '',
+                  )}
+                  onClick={() => setSelectedPreset(option.value)}
+                >
+                  <Card className={cn('h-full border-border/70 py-0', isSelected ? 'border-primary/60 bg-primary/5' : 'bg-card/80')}>
+                    <CardContent className="space-y-4 p-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-base font-semibold">{option.label}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">{option.description}</p>
+                        </div>
+                        {option.value === defaultPresetMeta.value ? (
+                          <Badge variant="secondary">Default</Badge>
+                        ) : null}
+                      </div>
+
+                      <div className="rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-sm">
+                        <div className="flex items-center gap-2 font-medium">
+                          <Zap className="size-4 text-primary" />
+                          {option.estimate}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="flex items-start gap-3 rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 py-3">
+            <Checkbox
+              id="dont-ask-again"
+              checked={dontAskAgain}
+              onCheckedChange={(checked) => setDontAskAgain(checked === true)}
+            />
+            <div className="space-y-1">
+              <Label htmlFor="dont-ask-again" className="text-sm font-medium">
+                Don&apos;t ask again
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Start berikutnya akan langsung memakai preset {getPresetMeta(selectedPreset).label} sebagai default global.
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsStartDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button disabled={isStartingOptimization || isSavingPreferences} onClick={() => void handleConfirmStart()}>
+              {isStartingOptimization || isSavingPreferences ? (
+                <Loader2 className="mr-2 size-4 animate-spin" />
+              ) : (
+                <Play className="mr-2 size-4" />
+              )}
+              Start {getPresetMeta(selectedPreset).label} optimization
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

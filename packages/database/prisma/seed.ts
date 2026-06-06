@@ -334,10 +334,16 @@ async function seedAppSettings() {
     where: { id: 'general' },
     update: {
       activeVersionId: activeVersion.id,
+      defaultOptimizationPreset: 'FAST',
+      askOptimizationPresetBeforeStart: true,
+      optimizationAdvancedOverrides: null,
     },
     create: {
       id: 'general',
       activeVersionId: activeVersion.id,
+      defaultOptimizationPreset: 'FAST',
+      askOptimizationPresetBeforeStart: true,
+      optimizationAdvancedOverrides: null,
     },
   });
 

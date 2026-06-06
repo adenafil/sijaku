@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import {
-  DEFAULT_SA_CONFIG,
-  DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES,
+  applyOptimizationAdvancedOverrides,
   buildOptimizationParamsPayload,
+  buildSparseOptimizationOverrides,
 } from '@/lib/optimization-types'
 import {
   AlgorithmType,
+  type OptimizationPreset,
   OptimizationStatus,
   type OptimizationResult,
 } from '@/integrations/api/optimization/optimization.types'
@@ -14,6 +17,13 @@ import {
   toggleTargetedOperatorName,
   transformToOptimizationListItems,
 } from './use-optimization-page-state'
+
+const componentsDir = resolve(import.meta.dirname, '..')
+const optimizationPageSource = readFileSync(resolve(componentsDir, 'optimization.tsx'), 'utf8')
+const optimizationDialogSource = readFileSync(
+  resolve(componentsDir, 'optimization/optimization-start-sheet.tsx'),
+  'utf8',
+)
 
 function createOptimization(
   id: string,
@@ -34,14 +44,6 @@ function createOptimization(
 }
 
 describe('optimization page helpers', () => {
-  it('keeps web defaults aligned with the worker active repair operators', () => {
-    expect(DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES).toEqual([
-      'Fix Lecturer Conflict',
-      'Fix Room Conflict',
-      'Fix Room Capacity',
-    ])
-  })
-
   it('selects the newest running or pending optimization as active', () => {
     const selected = selectNewestActiveOptimization([
       createOptimization('old-running', OptimizationStatus.RUNNING, '2026-04-20T10:00:00.000Z'),
@@ -70,27 +72,22 @@ describe('optimization page helpers', () => {
     })
   })
 
-  it('keeps optimization payload creation on the shared builder', () => {
-    const payload = buildOptimizationParamsPayload({
-      ...DEFAULT_SA_CONFIG,
-      intensificationTargetedOperatorNames: ['Fix Room Conflict', 'Fix Room Conflict', ''],
-    })
-
-    expect(payload.intensificationTargetedOperatorNames).toEqual(['Fix Room Conflict'])
-    expect('logging' in payload).toBe(false)
+  it('keeps the optimization page on the new Settings + Start Optimization flow', () => {
+    expect(optimizationPageSource).toContain('Starting ${presetLabel} optimization...')
+    expect(optimizationDialogSource).toContain('Start Optimization')
+    expect(optimizationDialogSource).toContain('Settings')
+    expect(optimizationDialogSource).toContain('Ask before start optimization')
+    expect(optimizationDialogSource).toContain("Don&apos;t ask again")
+    expect(optimizationDialogSource).toContain('generalSettings.askOptimizationPresetBeforeStart')
+    expect(optimizationDialogSource).toContain('onStartOptimization(generalSettings.defaultOptimizationPreset)')
+    expect(optimizationDialogSource).toContain('Advanced settings')
+    expect(optimizationDialogSource).toContain('Reset to preset defaults')
   })
 
-  it('falls back to the active worker repair operators when the target list is empty', () => {
-    const payload = buildOptimizationParamsPayload({
-      ...DEFAULT_SA_CONFIG,
-      intensificationTargetedOperatorNames: [' ', ''],
-    })
-
-    expect(payload.intensificationTargetedOperatorNames).toEqual([
-      'Fix Lecturer Conflict',
-      'Fix Room Conflict',
-      'Fix Room Capacity',
-    ])
+  it('removes the raw SA tuning copy from the end-user start flow', () => {
+    expect(optimizationDialogSource).not.toContain('SA + Tabu Search Configuration')
+    expect(optimizationDialogSource).not.toContain('Core SA Parameters')
+    expect(optimizationDialogSource).not.toContain('Quick Setup')
   })
 
   it('toggles targeted operators without mutating the original list', () => {
@@ -101,5 +98,31 @@ describe('optimization page helpers', () => {
     expect(original).toEqual(['Fix Room Conflict'])
     expect(added).toEqual(['Fix Room Conflict', 'Fix Lecturer Conflict'])
     expect(removed).toEqual(['Fix Lecturer Conflict'])
+  })
+
+  it('applies global advanced overrides on top of a preset baseline', () => {
+    const config = applyOptimizationAdvancedOverrides('FAST' satisfies OptimizationPreset, {
+      maxIterations: 77_000,
+      tabuSearchEnabled: true,
+      logInterval: 1234,
+    })
+
+    expect(buildOptimizationParamsPayload(config)).toMatchObject({
+      maxIterations: 77_000,
+      tabuSearchEnabled: true,
+      logInterval: 1234,
+    })
+  })
+
+  it('builds sparse overrides relative to the selected preset baseline', () => {
+    const config = applyOptimizationAdvancedOverrides('MEDIUM' satisfies OptimizationPreset, {
+      maxIterations: 88_000,
+      logInterval: 9000,
+    })
+
+    expect(buildSparseOptimizationOverrides(config, 'MEDIUM')).toEqual({
+      maxIterations: 88_000,
+      logInterval: 9000,
+    })
   })
 })

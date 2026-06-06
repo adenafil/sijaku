@@ -28,6 +28,7 @@ export interface NormalizedOptimizationParameters {
   intensificationEarlyStopNoBestImproveIterations: number;
   intensificationBudgetFractionOfMaxIterations: number;
   operatorSelectionMode: CanonicalOperatorSelectionMode;
+  logInterval: number;
 }
 
 const DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES = [
@@ -64,6 +65,7 @@ const DEFAULT_OPTIMIZATION_PARAMETERS: NormalizedOptimizationParameters = {
   intensificationEarlyStopNoBestImproveIterations: 800,
   intensificationBudgetFractionOfMaxIterations: 0.25,
   operatorSelectionMode: 'hybrid',
+  logInterval: 10_000,
 };
 
 /**
@@ -482,7 +484,7 @@ export function normalizeOptimizationParameters(
     maxReheats: resolveInteger(
       raw.maxReheats,
       DEFAULT_OPTIMIZATION_PARAMETERS.maxReheats,
-      { min: 1, max: 50 },
+      { min: 1, max: 100 },
     ),
     tabuSearchEnabled: resolveBoolean(
       raw.tabuSearchEnabled,
@@ -562,6 +564,11 @@ export function normalizeOptimizationParameters(
     ),
     operatorSelectionMode: normalizeOperatorSelectionMode(
       raw.operatorSelectionMode,
+    ),
+    logInterval: resolveInteger(
+      raw.logInterval,
+      DEFAULT_OPTIMIZATION_PARAMETERS.logInterval,
+      { min: 1 },
     ),
   };
 }

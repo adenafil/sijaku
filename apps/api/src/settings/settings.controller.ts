@@ -13,6 +13,7 @@ import {
   AcademicVersionDto,
   CreateAcademicVersionDto,
   GeneralSettingsDto,
+  UpdateOptimizationPreferencesDto,
 } from './dto/general-settings.dto';
 import { SettingsService } from './settings.service';
 import type { Request } from 'express';
@@ -32,6 +33,23 @@ export class SettingsController {
   })
   getGeneralSettings(): Promise<GeneralSettingsDto> {
     return this.settingsService.getGeneralSettings();
+  }
+
+  @Put('optimization-preferences')
+  @ApiOperation({ summary: 'Update global optimization preset preferences' })
+  @ApiResponse({
+    status: 200,
+    description: 'Optimization preferences updated successfully',
+    type: GeneralSettingsDto,
+  })
+  updateOptimizationPreferences(
+    @Req() req: Request,
+    @Body() dto: UpdateOptimizationPreferencesDto,
+  ): Promise<GeneralSettingsDto> {
+    return this.settingsService.updateOptimizationPreferences(dto, {
+      userId: req.session?.user?.id ?? null,
+      actorName: req.session?.user?.name ?? null,
+    });
   }
 
   @Get('versions')

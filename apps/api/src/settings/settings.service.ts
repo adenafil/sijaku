@@ -3,16 +3,22 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
-import { prisma } from '@sijaku/database';
+import { Prisma, prisma } from '@sijaku/database';
 import type { AcademicVersion, AppSetting } from '@sijaku/database';
 import { ActivityType, SemesterType } from '@sijaku/database';
 import {
   AcademicVersionDto,
   CreateAcademicVersionDto,
   GeneralSettingsDto,
+  UpdateOptimizationPreferencesDto,
+  type OptimizationAdvancedOverridesDto,
 } from './dto/general-settings.dto';
 import { ActivityLogService } from '../common/activity-log.service';
 import { semesterToReadable } from '../common/activity-log.helpers';
+import {
+  OptimizationPreset,
+  resolveOptimizationPreset,
+} from '../optimization/helpers/optimization-preset.helper';
 
 const GENERAL_SETTINGS_ID = 'general';
 const DEFAULT_ACADEMIC_YEAR = '2025/2026';
@@ -24,11 +30,38 @@ type VersionSource = Pick<
   'id' | 'academicYear' | 'semesterType' | 'isActive' | 'createdAt' | 'updatedAt'
 >;
 
+function normalizeOptimizationAdvancedOverrides(
+  value: unknown,
+): OptimizationAdvancedOverridesDto {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return {};
+  }
+
+  return Object.fromEntries(
+    Object.entries(value).filter(([, item]) => item !== undefined),
+  ) as OptimizationAdvancedOverridesDto;
+}
+
+function toOptimizationAdvancedOverridesJson(
+  value?: OptimizationAdvancedOverridesDto,
+): Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput {
+  if (!value) {
+    return Prisma.DbNull;
+  }
+
+  const normalized = normalizeOptimizationAdvancedOverrides(value);
+
+  return Object.keys(normalized).length > 0
+    ? (normalized as Prisma.InputJsonValue)
+    : Prisma.DbNull;
+}
+
 @Injectable()
 export class SettingsService {
   constructor(private readonly activityLogService: ActivityLogService) {}
 
   async getGeneralSettings(): Promise<GeneralSettingsDto> {
+    const settings = await this.ensureGeneralSettings();
     const version = await this.getActiveVersion();
 
     return {
@@ -37,7 +70,72 @@ export class SettingsService {
       semesterType: version.semesterType,
       semesterLabel: this.buildSemesterLabel(version),
       pdfTitle: this.buildPdfTitle(version),
+      defaultOptimizationPreset: resolveOptimizationPreset(
+        settings.defaultOptimizationPreset,
+      ),
+      askOptimizationPresetBeforeStart:
+        settings.askOptimizationPresetBeforeStart,
+      optimizationAdvancedOverrides: normalizeOptimizationAdvancedOverrides(
+        settings.optimizationAdvancedOverrides,
+      ),
     };
+  }
+
+  async updateOptimizationPreferences(
+    dto: UpdateOptimizationPreferencesDto,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ): Promise<GeneralSettingsDto> {
+    const settings = await this.ensureGeneralSettings();
+    const previousPreset = resolveOptimizationPreset(
+      settings.defaultOptimizationPreset,
+    );
+    const nextPreset = resolveOptimizationPreset(dto.defaultOptimizationPreset);
+    const previousOverrides = normalizeOptimizationAdvancedOverrides(
+      settings.optimizationAdvancedOverrides,
+    );
+    const nextOverrides =
+      dto.optimizationAdvancedOverrides === undefined
+        ? previousOverrides
+        : normalizeOptimizationAdvancedOverrides(
+            dto.optimizationAdvancedOverrides,
+          );
+
+    await prisma.appSetting.update({
+      where: { id: GENERAL_SETTINGS_ID },
+      data: {
+        defaultOptimizationPreset: nextPreset,
+        askOptimizationPresetBeforeStart: dto.askOptimizationPresetBeforeStart,
+        optimizationAdvancedOverrides:
+          toOptimizationAdvancedOverridesJson(nextOverrides),
+      },
+    });
+
+    await this.activityLogService.logActivity(
+      actor?.userId ?? null,
+      ActivityType.SETTINGS_UPDATED,
+      `Optimization preferences updated: ${nextPreset} preset${dto.askOptimizationPresetBeforeStart ? ' with prompt' : ' without prompt'}`,
+      {
+        entityType: 'settings',
+        entityId: GENERAL_SETTINGS_ID,
+        entityLabel: 'Optimization preferences',
+        action: 'update-optimization-preferences',
+        actorName: actor?.actorName ?? null,
+        before: {
+          defaultOptimizationPreset: previousPreset,
+          askOptimizationPresetBeforeStart:
+            settings.askOptimizationPresetBeforeStart,
+          optimizationAdvancedOverrides: previousOverrides,
+        },
+        after: {
+          defaultOptimizationPreset: nextPreset,
+          askOptimizationPresetBeforeStart:
+            dto.askOptimizationPresetBeforeStart,
+          optimizationAdvancedOverrides: nextOverrides,
+        },
+      },
+    );
+
+    return this.getGeneralSettings();
   }
 
   async getActiveVersionId(): Promise<string> {
@@ -166,6 +264,9 @@ export class SettingsService {
         create: {
           id: GENERAL_SETTINGS_ID,
           activeVersionId: versionId,
+          defaultOptimizationPreset: OptimizationPreset.FAST,
+          askOptimizationPresetBeforeStart: true,
+          optimizationAdvancedOverrides: Prisma.DbNull,
         },
       }),
     ]);
@@ -280,6 +381,9 @@ export class SettingsService {
       data: {
         id: GENERAL_SETTINGS_ID,
         activeVersionId: activeVersion.id,
+        defaultOptimizationPreset: OptimizationPreset.FAST,
+        askOptimizationPresetBeforeStart: true,
+        optimizationAdvancedOverrides: Prisma.DbNull,
       },
     });
   }

@@ -1,4 +1,7 @@
 export type SemesterType = 'GANJIL' | 'GENAP'
+export type OptimizationPreset = 'FAST' | 'MEDIUM' | 'SLOW'
+
+import type { OptimizationParams } from '../optimization/optimization.types'
 
 export interface AcademicVersion {
   id: string
@@ -17,9 +20,18 @@ export interface GeneralSettings {
   semesterType: SemesterType
   semesterLabel: string
   pdfTitle: string
+  defaultOptimizationPreset: OptimizationPreset
+  askOptimizationPresetBeforeStart: boolean
+  optimizationAdvancedOverrides: Partial<OptimizationParams>
 }
 
 export interface CreateAcademicVersionDto {
   academicYear: string
   semesterType: SemesterType
+}
+
+export interface UpdateOptimizationPreferencesDto {
+  defaultOptimizationPreset: OptimizationPreset
+  askOptimizationPresetBeforeStart: boolean
+  optimizationAdvancedOverrides?: Partial<OptimizationParams>
 }

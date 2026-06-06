@@ -4,6 +4,7 @@ import type {
   AcademicVersion,
   CreateAcademicVersionDto,
   GeneralSettings,
+  UpdateOptimizationPreferencesDto,
 } from './settings.types'
 
 const BASE_URL = '/settings'
@@ -23,6 +24,17 @@ export const getAcademicVersions = createServerFn({ method: 'GET' }).handler(
     })
   },
 )
+
+export const updateOptimizationPreferences = createServerFn({ method: 'POST' })
+  .inputValidator((data: UpdateOptimizationPreferencesDto) => data)
+  .handler(async ({ data }): Promise<GeneralSettings> => {
+    return apiFetchJson<GeneralSettings>(`${BASE_URL}/optimization-preferences`, {
+      errorMessage: 'Failed to update optimization preferences',
+      forwardCookies: true,
+      method: 'PUT',
+      body: JSON.stringify(data),
+    })
+  })
 
 export const createAcademicVersion = createServerFn({ method: 'POST' })
   .inputValidator((data: CreateAcademicVersionDto) => data)

@@ -15,6 +15,7 @@ import {
   ArrayUnique,
   IsIn,
 } from 'class-validator';
+import { OptimizationPreset } from '../helpers/optimization-preset.helper';
 
 const CANONICAL_OPERATOR_SELECTION_MODES = ['hybrid', 'roulette-wheel'] as const;
 const LEGACY_OPERATOR_SELECTION_MODES = ['adaptive', 'random'] as const;
@@ -97,12 +98,12 @@ export class OptimizationParamsDto {
     description: 'Maximum number of reheats',
     example: 10,
     minimum: 1,
-    maximum: 50,
+    maximum: 100,
   })
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(50)
+  @Max(100)
   maxReheats?: number;
 
   @ApiPropertyOptional({
@@ -262,6 +263,16 @@ export class OptimizationParamsDto {
   intensificationBudgetFractionOfMaxIterations?: number;
 
   @ApiPropertyOptional({
+    description: 'Log progress every N iterations',
+    example: 500,
+    minimum: 1,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  logInterval?: number;
+
+  @ApiPropertyOptional({
     description:
       "Operator selection mode (canonical: 'hybrid' | 'roulette-wheel'). Legacy 'adaptive'/'random' are accepted and normalized.",
     enum: CANONICAL_OPERATOR_SELECTION_MODES,
@@ -292,6 +303,15 @@ export class RunOptimizationDto {
   })
   @IsEnum(AlgorithmType)
   algorithmType: AlgorithmType;
+
+  @ApiPropertyOptional({
+    description: 'Optimization preset resolved by the backend',
+    enum: OptimizationPreset,
+    example: OptimizationPreset.FAST,
+  })
+  @IsOptional()
+  @IsEnum(OptimizationPreset)
+  preset?: OptimizationPreset;
 
   @ApiPropertyOptional({
     description: 'Optimization parameters',

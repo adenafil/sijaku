@@ -91,10 +91,13 @@ model Verification {
 }
 
 model AppSetting {
-  id              String          @id @db.VarChar(50)
-  activeVersionId String          @db.VarChar(36)
-  createdAt       DateTime        @default(now()) @db.DateTime(0)
-  updatedAt       DateTime        @updatedAt @db.DateTime(0)
+  id                               String   @id @db.VarChar(50)
+  activeVersionId                  String   @db.VarChar(36)
+  defaultOptimizationPreset        String   @default("FAST") @db.VarChar(10)
+  askOptimizationPresetBeforeStart Boolean  @default(true)
+  optimizationAdvancedOverrides    Json?
+  createdAt                        DateTime @default(now()) @db.DateTime(0)
+  updatedAt                        DateTime @updatedAt @db.DateTime(0)
 
   activeVersion AcademicVersion @relation(fields: [activeVersionId], references: [id])
 

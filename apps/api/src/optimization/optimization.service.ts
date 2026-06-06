@@ -25,6 +25,10 @@ import {
   normalizeOptimizationParameters,
 } from './helpers/optimization-parameters.helper';
 import {
+  applyOptimizationAdvancedOverrides,
+  resolveOptimizationPreset,
+} from './helpers/optimization-preset.helper';
+import {
   calculateOptimizationProgress,
   parseRedisProgress,
 } from './helpers/optimization-progress.helper';
@@ -279,9 +283,21 @@ export class OptimizationService {
     const versionId = await this.resolveActiveVersionId();
     await this.assertMasterDataAvailable(versionId);
 
-    const normalizedParameters = normalizeOptimizationParameters(
-      data.parameters,
-    );
+    const settings = await this.settingsService.getGeneralSettings();
+    const selectedPreset = data.preset
+      ? resolveOptimizationPreset(data.preset)
+      : !data.parameters
+        ? resolveOptimizationPreset(settings.defaultOptimizationPreset)
+        : null;
+
+    const normalizedParameters = selectedPreset
+      ? normalizeOptimizationParameters(
+          applyOptimizationAdvancedOverrides(
+            selectedPreset,
+            settings.optimizationAdvancedOverrides,
+          ),
+        )
+      : normalizeOptimizationParameters(data.parameters);
 
     // Create optimization result record
     const optimizationResult = await prisma.optimizationResult.create({

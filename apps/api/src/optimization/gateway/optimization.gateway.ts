@@ -49,10 +49,9 @@ export class OptimizationGateway
   private clientSubscriptions = new Map<string, string>(); // clientId -> optimizationId
   private authenticatedUsers = new Map<string, AuthenticatedSocketUser>(); // clientId -> user
 
-  // Throttling: track last broadcast time per optimization
-  // Match worker logInterval (500ms) for real-time updates
+  // Throttling: track last broadcast time per optimization.
   private lastBroadcastTime = new Map<string, number>();
-  private readonly THROTTLE_MS = 500; // Match worker logInterval for real-time updates
+  private readonly THROTTLE_MS = 500;
 
   constructor(private readonly optimizationService: OptimizationService) {
     this.initializeQueueEvents();

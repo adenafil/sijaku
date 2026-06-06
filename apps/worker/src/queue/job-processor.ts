@@ -317,7 +317,7 @@ export async function processOptimizationJob(job: Job) {
         enabled: true,
         output: resolvedSALogging.output,
         level: resolvedSALogging.level,
-        logInterval: 10_000,
+        logInterval: resolvedParameters.logInterval,
         filePath: resolvedSALogging.filePath,
       },
       onProgress: async (

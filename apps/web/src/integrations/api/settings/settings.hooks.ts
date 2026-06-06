@@ -19,8 +19,12 @@ import {
   deleteAcademicVersion,
   getAcademicVersions,
   getGeneralSettings,
+  updateOptimizationPreferences,
 } from './settings.api'
-import type { CreateAcademicVersionDto } from './settings.types'
+import type {
+  CreateAcademicVersionDto,
+  UpdateOptimizationPreferencesDto,
+} from './settings.types'
 
 export const SETTINGS_KEY = 'settings'
 
@@ -91,6 +95,18 @@ export function useDeleteAcademicVersion() {
     retry: false,
     onSuccess: async () => {
       await invalidateAcademicVersionScopedQueries(queryClient)
+    },
+  })
+}
+
+export function useUpdateOptimizationPreferences() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (data: UpdateOptimizationPreferencesDto) =>
+      updateOptimizationPreferences({ data }),
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [[SETTINGS_KEY]])
     },
   })
 }

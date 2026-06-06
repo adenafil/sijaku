@@ -1,6 +1,21 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { SemesterType } from '@sijaku/database';
-import { IsEnum, IsString, Matches } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsEnum,
+  IsOptional,
+  IsString,
+  Matches,
+  ValidateNested,
+} from 'class-validator';
+import { OptimizationPreset } from '../../optimization/helpers/optimization-preset.helper';
+import { OptimizationParamsDto } from '../../optimization/dto/optimization.dto';
+
+export class OptimizationAdvancedOverridesDto extends PartialType(
+  OptimizationParamsDto,
+) {}
 
 export class AcademicVersionDto {
   @ApiProperty({ example: '8f9f3cb6-bfd9-4956-8c86-9b88e9f8be11' })
@@ -43,6 +58,19 @@ export class GeneralSettingsDto {
 
   @ApiProperty({ example: 'Jadwal Perkuliahan TA 2025-2026 Genap' })
   pdfTitle: string;
+
+  @ApiProperty({ enum: OptimizationPreset, example: OptimizationPreset.FAST })
+  defaultOptimizationPreset: OptimizationPreset;
+
+  @ApiProperty({ example: true })
+  askOptimizationPresetBeforeStart: boolean;
+
+  @ApiPropertyOptional({
+    type: OptimizationAdvancedOverridesDto,
+    description:
+      'Global sparse advanced overrides applied on top of preset-based optimization runs',
+  })
+  optimizationAdvancedOverrides: OptimizationAdvancedOverridesDto;
 }
 
 export class CreateAcademicVersionDto {
@@ -56,4 +84,20 @@ export class CreateAcademicVersionDto {
   @ApiProperty({ enum: SemesterType, example: SemesterType.GENAP })
   @IsEnum(SemesterType)
   semesterType: SemesterType;
+}
+
+export class UpdateOptimizationPreferencesDto {
+  @ApiProperty({ enum: OptimizationPreset, example: OptimizationPreset.FAST })
+  @IsEnum(OptimizationPreset)
+  defaultOptimizationPreset: OptimizationPreset;
+
+  @ApiProperty({ example: true })
+  @IsBoolean()
+  askOptimizationPresetBeforeStart: boolean;
+
+  @ApiPropertyOptional({ type: OptimizationAdvancedOverridesDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OptimizationAdvancedOverridesDto)
+  optimizationAdvancedOverrides?: OptimizationAdvancedOverridesDto;
 }

@@ -4,6 +4,7 @@ import Redis from 'ioredis';
 import { OptimizationService } from './optimization.service';
 import { renderTimetablePdfHtml } from './pdf/timetable-pdf.renderer';
 import { chromium } from 'playwright';
+import { OptimizationPreset } from './helpers/optimization-preset.helper';
 
 jest.mock('ioredis', () =>
   jest.fn().mockImplementation(() => ({
@@ -100,16 +101,24 @@ describe('OptimizationService', () => {
       mockActivityLogService as any,
     );
     jest.clearAllMocks();
+    mockQueue.add.mockResolvedValue({
+      id: 'job-1',
+      getState: jest.fn().mockResolvedValue('waiting'),
+    });
     mockCourseCount.mockResolvedValue(10);
     mockLecturerCount.mockResolvedValue(12);
     mockRoomCount.mockResolvedValue(8);
     mockCourseLecturerCount.mockResolvedValue(14);
     mockCourseRoomCount.mockResolvedValue(9);
     mockSettingsService.getGeneralSettings.mockResolvedValue({
+      activeVersionId: 'version-1',
       academicYear: '2026/2027',
       semesterType: SemesterType.GANJIL,
       semesterLabel: 'Semester Ganjil 2026/2027',
       pdfTitle: 'Jadwal Perkuliahan TA 2026-2027 Ganjil',
+      defaultOptimizationPreset: OptimizationPreset.FAST,
+      askOptimizationPresetBeforeStart: true,
+      optimizationAdvancedOverrides: {},
     });
     mockOptimizationIterationDeleteMany.mockResolvedValue({ count: 0 });
     mockOptimizationResultDelete.mockResolvedValue({ id: 'opt-1' });
@@ -135,6 +144,209 @@ describe('OptimizationService', () => {
 
     expect(mockOptimizationResultCreate).not.toHaveBeenCalled();
     expect(mockQueue.add).not.toHaveBeenCalled();
+  });
+
+  it('runOptimization resolves FAST preset parameters including logInterval', async () => {
+    mockOptimizationResultCreate.mockResolvedValue({ id: 'opt-fast', name: 'Optimization Fast' });
+    mockQueue.add.mockResolvedValue({
+      id: 'opt-fast',
+      getState: jest.fn().mockResolvedValue('waiting'),
+    });
+
+    await service.runOptimization('user-1', {
+      name: 'Optimization Fast',
+      algorithmType: 'HYBRID' as any,
+      preset: OptimizationPreset.FAST,
+    });
+
+    expect(mockOptimizationResultCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          parameters: expect.objectContaining({
+            maxIterations: 20_000,
+            reheatingThreshold: 500,
+            reheatingFactor: 150,
+            maxReheats: 10,
+            logInterval: 500,
+            tabuSearchEnabled: false,
+            enableIntensification: false,
+          }),
+        }),
+      }),
+    );
+    expect(mockQueue.add).toHaveBeenCalledWith(
+      'run-optimization',
+      expect.objectContaining({
+        parameters: expect.objectContaining({ logInterval: 500 }),
+      }),
+      expect.any(Object),
+    );
+  });
+
+  it('runOptimization applies global advanced overrides only to preset-based runs', async () => {
+    mockOptimizationResultCreate.mockResolvedValue({ id: 'opt-override', name: 'Optimization Override' });
+    mockQueue.add.mockResolvedValue({
+      id: 'opt-override',
+      getState: jest.fn().mockResolvedValue('waiting'),
+    });
+    mockSettingsService.getGeneralSettings.mockResolvedValue({
+      activeVersionId: 'version-1',
+      academicYear: '2026/2027',
+      semesterType: SemesterType.GANJIL,
+      semesterLabel: 'Semester Ganjil 2026/2027',
+      pdfTitle: 'Jadwal Perkuliahan TA 2026-2027 Ganjil',
+      defaultOptimizationPreset: OptimizationPreset.FAST,
+      askOptimizationPresetBeforeStart: true,
+      optimizationAdvancedOverrides: {
+        maxIterations: 99_999,
+        tabuSearchEnabled: true,
+        logInterval: 7_500,
+      },
+    });
+
+    await service.runOptimization('user-1', {
+      name: 'Optimization Override',
+      algorithmType: 'HYBRID' as any,
+      preset: OptimizationPreset.FAST,
+    });
+
+    await service.runOptimization('user-1', {
+      name: 'Optimization Legacy Override',
+      algorithmType: 'HYBRID' as any,
+      parameters: { maxIterations: 25_000, logInterval: 1_500 },
+    });
+
+    expect(mockOptimizationResultCreate).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          parameters: expect.objectContaining({
+            maxIterations: 99_999,
+            tabuSearchEnabled: true,
+            logInterval: 7_500,
+          }),
+        }),
+      }),
+    );
+    expect(mockOptimizationResultCreate).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          parameters: expect.objectContaining({
+            maxIterations: 25_000,
+            logInterval: 1_500,
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('runOptimization resolves MEDIUM and SLOW preset parameters from the backend matrix', async () => {
+    mockOptimizationResultCreate.mockResolvedValue({ id: 'opt-medium', name: 'Optimization Medium' });
+    mockQueue.add.mockResolvedValue({
+      id: 'opt-medium',
+      getState: jest.fn().mockResolvedValue('waiting'),
+    });
+
+    await service.runOptimization('user-1', {
+      name: 'Optimization Medium',
+      algorithmType: 'HYBRID' as any,
+      preset: OptimizationPreset.MEDIUM,
+    });
+
+    await service.runOptimization('user-1', {
+      name: 'Optimization Slow',
+      algorithmType: 'HYBRID' as any,
+      preset: OptimizationPreset.SLOW,
+    });
+
+    expect(mockOptimizationResultCreate).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          parameters: expect.objectContaining({
+            maxIterations: 350_000,
+            reheatingThreshold: 2_000,
+            reheatingFactor: 500,
+            maxReheats: 20,
+            logInterval: 20_000,
+          }),
+        }),
+      }),
+    );
+    expect(mockOptimizationResultCreate).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          parameters: expect.objectContaining({
+            maxIterations: 1_000_000,
+            reheatingThreshold: 2_000,
+            reheatingFactor: 500,
+            maxReheats: 100,
+            logInterval: 50_000,
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('runOptimization falls back to the global default preset when payload is empty', async () => {
+    mockOptimizationResultCreate.mockResolvedValue({ id: 'opt-default', name: 'Optimization Default' });
+    mockQueue.add.mockResolvedValue({
+      id: 'opt-default',
+      getState: jest.fn().mockResolvedValue('waiting'),
+    });
+    mockSettingsService.getGeneralSettings.mockResolvedValue({
+      activeVersionId: 'version-1',
+      academicYear: '2026/2027',
+      semesterType: SemesterType.GANJIL,
+      semesterLabel: 'Semester Ganjil 2026/2027',
+      pdfTitle: 'Jadwal Perkuliahan TA 2026-2027 Ganjil',
+      defaultOptimizationPreset: OptimizationPreset.SLOW,
+      askOptimizationPresetBeforeStart: false,
+      optimizationAdvancedOverrides: {},
+    });
+
+    await service.runOptimization('user-1', {
+      name: 'Optimization Default',
+      algorithmType: 'HYBRID' as any,
+    });
+
+    expect(mockOptimizationResultCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          parameters: expect.objectContaining({
+            maxIterations: 1_000_000,
+            logInterval: 50_000,
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('runOptimization keeps the legacy parameters flow working', async () => {
+    mockOptimizationResultCreate.mockResolvedValue({ id: 'opt-legacy', name: 'Optimization Legacy' });
+    mockQueue.add.mockResolvedValue({
+      id: 'opt-legacy',
+      getState: jest.fn().mockResolvedValue('waiting'),
+    });
+
+    await service.runOptimization('user-1', {
+      name: 'Optimization Legacy',
+      algorithmType: 'HYBRID' as any,
+      parameters: { maxIterations: 25_000, logInterval: 1_500 },
+    });
+
+    expect(mockOptimizationResultCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          parameters: expect.objectContaining({
+            maxIterations: 25_000,
+            logInterval: 1_500,
+          }),
+        }),
+      }),
+    );
   });
 
   it('should use pdfTitle from settings when exporting timetable pdf', async () => {

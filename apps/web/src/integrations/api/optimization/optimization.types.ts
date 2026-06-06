@@ -12,6 +12,8 @@ export enum AlgorithmType {
   HYBRID = 'HYBRID',
 }
 
+export type OptimizationPreset = 'FAST' | 'MEDIUM' | 'SLOW'
+
 export interface OptimizationParams {
   initialTemperature?: number;
   minTemperature?: number;
@@ -38,6 +40,7 @@ export interface OptimizationParams {
   intensificationEarlyStopNoBestImproveIterations?: number;
   intensificationBudgetFractionOfMaxIterations?: number;
   operatorSelectionMode?: 'hybrid' | 'roulette-wheel';
+  logInterval?: number;
 }
 
 export interface OptimizationMetrics {
@@ -171,6 +174,7 @@ export interface QueueStatus {
 export interface RunOptimizationDto {
   name: string;
   algorithmType: AlgorithmType;
+  preset?: OptimizationPreset;
   parameters?: OptimizationParams;
 }
 

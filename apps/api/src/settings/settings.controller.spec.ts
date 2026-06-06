@@ -2,11 +2,13 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { SemesterType } from '@sijaku/database';
 import { SettingsController } from './settings.controller';
 import { SettingsService } from './settings.service';
+import { OptimizationPreset } from '../optimization/helpers/optimization-preset.helper';
 
 describe('SettingsController', () => {
   let controller: SettingsController;
   const mockSettingsService = {
     getGeneralSettings: jest.fn(),
+    updateOptimizationPreferences: jest.fn(),
     listAcademicVersions: jest.fn(),
     createAcademicVersion: jest.fn(),
     activateAcademicVersion: jest.fn(),
@@ -35,6 +37,9 @@ describe('SettingsController', () => {
       semesterType: SemesterType.GENAP,
       semesterLabel: 'Semester Genap 2025/2026',
       pdfTitle: 'Jadwal Perkuliahan TA 2025-2026 Genap',
+      defaultOptimizationPreset: OptimizationPreset.FAST,
+      askOptimizationPresetBeforeStart: true,
+      optimizationAdvancedOverrides: {},
     };
     mockSettingsService.getGeneralSettings.mockResolvedValue(payload);
 
@@ -57,6 +62,31 @@ describe('SettingsController', () => {
     mockSettingsService.listAcademicVersions.mockResolvedValue(payload);
 
     await expect(controller.listAcademicVersions()).resolves.toEqual(payload);
+  });
+
+  it('should update optimization preferences', async () => {
+    const payload = {
+      activeVersionId: 'version-1',
+      academicYear: '2025/2026',
+      semesterType: SemesterType.GENAP,
+      semesterLabel: 'Semester Genap 2025/2026',
+      pdfTitle: 'Jadwal Perkuliahan TA 2025-2026 Genap',
+      defaultOptimizationPreset: OptimizationPreset.MEDIUM,
+      askOptimizationPresetBeforeStart: false,
+      optimizationAdvancedOverrides: { maxIterations: 55000 },
+    };
+    mockSettingsService.updateOptimizationPreferences.mockResolvedValue(payload);
+
+    await expect(
+      controller.updateOptimizationPreferences(
+        { session: { user: { id: 'user-1', name: 'Admin' } } } as any,
+        {
+          defaultOptimizationPreset: OptimizationPreset.MEDIUM,
+          askOptimizationPresetBeforeStart: false,
+          optimizationAdvancedOverrides: { maxIterations: 55000 },
+        },
+      ),
+    ).resolves.toEqual(payload);
   });
 
   it('should create an academic version', async () => {
@@ -90,6 +120,9 @@ describe('SettingsController', () => {
       semesterType: SemesterType.GANJIL,
       semesterLabel: 'Semester Ganjil 2026/2027',
       pdfTitle: 'Jadwal Perkuliahan TA 2026-2027 Ganjil',
+      defaultOptimizationPreset: OptimizationPreset.FAST,
+      askOptimizationPresetBeforeStart: true,
+      optimizationAdvancedOverrides: {},
     };
     mockSettingsService.activateAcademicVersion.mockResolvedValue(payload);
 

@@ -32,6 +32,7 @@ export const DEFAULT_SOLVER_PARAMETERS = {
   intensificationEarlyStopNoBestImproveIterations: 800,
   intensificationBudgetFractionOfMaxIterations: 0.25,
   operatorSelectionMode: 'hybrid' as const,
+  logInterval: 10_000,
 };
 
 export type SolverOperatorSelectionMode = 'hybrid' | 'roulette-wheel';
@@ -62,6 +63,7 @@ export interface SolverParameterInput {
   intensificationEarlyStopNoBestImproveIterations?: unknown;
   intensificationBudgetFractionOfMaxIterations?: unknown;
   operatorSelectionMode?: unknown;
+  logInterval?: unknown;
 }
 
 export interface ResolvedSolverParameters {
@@ -90,6 +92,7 @@ export interface ResolvedSolverParameters {
   intensificationEarlyStopNoBestImproveIterations: number;
   intensificationBudgetFractionOfMaxIterations: number;
   operatorSelectionMode: SolverOperatorSelectionMode;
+  logInterval: number;
 }
 
 export function resolveNumber(
@@ -292,5 +295,8 @@ export function resolveSolverParameters(parameters: unknown): ResolvedSolverPara
       { strictGreaterThanMin: true, min: 0, max: 1 },
     ),
     operatorSelectionMode: resolveOperatorSelectionMode(raw.operatorSelectionMode),
+    logInterval: resolveInteger(raw.logInterval, DEFAULT_SOLVER_PARAMETERS.logInterval, {
+      min: 1,
+    }),
   };
 }

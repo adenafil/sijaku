@@ -1,3 +1,8 @@
+import type {
+  OptimizationParams,
+  OptimizationPreset,
+} from '@/integrations/api/optimization/optimization.types'
+
 export interface SAConfig {
   // Core SA Parameters
   initialTemperature: number
@@ -40,7 +45,11 @@ export interface SAConfig {
   }
 }
 
-export type OptimizationApiParams = Omit<SAConfig, 'logging'>
+export type OptimizationApiParams = Omit<SAConfig, 'logging'> & {
+  logInterval: number
+}
+
+export type OptimizationAdvancedOverrides = Partial<OptimizationApiParams>
 
 export const DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES = [
   'Fix Lecturer Conflict',
@@ -48,8 +57,83 @@ export const DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES = [
   'Fix Room Capacity',
 ] as const
 
+export const DEFAULT_SA_CONFIG: SAConfig = {
+  initialTemperature: 100000,
+  minTemperature: 0.0000001,
+  coolingRate: 0.9995,
+  maxIterations: 20000,
+  hardConstraintWeight: 100000,
+  reheatingThreshold: 500,
+  reheatingFactor: 150,
+  maxReheats: 10,
+  tabuSearchEnabled: true,
+  tabuTenure: 50,
+  maxTabuListSize: 1000,
+  aspirationEnabled: true,
+  enableIntensification: false,
+  intensificationIterations: 2000,
+  maxIntensificationAttempts: 3,
+  intensificationStagnationLimit: 300,
+  intensificationStartTemperatureMode: 'phase1-end',
+  intensificationStartTempMultiplier: 1.0,
+  intensificationStartTempCapRatio: 1.0,
+  intensificationUseTabu: true,
+  intensificationTargetedOperatorNames: [...DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES],
+  intensificationTargetedSelectionRate: 0.7,
+  intensificationEarlyStopNoBestImproveIterations: 800,
+  intensificationBudgetFractionOfMaxIterations: 0.25,
+  operatorSelectionMode: 'hybrid',
+  logging: {
+    enabled: true,
+    level: 'info',
+    logInterval: 10000,
+  },
+}
+
+export const PRESET_SA_CONFIGS: Record<OptimizationPreset, SAConfig> = {
+  FAST: {
+    ...DEFAULT_SA_CONFIG,
+    maxIterations: 20_000,
+    reheatingThreshold: 500,
+    reheatingFactor: 150,
+    maxReheats: 10,
+    tabuSearchEnabled: false,
+    enableIntensification: false,
+    logging: {
+      ...DEFAULT_SA_CONFIG.logging,
+      logInterval: 500,
+    },
+  },
+  MEDIUM: {
+    ...DEFAULT_SA_CONFIG,
+    maxIterations: 350_000,
+    reheatingThreshold: 2_000,
+    reheatingFactor: 500,
+    maxReheats: 20,
+    tabuSearchEnabled: false,
+    enableIntensification: false,
+    logging: {
+      ...DEFAULT_SA_CONFIG.logging,
+      logInterval: 20_000,
+    },
+  },
+  SLOW: {
+    ...DEFAULT_SA_CONFIG,
+    maxIterations: 1_000_000,
+    reheatingThreshold: 2_000,
+    reheatingFactor: 500,
+    maxReheats: 100,
+    tabuSearchEnabled: false,
+    enableIntensification: false,
+    logging: {
+      ...DEFAULT_SA_CONFIG.logging,
+      logInterval: 50_000,
+    },
+  },
+}
+
 export function buildOptimizationParamsPayload(config: SAConfig): OptimizationApiParams {
-  const { logging: _logging, ...params } = config
+  const { logging, ...params } = config
   const targetedOperatorNames = Array.from(
     new Set(
       params.intensificationTargetedOperatorNames
@@ -60,11 +144,88 @@ export function buildOptimizationParamsPayload(config: SAConfig): OptimizationAp
 
   return {
     ...params,
+    logInterval: logging.logInterval,
     intensificationTargetedOperatorNames:
       targetedOperatorNames.length > 0
         ? targetedOperatorNames
         : [...DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES],
   }
+}
+
+export function getPresetConfig(preset: OptimizationPreset): SAConfig {
+  return structuredClone(PRESET_SA_CONFIGS[preset])
+}
+
+export function applyOptimizationAdvancedOverrides(
+  preset: OptimizationPreset,
+  overrides?: OptimizationAdvancedOverrides,
+): SAConfig {
+  const baseConfig = getPresetConfig(preset)
+
+  if (!overrides) {
+    return baseConfig
+  }
+
+  return optimizationParamsToSAConfig({
+    ...buildOptimizationParamsPayload(baseConfig),
+    ...overrides,
+  })
+}
+
+export function optimizationParamsToSAConfig(
+  params?: Partial<OptimizationParams>,
+): SAConfig {
+  const defaults = structuredClone(DEFAULT_SA_CONFIG)
+
+  if (!params) {
+    return defaults
+  }
+
+  return {
+    ...defaults,
+    ...params,
+    intensificationTargetedOperatorNames:
+      params.intensificationTargetedOperatorNames &&
+      params.intensificationTargetedOperatorNames.length > 0
+        ? [...params.intensificationTargetedOperatorNames]
+        : [...defaults.intensificationTargetedOperatorNames],
+    logging: {
+      ...defaults.logging,
+      logInterval: params.logInterval ?? defaults.logging.logInterval,
+    },
+  }
+}
+
+function arraysEqual(left: string[], right: string[]) {
+  return left.length === right.length && left.every((value, index) => value === right[index])
+}
+
+export function buildSparseOptimizationOverrides(
+  config: SAConfig,
+  preset: OptimizationPreset,
+): OptimizationAdvancedOverrides {
+  const currentParams = buildOptimizationParamsPayload(config)
+  const presetParams = buildOptimizationParamsPayload(getPresetConfig(preset))
+  const overrides: OptimizationAdvancedOverrides = {}
+
+  for (const [key, value] of Object.entries(currentParams) as Array<
+    [keyof OptimizationApiParams, OptimizationApiParams[keyof OptimizationApiParams]]
+  >) {
+    const presetValue = presetParams[key]
+
+    if (Array.isArray(value) && Array.isArray(presetValue)) {
+      if (!arraysEqual(value, presetValue)) {
+        ;(overrides as Record<string, unknown>)[key] = value
+      }
+      continue
+    }
+
+    if (value !== presetValue) {
+      ;(overrides as Record<string, unknown>)[key] = value
+    }
+  }
+
+  return overrides
 }
 
 export interface OptimizationResult {
@@ -113,37 +274,4 @@ export interface OptimizationHistoryPoint {
   stagnationCount?: number
   phase?: string
   improvement?: number
-}
-
-export const DEFAULT_SA_CONFIG: SAConfig = {
-  initialTemperature: 100000,
-  minTemperature: 0.0000001,
-  coolingRate: 0.9995,
-  maxIterations: 20000,
-  hardConstraintWeight: 100000,
-  reheatingThreshold: 500,
-  reheatingFactor: 150,
-  maxReheats: 10,
-  tabuSearchEnabled: true,
-  tabuTenure: 50,
-  maxTabuListSize: 1000,
-  aspirationEnabled: true,
-  enableIntensification: false,
-  intensificationIterations: 2000,
-  maxIntensificationAttempts: 3,
-  intensificationStagnationLimit: 300,
-  intensificationStartTemperatureMode: 'phase1-end',
-  intensificationStartTempMultiplier: 1.0,
-  intensificationStartTempCapRatio: 1.0,
-  intensificationUseTabu: true,
-  intensificationTargetedOperatorNames: [...DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES],
-  intensificationTargetedSelectionRate: 0.7,
-  intensificationEarlyStopNoBestImproveIterations: 800,
-  intensificationBudgetFractionOfMaxIterations: 0.25,
-  operatorSelectionMode: 'hybrid',
-  logging: {
-    enabled: true,
-    level: 'info',
-    logInterval: 500,
-  },
 }

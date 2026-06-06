@@ -58,9 +58,11 @@ INSERT INTO `academic_versions` (
     NOW()
 );
 
-INSERT INTO `app_settings` (`id`, `activeVersionId`, `createdAt`, `updatedAt`)
-VALUES ('general', @active_version_id, NOW(), NOW())
+INSERT INTO `app_settings` (`id`, `academicYear`, `semesterType`, `activeVersionId`, `createdAt`, `updatedAt`)
+VALUES ('general', @source_academic_year, @source_semester_type, @active_version_id, NOW(), NOW())
 ON DUPLICATE KEY UPDATE
+    `academicYear` = VALUES(`academicYear`),
+    `semesterType` = VALUES(`semesterType`),
     `activeVersionId` = VALUES(`activeVersionId`),
     `updatedAt` = NOW();
 

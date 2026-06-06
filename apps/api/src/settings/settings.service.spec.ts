@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ActivityType, SemesterType } from '@sijaku/database';
 import { SettingsService } from './settings.service';
 import { ActivityLogService } from '../common/activity-log.service';
+import { OptimizationPreset } from '../optimization/helpers/optimization-preset.helper';
 
 jest.mock('@sijaku/database', () => ({
   ...jest.requireActual('@sijaku/database'),
@@ -53,6 +54,8 @@ describe('SettingsService', () => {
     (prisma.appSetting.findUnique as jest.Mock).mockResolvedValue({
       id: 'general',
       activeVersionId: 'version-1',
+      defaultOptimizationPreset: OptimizationPreset.FAST,
+      askOptimizationPresetBeforeStart: true,
     });
     (prisma.academicVersion.findUnique as jest.Mock).mockResolvedValue({
       id: 'version-1',
@@ -69,7 +72,78 @@ describe('SettingsService', () => {
       semesterType: SemesterType.GENAP,
       semesterLabel: 'Semester Genap 2025/2026',
       pdfTitle: 'Jadwal Perkuliahan TA 2025-2026 Genap',
+      defaultOptimizationPreset: OptimizationPreset.FAST,
+      askOptimizationPresetBeforeStart: true,
+      optimizationAdvancedOverrides: {},
     });
+  });
+
+  it('should update optimization preferences and log before/after values', async () => {
+    (prisma.appSetting.findUnique as jest.Mock)
+      .mockResolvedValueOnce({
+        id: 'general',
+        activeVersionId: 'version-1',
+        defaultOptimizationPreset: OptimizationPreset.FAST,
+        askOptimizationPresetBeforeStart: true,
+        optimizationAdvancedOverrides: { maxIterations: 50000 },
+      })
+      .mockResolvedValue({
+        id: 'general',
+        activeVersionId: 'version-1',
+        defaultOptimizationPreset: OptimizationPreset.SLOW,
+        askOptimizationPresetBeforeStart: false,
+        optimizationAdvancedOverrides: { maxIterations: 70000 },
+      });
+    (prisma.appSetting.update as jest.Mock).mockResolvedValue(undefined);
+    (prisma.academicVersion.findUnique as jest.Mock).mockResolvedValue({
+      id: 'version-1',
+      academicYear: '2025/2026',
+      semesterType: SemesterType.GENAP,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    await expect(
+      service.updateOptimizationPreferences(
+        {
+          defaultOptimizationPreset: OptimizationPreset.SLOW,
+          askOptimizationPresetBeforeStart: false,
+          optimizationAdvancedOverrides: { maxIterations: 70000 },
+        },
+        { userId: 'user-1', actorName: 'Admin' },
+      ),
+    ).resolves.toMatchObject({
+      defaultOptimizationPreset: OptimizationPreset.SLOW,
+      askOptimizationPresetBeforeStart: false,
+    });
+
+    expect(prisma.appSetting.update).toHaveBeenCalledWith({
+      where: { id: 'general' },
+      data: {
+        defaultOptimizationPreset: OptimizationPreset.SLOW,
+        askOptimizationPresetBeforeStart: false,
+        optimizationAdvancedOverrides: { maxIterations: 70000 },
+      },
+    });
+    expect(mockActivityLogService.logActivity).toHaveBeenCalledWith(
+      'user-1',
+      ActivityType.SETTINGS_UPDATED,
+      'Optimization preferences updated: SLOW preset without prompt',
+      expect.objectContaining({
+        action: 'update-optimization-preferences',
+        before: {
+          defaultOptimizationPreset: OptimizationPreset.FAST,
+          askOptimizationPresetBeforeStart: true,
+          optimizationAdvancedOverrides: { maxIterations: 50000 },
+        },
+        after: {
+          defaultOptimizationPreset: OptimizationPreset.SLOW,
+          askOptimizationPresetBeforeStart: false,
+          optimizationAdvancedOverrides: { maxIterations: 70000 },
+        },
+      }),
+    );
   });
 
   it('should create a new academic version', async () => {
@@ -133,6 +207,9 @@ describe('SettingsService', () => {
     (prisma.appSetting.findUnique as jest.Mock).mockResolvedValue({
       id: 'general',
       activeVersionId: 'version-1',
+      defaultOptimizationPreset: OptimizationPreset.FAST,
+      askOptimizationPresetBeforeStart: true,
+      optimizationAdvancedOverrides: null,
     });
     (prisma.academicVersion.findUnique as jest.Mock).mockResolvedValue(
       deletedVersion,
@@ -178,6 +255,9 @@ describe('SettingsService', () => {
     (prisma.appSetting.findUnique as jest.Mock).mockResolvedValue({
       id: 'general',
       activeVersionId: 'version-1',
+      defaultOptimizationPreset: OptimizationPreset.FAST,
+      askOptimizationPresetBeforeStart: true,
+      optimizationAdvancedOverrides: null,
     });
     (prisma.academicVersion.findUnique as jest.Mock).mockResolvedValue({
       id: 'version-1',
