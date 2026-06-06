@@ -4,15 +4,18 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import { DayOfWeek, Prisma } from '@sijaku/database';
+import { Prisma } from '@sijaku/database';
 import { CreateLecturerDto, UpdateLecturerDto } from './dto/lecturer.dto';
-import {
-  AddResearchDayDto,
-  AddPreferredTimeDto,
-} from './dto/lecturer-preferences.dto';
+import { AddLecturerUnavailabilityDto } from './dto/lecturer-preferences.dto';
 import { generateExcelBuffer } from '../import/helpers/excel.helper';
-import { createPaginatedResponse, calculateSkip } from '../common/helpers/pagination.helper';
-import { PaginationQueryDto, PaginatedResponse } from '../common/dto/pagination.dto';
+import {
+  createPaginatedResponse,
+  calculateSkip,
+} from '../common/helpers/pagination.helper';
+import {
+  PaginationQueryDto,
+  PaginatedResponse,
+} from '../common/dto/pagination.dto';
 
 const lecturerListInclude = {
   prodi: true,
@@ -28,8 +31,7 @@ const lecturerListInclude = {
       },
     },
   },
-  researchDays: true,
-  preferredTimes: true,
+  unavailabilities: true,
 } satisfies Prisma.LecturerInclude;
 
 type LecturerListItem = Prisma.LecturerGetPayload<{
@@ -57,11 +59,17 @@ const LECTURER_SLOT_TIME_RANGES = [
 ] as const;
 
 function lecturerSlotStartToTime(slot: number): string {
-  return LECTURER_SLOT_TIME_RANGES[slot - 1]?.start ?? LECTURER_SLOT_TIME_RANGES[0].start;
+  return (
+    LECTURER_SLOT_TIME_RANGES[slot - 1]?.start ??
+    LECTURER_SLOT_TIME_RANGES[0].start
+  );
 }
 
 function lecturerSlotEndToTime(slot: number): string {
-  return LECTURER_SLOT_TIME_RANGES[slot - 1]?.end ?? LECTURER_SLOT_TIME_RANGES[0].end;
+  return (
+    LECTURER_SLOT_TIME_RANGES[slot - 1]?.end ??
+    LECTURER_SLOT_TIME_RANGES[0].end
+  );
 }
 
 @Injectable()
@@ -96,12 +104,9 @@ export class LecturersService {
     return createPaginatedResponse(data, total, page, limit);
   }
 
-  // Get all lecturers without pagination (for dropdowns)
   async findAllNoPagination() {
     return prisma.lecturer.findMany({
-      include: {
-        prodi: true,
-      },
+      include: { prodi: true },
       orderBy: { name: 'asc' },
     });
   }
@@ -124,8 +129,7 @@ export class LecturersService {
             },
           },
         },
-        researchDays: true,
-        preferredTimes: true,
+        unavailabilities: true,
       },
     });
 
@@ -153,6 +157,7 @@ export class LecturersService {
             },
           },
         },
+        unavailabilities: true,
       },
     });
 
@@ -165,11 +170,7 @@ export class LecturersService {
 
   async create(data: CreateLecturerDto) {
     return prisma.lecturer.create({
-      data: {
-        ...data,
-        transitTime: data.transitTime ?? 0,
-        maxDailyPeriods: data.maxDailyPeriods ?? 8,
-      },
+      data,
       include: {
         prodi: true,
       },
@@ -219,91 +220,40 @@ export class LecturersService {
     }));
   }
 
-  // ====================
-  // Research Days Management
-  // ====================
-
-  async getResearchDays(id: string) {
+  async getUnavailabilities(id: string) {
     await this.findOne(id);
 
-    return prisma.lecturerResearchDay.findMany({
-      where: { lecturerId: id },
-      orderBy: { day: 'asc' },
-    });
-  }
-
-  async addResearchDay(id: string, data: AddResearchDayDto) {
-    await this.findOne(id);
-
-    // Check if research day already exists
-    const existing = await prisma.lecturerResearchDay.findUnique({
-      where: {
-        lecturerId_day: {
-          lecturerId: id,
-          day: data.day,
-        },
-      },
-    });
-
-    if (existing) {
-      throw new ConflictException(
-        `Research day ${data.day} already exists for this lecturer`,
-      );
-    }
-
-    return prisma.lecturerResearchDay.create({
-      data: {
-        lecturerId: id,
-        day: data.day,
-      },
-    });
-  }
-
-  async removeResearchDay(id: string, day: DayOfWeek) {
-    await this.findOne(id);
-
-    const researchDay = await prisma.lecturerResearchDay.findUnique({
-      where: {
-        lecturerId_day: {
-          lecturerId: id,
-          day,
-        },
-      },
-    });
-
-    if (!researchDay) {
-      throw new NotFoundException(
-        `Research day ${day} not found for this lecturer`,
-      );
-    }
-
-    return prisma.lecturerResearchDay.delete({
-      where: { id: researchDay.id },
-    });
-  }
-
-  // ====================
-  // Preferred Times Management
-  // ====================
-
-  async getPreferredTimes(id: string) {
-    await this.findOne(id);
-
-    return prisma.lecturerPreferredTime.findMany({
+    return prisma.lecturerUnavailability.findMany({
       where: { lecturerId: id },
       orderBy: [{ day: 'asc' }, { startSlot: 'asc' }],
     });
   }
 
-  async addPreferredTime(id: string, data: AddPreferredTimeDto) {
+  async addUnavailability(id: string, data: AddLecturerUnavailabilityDto) {
     await this.findOne(id);
 
-    // Validate startSlot <= endSlot. Equal values represent a single-slot range.
     if (data.startSlot > data.endSlot) {
-      throw new ConflictException('Start slot must be less than or equal to end slot');
+      throw new ConflictException(
+        'Start slot must be less than or equal to end slot',
+      );
     }
 
-    return prisma.lecturerPreferredTime.create({
+    const existing = await prisma.lecturerUnavailability.findUnique({
+      where: {
+        lecturerId_day_startSlot_endSlot: {
+          lecturerId: id,
+          day: data.day,
+          startSlot: data.startSlot,
+          endSlot: data.endSlot,
+        },
+      },
+    });
+
+    if (existing) {
+      throw new ConflictException('Unavailability range already exists');
+    }
+
+    return prisma.lecturerUnavailability.create({
       data: {
         lecturerId: id,
         day: data.day,
@@ -313,22 +263,22 @@ export class LecturersService {
     });
   }
 
-  async removePreferredTime(id: string, preferredTimeId: string) {
+  async removeUnavailability(id: string, unavailabilityId: string) {
     await this.findOne(id);
 
-    const preferredTime = await prisma.lecturerPreferredTime.findFirst({
+    const unavailability = await prisma.lecturerUnavailability.findFirst({
       where: {
-        id: preferredTimeId,
+        id: unavailabilityId,
         lecturerId: id,
       },
     });
 
-    if (!preferredTime) {
-      throw new NotFoundException('Preferred time not found');
+    if (!unavailability) {
+      throw new NotFoundException('Unavailability not found');
     }
 
-    return prisma.lecturerPreferredTime.delete({
-      where: { id: preferredTimeId },
+    return prisma.lecturerUnavailability.delete({
+      where: { id: unavailabilityId },
     });
   }
 
@@ -340,15 +290,11 @@ export class LecturersService {
       code: lecturer.code,
       name: lecturer.name,
       prodi: lecturer.prodi?.name || '',
-      transitTime: lecturer.transitTime,
-      maxDailyPeriods: lecturer.maxDailyPeriods,
-      preferredRoom: lecturer.preferredRoom || '',
-      researchDays: lecturer.researchDays?.map((d) => d.day).join(', ') || '',
-      preferredTimes:
-        lecturer.preferredTimes
+      unavailability:
+        lecturer.unavailabilities
           ?.map(
-            (t) =>
-              `${lecturerSlotStartToTime(t.startSlot)} - ${lecturerSlotEndToTime(t.endSlot)} ${t.day}`,
+            (item) =>
+              `${lecturerSlotStartToTime(item.startSlot)} - ${lecturerSlotEndToTime(item.endSlot)} ${String(item.day).toLowerCase()}`,
           )
           .join(', ') || '',
       courses: lecturer.courses?.map((c) => c.course.code).join(', ') || '',

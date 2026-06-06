@@ -13,17 +13,13 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { DayOfWeek } from '@sijaku/database';
 import { LecturersService } from './lecturers.service';
 import {
   CreateLecturerDto,
   UpdateLecturerDto,
   BulkDeleteDto,
 } from './dto/lecturer.dto';
-import {
-  AddResearchDayDto,
-  AddPreferredTimeDto,
-} from './dto/lecturer-preferences.dto';
+import { AddLecturerUnavailabilityDto } from './dto/lecturer-preferences.dto';
 import { PaginationQueryDto } from '../common/dto/pagination.dto';
 
 @ApiTags('Lecturers')
@@ -138,92 +134,45 @@ export class LecturersController {
     return this.lecturersService.getCourses(id);
   }
 
-  // ====================
-  // Research Days Endpoints
-  // ====================
-
-  @Get(':id/research-days')
-  @ApiOperation({ summary: 'Get research days for lecturer' })
+  @Get(':id/unavailability')
+  @ApiOperation({ summary: 'Get unavailability ranges for lecturer' })
   @ApiParam({ name: 'id', description: 'Lecturer ID' })
-  @ApiResponse({ status: 200, description: 'List of research days' })
+  @ApiResponse({ status: 200, description: 'List of unavailability ranges' })
   @ApiResponse({ status: 404, description: 'Lecturer not found' })
-  getResearchDays(@Param('id') id: string) {
-    return this.lecturersService.getResearchDays(id);
+  getUnavailabilities(@Param('id') id: string) {
+    return this.lecturersService.getUnavailabilities(id);
   }
 
-  @Post(':id/research-days')
-  @ApiOperation({ summary: 'Add research day for lecturer' })
+  @Post(':id/unavailability')
+  @ApiOperation({ summary: 'Add unavailability range for lecturer' })
   @ApiParam({ name: 'id', description: 'Lecturer ID' })
-  @ApiResponse({ status: 201, description: 'Research day added successfully' })
+  @ApiResponse({ status: 201, description: 'Unavailability added successfully' })
   @ApiResponse({ status: 404, description: 'Lecturer not found' })
-  @ApiResponse({ status: 409, description: 'Research day already exists' })
-  addResearchDay(@Param('id') id: string, @Body() data: AddResearchDayDto) {
-    return this.lecturersService.addResearchDay(id, data);
+  @ApiResponse({ status: 409, description: 'Unavailability already exists' })
+  addUnavailability(
+    @Param('id') id: string,
+    @Body() data: AddLecturerUnavailabilityDto,
+  ) {
+    return this.lecturersService.addUnavailability(id, data);
   }
 
-  @Delete(':id/research-days/:day')
+  @Delete(':id/unavailability/:unavailabilityId')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Remove research day from lecturer' })
+  @ApiOperation({ summary: 'Remove unavailability from lecturer' })
   @ApiParam({ name: 'id', description: 'Lecturer ID' })
-  @ApiParam({ name: 'day', description: 'Day of week (MONDAY, TUESDAY, etc.)' })
+  @ApiParam({ name: 'unavailabilityId', description: 'Unavailability ID' })
   @ApiResponse({
     status: 204,
-    description: 'Research day removed successfully',
+    description: 'Unavailability removed successfully',
   })
   @ApiResponse({
     status: 404,
-    description: 'Lecturer or research day not found',
+    description: 'Lecturer or unavailability not found',
   })
-  async removeResearchDay(
+  async removeUnavailability(
     @Param('id') id: string,
-    @Param('day') day: DayOfWeek,
+    @Param('unavailabilityId') unavailabilityId: string,
   ) {
-    await this.lecturersService.removeResearchDay(id, day);
-  }
-
-  // ====================
-  // Preferred Times Endpoints
-  // ====================
-
-  @Get(':id/preferred-times')
-  @ApiOperation({ summary: 'Get preferred teaching times for lecturer' })
-  @ApiParam({ name: 'id', description: 'Lecturer ID' })
-  @ApiResponse({ status: 200, description: 'List of preferred times' })
-  @ApiResponse({ status: 404, description: 'Lecturer not found' })
-  getPreferredTimes(@Param('id') id: string) {
-    return this.lecturersService.getPreferredTimes(id);
-  }
-
-  @Post(':id/preferred-times')
-  @ApiOperation({ summary: 'Add preferred teaching time for lecturer' })
-  @ApiParam({ name: 'id', description: 'Lecturer ID' })
-  @ApiResponse({
-    status: 201,
-    description: 'Preferred time added successfully',
-  })
-  @ApiResponse({ status: 404, description: 'Lecturer not found' })
-  @ApiResponse({ status: 400, description: 'Invalid time range' })
-  addPreferredTime(@Param('id') id: string, @Body() data: AddPreferredTimeDto) {
-    return this.lecturersService.addPreferredTime(id, data);
-  }
-
-  @Delete(':id/preferred-times/:preferredTimeId')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Remove preferred time from lecturer' })
-  @ApiParam({ name: 'id', description: 'Lecturer ID' })
-  @ApiParam({ name: 'preferredTimeId', description: 'Preferred Time ID' })
-  @ApiResponse({
-    status: 204,
-    description: 'Preferred time removed successfully',
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Lecturer or preferred time not found',
-  })
-  async removePreferredTime(
-    @Param('id') id: string,
-    @Param('preferredTimeId') preferredTimeId: string,
-  ) {
-    await this.lecturersService.removePreferredTime(id, preferredTimeId);
+    await this.lecturersService.removeUnavailability(id, unavailabilityId);
   }
 }

@@ -108,9 +108,6 @@ export class ProgramStudiService {
         id: true,
         code: true,
         name: true,
-        transitTime: true,
-        maxDailyPeriods: true,
-        preferredRoom: true,
         _count: {
           select: {
             courses: true,

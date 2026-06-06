@@ -24,6 +24,8 @@ import {
   type ScheduleIndexes,
 } from './index-builders.js';
 
+const GLOBAL_MAX_DAILY_PERIODS = 9;
+
 /**
  * Check if a time slot would cause lecturer conflict
  * Uses O(N) loop - use wouldCauseLecturerConflictIndexed for O(1) lookup
@@ -505,16 +507,13 @@ export function getValidTimeSlotsWithIndexes(
       isValid = false;
     }
 
-    // 8. Max daily periods - uses pre-computed map
+    // 8. Max daily periods - global limit, not lecturer-specific input
     if (isValid) {
       let wouldViolate = false;
       for (const lecturerCode of entry.lecturers) {
-        const lecturer = lecturerMap.get(lecturerCode);
-        if (!lecturer || !lecturer.Max_Daily_Periods) continue;
-        
         const key = `${lecturerCode}_${slot.day}`;
         const existingPeriods = lecturerDayPeriods.get(key) || 0;
-        if (existingPeriods + entry.sks > lecturer.Max_Daily_Periods) {
+        if (existingPeriods + entry.sks > GLOBAL_MAX_DAILY_PERIODS) {
           wouldViolate = true;
           break;
         }

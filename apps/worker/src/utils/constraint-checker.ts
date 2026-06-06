@@ -24,13 +24,10 @@ import {
 // Soft constraints
 import {
   MaxDailyPeriods,
-  PreferredTime,
-  PreferredRoom,
-  TransitTime,
+  Unavailability,
   Compactness,
   PrayerTimeOverlap,
   EveningClassPriority,
-  ResearchDay,
   OverflowPenalty,
   ClassDailyCourseLoadPreference,
   DailyCampusConsistency,
@@ -63,13 +60,10 @@ export interface ConstraintCheckResult {
 }
 
 interface SoftConstraintWeights {
-  preferredTime?: number;
-  preferredRoom?: number;
-  transitTime?: number;
+  unavailability?: number;
   compactness?: number;
   prayerTimeOverlap?: number;
   eveningClassPriority?: number;
-  researchDay?: number;
   overflowPenalty?: number;
   classDailyCourseLoadPreference?: number;
   dailyCampusConsistency?: number;
@@ -133,13 +127,10 @@ export class ConstraintChecker {
     // Initialize soft constraints with configurable weights
     const weights = options.softConstraintWeights ?? {};
     this.softConstraints = [
-      new PreferredTime(weights.preferredTime ?? 10),
-      new PreferredRoom(weights.preferredRoom ?? 10),
-      new TransitTime(weights.transitTime ?? 5),
+      new Unavailability(weights.unavailability ?? 10),
       new Compactness(weights.compactness ?? 15),
       new PrayerTimeOverlap(weights.prayerTimeOverlap ?? 20),
       new EveningClassPriority(weights.eveningClassPriority ?? 20),
-      new ResearchDay(weights.researchDay ?? 10),
       new OverflowPenalty(weights.overflowPenalty ?? 10),
       new ClassDailyCourseLoadPreference(weights.classDailyCourseLoadPreference ?? 35),
       new DailyCampusConsistency(weights.dailyCampusConsistency ?? 15),

@@ -1,42 +1,28 @@
-/**
- * SC1: Prefer lecturer's preferred time slots
- * 
- * OPTIMIZED: Caches parsed preferred time ranges to avoid repeated string parsing.
- * This reduces the ~1.1ms per call to much faster evaluation.
- */
-
 import type { Constraint } from 'timetable-sa';
 import type { TimetableState, Lecturer } from '../../types/index.js';
 
-// Cached parsed preferred time ranges
 interface TimeRange {
   day: string;
   startMinutes: number;
   endMinutes: number;
 }
 
-// Global cache for parsed preferred times (key: preferredTime string)
-const preferredTimeCache = new Map<string, TimeRange[]>();
+const unavailabilityCache = new Map<string, TimeRange[]>();
 
 export function clearPreferredTimeCache(): void {
-  preferredTimeCache.clear();
+  unavailabilityCache.clear();
 }
 
 export function getPreferredTimeCacheStats(): { size: number } {
-  return { size: preferredTimeCache.size };
+  return { size: unavailabilityCache.size };
 }
 
-/**
- * Parse a preferred time string into time ranges (cached)
- * Input format: "08.00 - 12.00 monday, 13.00 - 17.00 tuesday"
- */
-function parsePreferredTime(preferredTime: string): TimeRange[] {
-  // Check cache first
-  const cached = preferredTimeCache.get(preferredTime);
+function parseUnavailability(unavailability: string): TimeRange[] {
+  const cached = unavailabilityCache.get(unavailability);
   if (cached) return cached;
 
   const ranges: TimeRange[] = [];
-  const dailySchedules = preferredTime.toLowerCase().split(', ');
+  const dailySchedules = unavailability.toLowerCase().split(', ');
 
   for (const schedule of dailySchedules) {
     const parts = schedule.trim().split(' ');
@@ -45,14 +31,18 @@ function parsePreferredTime(preferredTime: string): TimeRange[] {
     const day = parts[parts.length - 1]!;
     const timeRange = parts.slice(0, 3).join(' ');
     const [startTime, , endTime] = timeRange.split(' ');
-
     if (!startTime || !endTime) continue;
 
     const [startHour, startMinute] = startTime.split('.').map(Number);
     const [endHour, endMinute] = endTime.split('.').map(Number);
-
-    if (startHour === undefined || startMinute === undefined ||
-        endHour === undefined || endMinute === undefined) continue;
+    if (
+      startHour === undefined ||
+      startMinute === undefined ||
+      endHour === undefined ||
+      endMinute === undefined
+    ) {
+      continue;
+    }
 
     ranges.push({
       day,
@@ -61,63 +51,56 @@ function parsePreferredTime(preferredTime: string): TimeRange[] {
     });
   }
 
-  // Cache the result
-  preferredTimeCache.set(preferredTime, ranges);
+  unavailabilityCache.set(unavailability, ranges);
   return ranges;
 }
 
-export class PreferredTime implements Constraint<TimetableState> {
-  name = 'Preferred Time';
+export class Unavailability implements Constraint<TimetableState> {
+  name = 'Lecturer Unavailability';
   type = 'soft' as const;
   weight: number;
 
-  // Cache lecturer map per evaluation (invalidated when lecturers change)
   private cachedLecturerMap: Map<string, Lecturer> | null = null;
-  private cachedLecturersLength: number = 0;
+  private cachedLecturersLength = 0;
 
   constructor(weight: number = 10) {
     this.weight = weight;
   }
 
-  evaluate(state: TimetableState): number {
-    const { schedule, lecturers } = state;
-    
-    // Reuse lecturer map if lecturers haven't changed
+  private getLecturerMap(lecturers: Lecturer[]) {
     if (!this.cachedLecturerMap || this.cachedLecturersLength !== lecturers.length) {
-      this.cachedLecturerMap = new Map(lecturers.map(l => [l.Code, l]));
+      this.cachedLecturerMap = new Map(lecturers.map((l) => [l.Code, l]));
       this.cachedLecturersLength = lecturers.length;
     }
-    const lecturerMap = this.cachedLecturerMap;
 
+    return this.cachedLecturerMap;
+  }
+
+  evaluate(state: TimetableState): number {
+    const lecturerMap = this.getLecturerMap(state.lecturers);
     let totalScore = 0;
     let count = 0;
 
-    for (const entry of schedule) {
+    for (const entry of state.schedule) {
       const entryDay = entry.timeSlot.day.toLowerCase();
       const [entryHour, entryMinute] = entry.timeSlot.startTime.split(':').map(Number);
       const entryTimeInMinutes = entryHour! * 60 + entryMinute!;
 
       for (const lecturerCode of entry.lecturers) {
         const lecturer = lecturerMap.get(lecturerCode);
-        if (!lecturer || !lecturer.Prefered_Time) continue;
+        const raw = lecturer?.Unavailability?.trim();
+        if (!lecturer || !raw) continue;
 
         count++;
+        const ranges = parseUnavailability(raw);
+        const hitsUnavailable = ranges.some(
+          (range) =>
+            range.day === entryDay &&
+            entryTimeInMinutes >= range.startMinutes &&
+            entryTimeInMinutes < range.endMinutes,
+        );
 
-        // Use cached parsed time ranges
-        const ranges = parsePreferredTime(lecturer.Prefered_Time);
-        
-        // Check if entry matches any preferred range
-        let matches = false;
-        for (const range of ranges) {
-          if (range.day === entryDay && 
-              entryTimeInMinutes >= range.startMinutes && 
-              entryTimeInMinutes < range.endMinutes) {
-            matches = true;
-            break;
-          }
-        }
-
-        if (matches) {
+        if (!hitsUnavailable) {
           totalScore += 1;
         }
       }
@@ -127,46 +110,34 @@ export class PreferredTime implements Constraint<TimetableState> {
   }
 
   describe(): string {
-    return 'Classes not scheduled in lecturer\'s preferred time slots';
+    return "Classes scheduled during lecturer's unavailable time slots";
   }
 
   getViolations(state: TimetableState): string[] {
-    const { schedule, lecturers } = state;
+    const lecturerMap = this.getLecturerMap(state.lecturers);
     const violations: string[] = [];
 
-    // Reuse lecturer map if lecturers haven't changed
-    if (!this.cachedLecturerMap || this.cachedLecturersLength !== lecturers.length) {
-      this.cachedLecturerMap = new Map(lecturers.map(l => [l.Code, l]));
-      this.cachedLecturersLength = lecturers.length;
-    }
-    const lecturerMap = this.cachedLecturerMap;
-
-    for (const entry of schedule) {
+    for (const entry of state.schedule) {
       const entryDay = entry.timeSlot.day.toLowerCase();
       const [entryHour, entryMinute] = entry.timeSlot.startTime.split(':').map(Number);
       const entryTimeInMinutes = entryHour! * 60 + entryMinute!;
 
       for (const lecturerCode of entry.lecturers) {
         const lecturer = lecturerMap.get(lecturerCode);
-        if (!lecturer || !lecturer.Prefered_Time) continue;
+        const raw = lecturer?.Unavailability?.trim();
+        if (!lecturer || !raw) continue;
 
-        // Use cached parsed time ranges
-        const ranges = parsePreferredTime(lecturer.Prefered_Time);
+        const ranges = parseUnavailability(raw);
+        const hitsUnavailable = ranges.some(
+          (range) =>
+            range.day === entryDay &&
+            entryTimeInMinutes >= range.startMinutes &&
+            entryTimeInMinutes < range.endMinutes,
+        );
 
-        // Check if entry matches any preferred range
-        let matches = false;
-        for (const range of ranges) {
-          if (range.day === entryDay &&
-              entryTimeInMinutes >= range.startMinutes &&
-              entryTimeInMinutes < range.endMinutes) {
-            matches = true;
-            break;
-          }
-        }
-
-        if (!matches) {
+        if (hitsUnavailable) {
           violations.push(
-            `Lecturer ${lecturerCode} (${entry.classId}) scheduled at ${entry.timeSlot.day} ${entry.timeSlot.startTime} instead of preferred time: ${lecturer.Prefered_Time}`
+            `Lecturer ${lecturerCode} (${entry.classId}) scheduled in unavailable slot ${entry.timeSlot.day} ${entry.timeSlot.startTime}: ${raw}`,
           );
         }
       }

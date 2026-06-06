@@ -39,7 +39,7 @@ export function buildWorkerValidationState(
 
 /**
  * Maps backend schedule rows into the format expected by the worker package,
- * including legacy field names such as `Prefered_Time` and worker day labels.
+ * including the worker-facing `Unavailability` field and worker day labels.
  */
 export function mapEntriesToWorkerSchedule(
   entries: ScheduleWorkerEntrySource[],
@@ -125,11 +125,7 @@ export function buildWorkerLecturerPayload(
     'Prodi Code': lecturer.prodi?.code || '',
     Code: lecturer.code,
     Name: lecturer.name,
-    Prefered_Time: buildPreferredTimeFromRanges(lecturer.preferredTimes),
-    Research_Day: buildResearchDayFromList(lecturer.researchDays),
-    Transit_Time: lecturer.transitTime ?? 10,
-    Max_Daily_Periods: lecturer.maxDailyPeriods ?? 6,
-    Prefered_Room: lecturer.preferredRoom ?? '',
+    Unavailability: buildUnavailabilityFromRanges(lecturer.unavailabilities),
   };
 }
 
@@ -155,17 +151,12 @@ function generateWorkerTimeSlots(): WorkerTimeSlot[] {
   return slots;
 }
 
-function buildResearchDayFromList(days: Array<{ day: DayOfWeek }>) {
-  if (days.length === 0) return '';
-  return dayToEnglish(days[0].day);
-}
-
-function buildPreferredTimeFromRanges(
-  preferredTimes: Array<{ day: DayOfWeek; startSlot: number; endSlot: number }>,
+function buildUnavailabilityFromRanges(
+  unavailabilities: Array<{ day: DayOfWeek; startSlot: number; endSlot: number }>,
 ) {
-  if (preferredTimes.length === 0) return '';
+  if (unavailabilities.length === 0) return '';
 
-  return preferredTimes
+  return unavailabilities
     .map((item) => {
       const start = slotStartToDotTime(item.startSlot);
       const end = slotEndToDotTime(item.endSlot);

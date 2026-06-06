@@ -160,7 +160,7 @@ function getProdiCode(normalizedName: string): string {
   return codeMap[normalizedName] || normalizedName.substring(0, 2).toUpperCase();
 }
 
-// Parse preferred time
+// Parse time ranges from lecturer unavailability text
 const SLOT_TIME_RANGES = [
   { start: '07.30', end: '08.20' },
   { start: '08.20', end: '09.10' },
@@ -206,7 +206,7 @@ function findSlotContainingEnd(minutes: number): number | null {
   return index === -1 ? null : index + 1;
 }
 
-function parsePreferredTime(timeStr: string) {
+function parseUnavailability(timeStr: string) {
   const times: Array<{ day: string; startSlot: number; endSlot: number }> = [];
   
   if (!timeStr) return times;
@@ -417,43 +417,31 @@ async function seedProdiAndLecturers(lecturers: any[], courses: any[]) {
       where: { code },
       update: {
         name: data.Name,
-        transitTime: parseInt(data.Transit_Time) || 0,
-        maxDailyPeriods: parseInt(data.Max_Daily_Periods) || 8,
-        preferredRoom: data.Prefered_Room || null,
       },
       create: {
         code,
         name: data.Name,
         prodiId: prodi.id,
-        transitTime: parseInt(data.Transit_Time) || 0,
-        maxDailyPeriods: parseInt(data.Max_Daily_Periods) || 8,
-        preferredRoom: data.Prefered_Room || null,
       },
     });
-    
-    // Add research days
-    if (data.Research_Day) {
-      const day = parseDay(data.Research_Day);
-      await prisma.lecturerResearchDay.upsert({
+
+    await prisma.lecturerUnavailability.deleteMany({
+      where: { lecturerId: lecturer.id },
+    });
+
+    const unavailabilities = parseUnavailability(data.Unavailability);
+    for (const time of unavailabilities) {
+      await prisma.lecturerUnavailability.upsert({
         where: {
-          lecturerId_day: {
+          lecturerId_day_startSlot_endSlot: {
             lecturerId: lecturer.id,
-            day: day as any,
+            day: time.day as any,
+            startSlot: time.startSlot,
+            endSlot: time.endSlot,
           },
         },
         update: {},
         create: {
-          lecturerId: lecturer.id,
-          day: day as any,
-        },
-      });
-    }
-    
-    // Add preferred times
-    const preferredTimes = parsePreferredTime(data.Prefered_Time);
-    for (const time of preferredTimes) {
-      await prisma.lecturerPreferredTime.create({
-        data: {
           lecturerId: lecturer.id,
           day: time.day as any,
           startSlot: time.startSlot,
@@ -530,8 +518,6 @@ async function createPlaceholderLecturers(
         code,
         name: `Lecturer ${code}`,
         prodiId: defaultProdi.id,
-        transitTime: 0,
-        maxDailyPeriods: 8,
       },
     });
     lecturerMap.set(code, { code, Name: `Lecturer ${code}`, prodiCode: defaultProdi.code });

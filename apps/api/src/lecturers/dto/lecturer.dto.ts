@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsInt, Min, Max } from 'class-validator';
+import { IsString, IsOptional } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 export {
   BulkDeleteDto,
@@ -19,27 +19,6 @@ export class CreateLecturerDto {
   })
   @IsString()
   prodiId: string;
-
-  @ApiPropertyOptional({ description: 'Transit time in minutes', example: 15 })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  transitTime?: number;
-
-  @ApiPropertyOptional({ description: 'Maximum daily periods', example: 8 })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(11)
-  maxDailyPeriods?: number;
-
-  @ApiPropertyOptional({
-    description: 'Preferred room ID or code',
-    example: 'R101',
-  })
-  @IsOptional()
-  @IsString()
-  preferredRoom?: string;
 }
 
 export class UpdateLecturerDto {
@@ -63,25 +42,4 @@ export class UpdateLecturerDto {
   @IsOptional()
   @IsString()
   prodiId?: string;
-
-  @ApiPropertyOptional({ description: 'Transit time in minutes', example: 15 })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  transitTime?: number;
-
-  @ApiPropertyOptional({ description: 'Maximum daily periods', example: 8 })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(11)
-  maxDailyPeriods?: number;
-
-  @ApiPropertyOptional({
-    description: 'Preferred room ID or code',
-    example: 'R101',
-  })
-  @IsOptional()
-  @IsString()
-  preferredRoom?: string;
 }

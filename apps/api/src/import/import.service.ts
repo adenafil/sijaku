@@ -92,8 +92,7 @@ export class ImportService {
       where,
       include: {
         prodi: true,
-        researchDays: true,
-        preferredTimes: true,
+        unavailabilities: true,
       },
     });
 

@@ -157,21 +157,15 @@ export function buildCourseActivityPayload(
  *     code: 'L001',
  *     name: 'Dr. Budi',
  *     prodi: { id: 'p1', code: 'IF', name: 'Informatika' },
- *     preferredRoom: 'LAB-1',
- *     maxDailyPeriods: 4,
  *   },
  *   {
  *     id: 'lec-1',
  *     code: 'L001',
  *     name: 'Dr. Budi',
  *     prodi: { id: 'p1', code: 'IF', name: 'Informatika' },
- *     preferredRoom: 'LAB-2',
- *     maxDailyPeriods: 5,
  *   },
  *   'Admin',
  * );
- * // metadata.before: { preferredRoom: 'LAB-1', maxDailyPeriods: 4 }
- * // metadata.after: { preferredRoom: 'LAB-2', maxDailyPeriods: 5 }
  */
 export function buildLecturerActivityPayload(
   action: ActivityActionKind,
@@ -185,8 +179,6 @@ export function buildLecturerActivityPayload(
   const entityLabel = buildLecturerLabel(source);
   const details = {
     prodi: source.prodi?.name,
-    preferredRoom: source.preferredRoom,
-    maxDailyPeriods: source.maxDailyPeriods,
   };
   const changed =
     action === 'update' && before && after
@@ -195,17 +187,13 @@ export function buildLecturerActivityPayload(
             code: before.code,
             name: before.name,
             prodi: before.prodi?.name,
-            preferredRoom: before.preferredRoom,
-            maxDailyPeriods: before.maxDailyPeriods,
           },
           {
             code: after.code,
             name: after.name,
             prodi: after.prodi?.name,
-            preferredRoom: after.preferredRoom,
-            maxDailyPeriods: after.maxDailyPeriods,
           },
-          ['code', 'name', 'prodi', 'preferredRoom', 'maxDailyPeriods'],
+          ['code', 'name', 'prodi'],
         )
       : { before: undefined, after: undefined };
 

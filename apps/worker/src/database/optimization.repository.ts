@@ -85,8 +85,7 @@ export async function getOptimizationData() {
           include: {
             lecturer: {
               include: {
-                researchDays: true,
-                preferredTimes: true,
+                unavailabilities: true,
               },
             },
           },
@@ -101,8 +100,7 @@ export async function getOptimizationData() {
     prisma.lecturer.findMany({
       include: {
         prodi: true,
-        researchDays: true,
-        preferredTimes: true,
+        unavailabilities: true,
         courses: {
           include: {
             course: true,

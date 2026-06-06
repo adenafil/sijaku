@@ -159,9 +159,6 @@ model Lecturer {
   code            String   @unique @db.VarChar(20)
   name            String   @db.VarChar(255)
   prodiId         String   @db.VarChar(36)
-  transitTime     Int      @default(0)
-  maxDailyPeriods Int      @default(8)
-  preferredRoom   String?  @db.VarChar(255)
   createdAt       DateTime @default(now()) @db.DateTime(0)
   updatedAt       DateTime @updatedAt @db.DateTime(0)
   createdBy       String?  @db.VarChar(36)
@@ -170,8 +167,7 @@ model Lecturer {
   prodi           ProgramStudi           @relation(fields: [prodiId], references: [id], onDelete: Cascade)
   creator         User?                  @relation("LecturerCreatedBy", fields: [createdBy], references: [id])
   updater         User?                  @relation("LecturerUpdatedBy", fields: [updatedBy], references: [id])
-  researchDays    LecturerResearchDay[]   // [HC-01]
-  preferredTimes  LecturerPreferredTime[] // [SC-01]
+  unavailabilities LecturerUnavailability[]
   courses         CourseLecturer[]
   scheduleEntries ScheduleEntry[]
 
@@ -208,33 +204,20 @@ model Room {
 // CONSTRAINTS & PREFERENCES
 // ============================================
 
-model LecturerResearchDay {
-  id         String   @id @default(uuid()) @db.VarChar(36)
-  lecturerId String   @db.VarChar(36)
-  day        DayOfWeek
-  createdAt  DateTime @default(now()) @db.DateTime(0)
-
-  lecturer Lecturer @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
-
-  @@unique([lecturerId, day])
-  @@index([lecturerId])
-  @@index([day])
-  @@map("lecturer_research_days")
-}
-
-model LecturerPreferredTime {
+model LecturerUnavailability {
   id         String    @id @default(uuid()) @db.VarChar(36)
   lecturerId String    @db.VarChar(36)
   day        DayOfWeek
-  startSlot  Int       // 1-17 (slot per hari)
-  endSlot    Int       // 1-17
+  startSlot  Int
+  endSlot    Int
   createdAt  DateTime  @default(now()) @db.DateTime(0)
 
   lecturer Lecturer @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
 
+  @@unique([lecturerId, day, startSlot, endSlot])
   @@index([lecturerId])
   @@index([day])
-  @@map("lecturer_preferred_times")
+  @@map("lecturer_unavailabilities")
 }
 
 // ============================================

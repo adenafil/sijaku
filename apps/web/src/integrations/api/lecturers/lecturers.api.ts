@@ -5,8 +5,7 @@ import {
   buildQueryString,
 } from '../server-api-client';
 import type {
-  AddPreferredTimeDto,
-  AddResearchDayDto,
+  AddLecturerUnavailabilityDto,
   BulkDeleteResult,
   CreateLecturerDto,
   Lecturer,
@@ -86,43 +85,22 @@ export const bulkDeleteLecturers = createServerFn({ method: 'POST' })
     });
   });
 
-export const addResearchDay = createServerFn({ method: 'POST' })
-  .inputValidator((data: { lecturerId: string; data: AddResearchDayDto }) => data)
+export const addLecturerUnavailability = createServerFn({ method: 'POST' })
+  .inputValidator((data: { lecturerId: string; data: AddLecturerUnavailabilityDto }) => data)
   .handler(async ({ data }): Promise<void> => {
-    await apiFetchJson<void>(`${BASE_URL}/${data.lecturerId}/research-days`, {
-      errorMessage: 'Failed to add research day',
+    await apiFetchJson<void>(`${BASE_URL}/${data.lecturerId}/unavailability`, {
+      errorMessage: 'Failed to add unavailability',
       forwardCookies: true,
       method: 'POST',
       body: JSON.stringify(data.data),
     });
   });
 
-export const removeResearchDay = createServerFn({ method: 'POST' })
-  .inputValidator((data: { lecturerId: string; day: string }) => data)
+export const removeLecturerUnavailability = createServerFn({ method: 'POST' })
+  .inputValidator((data: { lecturerId: string; unavailabilityId: string }) => data)
   .handler(async ({ data }): Promise<void> => {
-    await apiFetchJson<void>(`${BASE_URL}/${data.lecturerId}/research-days/${data.day}`, {
-      errorMessage: 'Failed to remove research day',
-      forwardCookies: true,
-      method: 'DELETE',
-    });
-  });
-
-export const addPreferredTime = createServerFn({ method: 'POST' })
-  .inputValidator((data: { lecturerId: string; data: AddPreferredTimeDto }) => data)
-  .handler(async ({ data }): Promise<void> => {
-    await apiFetchJson<void>(`${BASE_URL}/${data.lecturerId}/preferred-times`, {
-      errorMessage: 'Failed to add preferred time',
-      forwardCookies: true,
-      method: 'POST',
-      body: JSON.stringify(data.data),
-    });
-  });
-
-export const removePreferredTime = createServerFn({ method: 'POST' })
-  .inputValidator((data: { lecturerId: string; timeId: string }) => data)
-  .handler(async ({ data }): Promise<void> => {
-    await apiFetchJson<void>(`${BASE_URL}/${data.lecturerId}/preferred-times/${data.timeId}`, {
-      errorMessage: 'Failed to remove preferred time',
+    await apiFetchJson<void>(`${BASE_URL}/${data.lecturerId}/unavailability/${data.unavailabilityId}`, {
+      errorMessage: 'Failed to remove unavailability',
       forwardCookies: true,
       method: 'DELETE',
     });

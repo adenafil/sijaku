@@ -23,11 +23,7 @@ export interface Lecturer {
   "Prodi Code": string;
   Code: string;
   Name: string;
-  Prefered_Time: string;        // e.g., "08.00 - 10.00 monday"
-  Research_Day: string;         // Day reserved for research
-  Transit_Time: number;         // Minutes needed between classes
-  Max_Daily_Periods: number;    // Maximum teaching hours per day
-  Prefered_Room: string;
+  Unavailability?: string;      // e.g., "18.30 - 21.00 Thursday"
 }
 
 /**

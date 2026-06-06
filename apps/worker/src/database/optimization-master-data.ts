@@ -7,7 +7,7 @@ export interface OptimizationMasterDataSummary {
 }
 
 type OptimizationMasterDataInput = {
-  courses: Array<{
+  courses: Array<Record<string, unknown> & {
     lecturers?: unknown[];
     rooms?: unknown[];
   }>;

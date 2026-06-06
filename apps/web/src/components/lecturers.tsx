@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { Plus, Search, Users, Pencil, Trash2, Upload, Download, Loader2, Calendar, Clock } from 'lucide-react'
+import { Plus, Search, Users, Pencil, Trash2, Upload, Download, Loader2 } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -45,11 +45,7 @@ const lecturerRequiredFields = [
   { name: 'Prodi', description: 'Program Studi', example: 'Informatika' },
   { name: 'Code', description: 'Lecturer code', example: 'NGT' },
   { name: 'Name', description: 'Full name', example: 'Dr. Nama Lengkap' },
-  { name: 'Prefered_Time', description: 'Preferred time slots', example: '07.30 - 17.00 Monday, 07.30 - 17.00 Tuesday' },
-  { name: 'Research_Day', description: 'Research day', example: 'Friday' },
-  { name: 'Transit_Time', description: 'Transit time in minutes', example: '15' },
-  { name: 'Max_Daily_Periods', description: 'Max periods per day', example: '9' },
-  { name: 'Prefered_Room', description: 'Preferred rooms (comma separated)', example: 'CM-206, CM-207, CM-Lab3' },
+  { name: 'Unavailability', description: 'Unavailable time ranges', example: '18.30 - 21.00 Thursday, 18.30 - 21.00 Friday' },
 ]
 
 interface LecturerDisplay {
@@ -58,14 +54,7 @@ interface LecturerDisplay {
   name: string
   prodi: string
   nidn?: string | null
-  transitTime: number
-  maxDailyPeriods: number
-  preferredRoom: string | null
-  researchDays: Array<{
-    id: string
-    day: string
-  }>
-  preferredTimes: Array<{
+  unavailabilities: Array<{
     id: string
     day: string
     startSlot: number
@@ -94,11 +83,7 @@ function mapApiLecturerToDisplay(apiLecturer: ApiLecturer): LecturerDisplay {
     name: apiLecturer.name,
     prodi: prodiName,
     nidn: apiLecturer.nidn,
-    transitTime: apiLecturer.transitTime,
-    maxDailyPeriods: apiLecturer.maxDailyPeriods,
-    preferredRoom: apiLecturer.preferredRoom,
-    researchDays: apiLecturer.researchDays || [],
-    preferredTimes: apiLecturer.preferredTimes || [],
+    unavailabilities: apiLecturer.unavailabilities || [],
     courses: apiLecturer.courses || [],
   }
 }
@@ -193,55 +178,33 @@ export default function LecturersPage() {
       ),
     },
     {
-      key: 'researchDays',
-      header: 'Research Days',
+      key: 'unavailabilities',
+      header: 'Unavailability',
       cell: (lecturer) => {
-        const days = lecturer.researchDays || []
+        const items = lecturer.unavailabilities || []
         return (
           <div className="flex flex-wrap gap-1">
-            {days.length > 0 ? (
-              days.slice(0, 2).map((rd, idx) => (
+            {items.length > 0 ? (
+              items.slice(0, 2).map((item, idx) => (
                 <Badge
                   key={idx}
                   variant="outline"
                   className="text-xs font-medium border-chart-3/30 text-chart-3 bg-chart-3/5"
                 >
-                  {rd.day}
+                  {item.day}
                 </Badge>
               ))
             ) : (
               <span className="text-sm text-muted-foreground italic">-</span>
             )}
-            {days.length > 2 && (
+            {items.length > 2 && (
               <Badge variant="outline" className="text-xs">
-                +{days.length - 2}
+                +{items.length - 2}
               </Badge>
             )}
           </div>
         )
       },
-    },
-    {
-      key: 'maxDailyPeriods',
-      header: 'Max Periods',
-      cell: (lecturer) => (
-        <div className="flex items-center gap-2">
-          <Clock className="size-3.5 text-muted-foreground" />
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-chart-3/10 text-chart-3">
-            {lecturer.maxDailyPeriods} periods/day
-          </span>
-        </div>
-      ),
-    },
-    {
-      key: 'transitTime',
-      header: 'Transit',
-      cell: (lecturer) => (
-        <div className="flex items-center gap-2">
-          <Calendar className="size-3.5 text-muted-foreground" />
-          <span className="text-sm">{lecturer.transitTime} min</span>
-        </div>
-      ),
     },
   ]
 
@@ -475,7 +438,7 @@ export default function LecturersPage() {
         isOpen={isImportDialogOpen}
         onOpenChange={setIsImportDialogOpen}
         title="Import Lecturers from Excel"
-        description="Import lecturer data using an Excel file (.xlsx or .xls). Upload remains Excel-based, but the column structure must follow the official dosen template contract."
+        description="Import lecturer data using an Excel file (.xlsx or .xls). The uploaded file must follow the official 4-column dosen contract."
         requiredFields={lecturerRequiredFields}
         sheetName="Lecturers"
         onImport={handleImport}

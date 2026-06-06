@@ -17,10 +17,7 @@ import {
   MaxDailyPeriods,
   OverflowPenalty,
   PrayerTimeOverlap,
-  PreferredRoom,
-  PreferredTime,
-  ResearchDay,
-  TransitTime,
+  Unavailability,
   ClassDailyCourseLoadPreference,
   DailyCampusConsistency,
 } from '../constraints/soft/index.js';
@@ -47,6 +44,7 @@ const HARD_CONSTRAINTS: Constraint<TimetableState>[] = [
 ];
 
 const SOFT_CONSTRAINTS: Constraint<TimetableState>[] = [
+  new Unavailability(10),
   new DailyCampusConsistency(15),
   new MaxDailyPeriods(),
 ];

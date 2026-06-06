@@ -12,15 +12,12 @@ import {
   updateLecturer,
   bulkDeleteLecturers,
   deleteLecturer,
-  addResearchDay,
-  removeResearchDay,
-  addPreferredTime,
-  removePreferredTime,
+  addLecturerUnavailability,
+  removeLecturerUnavailability,
   exportLecturers,
 } from './lecturers.api';
 import type {
-  AddPreferredTimeDto,
-  AddResearchDayDto,
+  AddLecturerUnavailabilityDto,
   CreateLecturerDto,
   Lecturer,
   LecturerFilters,
@@ -123,12 +120,12 @@ export function useBulkDeleteLecturer() {
   });
 }
 
-export function useAddResearchDay() {
+export function useAddLecturerUnavailability() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ lecturerId, data }: { lecturerId: string; data: AddResearchDayDto }) =>
-      addResearchDay({ data: { lecturerId, data } }),
+    mutationFn: ({ lecturerId, data }: { lecturerId: string; data: AddLecturerUnavailabilityDto }) =>
+      addLecturerUnavailability({ data: { lecturerId, data } }),
     onSuccess: async (_, variables) => {
       await invalidateMany(queryClient, [
         [LECTURERS_KEY],
@@ -139,44 +136,12 @@ export function useAddResearchDay() {
   });
 }
 
-export function useRemoveResearchDay() {
+export function useRemoveLecturerUnavailability() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ lecturerId, day }: { lecturerId: string; day: string }) =>
-      removeResearchDay({ data: { lecturerId, day } }),
-    onSuccess: async (_, variables) => {
-      await invalidateMany(queryClient, [
-        [LECTURERS_KEY],
-        ALL_LECTURERS_QUERY_KEY,
-        [LECTURERS_KEY, variables.lecturerId],
-      ]);
-    },
-  });
-}
-
-export function useAddPreferredTime() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ lecturerId, data }: { lecturerId: string; data: AddPreferredTimeDto }) =>
-      addPreferredTime({ data: { lecturerId, data } }),
-    onSuccess: async (_, variables) => {
-      await invalidateMany(queryClient, [
-        [LECTURERS_KEY],
-        ALL_LECTURERS_QUERY_KEY,
-        [LECTURERS_KEY, variables.lecturerId],
-      ]);
-    },
-  });
-}
-
-export function useRemovePreferredTime() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ lecturerId, timeId }: { lecturerId: string; timeId: string }) =>
-      removePreferredTime({ data: { lecturerId, timeId } }),
+    mutationFn: ({ lecturerId, unavailabilityId }: { lecturerId: string; unavailabilityId: string }) =>
+      removeLecturerUnavailability({ data: { lecturerId, unavailabilityId } }),
     onSuccess: async (_, variables) => {
       await invalidateMany(queryClient, [
         [LECTURERS_KEY],

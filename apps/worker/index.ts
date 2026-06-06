@@ -31,13 +31,10 @@ export {
 
 export {
   // Soft constraints
-  PreferredTime,
-  PreferredRoom,
-  TransitTime,
+  Unavailability,
   Compactness,
   PrayerTimeOverlap,
   EveningClassPriority,
-  ResearchDay,
   OverflowPenalty,
   ClassDailyCourseLoadPreference,
   DailyCampusConsistency,

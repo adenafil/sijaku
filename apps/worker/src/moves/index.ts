@@ -11,5 +11,4 @@ export { ChangeTimeSlotAndRoom } from './ChangeTimeSlotAndRoom.js';
 // Targeted move operators for specific violations
 export { FixLecturerConflict } from './FixLecturerConflict.js';
 export { FixRoomConflict } from './FixRoomConflict.js';
-export { FixMaxDailyPeriods } from './FixMaxDailyPeriods.js';
 export { FixRoomCapacity } from './FixRoomCapacity.js';

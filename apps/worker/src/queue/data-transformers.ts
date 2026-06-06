@@ -98,26 +98,19 @@ export function slotToEndTimeLabel(slot: number) {
  */
 export function transformLecturersData(lecturers: any[]) {
   return lecturers.map((lecturer) => {
-    const preferredTimes = lecturer.preferredTimes || [];
-    const preferredTimeStr = preferredTimes
+    const unavailabilities = lecturer.unavailabilities || [];
+    const unavailabilityStr = unavailabilities
       .map((pt: any) => {
         const dayName = pt.day.charAt(0) + pt.day.slice(1).toLowerCase();
         return `${slotToStartTimeLabel(pt.startSlot)} - ${slotToEndTimeLabel(pt.endSlot)} ${dayName}`;
       })
       .join(', ');
 
-    const researchDays = lecturer.researchDays || [];
-    const researchDayStr = researchDays.map((rd: any) => rd.day.charAt(0) + rd.day.slice(1).toLowerCase()).join(', ');
-
     return {
       'Prodi Code': lecturer.prodi?.code || 'UNK',
       Code: lecturer.code,
       Name: lecturer.name,
-      Prefered_Time: preferredTimeStr,
-      Research_Day: researchDayStr,
-      Transit_Time: lecturer.transitTime || 0,
-      Max_Daily_Periods: lecturer.maxDailyPeriods || 8,
-      Prefered_Room: lecturer.preferredRoom || '',
+      Unavailability: unavailabilityStr,
       _id: lecturer.id,
       _prodiId: lecturer.prodiId,
     };

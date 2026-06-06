@@ -11,7 +11,7 @@ describe('lecturer preferred time contract', () => {
   it('supports the evening preferred time slot range shown in the form', () => {
     expect(source).toContain("{ start: '18.30', end: '19.20' }")
     expect(source).toContain("{ start: '20.10', end: '21.00' }")
-    expect(source).toContain('07.30 - 21.00')
+    expect(source).toContain('return `${label} ${start} - ${end}`')
   })
 
   it('does not use the old 07.30-16.40 slot guard', () => {
@@ -24,7 +24,7 @@ describe('lecturer preferred time contract', () => {
     expect(source).not.toContain("{ value: 'JUMAT', label: 'Friday' }")
     expect(source).toContain("['jumat', 'FRIDAY']")
     expect(source).toContain("['friday', 'FRIDAY']")
-    expect(source).toContain('dayRaw.trim().toLowerCase()')
+    expect(source).toContain("{ value: 'SUNDAY', label: 'Sunday' }")
   })
 
   it('does not let lecturer refetch overwrite a dirty preferred time input', () => {
@@ -35,7 +35,9 @@ describe('lecturer preferred time contract', () => {
     expect(source).toContain('lastHydratedLecturerIdRef.current === lecturer.id')
   })
 
-  it('keeps submitted preferred time text until preferred time sync finishes', () => {
-    expect(source.indexOf('await syncPreferredTimes')).toBeLessThan(source.indexOf('resetForm()'))
+  it('keeps structured unavailability rows until sync finishes', () => {
+    expect(source.indexOf('await syncUnavailability')).toBeLessThan(source.indexOf('resetForm()'))
+    expect(source).toContain('Build one time range and apply it to multiple days')
+    expect(source).toContain('Generated entries')
   })
 })

@@ -14,5 +14,10 @@
     "useUnknownInCatchVariables": false,
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false
-  }
+  },
+  "exclude": [
+    "scripts/**/*",
+    "src/**/*.spec.ts",
+    "test/**/*"
+  ]
 }

@@ -534,8 +534,9 @@ export class ScheduleService {
       prisma.lecturer.findMany({
         include: {
           prodi: { select: { code: true } },
-          researchDays: { select: { day: true } },
-          preferredTimes: { select: { day: true, startSlot: true, endSlot: true } },
+          unavailabilities: {
+            select: { day: true, startSlot: true, endSlot: true },
+          },
         },
       }),
     ]);

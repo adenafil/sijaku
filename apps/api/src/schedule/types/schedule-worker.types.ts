@@ -60,16 +60,16 @@ export type WorkerLecturerPayload = {
   code: string;
   name: string;
   prodiId: string;
-  transitTime: number;
-  maxDailyPeriods: number;
-  preferredRoom: string | null;
   createdAt: Date;
   updatedAt: Date;
   createdBy: string | null;
   updatedBy: string | null;
   prodi: { code: string } | null;
-  researchDays: Array<{ day: DayOfWeek }>;
-  preferredTimes: Array<{ day: DayOfWeek; startSlot: number; endSlot: number }>;
+  unavailabilities: Array<{
+    day: DayOfWeek;
+    startSlot: number;
+    endSlot: number;
+  }>;
 };
 
 export type WorkerMappingContext = {

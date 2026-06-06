@@ -1,15 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   useLecturer,
   useCreateLecturer,
   useUpdateLecturer,
-  useAddResearchDay,
-  useRemoveResearchDay,
-  useAddPreferredTime,
-  useRemovePreferredTime,
+  useAddLecturerUnavailability,
+  useRemoveLecturerUnavailability,
 } from '@/integrations/api/lecturers'
 import { useProgramStudi } from '@/integrations/api/program-studi'
-import { useRooms } from '@/integrations/api/rooms'
 
 import {
   Sheet,
@@ -22,10 +19,7 @@ import {
 } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Select,
   SelectContent,
@@ -33,7 +27,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Check, Loader2, Plus, X } from 'lucide-react'
+import type { Lecturer } from '@/integrations/api/lecturers/lecturers.types'
+import { cn } from '@/lib/utils'
+import { Loader2, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 interface LecturerFormDialogProps {
@@ -46,49 +42,25 @@ interface FormData {
   code: string
   name: string
   prodiId: string
-  researchDay: string
-  preferredTime: string
-  transitTime: number
-  maxDailyPeriods: number
-  preferredRooms: string[]
 }
 
-const DAY_OPTIONS = [
-  { value: 'MONDAY', label: 'Monday' },
-  { value: 'TUESDAY', label: 'Tuesday' },
-  { value: 'WEDNESDAY', label: 'Wednesday' },
-  { value: 'THURSDAY', label: 'Thursday' },
-  { value: 'FRIDAY', label: 'Friday' },
-  { value: 'SATURDAY', label: 'Saturday' },
-]
+export interface UnavailabilityFormItem {
+  day: string
+  startSlot: number
+  endSlot: number
+}
 
-const DAY_LABEL_BY_VALUE = new Map(DAY_OPTIONS.map((day) => [day.value, day.label]))
-const DAY_VALUE_BY_LABEL = new Map(DAY_OPTIONS.map((day) => [day.label.toLowerCase(), day.value]))
-const LEGACY_DAY_LABEL_BY_VALUE = new Map([
-  ['SENIN', 'Monday'],
-  ['SELASA', 'Tuesday'],
-  ['RABU', 'Wednesday'],
-  ['KAMIS', 'Thursday'],
-  ['JUMAT', 'Friday'],
-  ['SABTU', 'Saturday'],
-  ['MINGGU', 'Sunday'],
-])
-const DAY_VALUE_BY_ALIAS = new Map([
-  ['monday', 'MONDAY'],
-  ['tuesday', 'TUESDAY'],
-  ['wednesday', 'WEDNESDAY'],
-  ['thursday', 'THURSDAY'],
-  ['friday', 'FRIDAY'],
-  ['saturday', 'SATURDAY'],
-  ['sunday', 'SUNDAY'],
-  ['senin', 'MONDAY'],
-  ['selasa', 'TUESDAY'],
-  ['rabu', 'WEDNESDAY'],
-  ['kamis', 'THURSDAY'],
-  ['jumat', 'FRIDAY'],
-  ['sabtu', 'SATURDAY'],
-  ['minggu', 'SUNDAY'],
-])
+export interface UnavailabilityRow {
+  id: string
+  days: string[]
+  startSlot: number | null
+  endSlot: number | null
+}
+
+export interface UnavailabilityValidationResult {
+  issues: string[]
+  rowErrors: Record<string, string>
+}
 
 const SLOT_TIME_RANGES = [
   { start: '07.30', end: '08.20' },
@@ -110,148 +82,228 @@ const SLOT_TIME_RANGES = [
   { start: '20.10', end: '21.00' },
 ] as const
 
-function timeLabelToMinutes(value: string): number {
-  const [hours, minutes] = value.split('.').map(Number)
-  return hours * 60 + minutes
+const DAY_OPTIONS = [
+  { value: 'MONDAY', label: 'Monday' },
+  { value: 'TUESDAY', label: 'Tuesday' },
+  { value: 'WEDNESDAY', label: 'Wednesday' },
+  { value: 'THURSDAY', label: 'Thursday' },
+  { value: 'FRIDAY', label: 'Friday' },
+  { value: 'SATURDAY', label: 'Saturday' },
+  { value: 'SUNDAY', label: 'Sunday' },
+] as const
+
+type DayValue = (typeof DAY_OPTIONS)[number]['value']
+
+const WEEKDAY_VALUES = DAY_OPTIONS.filter((day) => day.value !== 'SATURDAY' && day.value !== 'SUNDAY').map((day) => day.value)
+
+const DAY_LABEL_BY_VALUE = new Map<DayValue, string>(DAY_OPTIONS.map((day) => [day.value, day.label]))
+const DAY_ORDER = new Map<DayValue, number>(DAY_OPTIONS.map((day, index) => [day.value, index]))
+
+const DAY_VALUE_BY_ALIAS = new Map<string, DayValue>([
+  ['monday', 'MONDAY'],
+  ['tuesday', 'TUESDAY'],
+  ['wednesday', 'WEDNESDAY'],
+  ['thursday', 'THURSDAY'],
+  ['friday', 'FRIDAY'],
+  ['saturday', 'SATURDAY'],
+  ['sunday', 'SUNDAY'],
+  ['senin', 'MONDAY'],
+  ['selasa', 'TUESDAY'],
+  ['rabu', 'WEDNESDAY'],
+  ['kamis', 'THURSDAY'],
+  ['jumat', 'FRIDAY'],
+  ['sabtu', 'SATURDAY'],
+  ['minggu', 'SUNDAY'],
+])
+
+const SLOT_OPTIONS = SLOT_TIME_RANGES.map((slot, index) => ({
+  value: index + 1,
+  label: `${slot.start} - ${slot.end}`,
+}))
+
+function createUnavailabilityRow(overrides?: Partial<UnavailabilityRow>): UnavailabilityRow {
+  return {
+    id: globalThis.crypto?.randomUUID?.() ?? `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    days: [],
+    startSlot: null,
+    endSlot: null,
+    ...overrides,
+  }
 }
 
-function findSlotContainingStart(minutes: number): number | null {
-  const index = SLOT_TIME_RANGES.findIndex((slot) => {
-    const start = timeLabelToMinutes(slot.start)
-    const end = timeLabelToMinutes(slot.end)
-    return minutes >= start && minutes < end
+function normalizeDays(days: string[]): string[] {
+  return [...new Set(days)].sort(
+    (left, right) => (DAY_ORDER.get(left as DayValue) ?? 999) - (DAY_ORDER.get(right as DayValue) ?? 999),
+  )
+}
+
+function formatSlotToRange(startSlot: number, endSlot: number, day: string): string {
+  const start = SLOT_TIME_RANGES[startSlot - 1]?.start ?? SLOT_TIME_RANGES[0].start
+  const end = SLOT_TIME_RANGES[endSlot - 1]?.end ?? SLOT_TIME_RANGES[0].end
+  const normalizedDay = DAY_VALUE_BY_ALIAS.get(day.trim().toLowerCase()) ?? day
+  const label = DAY_LABEL_BY_VALUE.get(normalizedDay as DayValue) ?? day.charAt(0) + day.slice(1).toLowerCase()
+  return `${label} ${start} - ${end}`
+}
+
+function normalizeUnavailabilityItems(items: UnavailabilityFormItem[]): UnavailabilityFormItem[] {
+  return [...items].sort((left, right) => {
+    const byDay = (DAY_ORDER.get(left.day as DayValue) ?? 999) - (DAY_ORDER.get(right.day as DayValue) ?? 999)
+    if (byDay !== 0) return byDay
+
+    const byStart = left.startSlot - right.startSlot
+    if (byStart !== 0) return byStart
+
+    return left.endSlot - right.endSlot
   })
-
-  return index === -1 ? null : index + 1
 }
 
-function findSlotContainingEnd(minutes: number): number | null {
-  const index = SLOT_TIME_RANGES.findIndex((slot) => {
-    const start = timeLabelToMinutes(slot.start)
-    const end = timeLabelToMinutes(slot.end)
-    return minutes > start && minutes <= end
+export function groupUnavailabilitiesToRows(items: UnavailabilityFormItem[]): UnavailabilityRow[] {
+  const grouped = new Map<string, UnavailabilityRow>()
+
+  for (const item of normalizeUnavailabilityItems(items)) {
+    const key = `${item.startSlot}-${item.endSlot}`
+    const existing = grouped.get(key)
+
+    if (existing) {
+      existing.days = normalizeDays([...existing.days, item.day])
+      continue
+    }
+
+    grouped.set(key, createUnavailabilityRow({
+      days: [item.day],
+      startSlot: item.startSlot,
+      endSlot: item.endSlot,
+    }))
+  }
+
+  return [...grouped.values()].sort((left, right) => {
+    const leftFirstDay = left.days[0]
+    const rightFirstDay = right.days[0]
+    const byDay = (DAY_ORDER.get(leftFirstDay as DayValue) ?? 999) - (DAY_ORDER.get(rightFirstDay as DayValue) ?? 999)
+    if (byDay !== 0) return byDay
+    return (left.startSlot ?? 999) - (right.startSlot ?? 999)
   })
-
-  return index === -1 ? null : index + 1
 }
 
-function formatSlotToTime(slot: number): string {
-  return SLOT_TIME_RANGES[slot - 1]?.start ?? SLOT_TIME_RANGES[0].start
-}
+export function expandRowsToUnavailabilities(rows: UnavailabilityRow[]): UnavailabilityFormItem[] {
+  const expanded = rows.flatMap((row) => {
+    if (row.startSlot === null || row.endSlot === null) return []
 
-function formatSlotEndToTime(slot: number): string {
-  return SLOT_TIME_RANGES[slot - 1]?.end ?? SLOT_TIME_RANGES[0].end
-}
-
-function parsePreferredTimeInput(preferredTime: string): Array<{ day: string; startSlot: number; endSlot: number }> {
-  if (!preferredTime.trim()) return []
-
-  const entries = preferredTime
-    .split(/[\n,]+/)
-    .map((entry) => entry.trim())
-    .filter((entry) => entry.length > 0)
-
-  const parsed: Array<{ day: string; startSlot: number; endSlot: number }> = []
-
-  entries.forEach((entry, index) => {
-    const match = entry.match(/^(\d{1,2})[.:](\d{2})\s*-\s*(\d{1,2})[.:](\d{2})\s+(.+)$/i)
-
-    if (!match) {
-      throw new Error(`Invalid preferred time format at entry ${index + 1}: "${entry}"`)
-    }
-
-    const [, startHourStr, startMinStr, endHourStr, endMinStr, dayRaw] = match
-    const dayKey = dayRaw.trim().toLowerCase()
-    const day = DAY_VALUE_BY_ALIAS.get(dayKey) ?? DAY_VALUE_BY_LABEL.get(dayKey) ?? dayRaw.trim().toUpperCase()
-
-    if (!DAY_LABEL_BY_VALUE.has(day)) {
-      throw new Error(`Invalid day at entry ${index + 1}: "${dayRaw}"`)
-    }
-
-    const startMinutes = Number(startHourStr) * 60 + Number(startMinStr)
-    const endMinutes = Number(endHourStr) * 60 + Number(endMinStr)
-
-    const startSlot = findSlotContainingStart(startMinutes)
-    const endSlot = findSlotContainingEnd(endMinutes)
-
-    if (
-      startSlot === null ||
-      endSlot === null ||
-      startSlot > endSlot
-    ) {
-      throw new Error(
-        `Preferred time entry ${index + 1} is outside supported slot range (07.30 - 21.00): "${entry}"`
-      )
-    }
-
-    parsed.push({
+    return normalizeDays(row.days).map((day) => ({
       day,
-      startSlot,
-      endSlot,
-    })
+      startSlot: row.startSlot!,
+      endSlot: row.endSlot!,
+    }))
   })
 
-  return parsed
+  return normalizeUnavailabilityItems(expanded)
+}
+
+export function validateUnavailabilityRows(rows: UnavailabilityRow[]): UnavailabilityValidationResult {
+  const issues = new Set<string>()
+  const rowErrors: Record<string, string> = {}
+  const occupancyByDay = new Map<string, Array<{ rowId: string; startSlot: number; endSlot: number }>>()
+  const seen = new Map<string, string>()
+
+  for (const row of rows) {
+    if (row.days.length === 0) {
+      rowErrors[row.id] = 'Pick at least one day.'
+      issues.add('Each range must include at least one day.')
+      continue
+    }
+
+    if (row.startSlot === null || row.endSlot === null) {
+      rowErrors[row.id] = 'Choose both start time and end time.'
+      issues.add('Each range must include a start time and end time.')
+      continue
+    }
+
+    if (row.startSlot > row.endSlot) {
+      rowErrors[row.id] = 'End time must be after the start time.'
+      issues.add('End time must be after the start time.')
+      continue
+    }
+
+    for (const day of normalizeDays(row.days)) {
+      const duplicateKey = `${day}-${row.startSlot}-${row.endSlot}`
+      if (seen.has(duplicateKey)) {
+        rowErrors[row.id] = 'This day and time range is duplicated.'
+        issues.add('Duplicate day and time ranges are not allowed.')
+        continue
+      }
+
+      seen.set(duplicateKey, row.id)
+
+      const occupancies = occupancyByDay.get(day) ?? []
+      const conflict = occupancies.find((entry) => row.startSlot! <= entry.endSlot && row.endSlot! >= entry.startSlot)
+
+      if (conflict) {
+        rowErrors[row.id] = `Overlaps with another range on ${DAY_LABEL_BY_VALUE.get(day as DayValue) ?? day}.`
+        rowErrors[conflict.rowId] = rowErrors[conflict.rowId] ?? `Overlaps with another range on ${DAY_LABEL_BY_VALUE.get(day as DayValue) ?? day}.`
+        issues.add('Overlapping ranges on the same day are not allowed.')
+        continue
+      }
+
+      occupancies.push({ rowId: row.id, startSlot: row.startSlot, endSlot: row.endSlot })
+      occupancyByDay.set(day, occupancies)
+    }
+  }
+
+  return {
+    issues: [...issues],
+    rowErrors,
+  }
+}
+
+function buildRowsFromLecturer(lecturer?: Lecturer | null): UnavailabilityRow[] {
+  const rows = groupUnavailabilitiesToRows((lecturer?.unavailabilities || []).map((item) => ({
+    day: item.day,
+    startSlot: item.startSlot,
+    endSlot: item.endSlot,
+  })))
+
+  return rows.length > 0 ? rows : [createUnavailabilityRow()]
 }
 
 export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerFormDialogProps) {
   const isEditing = !!lecturerId
   const { data: lecturer, isPending: isLoadingLecturer, fetchStatus } = useLecturer(lecturerId || '')
   const { data: programStudiList, isPending: isLoadingProgramStudi } = useProgramStudi()
-  const {
-    data: roomsResponse,
-    isPending: isLoadingRooms,
-    isError: isRoomsError,
-    error: roomsError,
-  } = useRooms({ page: 1, limit: 100 })
-  
-  // Only show loading state when query is actually fetching, not when disabled
-  const isActuallyLoadingLecturer = isEditing && isLoadingLecturer && fetchStatus === 'fetching'
-  
+
   const createLecturer = useCreateLecturer()
   const updateLecturer = useUpdateLecturer()
-  const addResearchDay = useAddResearchDay()
-  const removeResearchDay = useRemoveResearchDay()
-  const addPreferredTime = useAddPreferredTime()
-  const removePreferredTime = useRemovePreferredTime()
-  const roomsList = roomsResponse?.data ?? []
-  
+  const addUnavailability = useAddLecturerUnavailability()
+  const removeUnavailability = useRemoveLecturerUnavailability()
+
   const [formData, setFormData] = useState<FormData>({
     code: '',
     name: '',
     prodiId: '',
-    researchDay: '',
-    preferredTime: '',
-    transitTime: 15,
-    maxDailyPeriods: 4,
-    preferredRooms: [],
   })
-  const [roomSearchQuery, setRoomSearchQuery] = useState('')
+  const [unavailabilityRows, setUnavailabilityRows] = useState<UnavailabilityRow[]>([createUnavailabilityRow()])
+  const [unavailabilityIssues, setUnavailabilityIssues] = useState<string[]>([])
+  const [unavailabilityRowErrors, setUnavailabilityRowErrors] = useState<Record<string, string>>({})
   const hasUserEditedFormRef = useRef(false)
   const lastHydratedLecturerIdRef = useRef<string | null>(null)
 
-  const filteredRooms = useMemo(() => {
-    return roomsList.filter((room) => {
-      if (!roomSearchQuery.trim()) return true
-      const query = roomSearchQuery.toLowerCase()
-      return room.code.toLowerCase().includes(query) || room.name.toLowerCase().includes(query)
-    })
-  }, [roomSearchQuery, roomsList])
+  const isActuallyLoadingLecturer = isEditing && isLoadingLecturer && fetchStatus === 'fetching'
+  const isSubmitting =
+    createLecturer.isPending ||
+    updateLecturer.isPending ||
+    addUnavailability.isPending ||
+    removeUnavailability.isPending ||
+    isActuallyLoadingLecturer ||
+    isLoadingProgramStudi
+
+  const expandedUnavailability = expandRowsToUnavailabilities(unavailabilityRows)
 
   const resetForm = () => {
     hasUserEditedFormRef.current = false
     lastHydratedLecturerIdRef.current = null
-    setFormData({
-      code: '',
-      name: '',
-      prodiId: '',
-      researchDay: '',
-      preferredTime: '',
-      transitTime: 15,
-      maxDailyPeriods: 4,
-      preferredRooms: [],
-    })
-    setRoomSearchQuery('')
+    setFormData({ code: '', name: '', prodiId: '' })
+    setUnavailabilityRows([createUnavailabilityRow()])
+    setUnavailabilityIssues([])
+    setUnavailabilityRowErrors({})
   }
 
   const updateFormData = (patch: Partial<FormData>) => {
@@ -259,128 +311,78 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
     setFormData((prev) => ({ ...prev, ...patch }))
   }
 
-  const updateFormDataWith = (updater: (prev: FormData) => FormData) => {
+  const updateRows = (updater: (rows: UnavailabilityRow[]) => UnavailabilityRow[]) => {
     hasUserEditedFormRef.current = true
-    setFormData(updater)
+    setUnavailabilityRows((prev) => {
+      const next = updater(prev)
+      const validation = validateUnavailabilityRows(next)
+      setUnavailabilityIssues(validation.issues)
+      setUnavailabilityRowErrors(validation.rowErrors)
+      return next
+    })
   }
-
-  const isSubmitting =
-    createLecturer.isPending ||
-    updateLecturer.isPending ||
-    addResearchDay.isPending ||
-    removeResearchDay.isPending ||
-    addPreferredTime.isPending ||
-    removePreferredTime.isPending ||
-    isActuallyLoadingLecturer ||
-    isLoadingProgramStudi
 
   useEffect(() => {
     if (!isOpen || !lecturer) return
     if (hasUserEditedFormRef.current) return
     if (lastHydratedLecturerIdRef.current === lecturer.id) return
 
-    const preferredRooms = (lecturer.preferredRoom || '')
-      .split(',')
-      .map((room) => room.trim())
-      .filter((room) => room.length > 0)
-
-    const researchDayRaw = lecturer.researchDays?.[0]?.day || ''
-    const researchDay =
-      DAY_VALUE_BY_ALIAS.get(researchDayRaw.trim().toLowerCase()) ??
-      researchDayRaw
-    const preferredTime = (lecturer.preferredTimes || [])
-      .map((item) => {
-        const dayLabel =
-          DAY_LABEL_BY_VALUE.get(item.day) ||
-          LEGACY_DAY_LABEL_BY_VALUE.get(item.day) ||
-          item.day
-        const start = formatSlotToTime(item.startSlot ?? 1)
-        const end = formatSlotEndToTime(item.endSlot ?? 2)
-        return `${start} - ${end} ${dayLabel}`
-      })
-      .join(', ')
-
     setFormData({
       code: lecturer.code,
       name: lecturer.name,
       prodiId: lecturer.prodiId,
-      researchDay,
-      preferredTime,
-      transitTime: lecturer.transitTime,
-      maxDailyPeriods: lecturer.maxDailyPeriods,
-      preferredRooms,
     })
+
+    const nextRows = buildRowsFromLecturer(lecturer)
+    const validation = validateUnavailabilityRows(nextRows)
+    setUnavailabilityRows(nextRows)
+    setUnavailabilityIssues(validation.issues)
+    setUnavailabilityRowErrors(validation.rowErrors)
     lastHydratedLecturerIdRef.current = lecturer.id
   }, [isOpen, lecturer])
 
-  async function syncResearchDay(targetLecturerId: string, researchDay: string) {
-    const currentDays = (lecturer?.researchDays || []).map((item) => item.day)
+  async function syncUnavailability(targetLecturerId: string, nextItems: UnavailabilityFormItem[]) {
+    const current = lecturer?.unavailabilities || []
 
     await Promise.all(
-      currentDays
-        .filter((day) => day !== researchDay)
-        .map((day) => removeResearchDay.mutateAsync({ lecturerId: targetLecturerId, day }))
-    )
-
-    if (researchDay && !currentDays.includes(researchDay)) {
-      await addResearchDay.mutateAsync({ lecturerId: targetLecturerId, data: { day: researchDay } })
-    }
-  }
-
-  async function syncPreferredTimes(targetLecturerId: string, preferredTimeText: string) {
-    const parsed = parsePreferredTimeInput(preferredTimeText)
-    const currentTimes = lecturer?.preferredTimes || []
-
-    await Promise.all(
-      currentTimes.map((item) =>
-        removePreferredTime.mutateAsync({ lecturerId: targetLecturerId, timeId: item.id })
-      )
+      current.map((item) =>
+        removeUnavailability.mutateAsync({ lecturerId: targetLecturerId, unavailabilityId: item.id }),
+      ),
     )
 
     await Promise.all(
-      parsed.map((item) =>
-        addPreferredTime.mutateAsync({
-          lecturerId: targetLecturerId,
-          data: {
-            day: item.day,
-            startSlot: item.startSlot,
-            endSlot: item.endSlot,
-          },
-        })
-      )
+      nextItems.map((item) =>
+        addUnavailability.mutateAsync({ lecturerId: targetLecturerId, data: item }),
+      ),
     )
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
+    const validation = validateUnavailabilityRows(unavailabilityRows)
+    setUnavailabilityIssues(validation.issues)
+    setUnavailabilityRowErrors(validation.rowErrors)
+
+    if (validation.issues.length > 0) {
+      toast.error(validation.issues[0])
+      return
+    }
+
     try {
-      const {
-        researchDay,
-        preferredTime,
-        preferredRooms,
-        ...lecturerData
-      } = formData
-
-      const submitData = {
-        ...lecturerData,
-        preferredRoom: preferredRooms.join(', '),
-      }
-
       let targetLecturerId: string
-      
+
       if (isEditing && lecturerId) {
-        const saved = await updateLecturer.mutateAsync({ id: lecturerId, data: submitData })
+        const saved = await updateLecturer.mutateAsync({ id: lecturerId, data: formData })
         targetLecturerId = saved.id
         toast.success('Lecturer updated successfully')
       } else {
-        const saved = await createLecturer.mutateAsync(submitData)
+        const saved = await createLecturer.mutateAsync(formData)
         targetLecturerId = saved.id
         toast.success('Lecturer created successfully')
       }
 
-      await syncResearchDay(targetLecturerId, researchDay)
-      await syncPreferredTimes(targetLecturerId, preferredTime)
+      await syncUnavailability(targetLecturerId, expandedUnavailability)
 
       onClose()
       resetForm()
@@ -400,12 +402,10 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
         <SheetHeader>
           <SheetTitle>{isEditing ? 'Edit Lecturer' : 'Add New Lecturer'}</SheetTitle>
           <SheetDescription>
-            {isEditing
-              ? 'Update the lecturer details below.'
-              : 'Fill in the details to add a new lecturer.'}
+            {isEditing ? 'Update the lecturer details below.' : 'Fill in the details to add a new lecturer.'}
           </SheetDescription>
         </SheetHeader>
-        
+
         <form onSubmit={handleSubmit} className="mx-4 space-y-4 pb-24">
           <div className="space-y-2">
             <Label>Lecturer Code</Label>
@@ -453,143 +453,198 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
             />
           </div>
 
-          <div className="space-y-2">
-            <Label>Research Day</Label>
-            <Select
-              value={formData.researchDay || '__none__'}
-              onValueChange={(value) => updateFormData({ researchDay: value === '__none__' ? '' : value })}
-              disabled={isSubmitting}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select day" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">None</SelectItem>
-                {DAY_OPTIONS.map((day) => (
-                  <SelectItem key={day.value} value={day.value}>{day.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label>Preferred Time</Label>
-            <Textarea
-              value={formData.preferredTime}
-              onChange={(e) => updateFormData({ preferredTime: e.target.value })}
-              placeholder="e.g., 18.30 - 21.00 Thursday, 18.30 - 21.00 Friday"
-              disabled={isSubmitting}
-              rows={4}
-              className="resize-y"
-            />
-            <p className="text-xs text-muted-foreground">
-              Format: 18.30 - 21.00 Thursday, 18.30 - 21.00 Friday, 07.30 - 16.20 Saturday
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Transit Time (Minutes)</Label>
-              <Input
-                type="number"
-                min={0}
-                value={formData.transitTime}
-                onChange={(e) => updateFormData({ transitTime: Number(e.target.value) })}
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>Max Daily Periods</Label>
-              <Input
-                type="number"
-                min={1}
-                max={10}
-                value={formData.maxDailyPeriods}
-                onChange={(e) => updateFormData({ maxDailyPeriods: Number(e.target.value) })}
-                disabled={isSubmitting}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2 border-t pt-4">
-            <Label htmlFor="preferredRooms">Preferred Rooms</Label>
-            <Input
-              id="preferredRooms"
-              value={roomSearchQuery}
-              onChange={(e) => setRoomSearchQuery(e.target.value)}
-              placeholder="Search rooms by code or name"
-              disabled={isSubmitting || isLoadingRooms}
-            />
-
-            {formData.preferredRooms.length > 0 && (
-              <div className="flex flex-wrap gap-2 rounded-md border border-border/60 bg-muted/20 p-2">
-                {formData.preferredRooms.map((roomCode, index) => (
-                  <Badge key={roomCode} variant="secondary" className="gap-1.5 pr-1">
-                    <span>{index + 1}. {roomCode}</span>
-                    <button
-                      type="button"
-                      className="rounded-sm p-0.5 hover:bg-muted"
-                      onClick={() => {
-                        updateFormDataWith((prev) => ({
-                          ...prev,
-                          preferredRooms: prev.preferredRooms.filter((code) => code !== roomCode),
-                        }))
-                      }}
-                      disabled={isSubmitting}
-                      aria-label={`Remove room ${roomCode}`}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </Badge>
-                ))}
+          <div className="space-y-3 rounded-xl border border-border/70 bg-muted/20 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <Label>Unavailability</Label>
+                <p className="text-xs text-muted-foreground">
+                  Build one time range and apply it to multiple days like Monday to Friday in a single row.
+                </p>
               </div>
-            )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isSubmitting}
+                onClick={() => updateRows((rows) => [...rows, createUnavailabilityRow()])}
+              >
+                <Plus className="h-4 w-4" />
+                Add range
+              </Button>
+            </div>
 
-            <ScrollArea className="h-44 rounded-md border border-border/60">
-              <div className="p-1">
-                {filteredRooms.map((room) => {
-                  const selected = formData.preferredRooms.includes(room.code)
-                  return (
-                    <button
-                      key={room.id}
-                      type="button"
-                      className="flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm hover:bg-muted"
-                      onClick={() => {
-                        updateFormDataWith((prev) => ({
-                          ...prev,
-                          preferredRooms: selected
-                            ? prev.preferredRooms.filter((code) => code !== room.code)
-                            : [...prev.preferredRooms, room.code],
-                        }))
-                      }}
-                      disabled={isSubmitting}
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-medium">{room.code}</p>
-                        <p className="truncate text-xs text-muted-foreground">{room.name}</p>
+            <div className="space-y-3">
+              {unavailabilityRows.map((row, index) => {
+                const rowError = unavailabilityRowErrors[row.id]
+                const selectedDays = normalizeDays(row.days)
+
+                return (
+                  <div
+                    key={row.id}
+                    className={cn(
+                      'space-y-3 rounded-2xl border bg-background p-4 shadow-xs transition-colors',
+                      rowError && 'border-destructive/70 bg-destructive/5',
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-medium">Range {index + 1}</p>
+                        <p className="text-xs text-muted-foreground">Select several days, then one start and end time.</p>
                       </div>
-                      {selected && <Check className="h-4 w-4 text-primary" />}
-                    </button>
-                  )
-                })}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={isSubmitting || unavailabilityRows.length === 1}
+                        onClick={() => updateRows((rows) => rows.filter((item) => item.id !== row.id))}
+                        aria-label={`Remove range ${index + 1}`}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
 
-                {roomsList.length === 0 && (
-                  <p className="px-3 py-6 text-center text-sm text-muted-foreground">No rooms available</p>
-                )}
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span className="font-medium text-foreground">Days</span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          disabled={isSubmitting}
+                          onClick={() => updateRows((rows) => rows.map((item) => item.id === row.id ? { ...item, days: WEEKDAY_VALUES } : item))}
+                        >
+                          Weekdays
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          disabled={isSubmitting}
+                          onClick={() => updateRows((rows) => rows.map((item) => item.id === row.id ? { ...item, days: DAY_OPTIONS.map((day) => day.value) } : item))}
+                        >
+                          All days
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          disabled={isSubmitting}
+                          onClick={() => updateRows((rows) => rows.map((item) => item.id === row.id ? { ...item, days: [] } : item))}
+                        >
+                          Clear
+                        </Button>
+                      </div>
 
-                {roomsList.length > 0 && filteredRooms.length === 0 && (
-                  <p className="px-3 py-6 text-center text-sm text-muted-foreground">No rooms match your search</p>
-                )}
+                      <div className="flex flex-wrap gap-2">
+                        {DAY_OPTIONS.map((day) => {
+                          const isSelected = selectedDays.includes(day.value)
+
+                          return (
+                            <Button
+                              key={day.value}
+                              type="button"
+                              variant={isSelected ? 'default' : 'outline'}
+                              size="sm"
+                              disabled={isSubmitting}
+                              className={cn(
+                                'rounded-full px-3',
+                                !isSelected && 'border-dashed',
+                              )}
+                              onClick={() => {
+                                updateRows((rows) => rows.map((item) => {
+                                  if (item.id !== row.id) return item
+
+                                  const nextDays = item.days.includes(day.value)
+                                    ? item.days.filter((value) => value !== day.value)
+                                    : [...item.days, day.value]
+
+                                  return { ...item, days: normalizeDays(nextDays) }
+                                }))
+                              }}
+                            >
+                              {day.label}
+                            </Button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label className="text-xs text-muted-foreground">Start time</Label>
+                        <Select
+                          value={row.startSlot?.toString() ?? ''}
+                          onValueChange={(value) => updateRows((rows) => rows.map((item) => item.id === row.id ? { ...item, startSlot: Number(value) } : item))}
+                          disabled={isSubmitting}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Choose start time" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {SLOT_OPTIONS.map((slot) => (
+                              <SelectItem key={slot.value} value={slot.value.toString()}>
+                                {slot.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-xs text-muted-foreground">End time</Label>
+                        <Select
+                          value={row.endSlot?.toString() ?? ''}
+                          onValueChange={(value) => updateRows((rows) => rows.map((item) => item.id === row.id ? { ...item, endSlot: Number(value) } : item))}
+                          disabled={isSubmitting}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Choose end time" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {SLOT_OPTIONS.map((slot) => (
+                              <SelectItem key={slot.value} value={slot.value.toString()}>
+                                {slot.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    {selectedDays.length > 0 && row.startSlot !== null && row.endSlot !== null && row.startSlot <= row.endSlot ? (
+                      <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+                        Applies to {selectedDays.map((day) => DAY_LABEL_BY_VALUE.get(day as DayValue)).join(', ')} at{' '}
+                        {SLOT_TIME_RANGES[row.startSlot - 1]?.start} - {SLOT_TIME_RANGES[row.endSlot - 1]?.end}
+                      </p>
+                    ) : null}
+
+                    {rowError ? <p className="text-xs text-destructive">{rowError}</p> : null}
+                  </div>
+                )
+              })}
+            </div>
+
+            {expandedUnavailability.length > 0 ? (
+              <div className="space-y-2 rounded-xl border border-dashed bg-background/70 p-3">
+                <p className="text-xs font-medium text-foreground">Generated entries</p>
+                <div className="flex flex-wrap gap-2">
+                  {expandedUnavailability.map((item) => (
+                    <span
+                      key={`${item.day}-${item.startSlot}-${item.endSlot}`}
+                      className="rounded-full border border-border/70 bg-muted/60 px-3 py-1 text-xs text-foreground"
+                    >
+                      {formatSlotToRange(item.startSlot, item.endSlot, item.day)}
+                    </span>
+                  ))}
+                </div>
               </div>
-            </ScrollArea>
+            ) : null}
 
-            <p className="text-xs text-muted-foreground">Select one or more rooms. Selection order sets priority.</p>
-            {isRoomsError && (
-              <p className="text-xs text-destructive">
-                Failed to load rooms: {roomsError instanceof Error ? roomsError.message : 'Unknown error'}
-              </p>
-            )}
+            {unavailabilityIssues.length > 0 ? (
+              <div className="rounded-xl border border-destructive/60 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                {unavailabilityIssues[0]}
+              </div>
+            ) : null}
           </div>
 
           <SheetFooter className="sticky bottom-0 z-10 -mx-4 flex-col gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:flex-row">

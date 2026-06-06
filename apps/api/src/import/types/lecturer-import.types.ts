@@ -8,11 +8,7 @@ export type PreparedLecturerRow = {
   code: string;
   name: string;
   prodiId: string;
-  transitTime: number;
-  maxDailyPeriods: number;
-  preferredRoom: string | null;
-  researchDays: Array<{ day: DayOfWeek }>;
-  preferredTimes: Array<{
+  unavailabilities: Array<{
     day: DayOfWeek;
     startSlot: number;
     endSlot: number;

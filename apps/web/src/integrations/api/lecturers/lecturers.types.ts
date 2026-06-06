@@ -4,9 +4,6 @@ export interface Lecturer {
   name: string;
   prodiId: string;
   nidn?: string | null;
-  transitTime: number;
-  maxDailyPeriods: number;
-  preferredRoom: string | null;
   createdAt: Date;
   updatedAt: Date;
   prodi?: {
@@ -23,11 +20,7 @@ export interface Lecturer {
     };
     lecturerType: string;
   }>;
-  researchDays?: Array<{
-    id: string;
-    day: string;
-  }>;
-  preferredTimes?: Array<{
+  unavailabilities?: Array<{
     id: string;
     day: string;
     startSlot: number;
@@ -44,25 +37,15 @@ export interface CreateLecturerDto {
   code: string;
   name: string;
   prodiId: string;
-  transitTime?: number;
-  maxDailyPeriods?: number;
-  preferredRoom?: string;
 }
 
 export interface UpdateLecturerDto {
   code?: string;
   name?: string;
   prodiId?: string;
-  transitTime?: number;
-  maxDailyPeriods?: number;
-  preferredRoom?: string;
 }
 
-export interface AddResearchDayDto {
-  day: string;
-}
-
-export interface AddPreferredTimeDto {
+export interface AddLecturerUnavailabilityDto {
   day: string;
   startSlot: number;
   endSlot: number;

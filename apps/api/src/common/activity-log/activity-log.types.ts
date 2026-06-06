@@ -17,8 +17,6 @@ export type LecturerActivitySnapshot = {
   id: string;
   code?: string | null;
   name?: string | null;
-  preferredRoom?: string | null;
-  maxDailyPeriods?: number | null;
   prodi?: { id?: string; code?: string; name?: string | null } | null;
 };
 
