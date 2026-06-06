@@ -25,10 +25,21 @@ export class DashboardService {
     private readonly activityLogService: ActivityLogService,
   ) {}
 
+  private async resolveActiveVersionId(): Promise<string> {
+    if (typeof this.settingsService.getActiveVersionId === 'function') {
+      return this.settingsService.getActiveVersionId();
+    }
+
+    const generalSettings = await this.settingsService.getGeneralSettings();
+    return generalSettings.activeVersionId ?? 'version-default';
+  }
+
   /**
    * Get aggregated dashboard statistics
    */
   async getStats(): Promise<DashboardStatsDto> {
+    const versionId = await this.resolveActiveVersionId();
+
     // Get counts from database
     const [
       totalCourses,
@@ -38,12 +49,12 @@ export class DashboardService {
       latestOptimization,
       generalSettings,
     ] = await Promise.all([
-      prisma.course.count(),
-      prisma.lecturer.count(),
-      prisma.room.count(),
-      prisma.scheduleEntry.count(),
+      prisma.course.count({ where: { versionId } }),
+      prisma.lecturer.count({ where: { versionId } }),
+      prisma.room.count({ where: { versionId } }),
+      prisma.scheduleEntry.count({ where: { versionId } }),
       prisma.optimizationResult.findFirst({
-        where: { status: OptimizationStatus.COMPLETED },
+        where: { versionId, status: OptimizationStatus.COMPLETED },
         orderBy: { createdAt: 'desc' },
         select: {
           id: true,
@@ -87,9 +98,13 @@ export class DashboardService {
    * Get room utilization data
    */
   async getRoomUtilization(): Promise<RoomUtilizationDto> {
+    const versionId = await this.resolveActiveVersionId();
     const rooms = await prisma.room.findMany({
+      where: { versionId },
       include: {
-        scheduleEntries: true,
+        scheduleEntries: {
+          where: { versionId },
+        },
       },
     });
 
@@ -187,7 +202,9 @@ export class DashboardService {
    * Get weekly distribution of sessions
    */
   async getWeeklyDistribution(): Promise<WeeklyDistributionDto> {
+    const versionId = await this.resolveActiveVersionId();
     const schedules = await prisma.scheduleEntry.findMany({
+      where: { versionId },
       include: {
         course: true,
       },
@@ -236,8 +253,9 @@ export class DashboardService {
    * Get progress history from the latest completed optimization
    */
   async getLatestOptimizationProgress(): Promise<DashboardOptimizationProgressDto> {
+    const versionId = await this.resolveActiveVersionId();
     const latestOptimization = await prisma.optimizationResult.findFirst({
-      where: { status: OptimizationStatus.COMPLETED },
+      where: { versionId, status: OptimizationStatus.COMPLETED },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,

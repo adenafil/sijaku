@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import { Plus, Search, BookOpen, Pencil, Trash2, Upload, Download, Loader2 } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
+import { VersionEmptyState } from '@/components/version-empty-state'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,6 +19,7 @@ import {
   useExportCourses,
 } from '@/integrations/api/courses'
 import { useImportCourses, useDownloadTemplate } from '@/integrations/api/import'
+import { useGeneralSettings } from '@/integrations/api/settings'
 import type { BulkDeleteResult, Course as ApiCourse } from '@/integrations/api/courses'
 import { toast } from 'sonner'
 import { GraduationCap, Users } from 'lucide-react'
@@ -25,6 +27,10 @@ import { getBulkDeleteSummary } from '@/components/ui/data-table.helpers'
 import { downloadBase64File } from '@/lib/download-file'
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search'
 import { ServerPaginationControls } from '@/components/data-management/server-pagination-controls'
+import {
+  getActiveSemesterLabel,
+  getVersionEmptyStateCopy,
+} from '@/lib/academic-version'
 
 // Static Program Studi list for display
 const STATIC_PROGRAM_STUDI = [
@@ -98,6 +104,7 @@ export default function CoursesPage() {
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false)
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null)
   const [deletingCourse, setDeletingCourse] = useState<CourseDisplay | null>(null)
+  const { data: generalSettings } = useGeneralSettings()
 
   const { data: response, isPending, isFetching, isError, error } = useCourses({
     page: currentPage,
@@ -118,6 +125,9 @@ export default function CoursesPage() {
   const isInitialLoading = isPending && !response
   const isUpdatingList = isFetching && !isInitialLoading
   const isSearchBusy = isSearchSettling || isUpdatingList
+  const hasCourses = courses.length > 0
+  const isFilteredEmpty = hasCourses === false && !!debouncedSearchQuery
+  const emptyStateCopy = getVersionEmptyStateCopy('mata kuliah', generalSettings)
 
   // Error handling
   if (isError) {
@@ -315,7 +325,9 @@ export default function CoursesPage() {
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Course Catalog</h2>
                 <p className="text-sm text-muted-foreground">
-                  {isInitialLoading ? 'Loading...' : `${paginationMeta?.total || 0} courses available`}
+                  {isInitialLoading
+                    ? 'Loading...'
+                    : `${paginationMeta?.total || 0} courses available in ${getActiveSemesterLabel(generalSettings)}`}
                 </p>
               </div>
             </div>
@@ -379,6 +391,15 @@ export default function CoursesPage() {
             <CardContent className="pt-0">
               {isInitialLoading ? (
                 <TableSkeleton columns={7} rows={8} />
+              ) : !hasCourses && !isFilteredEmpty ? (
+                <VersionEmptyState
+                  icon={BookOpen}
+                  title={emptyStateCopy.title}
+                  description={emptyStateCopy.description}
+                  semesterLabel={getActiveSemesterLabel(generalSettings)}
+                  primaryActionLabel="Import courses"
+                  onPrimaryAction={() => setIsImportDialogOpen(true)}
+                />
               ) : (
                 <>
                   <div aria-busy={isUpdatingList}>

@@ -16,6 +16,7 @@ import {
   PaginationQueryDto,
   PaginatedResponse,
 } from '../common/dto/pagination.dto';
+import { getOrCreateActiveAcademicVersionId } from '../settings/settings-version.helper';
 
 const lecturerListInclude = {
   prodi: true,
@@ -77,11 +78,12 @@ export class LecturersService {
   async findAll(
     query?: PaginationQueryDto,
   ): Promise<PaginatedResponse<LecturerListItem>> {
+    const versionId = await getOrCreateActiveAcademicVersionId();
     const page = query?.page || 1;
     const limit = query?.limit || 25;
     const skip = calculateSkip(page, limit);
 
-    const where: Prisma.LecturerWhereInput = {};
+    const where: Prisma.LecturerWhereInput = { versionId };
 
     if (query?.search) {
       where.OR = [
@@ -105,15 +107,20 @@ export class LecturersService {
   }
 
   async findAllNoPagination() {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
     return prisma.lecturer.findMany({
+      where: { versionId },
       include: { prodi: true },
       orderBy: { name: 'asc' },
     });
   }
 
   async findOne(id: string) {
-    const lecturer = await prisma.lecturer.findUnique({
-      where: { id },
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
+    const lecturer = await prisma.lecturer.findFirst({
+      where: { id, versionId },
       include: {
         prodi: true,
         courses: {
@@ -141,8 +148,10 @@ export class LecturersService {
   }
 
   async findByCode(code: string) {
-    const lecturer = await prisma.lecturer.findUnique({
-      where: { code },
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
+    const lecturer = await prisma.lecturer.findFirst({
+      where: { versionId, code },
       include: {
         prodi: true,
         courses: {
@@ -169,8 +178,13 @@ export class LecturersService {
   }
 
   async create(data: CreateLecturerDto) {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
     return prisma.lecturer.create({
-      data,
+      data: {
+        ...data,
+        versionId,
+      },
       include: {
         prodi: true,
       },
@@ -195,8 +209,10 @@ export class LecturersService {
   }
 
   async bulkDelete(ids: string[]): Promise<Prisma.BatchPayload> {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
     return prisma.lecturer.deleteMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, versionId },
     });
   }
 

@@ -1,4 +1,5 @@
 import { DashboardHeader } from '@/components/dashboard-header'
+import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
@@ -11,11 +12,17 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useTheme } from '@/components/theme-provider'
-import { useGeneralSettings, useUpdateGeneralSettings, type SemesterType } from '@/integrations/api/settings'
+import {
+  useAcademicVersions,
+  useActivateAcademicVersion,
+  useCreateAcademicVersion,
+  useGeneralSettings,
+  type SemesterType,
+} from '@/integrations/api/settings'
 import { useAuth } from '@/hooks/use-auth'
 import { toast } from 'sonner'
 import { useEffect, useMemo, useState } from 'react'
-import { Moon, Sun, Monitor, Settings2, Save, LockKeyhole, Loader2 } from 'lucide-react'
+import { Moon, Sun, Monitor, Settings2, LockKeyhole, Loader2, Plus, CheckCircle2 } from 'lucide-react'
 
 const SEMESTER_OPTIONS: Array<{ value: SemesterType; label: string }> = [
   { value: 'GANJIL', label: 'Ganjil' },
@@ -35,20 +42,22 @@ function toPdfTitle(academicYear: string, semesterType: SemesterType) {
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme()
   const { changePassword } = useAuth()
-  const { data, isLoading } = useGeneralSettings()
-  const updateGeneralSettings = useUpdateGeneralSettings()
-  const [academicYear, setAcademicYear] = useState('')
-  const [semesterType, setSemesterType] = useState<SemesterType>('GENAP')
+  const { data: generalSettings, isLoading } = useGeneralSettings()
+  const { data: versions } = useAcademicVersions()
+  const createAcademicVersion = useCreateAcademicVersion()
+  const activateAcademicVersion = useActivateAcademicVersion()
+  const [newAcademicYear, setNewAcademicYear] = useState('')
+  const [newSemesterType, setNewSemesterType] = useState<SemesterType>('GENAP')
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmNewPassword, setConfirmNewPassword] = useState('')
   const [isChangingPassword, setIsChangingPassword] = useState(false)
 
   useEffect(() => {
-    if (!data) return
-    setAcademicYear(data.academicYear)
-    setSemesterType(data.semesterType)
-  }, [data])
+    if (!generalSettings) return
+    setNewAcademicYear((current) => current || generalSettings.academicYear)
+    setNewSemesterType(generalSettings.semesterType)
+  }, [generalSettings])
 
   const academicYearOptions = useMemo(() => {
     const currentYear = new Date().getFullYear()
@@ -57,34 +66,43 @@ export default function SettingsPage() {
       return `${year}/${year + 1}`
     })
 
-    if (data?.academicYear && !generated.includes(data.academicYear)) {
-      generated.push(data.academicYear)
+    if (generalSettings?.academicYear && !generated.includes(generalSettings.academicYear)) {
+      generated.push(generalSettings.academicYear)
     }
 
     return generated.sort((left, right) => left.localeCompare(right))
-  }, [data?.academicYear])
+  }, [generalSettings?.academicYear])
 
-  const previewSemesterLabel = academicYear
-    ? toSemesterLabel(academicYear, semesterType)
-    : data?.semesterLabel ?? 'Semester Aktif'
-  const previewPdfTitle = academicYear
-    ? toPdfTitle(academicYear, semesterType)
-    : data?.pdfTitle ?? 'Jadwal Perkuliahan'
+  const previewSemesterLabel = newAcademicYear
+    ? toSemesterLabel(newAcademicYear, newSemesterType)
+    : generalSettings?.semesterLabel ?? 'Semester Aktif'
+  const previewPdfTitle = newAcademicYear
+    ? toPdfTitle(newAcademicYear, newSemesterType)
+    : generalSettings?.pdfTitle ?? 'Jadwal Perkuliahan'
 
-  async function handleSave() {
-    if (!academicYear) {
+  async function handleCreateVersion() {
+    if (!newAcademicYear) {
       toast.error('Pilih tahun ajaran terlebih dahulu')
       return
     }
 
     try {
-      const result = await updateGeneralSettings.mutateAsync({
-        academicYear,
-        semesterType,
+      const result = await createAcademicVersion.mutateAsync({
+        academicYear: newAcademicYear,
+        semesterType: newSemesterType,
       })
-      toast.success(`General settings disimpan: ${result.semesterLabel}`)
+      toast.success(`Versi dibuat: ${result.semesterLabel}`)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Gagal menyimpan general settings')
+      toast.error(error instanceof Error ? error.message : 'Gagal membuat academic version')
+    }
+  }
+
+  async function handleActivateVersion(id: string) {
+    try {
+      const result = await activateAcademicVersion.mutateAsync(id)
+      toast.success(`Versi aktif diganti ke ${result.semesterLabel}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Gagal mengaktifkan academic version')
     }
   }
 
@@ -208,9 +226,17 @@ export default function SettingsPage() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-6">
+                <div className="rounded-xl border border-border/60 bg-secondary/30 p-4">
+                  <p className="text-sm font-medium text-foreground">
+                    {generalSettings?.semesterLabel ?? 'Semester Aktif'}
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    PDF title: {generalSettings?.pdfTitle ?? 'Jadwal Perkuliahan'}
+                  </p>
+                </div>
                 <div className="space-y-2">
                   <Label htmlFor="academic-year">Tahun Ajaran</Label>
-                  <Select value={academicYear} onValueChange={setAcademicYear} disabled={isLoading}>
+                  <Select value={newAcademicYear} onValueChange={setNewAcademicYear} disabled={isLoading}>
                     <SelectTrigger id="academic-year" className="w-full max-w-sm bg-secondary/50 border-border/60">
                       <SelectValue placeholder="Pilih tahun ajaran" />
                     </SelectTrigger>
@@ -226,8 +252,8 @@ export default function SettingsPage() {
                 <div className="space-y-2">
                   <Label htmlFor="semester-type">Tipe Semester</Label>
                   <Select
-                    value={semesterType}
-                    onValueChange={(value) => setSemesterType(value as SemesterType)}
+                    value={newSemesterType}
+                    onValueChange={(value) => setNewSemesterType(value as SemesterType)}
                     disabled={isLoading}
                   >
                     <SelectTrigger id="semester-type" className="w-full max-w-sm bg-secondary/50 border-border/60">
@@ -252,13 +278,47 @@ export default function SettingsPage() {
                 </div>
                 <div className="flex justify-end">
                   <Button
-                    onClick={handleSave}
-                    disabled={updateGeneralSettings.isPending || !academicYear}
+                    onClick={handleCreateVersion}
+                    disabled={createAcademicVersion.isPending || !newAcademicYear}
                     className="bg-gradient-to-r from-primary to-primary/90 hover:opacity-90 shadow-lg shadow-primary/20"
                   >
-                    <Save className="h-4 w-4" />
-                    {updateGeneralSettings.isPending ? 'Saving...' : 'Save Changes'}
+                    <Plus className="h-4 w-4" />
+                    {createAcademicVersion.isPending ? 'Creating...' : 'New Version'}
                   </Button>
+                </div>
+                <div className="space-y-3 border-t border-border/60 pt-6">
+                  {(versions ?? []).map((version) => (
+                    <div
+                      key={version.id}
+                      className="flex flex-col gap-3 rounded-xl border border-border/60 bg-background/80 p-4 md:flex-row md:items-center md:justify-between"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-foreground">{version.academicYear}</p>
+                          <Badge variant="outline" className="border-border/60 bg-secondary/40">
+                            {version.semesterType === 'GANJIL' ? 'Ganjil' : 'Genap'}
+                          </Badge>
+                          {version.isActive ? (
+                            <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Active
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <p className="text-sm text-foreground">{version.semesterLabel}</p>
+                        <p className="text-sm text-muted-foreground">PDF title: {version.pdfTitle}</p>
+                      </div>
+
+                      <Button
+                        variant={version.isActive ? 'secondary' : 'default'}
+                        disabled={version.isActive || activateAcademicVersion.isPending}
+                        onClick={() => handleActivateVersion(version.id)}
+                        className={version.isActive ? '' : 'bg-gradient-to-r from-chart-1 to-chart-1/90 hover:opacity-90'}
+                      >
+                        {version.isActive ? 'Active Version' : 'Set Active'}
+                      </Button>
+                    </div>
+                  ))}
                 </div>
               </CardContent>
             </Card>

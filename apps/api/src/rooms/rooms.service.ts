@@ -9,6 +9,7 @@ import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
 import { generateExcelBuffer } from '../import/helpers/excel.helper';
 import { createPaginatedResponse, calculateSkip } from '../common/helpers/pagination.helper';
 import { PaginationQueryDto, PaginatedResponse } from '../common/dto/pagination.dto';
+import { getOrCreateActiveAcademicVersionId } from '../settings/settings-version.helper';
 
 const roomListInclude = {
   courses: {
@@ -34,11 +35,12 @@ export class RoomsService {
   async findAll(
     query?: PaginationQueryDto,
   ): Promise<PaginatedResponse<RoomListItem>> {
+    const versionId = await getOrCreateActiveAcademicVersionId();
     const page = query?.page || 1;
     const limit = query?.limit || 25;
     const skip = calculateSkip(page, limit);
 
-    const where: Prisma.RoomWhereInput = {};
+    const where: Prisma.RoomWhereInput = { versionId };
 
     if (query?.search) {
       where.OR = [
@@ -62,8 +64,10 @@ export class RoomsService {
   }
 
   async findOne(id: string) {
-    const room = await prisma.room.findUnique({
-      where: { id },
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
+    const room = await prisma.room.findFirst({
+      where: { id, versionId },
       include: {
         courses: {
           include: {
@@ -93,8 +97,10 @@ export class RoomsService {
   }
 
   async findByCode(code: string) {
-    const room = await prisma.room.findUnique({
-      where: { code },
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
+    const room = await prisma.room.findFirst({
+      where: { versionId, code },
       include: {
         courses: {
           include: {
@@ -112,14 +118,18 @@ export class RoomsService {
   }
 
   async findByType(type: string) {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
     return prisma.room.findMany({
-      where: { type: type as 'THEORY' | 'LAB_MULTIMEDIA' },
+      where: { versionId, type: type as 'THEORY' | 'LAB_MULTIMEDIA' },
       orderBy: { code: 'asc' },
     });
   }
 
   async findAvailable(minCapacity?: number) {
-    const where: { isActive: boolean; capacity?: { gte: number } } = {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+    const where: { versionId: string; isActive: boolean; capacity?: { gte: number } } = {
+      versionId,
       isActive: true,
     };
 
@@ -134,8 +144,10 @@ export class RoomsService {
   }
 
   async create(data: CreateRoomDto) {
-    const existing = await prisma.room.findUnique({
-      where: { code: data.code },
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
+    const existing = await prisma.room.findFirst({
+      where: { versionId, code: data.code },
     });
 
     if (existing) {
@@ -144,6 +156,7 @@ export class RoomsService {
 
     return prisma.room.create({
       data: {
+        versionId,
         ...data,
         type: data.type ?? 'THEORY',
         isActive: data.isActive ?? true,
@@ -155,8 +168,10 @@ export class RoomsService {
     await this.findOne(id);
 
     if (data.code) {
+      const versionId = await getOrCreateActiveAcademicVersionId();
       const existing = await prisma.room.findFirst({
         where: {
+          versionId,
           code: data.code,
           NOT: { id },
         },
@@ -181,8 +196,10 @@ export class RoomsService {
   }
 
   async bulkDelete(ids: string[]): Promise<Prisma.BatchPayload> {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
     return prisma.room.deleteMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, versionId },
     });
   }
 

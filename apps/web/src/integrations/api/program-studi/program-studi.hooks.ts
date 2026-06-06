@@ -7,12 +7,11 @@ import {
   deleteProgramStudi,
 } from './program-studi.api';
 import type { CreateProgramStudiDto, UpdateProgramStudiDto } from './program-studi.types';
-
-const PROGRAM_STUDI_KEY = 'program-studi';
+import { programStudiKeys } from '../query-keys';
 
 export function useProgramStudi() {
   return useQuery({
-    queryKey: [PROGRAM_STUDI_KEY],
+    queryKey: programStudiKeys.all,
     queryFn: () => getProgramStudi(),
     staleTime: 1000 * 60 * 10,
   });
@@ -20,7 +19,7 @@ export function useProgramStudi() {
 
 export function useProgramStudiById(id: string) {
   return useQuery({
-    queryKey: [PROGRAM_STUDI_KEY, id],
+    queryKey: programStudiKeys.detail(id),
     queryFn: () => getProgramStudiById({ data: { id } }),
     enabled: !!id,
   });
@@ -32,7 +31,7 @@ export function useCreateProgramStudi() {
   return useMutation({
     mutationFn: (data: CreateProgramStudiDto) => createProgramStudi({ data: { data } }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [PROGRAM_STUDI_KEY] });
+      queryClient.invalidateQueries({ queryKey: programStudiKeys.all });
     },
   });
 }
@@ -44,8 +43,8 @@ export function useUpdateProgramStudi() {
     mutationFn: ({ id, data }: { id: string; data: UpdateProgramStudiDto }) =>
       updateProgramStudi({ data: { id, data } }),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: [PROGRAM_STUDI_KEY] });
-      queryClient.invalidateQueries({ queryKey: [PROGRAM_STUDI_KEY, variables.id] });
+      queryClient.invalidateQueries({ queryKey: programStudiKeys.all });
+      queryClient.invalidateQueries({ queryKey: programStudiKeys.detail(variables.id) });
     },
   });
 }
@@ -56,7 +55,7 @@ export function useDeleteProgramStudi() {
   return useMutation({
     mutationFn: (id: string) => deleteProgramStudi({ data: { id } }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [PROGRAM_STUDI_KEY] });
+      queryClient.invalidateQueries({ queryKey: programStudiKeys.all });
     },
   });
 }

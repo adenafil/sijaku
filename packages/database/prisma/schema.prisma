@@ -91,13 +91,35 @@ model Verification {
 }
 
 model AppSetting {
-  id           String       @id @db.VarChar(50)
-  academicYear String       @db.VarChar(9)
-  semesterType SemesterType
-  createdAt    DateTime     @default(now()) @db.DateTime(0)
-  updatedAt    DateTime     @updatedAt @db.DateTime(0)
+  id              String          @id @db.VarChar(50)
+  activeVersionId String          @db.VarChar(36)
+  createdAt       DateTime        @default(now()) @db.DateTime(0)
+  updatedAt       DateTime        @updatedAt @db.DateTime(0)
+
+  activeVersion AcademicVersion @relation(fields: [activeVersionId], references: [id])
 
   @@map("app_settings")
+}
+
+model AcademicVersion {
+  id                 String               @id @default(uuid()) @db.VarChar(36)
+  academicYear       String               @db.VarChar(9)
+  semesterType       SemesterType
+  isActive           Boolean              @default(false)
+  createdAt          DateTime             @default(now()) @db.DateTime(0)
+  updatedAt          DateTime             @updatedAt @db.DateTime(0)
+
+  settings           AppSetting[]
+  programStudis      ProgramStudi[]
+  courses            Course[]
+  lecturers          Lecturer[]
+  rooms              Room[]
+  scheduleEntries    ScheduleEntry[]
+  optimizationResults OptimizationResult[]
+
+  @@unique([academicYear, semesterType])
+  @@index([isActive])
+  @@map("academic_versions")
 }
 
 // ============================================
@@ -106,24 +128,29 @@ model AppSetting {
 
 model ProgramStudi {
   id        String   @id @default(uuid()) @db.VarChar(36)
-  code      String   @unique @db.VarChar(10)
+  versionId String   @db.VarChar(36)
+  code      String   @db.VarChar(10)
   name      String   @db.VarChar(255)
   createdAt DateTime @default(now()) @db.DateTime(0)
   updatedAt DateTime @updatedAt @db.DateTime(0)
   createdBy String?  @db.VarChar(36)
   updatedBy String?  @db.VarChar(36)
 
-  creator   User?      @relation("ProdiCreatedBy", fields: [createdBy], references: [id])
-  updater   User?      @relation("ProdiUpdatedBy", fields: [updatedBy], references: [id])
+  version   AcademicVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  creator   User?           @relation("ProdiCreatedBy", fields: [createdBy], references: [id])
+  updater   User?           @relation("ProdiUpdatedBy", fields: [updatedBy], references: [id])
   courses   Course[]
   lecturers Lecturer[]
 
+  @@unique([versionId, code])
+  @@index([versionId])
   @@index([code])
   @@map("program_studi")
 }
 
 model Course {
   id             String      @id @default(uuid()) @db.VarChar(36)
+  versionId      String      @db.VarChar(36)
   prodiId        String      @db.VarChar(36)
   kelas          String      @db.VarChar(100)  // Increased from 20 to support multiple classes like "IF-3A, IF-3B,IF-5A, IF-5B"
   code           String      @db.VarChar(20)
@@ -138,6 +165,7 @@ model Course {
   createdBy      String?     @db.VarChar(36)
   updatedBy      String?     @db.VarChar(36)
 
+  version         AcademicVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
   prodi           ProgramStudi    @relation(fields: [prodiId], references: [id], onDelete: Cascade)
   creator         User?           @relation("CourseCreatedBy", fields: [createdBy], references: [id])
   updater         User?           @relation("CourseUpdatedBy", fields: [updatedBy], references: [id])
@@ -146,7 +174,8 @@ model Course {
   scheduleEntries ScheduleEntry[]
   courseClasses   CourseClass[]   // [B-02] Normalized many-to-many relation for individual classes
 
-  @@unique([code, kelas, prodiId])
+  @@unique([versionId, code, kelas, prodiId])
+  @@index([versionId])
   @@index([code])
   @@index([prodiId])
   @@index([classType])
@@ -156,7 +185,8 @@ model Course {
 
 model Lecturer {
   id              String   @id @default(uuid()) @db.VarChar(36)
-  code            String   @unique @db.VarChar(20)
+  versionId       String   @db.VarChar(36)
+  code            String   @db.VarChar(20)
   name            String   @db.VarChar(255)
   prodiId         String   @db.VarChar(36)
   createdAt       DateTime @default(now()) @db.DateTime(0)
@@ -164,6 +194,7 @@ model Lecturer {
   createdBy       String?  @db.VarChar(36)
   updatedBy       String?  @db.VarChar(36)
 
+  version         AcademicVersion        @relation(fields: [versionId], references: [id], onDelete: Cascade)
   prodi           ProgramStudi           @relation(fields: [prodiId], references: [id], onDelete: Cascade)
   creator         User?                  @relation("LecturerCreatedBy", fields: [createdBy], references: [id])
   updater         User?                  @relation("LecturerUpdatedBy", fields: [updatedBy], references: [id])
@@ -171,6 +202,8 @@ model Lecturer {
   courses         CourseLecturer[]
   scheduleEntries ScheduleEntry[]
 
+  @@unique([versionId, code])
+  @@index([versionId])
   @@index([code])
   @@index([prodiId])
   @@map("lecturers")
@@ -178,7 +211,8 @@ model Lecturer {
 
 model Room {
   id        String   @id @default(uuid()) @db.VarChar(36)
-  code      String   @unique @db.VarChar(20)
+  versionId String   @db.VarChar(36)
+  code      String   @db.VarChar(20)
   name      String   @db.VarChar(255)
   location  RoomLocation
   type      RoomType @default(THEORY)
@@ -189,11 +223,14 @@ model Room {
   createdBy String?  @db.VarChar(36)
   updatedBy String?  @db.VarChar(36)
 
+  version         AcademicVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
   creator         User?           @relation("RoomCreatedBy", fields: [createdBy], references: [id])
   updater         User?           @relation("RoomUpdatedBy", fields: [updatedBy], references: [id])
   courses         CourseRoom[]    // [SC-02]
   scheduleEntries ScheduleEntry[]
 
+  @@unique([versionId, code])
+  @@index([versionId])
   @@index([code])
   @@index([type])
   @@index([capacity])
@@ -277,6 +314,7 @@ model CourseClass {
 
 model ScheduleEntry {
   id             String   @id @default(uuid()) @db.VarChar(36)
+  versionId       String   @db.VarChar(36)
   courseId       String   @db.VarChar(36)  // Database UUID for relations
   courseCode     String?  @db.VarChar(50)  // Original course code from Excel (e.g., "GS13RG02")
   lecturerId     String   @db.VarChar(36)
@@ -297,6 +335,7 @@ model ScheduleEntry {
   createdBy      String?  @db.VarChar(36)
   updatedBy      String?  @db.VarChar(36)
 
+  version      AcademicVersion    @relation(fields: [versionId], references: [id], onDelete: Cascade)
   course       Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
   lecturer     Lecturer           @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
   room         Room               @relation(fields: [roomId], references: [id], onDelete: Cascade)
@@ -304,6 +343,7 @@ model ScheduleEntry {
   creator      User?              @relation("ScheduleCreatedBy", fields: [createdBy], references: [id])
   updater      User?              @relation("ScheduleUpdatedBy", fields: [updatedBy], references: [id])
 
+  @@index([versionId])
   @@index([courseId])
   @@index([courseCode])
   @@index([lecturerId])
@@ -319,6 +359,7 @@ model ScheduleEntry {
 
 model OptimizationResult {
   id                String              @id @default(uuid()) @db.VarChar(36)
+  versionId         String              @db.VarChar(36)
   userId            String              @db.VarChar(36)
   name              String              @db.VarChar(255)
   algorithmType     AlgorithmType       @default(HYBRID)  // [KF-10]
@@ -346,6 +387,7 @@ model OptimizationResult {
   canceledAt           DateTime?          @db.DateTime(0)
   canceledBy           String?            @db.VarChar(36)
 
+  version         AcademicVersion         @relation(fields: [versionId], references: [id], onDelete: Cascade)
   user            User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   iterationsData  OptimizationIteration[] // [KF-12] Real-time tracking
   scheduleEntries ScheduleEntry[]
@@ -354,6 +396,7 @@ model OptimizationResult {
   job             OptimizationJob?        @relation(fields: [jobId], references: [id])
   jobId           String?                 @db.VarChar(36)
 
+  @@index([versionId])
   @@index([userId])
   @@index([status])
   @@index([algorithmType])

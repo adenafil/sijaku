@@ -53,6 +53,7 @@ import {
 } from './helpers/schedule-validation-change.helper';
 import { buildBulkScheduleChangeLog } from './helpers/schedule-bulk-save.helper';
 import { validateScheduleEntities } from './helpers/schedule-entity.helper';
+import { getOrCreateActiveAcademicVersionId } from '../settings/settings-version.helper';
 
 @Injectable()
 export class ScheduleService {
@@ -62,8 +63,15 @@ export class ScheduleService {
    * Get all schedule entries with optional filters
    */
   async findAll(filters?: ScheduleFiltersDto) {
+    const versionId = filters?.optimizationId
+      ? ((await prisma.optimizationResult.findUnique({
+          where: { id: filters.optimizationId },
+          select: { versionId: true },
+        }))?.versionId ?? await getOrCreateActiveAcademicVersionId())
+      : await getOrCreateActiveAcademicVersionId();
+
     const entries = await prisma.scheduleEntry.findMany({
-      where: buildScheduleWhere(filters),
+      where: buildScheduleWhere(versionId, filters),
       include: buildScheduleInclude(),
       orderBy: buildScheduleOrderBy(),
     });
@@ -258,11 +266,13 @@ export class ScheduleService {
     data: CreateScheduleDto,
     actor?: { userId?: string | null; actorName?: string | null },
   ) {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
     // Validate course, lecturer, and room exist
     await validateScheduleEntities(prisma, data);
 
     // Check for conflicts
-    const conflicts = await this.checkConflicts({
+    const conflicts = await this.checkConflictsForVersion(versionId, {
       ...data,
     });
 
@@ -275,6 +285,7 @@ export class ScheduleService {
 
     const created = await prisma.scheduleEntry.create({
       data: {
+        versionId,
         courseId: data.courseId,
         lecturerId: data.lecturerId,
         roomId: data.roomId,
@@ -333,7 +344,7 @@ export class ScheduleService {
       data.lecturerId ||
       data.roomId
     ) {
-      const conflicts = await this.checkConflicts({
+      const conflicts = await this.checkConflictsForVersion(existing.versionId, {
         courseId: data.courseId ?? existing.courseId,
         lecturerId: data.lecturerId ?? existing.lecturerId,
         roomId: data.roomId ?? existing.roomId,
@@ -401,6 +412,8 @@ export class ScheduleService {
    * Bulk create schedule entries (for optimization results)
    */
   async bulkCreate(entries: CreateScheduleDto[]) {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
     // Validate all entries first
     for (const entry of entries) {
       await validateScheduleEntities(prisma, entry);
@@ -411,6 +424,7 @@ export class ScheduleService {
       entries.map((entry) =>
         prisma.scheduleEntry.create({
           data: {
+            versionId,
             courseId: entry.courseId,
             lecturerId: entry.lecturerId,
             roomId: entry.roomId,
@@ -459,7 +473,14 @@ export class ScheduleService {
     optimizationId?: string,
     actor?: { userId?: string | null; actorName?: string | null },
   ) {
+    const versionId = optimizationId
+      ? ((await prisma.optimizationResult.findUnique({
+          where: { id: optimizationId },
+          select: { versionId: true },
+        }))?.versionId ?? await getOrCreateActiveAcademicVersionId())
+      : await getOrCreateActiveAcademicVersionId();
     const where: Prisma.ScheduleEntryWhereInput = {
+      versionId,
       isOptimized: true,
     };
 
@@ -503,9 +524,20 @@ export class ScheduleService {
    * changes can be validated before mutating optimization schedule entries.
    */
   async validateWithWorker(dto: ValidateScheduleWithWorkerDto) {
+    const optimization = await prisma.optimizationResult.findUnique({
+      where: { id: dto.optimizationId },
+      select: { versionId: true },
+    });
+
+    if (!optimization) {
+      throw new NotFoundException(
+        `Optimization result with ID ${dto.optimizationId} not found`,
+      );
+    }
+
     const [baselineEntries, courses, rooms, lecturers] = await Promise.all([
       prisma.scheduleEntry.findMany({
-        where: { optimizationId: dto.optimizationId },
+        where: { optimizationId: dto.optimizationId, versionId: optimization.versionId },
         select: {
           id: true,
           courseId: true,
@@ -519,6 +551,7 @@ export class ScheduleService {
         },
       }),
       prisma.course.findMany({
+        where: { versionId: optimization.versionId },
         include: {
           prodi: { select: { name: true } },
           lecturers: {
@@ -529,9 +562,11 @@ export class ScheduleService {
         },
       }),
       prisma.room.findMany({
+        where: { versionId: optimization.versionId },
         select: { id: true, code: true, name: true, location: true, type: true, capacity: true },
       }),
       prisma.lecturer.findMany({
+        where: { versionId: optimization.versionId },
         include: {
           prodi: { select: { code: true } },
           unavailabilities: {
@@ -608,6 +643,16 @@ export class ScheduleService {
     actor?: { userId?: string | null; actorName?: string | null },
   ) {
     const validation = await this.validateWithWorker(dto);
+    const optimizationScope = await prisma.optimizationResult.findUnique({
+      where: { id: dto.optimizationId },
+      select: { id: true, name: true, versionId: true },
+    });
+
+    if (!optimizationScope) {
+      throw new NotFoundException(
+        `Optimization result with ID ${dto.optimizationId} not found`,
+      );
+    }
 
     if (!validation.canSave) {
       throw new ConflictException({
@@ -618,7 +663,7 @@ export class ScheduleService {
     }
 
     const beforeEntries = await prisma.scheduleEntry.findMany({
-      where: { optimizationId: dto.optimizationId },
+      where: { optimizationId: dto.optimizationId, versionId: optimizationScope.versionId },
       include: {
         course: { select: { code: true, name: true, kelas: true } },
         room: { select: { code: true, name: true } },
@@ -638,6 +683,7 @@ export class ScheduleService {
             where: {
               id: change.scheduleId,
               optimizationId: dto.optimizationId,
+              versionId: optimizationScope.versionId,
             },
             select: { id: true },
           });
@@ -663,6 +709,7 @@ export class ScheduleService {
             where: {
               id: change.scheduleId,
               optimizationId: dto.optimizationId,
+              versionId: optimizationScope.versionId,
             },
           });
 
@@ -698,6 +745,7 @@ export class ScheduleService {
 
         await tx.scheduleEntry.create({
           data: {
+            versionId: optimizationScope.versionId,
             courseId: change.data.courseId,
             lecturerId: change.data.lecturerId,
             roomId: change.data.roomId,
@@ -791,6 +839,14 @@ export class ScheduleService {
    * as the existing schedule CRUD contract.
    */
   async checkConflicts(data: CheckConflictDto): Promise<ConflictResultDto> {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+    return this.checkConflictsForVersion(versionId, data);
+  }
+
+  private async checkConflictsForVersion(
+    versionId: string,
+    data: CheckConflictDto & { versionId?: string },
+  ): Promise<ConflictResultDto> {
     const conflicts: ConflictDetail[] = [];
     const endSlot = data.startSlot + data.duration - 1;
 
@@ -808,6 +864,7 @@ export class ScheduleService {
     const lecturerConflicts = await prisma.scheduleEntry.findMany({
       where: {
         id: data.excludeId ? { not: data.excludeId } : undefined,
+        versionId,
         lecturerId: data.lecturerId,
         day: data.day,
         AND: [
@@ -844,6 +901,7 @@ export class ScheduleService {
     const roomConflicts = await prisma.scheduleEntry.findMany({
       where: {
         id: data.excludeId ? { not: data.excludeId } : undefined,
+        versionId,
         roomId: data.roomId,
         day: data.day,
         AND: [
@@ -878,8 +936,9 @@ export class ScheduleService {
     if (course) {
       const prodiConflicts = await prisma.scheduleEntry.findMany({
         where: {
-          id: data.excludeId ? { not: data.excludeId } : undefined,
-          day: data.day,
+        id: data.excludeId ? { not: data.excludeId } : undefined,
+        versionId,
+        day: data.day,
           course: {
             prodiId: course.prodiId,
             kelas: course.kelas,

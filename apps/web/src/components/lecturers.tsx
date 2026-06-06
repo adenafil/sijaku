@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import { Plus, Search, Users, Pencil, Trash2, Upload, Download, Loader2 } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
+import { VersionEmptyState } from '@/components/version-empty-state'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,12 +19,17 @@ import {
   useExportLecturers,
 } from '@/integrations/api/lecturers'
 import { useImportLecturers, useDownloadTemplate } from '@/integrations/api/import'
+import { useGeneralSettings } from '@/integrations/api/settings'
 import type { BulkDeleteResult, Lecturer as ApiLecturer } from '@/integrations/api/lecturers'
 import { toast } from 'sonner'
 import { getBulkDeleteSummary } from '@/components/ui/data-table.helpers'
 import { downloadBase64File } from '@/lib/download-file'
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search'
 import { ServerPaginationControls } from '@/components/data-management/server-pagination-controls'
+import {
+  getActiveSemesterLabel,
+  getVersionEmptyStateCopy,
+} from '@/lib/academic-version'
 
 // Static Program Studi list for display
 const STATIC_PROGRAM_STUDI = [
@@ -103,6 +109,7 @@ export default function LecturersPage() {
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false)
   const [editingLecturerId, setEditingLecturerId] = useState<string | null>(null)
   const [deletingLecturer, setDeletingLecturer] = useState<LecturerDisplay | null>(null)
+  const { data: generalSettings } = useGeneralSettings()
 
   const { data: response, isPending, isFetching, isError, error } = useLecturers({
     page: currentPage,
@@ -123,6 +130,9 @@ export default function LecturersPage() {
   const isInitialLoading = isPending && !response
   const isUpdatingList = isFetching && !isInitialLoading
   const isSearchBusy = isSearchSettling || isUpdatingList
+  const hasLecturers = lecturers.length > 0
+  const isFilteredEmpty = hasLecturers === false && !!debouncedSearchQuery
+  const emptyStateCopy = getVersionEmptyStateCopy('dosen', generalSettings)
 
   // Error handling
   if (isError) {
@@ -298,7 +308,9 @@ export default function LecturersPage() {
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Faculty Members</h2>
                 <p className="text-sm text-muted-foreground">
-                  {isInitialLoading ? 'Loading...' : `${paginationMeta?.total || 0} lecturers registered`}
+                  {isInitialLoading
+                    ? 'Loading...'
+                    : `${paginationMeta?.total || 0} lecturers registered in ${getActiveSemesterLabel(generalSettings)}`}
                 </p>
               </div>
             </div>
@@ -362,6 +374,15 @@ export default function LecturersPage() {
             <CardContent className="pt-0">
               {isInitialLoading ? (
                 <TableSkeleton columns={7} rows={8} />
+              ) : !hasLecturers && !isFilteredEmpty ? (
+                <VersionEmptyState
+                  icon={Users}
+                  title={emptyStateCopy.title}
+                  description={emptyStateCopy.description}
+                  semesterLabel={getActiveSemesterLabel(generalSettings)}
+                  primaryActionLabel="Import lecturers"
+                  onPrimaryAction={() => setIsImportDialogOpen(true)}
+                />
               ) : (
                 <>
                   <div aria-busy={isUpdatingList}>

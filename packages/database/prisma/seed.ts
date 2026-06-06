@@ -19,6 +19,8 @@ const EXCEL_PATH = join(process.cwd(), '../../apps/worker/src/data_uisi.xlsx');
 // Admin user config
 const ADMIN_EMAIL = 'admin@uisi.ac.id';
 const ADMIN_PASSWORD = 'admin123';
+const DEFAULT_ACADEMIC_YEAR = '2025/2026';
+const DEFAULT_SEMESTER_TYPE = 'GENAP' as const;
 
 /**
  * Load data from Excel file
@@ -303,26 +305,59 @@ async function seedAdminUser() {
 async function seedAppSettings() {
   console.log('⚙️  Seeding application settings...');
 
-  await prisma.appSetting.upsert({
-    where: { id: 'general' },
-    update: {},
+  const activeVersion = await prisma.academicVersion.upsert({
+    where: {
+      academicYear_semesterType: {
+        academicYear: DEFAULT_ACADEMIC_YEAR,
+        semesterType: DEFAULT_SEMESTER_TYPE,
+      },
+    },
+    update: {
+      isActive: true,
+    },
     create: {
-      id: 'general',
-      academicYear: '2025/2026',
-      semesterType: 'GENAP',
+      academicYear: DEFAULT_ACADEMIC_YEAR,
+      semesterType: DEFAULT_SEMESTER_TYPE,
+      isActive: true,
     },
   });
+
+  await prisma.academicVersion.updateMany({
+    where: {
+      NOT: { id: activeVersion.id },
+      isActive: true,
+    },
+    data: { isActive: false },
+  });
+
+  await prisma.appSetting.upsert({
+    where: { id: 'general' },
+    update: {
+      activeVersionId: activeVersion.id,
+    },
+    create: {
+      id: 'general',
+      activeVersionId: activeVersion.id,
+    },
+  });
+
+  return activeVersion;
 }
 
 /**
  * Seed rooms
  */
-async function seedRooms(rooms: any[]) {
+async function seedRooms(rooms: any[], versionId: string) {
   console.log('🚪 Seeding rooms...');
   
   for (const room of rooms) {
     await prisma.room.upsert({
-      where: { code: room.Code },
+      where: {
+        versionId_code: {
+          versionId,
+          code: room.Code,
+        },
+      },
       update: {
         name: room.Name,
         location: parseRoomLocation(room.Location),
@@ -330,6 +365,7 @@ async function seedRooms(rooms: any[]) {
         capacity: parseInt(room.Capacity) || 30,
       },
       create: {
+        versionId,
         code: room.Code,
         name: room.Name,
         location: parseRoomLocation(room.Location),
@@ -346,7 +382,7 @@ async function seedRooms(rooms: any[]) {
 /**
  * Seed Program Studi and Lecturers
  */
-async function seedProdiAndLecturers(lecturers: any[], courses: any[]) {
+async function seedProdiAndLecturers(lecturers: any[], courses: any[], versionId: string) {
   console.log('👨‍🏫 Seeding program studi and lecturers...');
 
   // Group lecturers by prodi
@@ -396,9 +432,15 @@ async function seedProdiAndLecturers(lecturers: any[], courses: any[]) {
   const prodiRecords: Record<string, any> = {};
   for (const [code, data] of prodiMap) {
     const prodi = await prisma.programStudi.upsert({
-      where: { code },
+      where: {
+        versionId_code: {
+          versionId,
+          code,
+        },
+      },
       update: { name: data.name },
       create: {
+        versionId,
         code,
         name: data.name,
       },
@@ -414,11 +456,17 @@ async function seedProdiAndLecturers(lecturers: any[], courses: any[]) {
     if (!prodi) continue;
     
     const lecturer = await prisma.lecturer.upsert({
-      where: { code },
+      where: {
+        versionId_code: {
+          versionId,
+          code,
+        },
+      },
       update: {
         name: data.Name,
       },
       create: {
+        versionId,
         code,
         name: data.Name,
         prodiId: prodi.id,
@@ -463,7 +511,8 @@ async function seedProdiAndLecturers(lecturers: any[], courses: any[]) {
 async function createPlaceholderLecturers(
   courses: any[],
   prodiRecords: Record<string, any>,
-  lecturerMap: Map<string, any>
+  lecturerMap: Map<string, any>,
+  versionId: string,
 ) {
   console.log('🔧 Checking for placeholder lecturers needed...');
   
@@ -499,9 +548,15 @@ async function createPlaceholderLecturers(
   if (!defaultProdi) {
     // Create a generic prodi if none exists
     defaultProdi = await prisma.programStudi.upsert({
-      where: { code: 'GEN' },
+      where: {
+        versionId_code: {
+          versionId,
+          code: 'GEN',
+        },
+      },
       update: {},
       create: {
+        versionId,
         code: 'GEN',
         name: 'Generic Program',
       },
@@ -512,9 +567,15 @@ async function createPlaceholderLecturers(
   // Create placeholder lecturers
   for (const code of missingLecturerCodes) {
     await prisma.lecturer.upsert({
-      where: { code },
+      where: {
+        versionId_code: {
+          versionId,
+          code,
+        },
+      },
       update: {},
       create: {
+        versionId,
         code,
         name: `Lecturer ${code}`,
         prodiId: defaultProdi.id,
@@ -529,20 +590,26 @@ async function createPlaceholderLecturers(
 /**
  * Seed courses with filtering like the optimization worker
  */
-async function seedCourses(courses: any[]) {
+async function seedCourses(courses: any[], versionId: string) {
   console.log('📚 Seeding courses...');
   console.log('   🏗️  Filtering classes with no lecturers...\n');
   
   // Get all prodi records
-  const allProdi = await prisma.programStudi.findMany();
+  const allProdi = await prisma.programStudi.findMany({
+    where: { versionId },
+  });
   const prodiByName = new Map(allProdi.map(p => [p.name.toLowerCase(), p]));
   
   // Get all lecturer records
-  const allLecturers = await prisma.lecturer.findMany();
+  const allLecturers = await prisma.lecturer.findMany({
+    where: { versionId },
+  });
   const lecturerByCode = new Map(allLecturers.map(l => [l.code, l]));
   
   // Get all rooms
-  const allRooms = await prisma.room.findMany();
+  const allRooms = await prisma.room.findMany({
+    where: { versionId },
+  });
   const roomByCode = new Map(allRooms.map(r => [r.code, r]));
   
   let successCount = 0;
@@ -606,7 +673,8 @@ async function seedCourses(courses: any[]) {
     // Create course
     const courseRecord = await prisma.course.upsert({
       where: {
-        code_kelas_prodiId: {
+        versionId_code_kelas_prodiId: {
+          versionId,
           code: course.Kode_Matakuliah,
           kelas: kelasValue,
           prodiId: prodi.id,
@@ -621,6 +689,7 @@ async function seedCourses(courses: any[]) {
         shouldOnTheLab: course.should_on_the_lab?.toLowerCase() === 'yes',
       },
       create: {
+        versionId,
         prodiId: prodi.id,
         kelas: kelasValue,
         code: course.Kode_Matakuliah,
@@ -731,14 +800,14 @@ async function main() {
     console.log('🏗️  Seeding database...\n');
     
     // Seed in order: Rooms → Prodi & Lecturers → Placeholder Lecturers → Courses
-    await seedAppSettings();
-    await seedRooms(rooms);
-    const { prodiRecords, lecturerMap } = await seedProdiAndLecturers(lecturers, courses);
+    const activeVersion = await seedAppSettings();
+    await seedRooms(rooms, activeVersion.id);
+    const { prodiRecords, lecturerMap } = await seedProdiAndLecturers(lecturers, courses, activeVersion.id);
     
     // [B-02] Create placeholder lecturers for course references not in lecturer sheet
-    await createPlaceholderLecturers(courses, prodiRecords, lecturerMap);
+    await createPlaceholderLecturers(courses, prodiRecords, lecturerMap, activeVersion.id);
     
-    const { successCount, skipCount } = await seedCourses(courses);
+    const { successCount, skipCount } = await seedCourses(courses, activeVersion.id);
     
     // Create admin user
     console.log('');

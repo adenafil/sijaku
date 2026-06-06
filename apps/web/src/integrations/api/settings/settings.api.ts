@@ -1,6 +1,10 @@
 import { createServerFn } from '@tanstack/react-start'
 import { apiFetchJson } from '../server-api-client'
-import type { GeneralSettings, UpdateGeneralSettingsDto } from './settings.types'
+import type {
+  AcademicVersion,
+  CreateAcademicVersionDto,
+  GeneralSettings,
+} from './settings.types'
 
 const BASE_URL = '/settings'
 
@@ -12,13 +16,31 @@ export const getGeneralSettings = createServerFn({ method: 'GET' }).handler(
   },
 )
 
-export const updateGeneralSettings = createServerFn({ method: 'POST' })
-  .inputValidator((data: UpdateGeneralSettingsDto) => data)
+export const getAcademicVersions = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<AcademicVersion[]> => {
+    return apiFetchJson<AcademicVersion[]>(`${BASE_URL}/versions`, {
+      errorMessage: 'Failed to fetch academic versions',
+    })
+  },
+)
+
+export const createAcademicVersion = createServerFn({ method: 'POST' })
+  .inputValidator((data: CreateAcademicVersionDto) => data)
+  .handler(async ({ data }): Promise<AcademicVersion> => {
+    return apiFetchJson<AcademicVersion>(`${BASE_URL}/versions`, {
+      errorMessage: 'Failed to create academic version',
+      forwardCookies: true,
+      method: 'POST',
+      body: JSON.stringify(data),
+    })
+  })
+
+export const activateAcademicVersion = createServerFn({ method: 'POST' })
+  .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }): Promise<GeneralSettings> => {
-    return apiFetchJson<GeneralSettings>(`${BASE_URL}/general`, {
-      errorMessage: 'Failed to update general settings',
+    return apiFetchJson<GeneralSettings>(`${BASE_URL}/versions/${data.id}/activate`, {
+      errorMessage: 'Failed to activate academic version',
       forwardCookies: true,
       method: 'PUT',
-      body: JSON.stringify(data),
     })
   })

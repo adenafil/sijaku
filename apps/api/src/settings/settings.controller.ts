@@ -1,8 +1,17 @@
-import { Body, Controller, Get, Put, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Put,
+  Req,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
+  AcademicVersionDto,
+  CreateAcademicVersionDto,
   GeneralSettingsDto,
-  UpdateGeneralSettingsDto,
 } from './dto/general-settings.dto';
 import { SettingsService } from './settings.service';
 import type { Request } from 'express';
@@ -14,7 +23,7 @@ export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}
 
   @Get('general')
-  @ApiOperation({ summary: 'Get general application settings' })
+  @ApiOperation({ summary: 'Get current active academic version settings' })
   @ApiResponse({
     status: 200,
     description: 'General settings loaded successfully',
@@ -24,18 +33,47 @@ export class SettingsController {
     return this.settingsService.getGeneralSettings();
   }
 
-  @Put('general')
-  @ApiOperation({ summary: 'Update general application settings' })
+  @Get('versions')
+  @ApiOperation({ summary: 'List academic versions' })
   @ApiResponse({
     status: 200,
-    description: 'General settings updated successfully',
+    description: 'Academic versions loaded successfully',
+    type: AcademicVersionDto,
+    isArray: true,
+  })
+  listAcademicVersions(): Promise<AcademicVersionDto[]> {
+    return this.settingsService.listAcademicVersions();
+  }
+
+  @Post('versions')
+  @ApiOperation({ summary: 'Create a new academic version' })
+  @ApiResponse({
+    status: 201,
+    description: 'Academic version created successfully',
+    type: AcademicVersionDto,
+  })
+  createAcademicVersion(
+    @Req() req: Request,
+    @Body() dto: CreateAcademicVersionDto,
+  ): Promise<AcademicVersionDto> {
+    return this.settingsService.createAcademicVersion(dto, {
+      userId: req.session?.user?.id ?? null,
+      actorName: req.session?.user?.name ?? null,
+    });
+  }
+
+  @Put('versions/:id/activate')
+  @ApiOperation({ summary: 'Activate an academic version' })
+  @ApiResponse({
+    status: 200,
+    description: 'Academic version activated successfully',
     type: GeneralSettingsDto,
   })
-  updateGeneralSettings(
+  activateAcademicVersion(
     @Req() req: Request,
-    @Body() dto: UpdateGeneralSettingsDto,
+    @Param('id') id: string,
   ): Promise<GeneralSettingsDto> {
-    return this.settingsService.updateGeneralSettings(dto, {
+    return this.settingsService.activateAcademicVersion(id, {
       userId: req.session?.user?.id ?? null,
       actorName: req.session?.user?.name ?? null,
     });

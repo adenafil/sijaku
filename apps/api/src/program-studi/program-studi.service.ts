@@ -4,18 +4,24 @@ import {
   CreateProgramStudiDto,
   UpdateProgramStudiDto,
 } from './dto/program-studi.dto';
+import { getOrCreateActiveAcademicVersionId } from '../settings/settings-version.helper';
 
 @Injectable()
 export class ProgramStudiService {
   async findAll() {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
     return prisma.programStudi.findMany({
+      where: { versionId },
       orderBy: { name: 'asc' },
     });
   }
 
   async findOne(id: string) {
-    const programStudi = await prisma.programStudi.findUnique({
-      where: { id },
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
+    const programStudi = await prisma.programStudi.findFirst({
+      where: { id, versionId },
     });
 
     if (!programStudi) {
@@ -26,8 +32,10 @@ export class ProgramStudiService {
   }
 
   async findByCode(code: string) {
-    const programStudi = await prisma.programStudi.findUnique({
-      where: { code },
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
+    const programStudi = await prisma.programStudi.findFirst({
+      where: { versionId, code },
     });
 
     if (!programStudi) {
@@ -38,8 +46,11 @@ export class ProgramStudiService {
   }
 
   async create(data: CreateProgramStudiDto) {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
     return prisma.programStudi.create({
       data: {
+        versionId,
         code: data.code,
         name: data.name,
       },
@@ -69,8 +80,10 @@ export class ProgramStudiService {
   async getCourses(id: string) {
     await this.findOne(id);
 
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
     return prisma.course.findMany({
-      where: { prodiId: id },
+      where: { versionId, prodiId: id },
       include: {
         lecturers: {
           include: {
@@ -102,8 +115,10 @@ export class ProgramStudiService {
   async getLecturers(id: string) {
     await this.findOne(id);
 
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
     return prisma.lecturer.findMany({
-      where: { prodiId: id },
+      where: { versionId, prodiId: id },
       select: {
         id: true,
         code: true,

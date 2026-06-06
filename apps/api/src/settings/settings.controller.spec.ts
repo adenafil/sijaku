@@ -7,7 +7,9 @@ describe('SettingsController', () => {
   let controller: SettingsController;
   const mockSettingsService = {
     getGeneralSettings: jest.fn(),
-    updateGeneralSettings: jest.fn(),
+    listAcademicVersions: jest.fn(),
+    createAcademicVersion: jest.fn(),
+    activateAcademicVersion: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -27,6 +29,7 @@ describe('SettingsController', () => {
 
   it('should return general settings', async () => {
     const payload = {
+      activeVersionId: 'version-1',
       academicYear: '2025/2026',
       semesterType: SemesterType.GENAP,
       semesterLabel: 'Semester Genap 2025/2026',
@@ -37,22 +40,62 @@ describe('SettingsController', () => {
     await expect(controller.getGeneralSettings()).resolves.toEqual(payload);
   });
 
-  it('should update general settings', async () => {
+  it('should list academic versions', async () => {
+    const payload = [
+      {
+        id: 'version-1',
+        academicYear: '2025/2026',
+        semesterType: SemesterType.GENAP,
+        isActive: true,
+        semesterLabel: 'Semester Genap 2025/2026',
+        pdfTitle: 'Jadwal Perkuliahan TA 2025-2026 Genap',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ];
+    mockSettingsService.listAcademicVersions.mockResolvedValue(payload);
+
+    await expect(controller.listAcademicVersions()).resolves.toEqual(payload);
+  });
+
+  it('should create an academic version', async () => {
     const payload = {
+      id: 'version-2',
       academicYear: '2026/2027',
       semesterType: SemesterType.GANJIL,
+      isActive: false,
       semesterLabel: 'Semester Ganjil 2026/2027',
       pdfTitle: 'Jadwal Perkuliahan TA 2026-2027 Ganjil',
+      createdAt: new Date(),
+      updatedAt: new Date(),
     };
-    mockSettingsService.updateGeneralSettings.mockResolvedValue(payload);
+    mockSettingsService.createAcademicVersion.mockResolvedValue(payload);
 
     await expect(
-      controller.updateGeneralSettings(
+      controller.createAcademicVersion(
         { session: { user: { id: 'user-1', name: 'Admin' } } } as any,
         {
           academicYear: '2026/2027',
           semesterType: SemesterType.GANJIL,
         },
+      ),
+    ).resolves.toEqual(payload);
+  });
+
+  it('should activate an academic version', async () => {
+    const payload = {
+      activeVersionId: 'version-2',
+      academicYear: '2026/2027',
+      semesterType: SemesterType.GANJIL,
+      semesterLabel: 'Semester Ganjil 2026/2027',
+      pdfTitle: 'Jadwal Perkuliahan TA 2026-2027 Ganjil',
+    };
+    mockSettingsService.activateAcademicVersion.mockResolvedValue(payload);
+
+    await expect(
+      controller.activateAcademicVersion(
+        { session: { user: { id: 'user-1', name: 'Admin' } } } as any,
+        'version-2',
       ),
     ).resolves.toEqual(payload);
   });

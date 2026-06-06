@@ -56,9 +56,14 @@ export function buildScheduleOrderBy(): Prisma.ScheduleEntryOrderByWithRelationI
 }
 
 export function buildScheduleWhere(
-  filters?: ScheduleFiltersDto,
+  versionIdOrFilters?: string | ScheduleFiltersDto,
+  maybeFilters?: ScheduleFiltersDto,
 ): Prisma.ScheduleEntryWhereInput {
-  const where: Prisma.ScheduleEntryWhereInput = {};
+  const versionId = typeof versionIdOrFilters === 'string' ? versionIdOrFilters : undefined;
+  const filters = typeof versionIdOrFilters === 'string' ? maybeFilters : versionIdOrFilters;
+  const where: Prisma.ScheduleEntryWhereInput = versionId
+    ? { versionId }
+    : {};
 
   if (filters?.courseId) {
     where.courseId = filters.courseId;

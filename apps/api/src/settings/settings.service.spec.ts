@@ -8,8 +8,20 @@ jest.mock('@sijaku/database', () => ({
   ...jest.requireActual('@sijaku/database'),
   prisma: {
     appSetting: {
+      findUnique: jest.fn(),
+      create: jest.fn(),
       upsert: jest.fn(),
+      update: jest.fn(),
     },
+    academicVersion: {
+      findFirst: jest.fn(),
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    $transaction: jest.fn(),
   },
 }));
 
@@ -36,16 +48,22 @@ describe('SettingsService', () => {
     jest.clearAllMocks();
   });
 
-  it('should return default singleton settings from the database row', async () => {
-    (prisma.appSetting.upsert as jest.Mock).mockResolvedValue({
+  it('should return general settings from the active version', async () => {
+    (prisma.appSetting.findUnique as jest.Mock).mockResolvedValue({
       id: 'general',
+      activeVersionId: 'version-1',
+    });
+    (prisma.academicVersion.findUnique as jest.Mock).mockResolvedValue({
+      id: 'version-1',
       academicYear: '2025/2026',
       semesterType: SemesterType.GENAP,
+      isActive: true,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
 
     await expect(service.getGeneralSettings()).resolves.toEqual({
+      activeVersionId: 'version-1',
       academicYear: '2025/2026',
       semesterType: SemesterType.GENAP,
       semesterLabel: 'Semester Genap 2025/2026',
@@ -53,51 +71,34 @@ describe('SettingsService', () => {
     });
   });
 
-  it('should update academic year and semester type', async () => {
-    (prisma.appSetting.upsert as jest.Mock).mockResolvedValue({
-      id: 'general',
+  it('should create a new academic version', async () => {
+    (prisma.academicVersion.findUnique as jest.Mock).mockResolvedValue(null);
+    (prisma.academicVersion.create as jest.Mock).mockResolvedValue({
+      id: 'version-2',
       academicYear: '2026/2027',
       semesterType: SemesterType.GANJIL,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      isActive: false,
+      createdAt: new Date('2026-06-06T00:00:00.000Z'),
+      updatedAt: new Date('2026-06-06T00:00:00.000Z'),
     });
 
     await expect(
-      service.updateGeneralSettings({
+      service.createAcademicVersion({
         academicYear: '2026/2027',
         semesterType: SemesterType.GANJIL,
       }),
-    ).resolves.toEqual({
+    ).resolves.toMatchObject({
+      id: 'version-2',
       academicYear: '2026/2027',
       semesterType: SemesterType.GANJIL,
+      isActive: false,
       semesterLabel: 'Semester Ganjil 2026/2027',
-      pdfTitle: 'Jadwal Perkuliahan TA 2026-2027 Ganjil',
     });
   });
 
-  it('should accept academicYear 2025/2026', async () => {
-    (prisma.appSetting.upsert as jest.Mock).mockResolvedValue({
-      id: 'general',
-      academicYear: '2025/2026',
-      semesterType: SemesterType.GENAP,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-
+  it('should reject academicYear 2025/2027 when creating a version', async () => {
     await expect(
-      service.updateGeneralSettings({
-        academicYear: '2025/2026',
-        semesterType: SemesterType.GENAP,
-      }),
-    ).resolves.toMatchObject({
-      academicYear: '2025/2026',
-      semesterType: SemesterType.GENAP,
-    });
-  });
-
-  it('should reject academicYear 2025/2027', async () => {
-    await expect(
-      service.updateGeneralSettings({
+      service.createAcademicVersion({
         academicYear: '2025/2027',
         semesterType: SemesterType.GENAP,
       }),

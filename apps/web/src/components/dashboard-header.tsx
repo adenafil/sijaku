@@ -1,12 +1,15 @@
 'use client'
 
 import { useRef } from 'react'
-import { Moon, Sun, Bell } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { Bell, Check, ChevronsUpDown, Loader2, Moon, Settings2, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { Separator } from '@/components/ui/separator'
 import {
   DropdownMenu,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
@@ -17,6 +20,17 @@ import { RecentActivity } from './recent-activity'
 import { Badge } from '@/components/ui/badge'
 import { useMarkRecentActivityRead, useRecentActivity } from '@/integrations/api/dashboard/dashboard.hooks'
 import { mapRecentActivities } from '@/lib/recent-activity'
+import {
+  useAcademicVersions,
+  useActivateAcademicVersion,
+  useGeneralSettings,
+} from '@/integrations/api/settings'
+import { cn } from '@/lib/utils'
+import {
+  formatSemesterTypeLabel,
+  getActiveSemesterLabel,
+  getActiveSemesterSummary,
+} from '@/lib/academic-version'
 
 interface DashboardHeaderProps {
   title: string
@@ -27,12 +41,24 @@ export function DashboardHeader({ title, description }: DashboardHeaderProps) {
   const { setTheme } = useTheme()
   const { open, setOpen } = useCommandPalette()
   const { data: recentActivityData } = useRecentActivity(1, 12)
+  const { data: generalSettings, isLoading: isLoadingGeneralSettings } = useGeneralSettings()
+  const { data: versions = [], isLoading: isLoadingVersions } = useAcademicVersions()
+  const activateAcademicVersion = useActivateAcademicVersion()
   const markReadMutation = useMarkRecentActivityRead()
   const hasMarkedCurrentOpen = useRef(false)
 
   const recentActivities = mapRecentActivities(recentActivityData?.activities)
   const unreadCount = recentActivityData?.unreadCount ?? 0
   const badgeLabel = unreadCount > 99 ? '99+' : String(unreadCount)
+  const activeVersionId = generalSettings?.activeVersionId
+  const isSwitchingVersion = activateAcademicVersion.isPending
+  const semesterLabel = getActiveSemesterLabel(generalSettings)
+  const semesterSummary = getActiveSemesterSummary(generalSettings)
+
+  const handleActivateVersion = async (versionId: string) => {
+    if (!versionId || versionId === activeVersionId || isSwitchingVersion) return
+    await activateAcademicVersion.mutateAsync(versionId)
+  }
 
   const handleOpenChange = async (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -61,6 +87,73 @@ export function DashboardHeader({ title, description }: DashboardHeaderProps) {
         </div>
       </div>
       <div className="flex items-center gap-2">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              className="flex h-9 min-w-0 items-center justify-between gap-2 border-border/70 bg-background/80 px-2.5 text-left md:min-w-[220px] md:gap-3 md:px-3"
+              disabled={isLoadingGeneralSettings || isLoadingVersions || isSwitchingVersion}
+            >
+              <div className="min-w-0">
+                <div className="hidden truncate text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground md:block">
+                  Active Version
+                </div>
+                <div className="truncate text-sm font-semibold text-foreground md:max-w-[180px]">
+                  <span className="md:hidden">{generalSettings?.semesterType ? formatSemesterTypeLabel(generalSettings.semesterType) : 'Versi'}</span>
+                  <span className="hidden md:inline">{semesterSummary}</span>
+                </div>
+              </div>
+              {isSwitchingVersion ? (
+                <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+              ) : (
+                <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+              )}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-80">
+            <DropdownMenuLabel className="space-y-1">
+              <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                Academic Version
+              </div>
+              <div className="text-sm font-semibold text-foreground">{semesterLabel}</div>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {versions.map((version) => {
+              const isActive = version.id === activeVersionId
+
+              return (
+                <DropdownMenuItem
+                  key={version.id}
+                  className="flex items-start justify-between gap-3 py-3"
+                  disabled={isSwitchingVersion}
+                  onClick={() => {
+                    void handleActivateVersion(version.id)
+                  }}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-foreground">{version.academicYear}</span>
+                      <Badge variant="outline" className="bg-background capitalize">
+                        {formatSemesterTypeLabel(version.semesterType)}
+                      </Badge>
+                    </div>
+                    <p className="truncate text-xs text-muted-foreground">{version.pdfTitle}</p>
+                  </div>
+                  <span className="flex size-5 shrink-0 items-center justify-center">
+                    {isActive ? <Check className="size-4 text-primary" /> : null}
+                  </span>
+                </DropdownMenuItem>
+              )
+            })}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/settings" className={cn('flex items-center gap-2')}>
+                <Settings2 className="size-4" />
+                Manage versions
+              </Link>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <CommandPaletteTrigger onClick={() => setOpen(true)} />
         <CommandPalette open={open} onOpenChange={setOpen} />
         <DropdownMenu onOpenChange={handleOpenChange}>

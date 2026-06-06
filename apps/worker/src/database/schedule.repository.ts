@@ -6,6 +6,7 @@ import { getPrismaClient } from './client.js';
  */
 export async function saveScheduleEntries(
   optimizationId: string,
+  versionId: string,
   entries: Array<{
     courseId: string;   // This is actually the course code
     className?: string; // The class like "IF-1A" or "IF-1A, IF-1B"
@@ -25,6 +26,7 @@ export async function saveScheduleEntries(
   // First delete existing optimized schedules if any
   const deleted = await prisma.scheduleEntry.deleteMany({
     where: {
+      versionId,
       isOptimized: true,
       optimizationId,
     },
@@ -45,15 +47,15 @@ export async function saveScheduleEntries(
 
   const [courses, lecturers, rooms] = await Promise.all([
     prisma.course.findMany({
-      where: { code: { in: courseCodes } },
+      where: { versionId, code: { in: courseCodes } },
       select: { id: true, code: true, name: true, kelas: true }
     }),
     prisma.lecturer.findMany({
-      where: { code: { in: lecturerCodes } },
+      where: { versionId, code: { in: lecturerCodes } },
       select: { id: true, code: true, name: true }
     }),
     prisma.room.findMany({
-      where: { code: { in: roomCodes } },
+      where: { versionId, code: { in: roomCodes } },
       select: { id: true, code: true, name: true }
     }),
   ]);
@@ -147,6 +149,7 @@ export async function saveScheduleEntries(
 
       return {
         courseId: courseUuid,
+        versionId,
         courseCode: entry.courseId,  // Store original code from Excel/JSON
         lecturerId: lecturerMap.get(entry.lecturerId)!,
         lecturerCode: entry.lecturerId,  // Store original code

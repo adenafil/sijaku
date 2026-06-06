@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 
 import { useSchedules } from '@/integrations/api/schedules'
 import { useGeneralSettings } from '@/integrations/api/settings'
+import { getActiveSemesterLabel } from '@/lib/academic-version'
 import { transformSchedulesToScheduleData } from '@/lib/schedule-transformer'
 import type { ScheduleEntry as ScheduleDataEntry } from '@/lib/schedule-types'
 
@@ -451,10 +452,20 @@ export default function Timetable({
     })
     return formatter.format(new Date())
   }, [])
+  const hasTimetableEntries = transformedEntries.length > 0
 
   return (
     <div className="min-h-screen  p-3" style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}>
       <div className="mx-auto w-full" style={{ maxWidth: A4_PAGE_WIDTH }}>
+        {!hasTimetableEntries ? (
+          <div className="mb-4 rounded-2xl border border-dashed border-neutral-400 bg-neutral-50 px-6 py-5 text-center text-black">
+            <h2 className="text-lg font-semibold">Belum ada timetable untuk {getActiveSemesterLabel(generalSettings)}</h2>
+            <p className="mt-2 text-sm leading-6 text-neutral-700">
+              Hasil cetak per kelas akan muncul setelah semester aktif memiliki data jadwal atau hasil optimasi.
+            </p>
+          </div>
+        ) : null}
+
         <div className="mb-1 grid grid-cols-[140px_1fr_140px] items-start">
           <div className="flex h-[70px] items-start justify-start">
             <img src="/logo_uisi.png" alt="Logo UISI" className="h-[62px] w-auto object-contain" />

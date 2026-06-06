@@ -41,6 +41,11 @@ export const roomKeys = {
   detail: (id: string) => [...roomKeys.all, id] as const,
 }
 
+export const programStudiKeys = {
+  all: ['program-studi'] as const,
+  detail: (id: string) => [...programStudiKeys.all, id] as const,
+}
+
 export const dashboardKeys = {
   all: ['dashboard'] as const,
   recentActivity: (page?: number, limit?: number) =>

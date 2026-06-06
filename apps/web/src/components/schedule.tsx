@@ -1,8 +1,10 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { AlertTriangle, Calendar, Info, Maximize, Minimize, MoveHorizontal, RefreshCw, RotateCcw, Save } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
+import { VersionEmptyState } from '@/components/version-empty-state'
 import type { ScheduleEditSaveResult } from '@/components/schedule/schedule-edit.types'
 import {
   getScheduleDataPlacementSignature,
@@ -38,6 +40,7 @@ import { transformSchedulesToScheduleData } from '@/lib/schedule-transformer'
 import { buildValidateScheduleChanges } from '@/lib/schedule-validation-changes'
 import { useBulkSaveWithWorker, useValidateWithWorker } from '@/integrations/api/schedules'
 import { useGeneralSettings } from '@/integrations/api/settings'
+import { getActiveSemesterLabel } from '@/lib/academic-version'
 import type {
   WorkerConstraintValidationResult,
 } from '@/integrations/api/schedules'
@@ -61,6 +64,7 @@ export default function SchedulePage({
   interactionMode = 'menu',
   enableMobileDirectEditAssist = false,
 }: SchedulePageProps = {}) {
+  const navigate = useNavigate()
   const { session } = useAuth()
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
@@ -138,6 +142,7 @@ export default function SchedulePage({
     if (!scheduleState || !baseScheduleState) return []
     return buildValidateScheduleChanges(baseScheduleState, scheduleState, roomCodeToIdMap)
   }, [baseScheduleState, roomCodeToIdMap, scheduleState])
+  const hasScheduleEntries = (scheduleState?.schedule.length ?? 0) > 0
 
   const hasPendingChanges = draftChanges.length > 0
   useUnsavedChangesGuard({ enabled: hasPendingChanges })
@@ -527,85 +532,103 @@ export default function SchedulePage({
             </div>
           </div>
 
-          <div
-            ref={timetableRef}
-            className={`relative isolate w-full max-w-full min-w-0 ${isFullscreen ? 'h-screen overflow-auto bg-background p-6' : ''}`}
-          >
-            <Card className={`border-border/60 shadow-sm ${isFullscreen ? 'min-h-full' : ''}`}>
-              <CardHeader className="pb-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                    <CardTitle className="text-lg">Timetable View</CardTitle>
-                    <Badge variant="outline" className="hidden md:inline-flex gap-1 bg-muted/40 border-border/60 text-muted-foreground">
-                      <MoveHorizontal className="h-3.5 w-3.5" />
-                      Scroll inside grid
-                    </Badge>
-                    {isFullscreen && (
-                      <div className="flex items-center gap-1">
-                        <Button variant="outline" size="sm" onClick={handleZoomOut} className="h-7 px-2 text-xs">
-                          -
-                        </Button>
-                        <span className="text-xs text-muted-foreground min-w-[50px] text-center">
-                          {Math.round(zoomLevel * 100)}%
-                        </span>
-                        <Button variant="outline" size="sm" onClick={handleZoomIn} className="h-7 px-2 text-xs">
-                          +
-                        </Button>
-                        <Button variant="outline" size="sm" onClick={handleResetZoom} className="h-7 px-2 text-xs">
-                          Reset
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <Button variant="outline" size="sm" onClick={toggleFullscreen} className="gap-2">
-                      {isFullscreen ? (
-                        <>
-                          <Minimize className="h-4 w-4" />
-                          Exit Full Screen
-                        </>
-                      ) : (
-                        <>
-                          <Maximize className="h-4 w-4" />
-                          Full Screen
-                        </>
+          {!hasScheduleEntries ? (
+            <VersionEmptyState
+              icon={Calendar}
+              title={`Belum ada jadwal untuk ${getActiveSemesterLabel(generalSettings)}`}
+              description="Jadwal detail akan muncul setelah semester aktif memiliki hasil optimasi atau data jadwal yang sudah disimpan. Pastikan Anda bekerja pada versi akademik yang benar sebelum mempublikasikan perubahan jadwal."
+              semesterLabel={getActiveSemesterLabel(generalSettings)}
+              primaryActionLabel="Buka optimization"
+              onPrimaryAction={() => {
+                void navigate({ to: '/optimization' })
+              }}
+              settingsLabel="Periksa versi aktif"
+            />
+          ) : null}
+
+          {hasScheduleEntries ? (
+            <div
+              ref={timetableRef}
+              className={`relative isolate w-full max-w-full min-w-0 ${isFullscreen ? 'h-screen overflow-auto bg-background p-6' : ''}`}
+            >
+              <Card className={`border-border/60 shadow-sm ${isFullscreen ? 'min-h-full' : ''}`}>
+                <CardHeader className="pb-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <CardTitle className="text-lg">Timetable View</CardTitle>
+                      <Badge variant="outline" className="hidden md:inline-flex gap-1 bg-muted/40 border-border/60 text-muted-foreground">
+                        <MoveHorizontal className="h-3.5 w-3.5" />
+                        Scroll inside grid
+                      </Badge>
+                      {isFullscreen && (
+                        <div className="flex items-center gap-1">
+                          <Button variant="outline" size="sm" onClick={handleZoomOut} className="h-7 px-2 text-xs">
+                            -
+                          </Button>
+                          <span className="text-xs text-muted-foreground min-w-[50px] text-center">
+                            {Math.round(zoomLevel * 100)}%
+                          </span>
+                          <Button variant="outline" size="sm" onClick={handleZoomIn} className="h-7 px-2 text-xs">
+                            +
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={handleResetZoom} className="h-7 px-2 text-xs">
+                            Reset
+                          </Button>
+                        </div>
                       )}
-                    </Button>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <Button variant="outline" size="sm" onClick={toggleFullscreen} className="gap-2">
+                        {isFullscreen ? (
+                          <>
+                            <Minimize className="h-4 w-4" />
+                            Exit Full Screen
+                          </>
+                        ) : (
+                          <>
+                            <Maximize className="h-4 w-4" />
+                            Full Screen
+                          </>
+                        )}
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              </CardHeader>
-              <CardContent className="pt-0 overflow-x-hidden">
-                <ScheduleGridWrapper
-                  zoomLevel={isFullscreen ? zoomLevel : 1}
-                  data={scheduleState}
-                  onDataChange={setScheduleState}
-                  density={density}
-                  interactionMode={interactionMode}
-                  enableMobileDirectEditAssist={enableMobileDirectEditAssist}
-                  onEntrySaveRequest={handleEntrySaveRequest}
-                />
-              </CardContent>
-            </Card>
-          </div>
+                </CardHeader>
+                <CardContent className="pt-0 overflow-x-hidden">
+                  <ScheduleGridWrapper
+                    zoomLevel={isFullscreen ? zoomLevel : 1}
+                    data={scheduleState}
+                    onDataChange={setScheduleState}
+                    density={density}
+                    interactionMode={interactionMode}
+                    enableMobileDirectEditAssist={enableMobileDirectEditAssist}
+                    onEntrySaveRequest={handleEntrySaveRequest}
+                  />
+                </CardContent>
+              </Card>
+            </div>
+          ) : null}
         </div>
       </main>
 
-      <div className="fixed bottom-4 right-4 z-30 sm:bottom-6 sm:right-6">
-        <Button
-          type="button"
-          size="icon"
-          className={`relative h-14 w-14 rounded-full shadow-lg ${quickActionButtonClass}`}
-          onClick={() => setIsQuickActionsDialogOpen(true)}
-          aria-label={quickActionButtonLabel}
-        >
-          <QuickActionIcon className={`h-5 w-5 ${isQuickActionLoading ? 'animate-spin' : ''}`} />
-        </Button>
-        {hasPendingChanges && (
-          <span className="pointer-events-none absolute -right-1 -top-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
-            {draftChanges.length}
-          </span>
-        )}
-      </div>
+      {hasScheduleEntries ? (
+        <div className="fixed bottom-4 right-4 z-30 sm:bottom-6 sm:right-6">
+          <Button
+            type="button"
+            size="icon"
+            className={`relative h-14 w-14 rounded-full shadow-lg ${quickActionButtonClass}`}
+            onClick={() => setIsQuickActionsDialogOpen(true)}
+            aria-label={quickActionButtonLabel}
+          >
+            <QuickActionIcon className={`h-5 w-5 ${isQuickActionLoading ? 'animate-spin' : ''}`} />
+          </Button>
+          {hasPendingChanges && (
+            <span className="pointer-events-none absolute -right-1 -top-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
+              {draftChanges.length}
+            </span>
+          )}
+        </div>
+      ) : null}
 
       <Dialog open={isQuickActionsDialogOpen} onOpenChange={setIsQuickActionsDialogOpen}>
         <DialogContent className="sm:max-w-2xl">

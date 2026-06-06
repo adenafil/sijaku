@@ -133,6 +133,7 @@ function mapDayToEnum(day: string): string {
 export async function processOptimizationJob(job: Job) {
   const {
     optimizationId,
+    versionId,
     algorithmType,
     parameters,
   } = job.data;
@@ -231,7 +232,7 @@ export async function processOptimizationJob(job: Job) {
     }
 
     console.log('📂 Loading optimization data from database...');
-    const data = await getOptimizationData();
+    const data = await getOptimizationData(versionId);
     const masterDataSummary = summarizeOptimizationMasterData(data);
     console.log('📊 Optimization master data summary:', masterDataSummary);
     assertOptimizationMasterDataAvailable(masterDataSummary);
@@ -633,7 +634,7 @@ export async function processOptimizationJob(job: Job) {
       console.log(`   📋 Sample prepared entry:`, entries[0]);
     }
 
-    const saveResult = await saveScheduleEntries(optimizationId, entries);
+    const saveResult = await saveScheduleEntries(optimizationId, versionId, entries);
 
     console.log(`\n📊 =========================================`);
     console.log(`📊 SCHEDULE SAVING VALIDATION REPORT`);

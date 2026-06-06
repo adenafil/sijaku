@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import { Plus, Search, Building2, Users, Pencil, Trash2, Upload, Download, Loader2 } from 'lucide-react'
 
 import { DashboardHeader } from '@/components/dashboard-header'
+import { VersionEmptyState } from '@/components/version-empty-state'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,12 +22,17 @@ import {
   useExportRooms,
 } from '@/integrations/api/rooms'
 import { useImportRooms, useDownloadTemplate } from '@/integrations/api/import'
+import { useGeneralSettings } from '@/integrations/api/settings'
 import type { BulkDeleteResult, Room as ApiRoom } from '@/integrations/api/rooms'
 import { toast } from 'sonner'
 import { getBulkDeleteSummary } from '@/components/ui/data-table.helpers'
 import { downloadBase64File } from '@/lib/download-file'
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search'
 import { ServerPaginationControls } from '@/components/data-management/server-pagination-controls'
+import {
+  getActiveSemesterLabel,
+  getVersionEmptyStateCopy,
+} from '@/lib/academic-version'
 
 interface RoomDisplay {
   id: string
@@ -87,6 +93,7 @@ export default function RoomsPage() {
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false)
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null)
   const [deletingRoom, setDeletingRoom] = useState<RoomDisplay | null>(null)
+  const { data: generalSettings } = useGeneralSettings()
 
   const { data: response, isPending, isFetching, isError, error } = useRooms({
     page: currentPage,
@@ -107,6 +114,9 @@ export default function RoomsPage() {
   const isInitialLoading = isPending && !response
   const isUpdatingList = isFetching && !isInitialLoading
   const isSearchBusy = isSearchSettling || isUpdatingList
+  const hasRooms = rooms.length > 0
+  const isFilteredEmpty = hasRooms === false && !!debouncedSearchQuery
+  const emptyStateCopy = getVersionEmptyStateCopy('ruangan', generalSettings)
 
   // Error handling
   if (isError) {
@@ -266,7 +276,9 @@ export default function RoomsPage() {
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Classrooms & Facilities</h2>
                 <p className="text-sm text-muted-foreground">
-                  {isInitialLoading ? 'Loading...' : `${paginationMeta?.total || 0} rooms available`}
+                  {isInitialLoading
+                    ? 'Loading...'
+                    : `${paginationMeta?.total || 0} rooms available in ${getActiveSemesterLabel(generalSettings)}`}
                 </p>
               </div>
             </div>
@@ -330,6 +342,15 @@ export default function RoomsPage() {
             <CardContent className="pt-0">
               {isInitialLoading ? (
                 <TableSkeleton columns={6} rows={8} />
+              ) : !hasRooms && !isFilteredEmpty ? (
+                <VersionEmptyState
+                  icon={Building2}
+                  title={emptyStateCopy.title}
+                  description={emptyStateCopy.description}
+                  semesterLabel={getActiveSemesterLabel(generalSettings)}
+                  primaryActionLabel="Import rooms"
+                  onPrimaryAction={() => setIsImportDialogOpen(true)}
+                />
               ) : (
                 <>
                   <div aria-busy={isUpdatingList}>

@@ -155,6 +155,7 @@ function parseRoomImportRows(
  */
 async function persistRoomImportRows(
   prismaClient: PrismaImportClient,
+  versionId: string,
   parsedRows: PreparedRoomRow[],
   roomCodes: Set<string>,
   overwrite: boolean,
@@ -162,7 +163,7 @@ async function persistRoomImportRows(
 ): Promise<void> {
   const existingRooms = roomCodes.size
     ? await prismaClient.room.findMany({
-        where: { code: { in: Array.from(roomCodes) } },
+        where: { versionId, code: { in: Array.from(roomCodes) } },
       })
     : [];
   const existingRoomMap = new Map(
@@ -195,6 +196,7 @@ async function persistRoomImportRows(
             })
           : await prismaClient.room.create({
               data: {
+                versionId,
                 code: row.code,
                 name: row.name,
                 location: row.location,
@@ -260,12 +262,14 @@ export async function processRoomImport(
   rows: ExcelRow[],
   overwrite: boolean,
   prismaClient: PrismaImportClient,
+  versionId: string,
 ): Promise<ImportStats> {
   const stats = createEmptyStats(rows.length);
   const { parsedRows, roomCodes } = parseRoomImportRows(rows, stats);
 
   await persistRoomImportRows(
     prismaClient,
+    versionId,
     parsedRows,
     roomCodes,
     overwrite,

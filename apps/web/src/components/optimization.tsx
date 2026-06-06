@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { Sparkles } from 'lucide-react'
 import { DashboardHeader } from '@/components/dashboard-header'
+import { VersionEmptyState } from '@/components/version-empty-state'
 import { toast } from 'sonner'
 import {
   DEFAULT_SA_CONFIG,
@@ -23,6 +24,7 @@ import {
   useOptimizationWebSocket,
 } from '@/integrations/api/optimization/optimization-websocket.hooks'
 import { useExportOptimizationTimetablePdf } from '@/integrations/api/optimization/optimization.hooks'
+import { useGeneralSettings } from '@/integrations/api/settings'
 import { ActiveOptimizationCard } from '@/components/optimization/active-optimization-card'
 import type { TimetablePdfDownloadState } from '@/components/optimization/optimization-download-menu-items'
 import { OptimizationDeleteDialog } from '@/components/optimization/optimization-delete-dialog'
@@ -36,6 +38,7 @@ import {
 } from '@/components/optimization/use-optimization-page-state'
 import { downloadBase64File } from '@/lib/download-file'
 import { logger } from '@/lib/logger'
+import { getActiveSemesterLabel } from '@/lib/academic-version'
 
 export default function OptimizationPage() {
   const [config, setConfig] = useState<SAConfig>(DEFAULT_SA_CONFIG)
@@ -61,6 +64,7 @@ export default function OptimizationPage() {
   const [downloadingTimetablePdf, setDownloadingTimetablePdf] =
     useState<TimetablePdfDownloadState>(null)
   const navigate = useNavigate()
+  const { data: generalSettings } = useGeneralSettings()
 
   // Pagination state
   const [page, setPage] = useState(1)
@@ -290,6 +294,8 @@ export default function OptimizationPage() {
   const listItems = paginatedOptimizations?.data
     ? transformToOptimizationListItems(paginatedOptimizations.data)
     : []
+  const totalOptimizations = paginatedOptimizations?.meta?.totalItems || 0
+  const showEmptyOptimizationState = !isLoadingOptimizations && totalOptimizations === 0
 
   return (
     <>
@@ -305,8 +311,8 @@ export default function OptimizationPage() {
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Optimization Jobs</h2>
                 <p className="text-sm text-muted-foreground">
-                  {paginatedOptimizations?.meta?.totalItems || 0} job
-                  {paginatedOptimizations?.meta?.totalItems !== 1 ? "s" : ""} total
+                  {totalOptimizations} job
+                  {totalOptimizations !== 1 ? "s" : ""} total in {getActiveSemesterLabel(generalSettings)}
                 </p>
               </div>
             </div>
@@ -324,6 +330,18 @@ export default function OptimizationPage() {
               updateMaxIterations={updateMaxIterations}
             />
           </div>
+
+          {showEmptyOptimizationState ? (
+            <VersionEmptyState
+              icon={Sparkles}
+              title={`Belum ada hasil optimasi untuk ${getActiveSemesterLabel(generalSettings)}`}
+              description="Semester aktif ini belum punya riwayat optimasi. Pastikan master data semester ini sudah terisi, lalu jalankan optimasi pertama untuk membuat hasil yang terisolasi per versi akademik."
+              semesterLabel={getActiveSemesterLabel(generalSettings)}
+              primaryActionLabel="Start first optimization"
+              onPrimaryAction={() => setIsStartSheetOpen(true)}
+              settingsLabel="Lihat versi di settings"
+            />
+          ) : null}
 
           {/* Active Optimization Indicator */}
           {isRunning && activeOptimizationData && progressData && (
@@ -355,21 +373,24 @@ export default function OptimizationPage() {
             />
           )}
 
-          <OptimizationListSection
-            downloadingTimetablePdf={downloadingTimetablePdf}
-            handleDownloadTimetablePdf={(item, variant, basis) => {
-              void handleDownloadTimetablePdf(item, variant, basis)
-            }}
-            handleStopOptimization={(id) => { void handleStopOptimization(id) }}
-            isLoadingOptimizations={isLoadingOptimizations}
-            listItems={listItems}
-            pageSize={pageSize}
-            paginatedOptimizations={paginatedOptimizations}
-            setDeleteDialogOpen={setDeleteDialogOpen}
-            setItemToDelete={setItemToDelete}
-            setPage={setPage}
-            setPageSize={setPageSize}
-          />        </div>
+          {!showEmptyOptimizationState ? (
+            <OptimizationListSection
+              downloadingTimetablePdf={downloadingTimetablePdf}
+              handleDownloadTimetablePdf={(item, variant, basis) => {
+                void handleDownloadTimetablePdf(item, variant, basis)
+              }}
+              handleStopOptimization={(id) => { void handleStopOptimization(id) }}
+              isLoadingOptimizations={isLoadingOptimizations}
+              listItems={listItems}
+              pageSize={pageSize}
+              paginatedOptimizations={paginatedOptimizations}
+              setDeleteDialogOpen={setDeleteDialogOpen}
+              setItemToDelete={setItemToDelete}
+              setPage={setPage}
+              setPageSize={setPageSize}
+            />
+          ) : null}
+        </div>
       </main>
 
       <OptimizationDeleteDialog

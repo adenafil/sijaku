@@ -80,14 +80,23 @@ export class OptimizationService {
     private readonly activityLogService: ActivityLogService,
   ) {}
 
-  private async getMasterDataSummary() {
+  private async resolveActiveVersionId(): Promise<string> {
+    if (typeof this.settingsService.getActiveVersionId === 'function') {
+      return this.settingsService.getActiveVersionId();
+    }
+
+    const generalSettings = await this.settingsService.getGeneralSettings();
+    return generalSettings.activeVersionId ?? 'version-default';
+  }
+
+  private async getMasterDataSummary(versionId: string) {
     const [courses, lecturers, rooms, courseLecturers, courseRooms] =
       await Promise.all([
-        prisma.course.count(),
-        prisma.lecturer.count(),
-        prisma.room.count(),
-        prisma.courseLecturer.count(),
-        prisma.courseRoom.count(),
+        prisma.course.count({ where: { versionId } }),
+        prisma.lecturer.count({ where: { versionId } }),
+        prisma.room.count({ where: { versionId } }),
+        prisma.courseLecturer.count({ where: { course: { versionId } } }),
+        prisma.courseRoom.count({ where: { course: { versionId } } }),
       ]);
 
     return {
@@ -99,8 +108,8 @@ export class OptimizationService {
     };
   }
 
-  private async assertMasterDataAvailable() {
-    const summary = await this.getMasterDataSummary();
+  private async assertMasterDataAvailable(versionId: string) {
+    const summary = await this.getMasterDataSummary(versionId);
 
     if (
       summary.courses === 0 ||
@@ -118,7 +127,8 @@ export class OptimizationService {
    * Get all optimization results with optional filters and pagination
    */
   async findAll(filters?: OptimizationFiltersDto) {
-    const where: Prisma.OptimizationResultWhereInput = {};
+    const versionId = await this.resolveActiveVersionId();
+    const where: Prisma.OptimizationResultWhereInput = { versionId };
 
     if (filters?.algorithmType) {
       where.algorithmType = filters.algorithmType;
@@ -151,6 +161,13 @@ export class OptimizationService {
           select: {
             scheduleEntries: true,
             iterationsData: true,
+          },
+        },
+        version: {
+          select: {
+            id: true,
+            academicYear: true,
+            semesterType: true,
           },
         },
       },
@@ -236,6 +253,13 @@ export class OptimizationService {
             scheduleEntries: true,
           },
         },
+        version: {
+          select: {
+            id: true,
+            academicYear: true,
+            semesterType: true,
+          },
+        },
       },
     });
 
@@ -252,7 +276,8 @@ export class OptimizationService {
    * Run new optimization job
    */
   async runOptimization(userId: string, data: RunOptimizationDto) {
-    await this.assertMasterDataAvailable();
+    const versionId = await this.resolveActiveVersionId();
+    await this.assertMasterDataAvailable(versionId);
 
     const normalizedParameters = normalizeOptimizationParameters(
       data.parameters,
@@ -262,6 +287,7 @@ export class OptimizationService {
     const optimizationResult = await prisma.optimizationResult.create({
       data: {
         name: data.name,
+        versionId,
         algorithmType: data.algorithmType,
         parameters: normalizedParameters as unknown as Prisma.InputJsonValue,
         userId,
@@ -274,6 +300,7 @@ export class OptimizationService {
       'run-optimization',
       {
         optimizationId: optimizationResult.id,
+        versionId,
         userId,
         algorithmType: data.algorithmType,
         parameters: normalizedParameters,
@@ -666,7 +693,9 @@ export class OptimizationService {
 
     const logoDataUri = await resolveUisiLogoDataUri();
     const variant = options.variant === 'plain' ? 'plain' : 'color';
-    const generalSettings = await this.settingsService.getGeneralSettings();
+    const pdfTitle = optimization.version
+      ? this.settingsService.buildPdfTitle(optimization.version)
+      : (await this.settingsService.getGeneralSettings()).pdfTitle;
 
     const html = renderTimetablePdfHtml({
       optimizationId: optimization.id,
@@ -674,7 +703,7 @@ export class OptimizationService {
       generatedAt: new Date(),
       classes: classPages,
       logoDataUri,
-      title: generalSettings.pdfTitle,
+      title: pdfTitle,
       subtitle: 'UISI1',
       cardMode: variant,
     });

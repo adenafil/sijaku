@@ -74,11 +74,12 @@ export async function updateOptimizationResult(
 /**
  * Get all data needed for optimization
  */
-export async function getOptimizationData() {
+export async function getOptimizationData(versionId?: string) {
   const prisma = await getPrismaClient();
   
   const [courses, lecturers, rooms, programStudis] = await Promise.all([
     prisma.course.findMany({
+      where: versionId ? { versionId } : undefined,
       include: {
         prodi: true,
         lecturers: {
@@ -98,6 +99,7 @@ export async function getOptimizationData() {
       },
     }),
     prisma.lecturer.findMany({
+      where: versionId ? { versionId } : undefined,
       include: {
         prodi: true,
         unavailabilities: true,
@@ -109,6 +111,7 @@ export async function getOptimizationData() {
       },
     }),
     prisma.room.findMany({
+      where: versionId ? { versionId } : undefined,
       include: {
         courses: {
           select: {
@@ -117,7 +120,7 @@ export async function getOptimizationData() {
         },
       },
     }),
-    prisma.programStudi.findMany(),
+    prisma.programStudi.findMany({ where: versionId ? { versionId } : undefined }),
   ]);
 
   return {
@@ -128,16 +131,16 @@ export async function getOptimizationData() {
   };
 }
 
-export async function getOptimizationMasterDataCounts(): Promise<OptimizationMasterDataSummary> {
+export async function getOptimizationMasterDataCounts(versionId?: string): Promise<OptimizationMasterDataSummary> {
   const prisma = await getPrismaClient();
 
   const [courses, lecturers, rooms, courseLecturers, courseRooms] =
     await Promise.all([
-      prisma.course.count(),
-      prisma.lecturer.count(),
-      prisma.room.count(),
-      prisma.courseLecturer.count(),
-      prisma.courseRoom.count(),
+      prisma.course.count({ where: versionId ? { versionId } : undefined }),
+      prisma.lecturer.count({ where: versionId ? { versionId } : undefined }),
+      prisma.room.count({ where: versionId ? { versionId } : undefined }),
+      prisma.courseLecturer.count({ where: versionId ? { course: { versionId } } : undefined }),
+      prisma.courseRoom.count({ where: versionId ? { course: { versionId } } : undefined }),
     ]);
 
   return {

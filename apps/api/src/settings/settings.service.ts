@@ -1,10 +1,15 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 import { prisma } from '@sijaku/database';
-import type { AppSetting } from '@sijaku/database';
+import type { AcademicVersion, AppSetting } from '@sijaku/database';
 import { ActivityType, SemesterType } from '@sijaku/database';
 import {
+  AcademicVersionDto,
+  CreateAcademicVersionDto,
   GeneralSettingsDto,
-  UpdateGeneralSettingsDto,
 } from './dto/general-settings.dto';
 import { ActivityLogService } from '../common/activity-log.service';
 import { semesterToReadable } from '../common/activity-log.helpers';
@@ -14,90 +19,234 @@ const DEFAULT_ACADEMIC_YEAR = '2025/2026';
 const DEFAULT_SEMESTER_TYPE = SemesterType.GENAP;
 const ACADEMIC_YEAR_REGEX = /^\d{4}\/\d{4}$/;
 
-type GeneralSettingsSource = Pick<AppSetting, 'academicYear' | 'semesterType'>;
+type VersionSource = Pick<
+  AcademicVersion,
+  'id' | 'academicYear' | 'semesterType' | 'isActive' | 'createdAt' | 'updatedAt'
+>;
 
 @Injectable()
 export class SettingsService {
   constructor(private readonly activityLogService: ActivityLogService) {}
 
   async getGeneralSettings(): Promise<GeneralSettingsDto> {
-    const settings = await this.ensureGeneralSettings();
+    const version = await this.getActiveVersion();
 
-    return this.toGeneralSettingsDto(settings);
+    return {
+      activeVersionId: version.id,
+      academicYear: version.academicYear,
+      semesterType: version.semesterType,
+      semesterLabel: this.buildSemesterLabel(version),
+      pdfTitle: this.buildPdfTitle(version),
+    };
   }
 
-  async updateGeneralSettings(
-    dto: UpdateGeneralSettingsDto,
+  async getActiveVersionId(): Promise<string> {
+    const settings = await this.ensureGeneralSettings();
+    return settings.activeVersionId;
+  }
+
+  async getActiveVersion(): Promise<AcademicVersion> {
+    const settings = await this.ensureGeneralSettings();
+    const version = await prisma.academicVersion.findUnique({
+      where: { id: settings.activeVersionId },
+    });
+
+    if (version) {
+      return version;
+    }
+
+    const fallbackVersion = await prisma.academicVersion.create({
+      data: {
+        academicYear: DEFAULT_ACADEMIC_YEAR,
+        semesterType: DEFAULT_SEMESTER_TYPE,
+        isActive: true,
+      },
+    });
+
+    await prisma.appSetting.update({
+      where: { id: GENERAL_SETTINGS_ID },
+      data: { activeVersionId: fallbackVersion.id },
+    });
+
+    return fallbackVersion;
+  }
+
+  async listAcademicVersions(): Promise<AcademicVersionDto[]> {
+    await this.ensureGeneralSettings();
+
+    const versions = await prisma.academicVersion.findMany({
+      orderBy: [
+        { academicYear: 'desc' },
+        { semesterType: 'asc' },
+        { createdAt: 'desc' },
+      ],
+    });
+
+    return versions.map((version) => this.toAcademicVersionDto(version));
+  }
+
+  async createAcademicVersion(
+    dto: CreateAcademicVersionDto,
     actor?: { userId?: string | null; actorName?: string | null },
-  ): Promise<GeneralSettingsDto> {
+  ): Promise<AcademicVersionDto> {
     this.validateAcademicYear(dto.academicYear);
 
-    const previous = await this.ensureGeneralSettings();
-
-    const settings = await prisma.appSetting.upsert({
-      where: { id: GENERAL_SETTINGS_ID },
-      update: {
-        academicYear: dto.academicYear,
-        semesterType: dto.semesterType,
+    const existing = await prisma.academicVersion.findUnique({
+      where: {
+        academicYear_semesterType: {
+          academicYear: dto.academicYear,
+          semesterType: dto.semesterType,
+        },
       },
-      create: {
-        id: GENERAL_SETTINGS_ID,
+    });
+
+    if (existing) {
+      throw new ConflictException(
+        `Academic version ${dto.academicYear} ${semesterToReadable(dto.semesterType)} already exists`,
+      );
+    }
+
+    const version = await prisma.academicVersion.create({
+      data: {
         academicYear: dto.academicYear,
         semesterType: dto.semesterType,
+        isActive: false,
       },
     });
 
     await this.activityLogService.logActivity(
       actor?.userId ?? null,
       ActivityType.SETTINGS_UPDATED,
-      `General settings updated: Semester ${semesterToReadable(previous.semesterType)} ${previous.academicYear} -> Semester ${semesterToReadable(settings.semesterType)} ${settings.academicYear}`,
+      `Academic version created: Semester ${semesterToReadable(version.semesterType)} ${version.academicYear}`,
       {
         entityType: 'settings',
-        entityId: settings.id,
-        entityLabel: 'General Settings',
-        action: 'update',
+        entityId: version.id,
+        entityLabel: this.buildSemesterLabel(version),
+        action: 'create-version',
         actorName: actor?.actorName ?? null,
-        before: {
-          academicYear: previous.academicYear,
-          semesterType: previous.semesterType,
-        },
         after: {
-          academicYear: settings.academicYear,
-          semesterType: settings.semesterType,
+          academicYear: version.academicYear,
+          semesterType: version.semesterType,
+          isActive: version.isActive,
         },
       },
     );
 
-    return this.toGeneralSettingsDto(settings);
+    return this.toAcademicVersionDto(version);
   }
 
-  buildSemesterLabel(settings: GeneralSettingsSource): string {
+  async activateAcademicVersion(
+    versionId: string,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ): Promise<GeneralSettingsDto> {
+    await this.ensureGeneralSettings();
+
+    const targetVersion = await prisma.academicVersion.findUnique({
+      where: { id: versionId },
+    });
+
+    if (!targetVersion) {
+      throw new ConflictException(`Academic version ${versionId} not found`);
+    }
+
+    const previousVersion = await this.getActiveVersion();
+
+    await prisma.$transaction([
+      prisma.academicVersion.updateMany({
+        where: { isActive: true },
+        data: { isActive: false },
+      }),
+      prisma.academicVersion.update({
+        where: { id: versionId },
+        data: { isActive: true },
+      }),
+      prisma.appSetting.upsert({
+        where: { id: GENERAL_SETTINGS_ID },
+        update: { activeVersionId: versionId },
+        create: {
+          id: GENERAL_SETTINGS_ID,
+          activeVersionId: versionId,
+        },
+      }),
+    ]);
+
+    await this.activityLogService.logActivity(
+      actor?.userId ?? null,
+      ActivityType.SETTINGS_UPDATED,
+      `Active academic version changed: ${this.buildSemesterLabel(previousVersion)} -> ${this.buildSemesterLabel(targetVersion)}`,
+      {
+        entityType: 'settings',
+        entityId: versionId,
+        entityLabel: this.buildSemesterLabel(targetVersion),
+        action: 'activate-version',
+        actorName: actor?.actorName ?? null,
+        before: {
+          activeVersionId: previousVersion.id,
+          academicYear: previousVersion.academicYear,
+          semesterType: previousVersion.semesterType,
+        },
+        after: {
+          activeVersionId: targetVersion.id,
+          academicYear: targetVersion.academicYear,
+          semesterType: targetVersion.semesterType,
+        },
+      },
+    );
+
+    return this.getGeneralSettings();
+  }
+
+  buildSemesterLabel(settings: Pick<AcademicVersion, 'academicYear' | 'semesterType'>): string {
     return `Semester ${this.toSemesterTitleCase(settings.semesterType)} ${settings.academicYear}`;
   }
 
-  buildPdfTitle(settings: GeneralSettingsSource): string {
+  buildPdfTitle(settings: Pick<AcademicVersion, 'academicYear' | 'semesterType'>): string {
     const academicYearForPdf = settings.academicYear.replace('/', '-');
     return `Jadwal Perkuliahan TA ${academicYearForPdf} ${this.toSemesterTitleCase(settings.semesterType)}`;
   }
 
   private async ensureGeneralSettings(): Promise<AppSetting> {
-    return prisma.appSetting.upsert({
+    const existing = await prisma.appSetting.findUnique({
       where: { id: GENERAL_SETTINGS_ID },
-      update: {},
-      create: {
+    });
+
+    if (existing) {
+      return existing;
+    }
+
+    let activeVersion = await prisma.academicVersion.findFirst({
+      where: { isActive: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    if (!activeVersion) {
+      activeVersion = await prisma.academicVersion.create({
+        data: {
+          academicYear: DEFAULT_ACADEMIC_YEAR,
+          semesterType: DEFAULT_SEMESTER_TYPE,
+          isActive: true,
+        },
+      });
+    }
+
+    return prisma.appSetting.create({
+      data: {
         id: GENERAL_SETTINGS_ID,
-        academicYear: DEFAULT_ACADEMIC_YEAR,
-        semesterType: DEFAULT_SEMESTER_TYPE,
+        activeVersionId: activeVersion.id,
       },
     });
   }
 
-  private toGeneralSettingsDto(settings: GeneralSettingsSource): GeneralSettingsDto {
+  private toAcademicVersionDto(version: VersionSource): AcademicVersionDto {
     return {
-      academicYear: settings.academicYear,
-      semesterType: settings.semesterType,
-      semesterLabel: this.buildSemesterLabel(settings),
-      pdfTitle: this.buildPdfTitle(settings),
+      id: version.id,
+      academicYear: version.academicYear,
+      semesterType: version.semesterType,
+      isActive: version.isActive,
+      semesterLabel: this.buildSemesterLabel(version),
+      pdfTitle: this.buildPdfTitle(version),
+      createdAt: version.createdAt,
+      updatedAt: version.updatedAt,
     };
   }
 

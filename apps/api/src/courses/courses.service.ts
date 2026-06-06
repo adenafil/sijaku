@@ -20,6 +20,7 @@ import {
 } from '../import/helpers/course-import-export.helper';
 import { createPaginatedResponse, calculateSkip } from '../common/helpers/pagination.helper';
 import { PaginatedResponse } from '../common/dto/pagination.dto';
+import { getOrCreateActiveAcademicVersionId } from '../settings/settings-version.helper';
 
 const courseListInclude = {
   prodi: true,
@@ -57,11 +58,12 @@ export class CoursesService {
   async findAll(
     query?: GetCoursesQueryDto,
   ): Promise<PaginatedResponse<CourseListItem>> {
+    const versionId = await getOrCreateActiveAcademicVersionId();
     const page = query?.page || 1;
     const limit = query?.limit || 25;
     const skip = calculateSkip(page, limit);
 
-    const where: Prisma.CourseWhereInput = {};
+    const where: Prisma.CourseWhereInput = { versionId };
 
     if (query?.search) {
       where.OR = [
@@ -90,8 +92,10 @@ export class CoursesService {
   }
 
   async findOne(id: string) {
-    const course = await prisma.course.findUnique({
-      where: { id },
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
+    const course = await prisma.course.findFirst({
+      where: { id, versionId },
       include: {
         prodi: true,
         lecturers: {
@@ -115,7 +119,11 @@ export class CoursesService {
   }
 
   async findByCode(code: string, kelas?: string) {
-    const where: { code: string; kelas?: string } = { code };
+    const versionId = await getOrCreateActiveAcademicVersionId();
+    const where: { versionId: string; code: string; kelas?: string } = {
+      versionId,
+      code,
+    };
     if (kelas) {
       where.kelas = kelas;
     }
@@ -148,8 +156,10 @@ export class CoursesService {
   }
 
   async create(data: CreateCourseDto) {
+    const versionId = await getOrCreateActiveAcademicVersionId();
     const existing = await prisma.course.findFirst({
       where: {
+        versionId,
         code: data.code,
         kelas: data.kelas,
         prodiId: data.prodiId,
@@ -164,6 +174,7 @@ export class CoursesService {
 
     return prisma.course.create({
       data: {
+        versionId,
         ...data,
         jenis: data.jenis ?? 'WAJIB',
         classType: data.classType ?? 'PAGI',
@@ -193,8 +204,10 @@ export class CoursesService {
   }
 
   async bulkDelete(ids: string[]): Promise<Prisma.BatchPayload> {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+
     return prisma.course.deleteMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, versionId },
     });
   }
 

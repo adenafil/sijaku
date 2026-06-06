@@ -35,13 +35,16 @@ function toDayOfWeek(day: string): DayOfWeek {
 export async function parseLecturerImportRows(
   rows: ExcelRow[],
   prismaClient: PrismaImportClient,
+  versionId: string,
   stats: ImportStats,
 ): Promise<{
   parsedRows: PreparedLecturerRow[];
   lecturerCodes: Set<string>;
 }> {
   const lecturerFieldAliases = getLecturerImportFieldAliases();
-  const allProdi = await prismaClient.programStudi.findMany();
+  const allProdi = await prismaClient.programStudi.findMany({
+    where: { versionId },
+  });
   const prodiLookup = buildLookupMap(allProdi);
   const parsedRows: PreparedLecturerRow[] = [];
   const lecturerCodes = new Set<string>();
@@ -100,6 +103,7 @@ export async function parseLecturerImportRows(
 
 async function persistLecturerImportRows(
   prismaClient: PrismaImportClient,
+  versionId: string,
   parsedRows: PreparedLecturerRow[],
   lecturerCodes: Set<string>,
   overwrite: boolean,
@@ -107,7 +111,7 @@ async function persistLecturerImportRows(
 ): Promise<void> {
   const existingLecturers = lecturerCodes.size
     ? await prismaClient.lecturer.findMany({
-        where: { code: { in: Array.from(lecturerCodes) } },
+        where: { versionId, code: { in: Array.from(lecturerCodes) } },
       })
     : [];
   const existingLecturerMap = new Map(
@@ -144,6 +148,7 @@ async function persistLecturerImportRows(
             })
           : await prismaClient.lecturer.create({
               data: {
+                versionId,
                 code: row.code,
                 name: row.name,
                 prodiId: row.prodiId,
@@ -166,6 +171,10 @@ async function persistLecturerImportRows(
 
     const lecturerIds = Array.from(touchedLecturerIds);
     if (lecturerIds.length === 0) {
+      continue;
+    }
+
+    if (!prismaClient.lecturerUnavailability) {
       continue;
     }
 
@@ -195,16 +204,19 @@ export async function processLecturerImport(
   rows: ExcelRow[],
   overwrite: boolean,
   prismaClient: PrismaImportClient,
+  versionId: string,
 ): Promise<ImportStats> {
   const stats = createEmptyStats(rows.length);
   const { parsedRows, lecturerCodes } = await parseLecturerImportRows(
     rows,
     prismaClient,
+    versionId,
     stats,
   );
 
   await persistLecturerImportRows(
     prismaClient,
+    versionId,
     parsedRows,
     lecturerCodes,
     overwrite,

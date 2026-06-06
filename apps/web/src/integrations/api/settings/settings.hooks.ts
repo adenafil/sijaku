@@ -4,11 +4,44 @@ import {
   DASHBOARD_STATS_QUERY_KEY,
 } from '../dashboard/dashboard.hooks'
 import { invalidateMany } from '../query-invalidation'
-import { getGeneralSettings, updateGeneralSettings } from './settings.api'
-import type { UpdateGeneralSettingsDto } from './settings.types'
+import {
+  courseKeys,
+  dashboardKeys,
+  lecturerKeys,
+  optimizationKeys,
+  programStudiKeys,
+  roomKeys,
+  scheduleKeys,
+} from '../query-keys'
+import {
+  activateAcademicVersion,
+  createAcademicVersion,
+  getAcademicVersions,
+  getGeneralSettings,
+} from './settings.api'
+import type { CreateAcademicVersionDto } from './settings.types'
 
 export const SETTINGS_KEY = 'settings'
-const DASHBOARD_KEY = 'dashboard'
+
+export async function invalidateAcademicVersionScopedQueries(
+  queryClient: ReturnType<typeof useQueryClient>,
+) {
+  await invalidateMany(queryClient, [
+    [SETTINGS_KEY],
+    dashboardKeys.all,
+    DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+    DASHBOARD_STATS_QUERY_KEY,
+    dashboardKeys.roomUtilization(),
+    dashboardKeys.weeklyDistribution(),
+    dashboardKeys.latestOptimizationProgress(),
+    courseKeys.all,
+    lecturerKeys.all,
+    roomKeys.all,
+    programStudiKeys.all,
+    scheduleKeys.all,
+    optimizationKeys.all,
+  ])
+}
 
 export function useGeneralSettings() {
   return useQuery({
@@ -18,19 +51,33 @@ export function useGeneralSettings() {
   })
 }
 
-export function useUpdateGeneralSettings() {
+export function useAcademicVersions() {
+  return useQuery({
+    queryKey: [SETTINGS_KEY, 'versions'],
+    queryFn: () => getAcademicVersions(),
+    staleTime: 1000 * 60 * 5,
+  })
+}
+
+export function useCreateAcademicVersion() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (data: UpdateGeneralSettingsDto) =>
-      updateGeneralSettings({ data }),
+    mutationFn: (data: CreateAcademicVersionDto) =>
+      createAcademicVersion({ data }),
     onSuccess: async () => {
-      await invalidateMany(queryClient, [
-        [SETTINGS_KEY],
-        [DASHBOARD_KEY],
-        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
-        DASHBOARD_STATS_QUERY_KEY,
-      ])
+      await invalidateMany(queryClient, [[SETTINGS_KEY]])
+    },
+  })
+}
+
+export function useActivateAcademicVersion() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: string) => activateAcademicVersion({ data: { id } }),
+    onSuccess: async () => {
+      await invalidateAcademicVersionScopedQueries(queryClient)
     },
   })
 }

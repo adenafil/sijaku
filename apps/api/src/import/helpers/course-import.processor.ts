@@ -172,6 +172,7 @@ function parseCourseImportRows(
 
 async function resolveCourseImportRows(
   prismaClient: PrismaImportClient,
+  versionId: string,
   parsedRows: ParsedCourseImportRow[],
   lecturerCodes: Set<string>,
   roomCodes: Set<string>,
@@ -180,17 +181,19 @@ async function resolveCourseImportRows(
   preparedRows: PreparedCourseRow[];
   courseKeys: Array<{ code: string; kelas: string; prodiId: string }>;
 }> {
-  const allProdi = await prismaClient.programStudi.findMany();
+  const allProdi = await prismaClient.programStudi.findMany({
+    where: { versionId },
+  });
   const prodiLookup = buildLookupMap(allProdi);
   const [lecturers, rooms] = await Promise.all([
     lecturerCodes.size > 0
       ? prismaClient.lecturer.findMany({
-          where: { code: { in: Array.from(lecturerCodes) } },
+          where: { versionId, code: { in: Array.from(lecturerCodes) } },
         })
       : Promise.resolve([]),
     roomCodes.size > 0
       ? prismaClient.room.findMany({
-          where: { code: { in: Array.from(roomCodes) } },
+          where: { versionId, code: { in: Array.from(roomCodes) } },
         })
       : Promise.resolve([]),
   ]);
@@ -277,6 +280,7 @@ async function resolveCourseImportRows(
  */
 export async function persistCourseImportRows(
   prismaClient: PrismaImportClient,
+  versionId: string,
   preparedRows: PreparedCourseRow[],
   courseKeys: Array<{ code: string; kelas: string; prodiId: string }>,
   overwrite: boolean,
@@ -286,6 +290,7 @@ export async function persistCourseImportRows(
     ? await prismaClient.course.findMany({
         where: {
           OR: courseKeys.map((key) => ({
+            versionId,
             code: key.code,
             kelas: key.kelas,
             prodiId: key.prodiId,
@@ -336,6 +341,7 @@ export async function persistCourseImportRows(
             })
           : await prismaClient.course.create({
               data: {
+                versionId,
                 prodiId: row.prodiId,
                 kelas: row.kelas,
                 code: row.code,
@@ -433,6 +439,7 @@ export async function processCourseImport(
   rows: ExcelRow[],
   overwrite: boolean,
   prismaClient: PrismaImportClient,
+  versionId: string,
 ): Promise<ImportStats> {
   const stats = createEmptyStats(rows.length);
   const { parsedRows, lecturerCodes, roomCodes } = parseCourseImportRows(
@@ -441,6 +448,7 @@ export async function processCourseImport(
   );
   const { preparedRows, courseKeys } = await resolveCourseImportRows(
     prismaClient,
+    versionId,
     parsedRows,
     lecturerCodes,
     roomCodes,
@@ -449,6 +457,7 @@ export async function processCourseImport(
 
   await persistCourseImportRows(
     prismaClient,
+    versionId,
     preparedRows,
     courseKeys,
     overwrite,

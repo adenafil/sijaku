@@ -1,11 +1,11 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { SemesterType } from '@sijaku/database';
-import { UpdateGeneralSettingsDto } from './general-settings.dto';
+import { CreateAcademicVersionDto } from './general-settings.dto';
 
-describe('UpdateGeneralSettingsDto', () => {
+describe('CreateAcademicVersionDto', () => {
   it('should accept 2025/2026', async () => {
-    const dto = plainToInstance(UpdateGeneralSettingsDto, {
+    const dto = plainToInstance(CreateAcademicVersionDto, {
       academicYear: '2025/2026',
       semesterType: SemesterType.GENAP,
     });
@@ -14,7 +14,7 @@ describe('UpdateGeneralSettingsDto', () => {
   });
 
   it('should reject 2025-2026', async () => {
-    const dto = plainToInstance(UpdateGeneralSettingsDto, {
+    const dto = plainToInstance(CreateAcademicVersionDto, {
       academicYear: '2025-2026',
       semesterType: SemesterType.GENAP,
     });
@@ -25,7 +25,7 @@ describe('UpdateGeneralSettingsDto', () => {
   });
 
   it('should reject non 4-digit format', async () => {
-    const dto = plainToInstance(UpdateGeneralSettingsDto, {
+    const dto = plainToInstance(CreateAcademicVersionDto, {
       academicYear: '25/2026',
       semesterType: SemesterType.GENAP,
     });

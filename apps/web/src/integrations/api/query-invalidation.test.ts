@@ -8,6 +8,7 @@ const roomsHooks = readFileSync(resolve(apiDir, 'rooms/rooms.hooks.ts'), 'utf8')
 const coursesHooks = readFileSync(resolve(apiDir, 'courses/courses.hooks.ts'), 'utf8')
 const lecturersHooks = readFileSync(resolve(apiDir, 'lecturers/lecturers.hooks.ts'), 'utf8')
 const schedulesHooks = readFileSync(resolve(apiDir, 'schedules/schedules.hooks.ts'), 'utf8')
+const settingsHooks = readFileSync(resolve(apiDir, 'settings/settings.hooks.ts'), 'utf8')
 
 describe('query invalidation coverage', () => {
   it('invalidates recent activity after marking notifications read', () => {
@@ -26,6 +27,17 @@ describe('query invalidation coverage', () => {
   it('refreshes dashboard schedule charts after schedule mutations', () => {
     expect(schedulesHooks).toContain('DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY')
     expect(schedulesHooks).toContain('DASHBOARD_ROOM_UTILIZATION_QUERY_KEY')
+  })
+
+  it('invalidates version-scoped data after switching the active academic version', () => {
+    expect(settingsHooks).toContain('invalidateAcademicVersionScopedQueries')
+    expect(settingsHooks).toContain('courseKeys.all')
+    expect(settingsHooks).toContain('lecturerKeys.all')
+    expect(settingsHooks).toContain('roomKeys.all')
+    expect(settingsHooks).toContain('programStudiKeys.all')
+    expect(settingsHooks).toContain('scheduleKeys.all')
+    expect(settingsHooks).toContain('optimizationKeys.all')
+    expect(settingsHooks).toContain('dashboardKeys.latestOptimizationProgress()')
   })
 
   it('disables automatic retries for destructive course mutations', () => {

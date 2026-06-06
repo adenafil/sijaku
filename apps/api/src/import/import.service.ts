@@ -22,6 +22,7 @@ import {
 import { processCourseImport } from './helpers/course-import.processor';
 import { processLecturerImport } from './helpers/lecturer-import.processor';
 import { processRoomImport } from './helpers/room-import.processor';
+import { getOrCreateActiveAcademicVersionId } from '../settings/settings-version.helper';
 
 @Injectable()
 export class ImportService {
@@ -29,25 +30,29 @@ export class ImportService {
     buffer: Buffer,
     overwrite: boolean = false,
   ): Promise<ImportStats> {
-    return processCourseImport(parseExcelFile(buffer), overwrite, prisma);
+    const versionId = await getOrCreateActiveAcademicVersionId();
+    return processCourseImport(parseExcelFile(buffer), overwrite, prisma, versionId);
   }
 
   async importLecturers(
     buffer: Buffer,
     overwrite: boolean = false,
   ): Promise<ImportStats> {
-    return processLecturerImport(parseExcelFile(buffer), overwrite, prisma);
+    const versionId = await getOrCreateActiveAcademicVersionId();
+    return processLecturerImport(parseExcelFile(buffer), overwrite, prisma, versionId);
   }
 
   async importRooms(
     buffer: Buffer,
     overwrite: boolean = false,
   ): Promise<ImportStats> {
-    return processRoomImport(parseExcelFile(buffer), overwrite, prisma);
+    const versionId = await getOrCreateActiveAcademicVersionId();
+    return processRoomImport(parseExcelFile(buffer), overwrite, prisma, versionId);
   }
 
   async exportCourses(query: ExportQueryDto): Promise<Buffer> {
-    const where: Prisma.CourseWhereInput = {};
+    const versionId = await getOrCreateActiveAcademicVersionId();
+    const where: Prisma.CourseWhereInput = { versionId };
 
     if (query.prodiId) {
       where.prodiId = query.prodiId;
@@ -82,7 +87,8 @@ export class ImportService {
   }
 
   async exportLecturers(query: ExportQueryDto): Promise<Buffer> {
-    const where: Prisma.LecturerWhereInput = {};
+    const versionId = await getOrCreateActiveAcademicVersionId();
+    const where: Prisma.LecturerWhereInput = { versionId };
 
     if (query.prodiId) {
       where.prodiId = query.prodiId;
@@ -108,7 +114,8 @@ export class ImportService {
   }
 
   async exportRooms(query: ExportQueryDto): Promise<Buffer> {
-    const where: Prisma.RoomWhereInput = {};
+    const versionId = await getOrCreateActiveAcademicVersionId();
+    const where: Prisma.RoomWhereInput = { versionId };
 
     if (query.roomType) {
       where.type = query.roomType as RoomType;
