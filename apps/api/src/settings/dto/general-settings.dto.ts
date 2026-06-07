@@ -86,6 +86,19 @@ export class CreateAcademicVersionDto {
   semesterType: SemesterType;
 }
 
+export class UpdateAcademicVersionDto {
+  @ApiProperty({ example: '2025/2026' })
+  @IsString()
+  @Matches(/^\d{4}\/\d{4}$/, {
+    message: 'academicYear must be in YYYY/YYYY format',
+  })
+  academicYear: string;
+
+  @ApiProperty({ enum: SemesterType, example: SemesterType.GENAP })
+  @IsEnum(SemesterType)
+  semesterType: SemesterType;
+}
+
 export class UpdateOptimizationPreferencesDto {
   @ApiProperty({ enum: OptimizationPreset, example: OptimizationPreset.FAST })
   @IsEnum(OptimizationPreset)

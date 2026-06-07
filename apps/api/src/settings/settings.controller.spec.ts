@@ -11,6 +11,7 @@ describe('SettingsController', () => {
     updateOptimizationPreferences: jest.fn(),
     listAcademicVersions: jest.fn(),
     createAcademicVersion: jest.fn(),
+    updateAcademicVersion: jest.fn(),
     activateAcademicVersion: jest.fn(),
     deleteAcademicVersion: jest.fn(),
   };
@@ -130,6 +131,31 @@ describe('SettingsController', () => {
       controller.activateAcademicVersion(
         { session: { user: { id: 'user-1', name: 'Admin' } } } as any,
         'version-2',
+      ),
+    ).resolves.toEqual(payload);
+  });
+
+  it('should update an academic version', async () => {
+    const payload = {
+      id: 'version-2',
+      academicYear: '2026/2027',
+      semesterType: SemesterType.GENAP,
+      isActive: false,
+      semesterLabel: 'Semester Genap 2026/2027',
+      pdfTitle: 'Jadwal Perkuliahan TA 2026-2027 Genap',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    mockSettingsService.updateAcademicVersion.mockResolvedValue(payload);
+
+    await expect(
+      controller.updateAcademicVersion(
+        { session: { user: { id: 'user-1', name: 'Admin' } } } as any,
+        'version-2',
+        {
+          academicYear: '2026/2027',
+          semesterType: SemesterType.GENAP,
+        },
       ),
     ).resolves.toEqual(payload);
   });

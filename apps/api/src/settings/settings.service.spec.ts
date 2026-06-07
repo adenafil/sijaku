@@ -171,6 +171,104 @@ describe('SettingsService', () => {
     });
   });
 
+  it('should update an inactive academic version and log before/after values', async () => {
+    const existingVersion = {
+      id: 'version-2',
+      academicYear: '2026/2027',
+      semesterType: SemesterType.GANJIL,
+      isActive: false,
+      createdAt: new Date('2026-06-06T00:00:00.000Z'),
+      updatedAt: new Date('2026-06-06T00:00:00.000Z'),
+    };
+    const updatedVersion = {
+      ...existingVersion,
+      semesterType: SemesterType.GENAP,
+      updatedAt: new Date('2026-06-07T00:00:00.000Z'),
+    };
+
+    (prisma.academicVersion.findUnique as jest.Mock)
+      .mockResolvedValueOnce(existingVersion)
+      .mockResolvedValueOnce(existingVersion);
+    (prisma.academicVersion.update as jest.Mock).mockResolvedValue(updatedVersion);
+
+    await expect(
+      service.updateAcademicVersion(
+        'version-2',
+        {
+          academicYear: '2026/2027',
+          semesterType: SemesterType.GENAP,
+        },
+        { userId: 'user-1', actorName: 'Admin' },
+      ),
+    ).resolves.toMatchObject({
+      id: 'version-2',
+      academicYear: '2026/2027',
+      semesterType: SemesterType.GENAP,
+      semesterLabel: 'Semester Genap 2026/2027',
+    });
+
+    expect(prisma.academicVersion.update).toHaveBeenCalledWith({
+      where: { id: 'version-2' },
+      data: {
+        academicYear: '2026/2027',
+        semesterType: SemesterType.GENAP,
+      },
+    });
+    expect(mockActivityLogService.logActivity).toHaveBeenCalledWith(
+      'user-1',
+      ActivityType.SETTINGS_UPDATED,
+      'Academic version updated: Semester Ganjil 2026/2027 -> Semester Genap 2026/2027',
+      expect.objectContaining({
+        action: 'update-version',
+        entityId: 'version-2',
+        entityLabel: 'Semester Genap 2026/2027',
+        actorName: 'Admin',
+        before: {
+          academicYear: '2026/2027',
+          semesterType: SemesterType.GANJIL,
+          isActive: false,
+        },
+        after: {
+          academicYear: '2026/2027',
+          semesterType: SemesterType.GENAP,
+          isActive: false,
+        },
+      }),
+    );
+  });
+
+  it('should update an active academic version', async () => {
+    const existingVersion = {
+      id: 'version-1',
+      academicYear: '2025/2026',
+      semesterType: SemesterType.GENAP,
+      isActive: true,
+      createdAt: new Date('2026-06-06T00:00:00.000Z'),
+      updatedAt: new Date('2026-06-06T00:00:00.000Z'),
+    };
+    const updatedVersion = {
+      ...existingVersion,
+      semesterType: SemesterType.GANJIL,
+      updatedAt: new Date('2026-06-07T00:00:00.000Z'),
+    };
+
+    (prisma.academicVersion.findUnique as jest.Mock)
+      .mockResolvedValueOnce(existingVersion)
+      .mockResolvedValueOnce(existingVersion);
+    (prisma.academicVersion.update as jest.Mock).mockResolvedValue(updatedVersion);
+
+    await expect(
+      service.updateAcademicVersion('version-1', {
+        academicYear: '2025/2026',
+        semesterType: SemesterType.GANJIL,
+      }),
+    ).resolves.toMatchObject({
+      id: 'version-1',
+      semesterLabel: 'Semester Ganjil 2025/2026',
+      isActive: true,
+    });
+  });
+
   it('should reject academicYear 2025/2027 when creating a version', async () => {
     await expect(
       service.createAcademicVersion({
@@ -178,6 +276,56 @@ describe('SettingsService', () => {
         semesterType: SemesterType.GENAP,
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('should reject academicYear 2025/2027 when updating a version', async () => {
+    await expect(
+      service.updateAcademicVersion('version-2', {
+        academicYear: '2025/2027',
+        semesterType: SemesterType.GENAP,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('should reject updating a non-existent academic version', async () => {
+    (prisma.academicVersion.findUnique as jest.Mock).mockResolvedValue(null);
+
+    await expect(
+      service.updateAcademicVersion('missing', {
+        academicYear: '2026/2027',
+        semesterType: SemesterType.GENAP,
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('should reject updating a version to an existing academicYear and semesterType pair', async () => {
+    const existingVersion = {
+      id: 'version-2',
+      academicYear: '2026/2027',
+      semesterType: SemesterType.GANJIL,
+      isActive: false,
+      createdAt: new Date('2026-06-06T00:00:00.000Z'),
+      updatedAt: new Date('2026-06-06T00:00:00.000Z'),
+    };
+    const conflictingVersion = {
+      id: 'version-3',
+      academicYear: '2027/2028',
+      semesterType: SemesterType.GENAP,
+      isActive: false,
+      createdAt: new Date('2026-06-06T00:00:00.000Z'),
+      updatedAt: new Date('2026-06-06T00:00:00.000Z'),
+    };
+
+    (prisma.academicVersion.findUnique as jest.Mock)
+      .mockResolvedValueOnce(existingVersion)
+      .mockResolvedValueOnce(conflictingVersion);
+
+    await expect(
+      service.updateAcademicVersion('version-2', {
+        academicYear: '2027/2028',
+        semesterType: SemesterType.GENAP,
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('should build derived labels consistently', () => {

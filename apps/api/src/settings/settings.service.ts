@@ -10,6 +10,7 @@ import {
   AcademicVersionDto,
   CreateAcademicVersionDto,
   GeneralSettingsDto,
+  UpdateAcademicVersionDto,
   UpdateOptimizationPreferencesDto,
   type OptimizationAdvancedOverridesDto,
 } from './dto/general-settings.dto';
@@ -231,6 +232,70 @@ export class SettingsService {
     );
 
     return this.toAcademicVersionDto(version);
+  }
+
+  async updateAcademicVersion(
+    versionId: string,
+    dto: UpdateAcademicVersionDto,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ): Promise<AcademicVersionDto> {
+    this.validateAcademicYear(dto.academicYear);
+
+    const existingVersion = await prisma.academicVersion.findUnique({
+      where: { id: versionId },
+    });
+
+    if (!existingVersion) {
+      throw new ConflictException(`Academic version ${versionId} not found`);
+    }
+
+    const conflictingVersion = await prisma.academicVersion.findUnique({
+      where: {
+        academicYear_semesterType: {
+          academicYear: dto.academicYear,
+          semesterType: dto.semesterType,
+        },
+      },
+    });
+
+    if (conflictingVersion && conflictingVersion.id !== versionId) {
+      throw new ConflictException(
+        `Academic version ${dto.academicYear} ${semesterToReadable(dto.semesterType)} already exists`,
+      );
+    }
+
+    const updatedVersion = await prisma.academicVersion.update({
+      where: { id: versionId },
+      data: {
+        academicYear: dto.academicYear,
+        semesterType: dto.semesterType,
+      },
+    });
+
+    await this.activityLogService.logActivity(
+      actor?.userId ?? null,
+      ActivityType.SETTINGS_UPDATED,
+      `Academic version updated: ${this.buildSemesterLabel(existingVersion)} -> ${this.buildSemesterLabel(updatedVersion)}`,
+      {
+        entityType: 'settings',
+        entityId: updatedVersion.id,
+        entityLabel: this.buildSemesterLabel(updatedVersion),
+        action: 'update-version',
+        actorName: actor?.actorName ?? null,
+        before: {
+          academicYear: existingVersion.academicYear,
+          semesterType: existingVersion.semesterType,
+          isActive: existingVersion.isActive,
+        },
+        after: {
+          academicYear: updatedVersion.academicYear,
+          semesterType: updatedVersion.semesterType,
+          isActive: updatedVersion.isActive,
+        },
+      },
+    );
+
+    return this.toAcademicVersionDto(updatedVersion);
   }
 
   async activateAcademicVersion(

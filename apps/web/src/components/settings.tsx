@@ -32,6 +32,7 @@ import {
 import { useTheme } from '@/components/theme-provider'
 import { SettingsVersionDeleteDialog } from '@/components/settings-version-delete-dialog'
 import {
+  type AcademicVersion,
   useAcademicVersions,
   useActivateAcademicVersion,
   useCreateAcademicVersion,
@@ -39,6 +40,7 @@ import {
   useGeneralSettings,
   useIntegrationSettings,
   useRegenerateIntegrationApiKey,
+  useUpdateAcademicVersion,
   type SemesterType,
 } from '@/integrations/api/settings'
 import { useAuth } from '@/hooks/use-auth'
@@ -49,7 +51,7 @@ import {
 } from '@/lib/academic-version'
 import { toast } from 'sonner'
 import { useEffect, useMemo, useState } from 'react'
-import { Moon, Sun, Monitor, Settings2, LockKeyhole, Loader2, Plus, CheckCircle2, Trash2, KeyRound, Copy, RefreshCw } from 'lucide-react'
+import { Moon, Sun, Monitor, Settings2, LockKeyhole, Loader2, Plus, CheckCircle2, Trash2, KeyRound, Copy, RefreshCw, Pencil } from 'lucide-react'
 
 const SEMESTER_OPTIONS: Array<{ value: SemesterType; label: string }> = [
   { value: 'GANJIL', label: 'Ganjil' },
@@ -64,10 +66,14 @@ export default function SettingsPage() {
   const { data: versions } = useAcademicVersions()
   const createAcademicVersion = useCreateAcademicVersion()
   const activateAcademicVersion = useActivateAcademicVersion()
+  const updateAcademicVersion = useUpdateAcademicVersion()
   const deleteAcademicVersion = useDeleteAcademicVersion()
   const regenerateIntegrationApiKey = useRegenerateIntegrationApiKey()
   const [newAcademicYear, setNewAcademicYear] = useState('')
   const [newSemesterType, setNewSemesterType] = useState<SemesterType>('GENAP')
+  const [editDialogVersionId, setEditDialogVersionId] = useState<string | null>(null)
+  const [editAcademicYear, setEditAcademicYear] = useState('')
+  const [editSemesterType, setEditSemesterType] = useState<SemesterType>('GENAP')
   const [deleteDialogVersionId, setDeleteDialogVersionId] = useState<string | null>(null)
   const [deleteConfirmationValue, setDeleteConfirmationValue] = useState('')
   const [currentPassword, setCurrentPassword] = useState('')
@@ -83,6 +89,11 @@ export default function SettingsPage() {
     [deleteDialogVersionId, versions],
   )
 
+  const versionToEdit = useMemo(
+    () => (versions ?? []).find((version) => version.id === editDialogVersionId) ?? null,
+    [editDialogVersionId, versions],
+  )
+
   useEffect(() => {
     if (!generalSettings) return
     setNewAcademicYear((current) => current || generalSettings.academicYear)
@@ -96,12 +107,18 @@ export default function SettingsPage() {
       return `${year}/${year + 1}`
     })
 
+    for (const version of versions ?? []) {
+      if (!generated.includes(version.academicYear)) {
+        generated.push(version.academicYear)
+      }
+    }
+
     if (generalSettings?.academicYear && !generated.includes(generalSettings.academicYear)) {
       generated.push(generalSettings.academicYear)
     }
 
     return generated.sort((left, right) => left.localeCompare(right))
-  }, [generalSettings?.academicYear])
+  }, [generalSettings?.academicYear, versions])
 
   const previewSemesterLabel = newAcademicYear
     ? formatSemesterLabel(newAcademicYear, newSemesterType)
@@ -109,6 +126,12 @@ export default function SettingsPage() {
   const previewPdfTitle = newAcademicYear
     ? formatAcademicPdfTitle(newAcademicYear, newSemesterType)
     : generalSettings?.pdfTitle ?? 'Jadwal Perkuliahan'
+  const editPreviewSemesterLabel = versionToEdit
+    ? formatSemesterLabel(editAcademicYear, editSemesterType)
+    : 'Semester Aktif'
+  const editPreviewPdfTitle = versionToEdit
+    ? formatAcademicPdfTitle(editAcademicYear, editSemesterType)
+    : 'Jadwal Perkuliahan'
 
   async function handleCreateVersion() {
     if (!newAcademicYear) {
@@ -133,6 +156,42 @@ export default function SettingsPage() {
       toast.success(`Versi aktif diganti ke ${result.semesterLabel}`)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Gagal mengaktifkan academic version')
+    }
+  }
+
+  function openEditDialog(version: AcademicVersion) {
+    setEditDialogVersionId(version.id)
+    setEditAcademicYear(version.academicYear)
+    setEditSemesterType(version.semesterType)
+  }
+
+  function closeEditDialog() {
+    if (updateAcademicVersion.isPending) return
+    setEditDialogVersionId(null)
+    setEditAcademicYear('')
+    setEditSemesterType('GENAP')
+  }
+
+  async function handleUpdateVersion() {
+    if (!versionToEdit) return
+
+    if (!editAcademicYear) {
+      toast.error('Pilih tahun ajaran terlebih dahulu')
+      return
+    }
+
+    try {
+      const result = await updateAcademicVersion.mutateAsync({
+        id: versionToEdit.id,
+        data: {
+          academicYear: editAcademicYear,
+          semesterType: editSemesterType,
+        },
+      })
+      toast.success(`Versi diperbarui: ${result.semesterLabel}`)
+      closeEditDialog()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Gagal memperbarui academic version')
     }
   }
 
@@ -397,13 +456,33 @@ export default function SettingsPage() {
                       </div>
 
                       {version.isActive ? (
-                        <Button variant="secondary" disabled>
-                          Active Version
-                        </Button>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={updateAcademicVersion.isPending || deleteAcademicVersion.isPending}
+                            onClick={() => openEditDialog(version)}
+                          >
+                            <Pencil className="h-4 w-4" />
+                            Edit
+                          </Button>
+                          <Button variant="secondary" disabled>
+                            Active Version
+                          </Button>
+                        </div>
                       ) : (
                         <div className="flex flex-col gap-2 sm:flex-row">
                           <Button
-                            disabled={activateAcademicVersion.isPending || deleteAcademicVersion.isPending}
+                            type="button"
+                            variant="outline"
+                            disabled={activateAcademicVersion.isPending || updateAcademicVersion.isPending || deleteAcademicVersion.isPending}
+                            onClick={() => openEditDialog(version)}
+                          >
+                            <Pencil className="h-4 w-4" />
+                            Edit
+                          </Button>
+                          <Button
+                            disabled={activateAcademicVersion.isPending || updateAcademicVersion.isPending || deleteAcademicVersion.isPending}
                             onClick={() => handleActivateVersion(version.id)}
                             className="bg-gradient-to-r from-chart-1 to-chart-1/90 hover:opacity-90"
                           >
@@ -412,7 +491,7 @@ export default function SettingsPage() {
                           <Button
                             type="button"
                             variant="destructive"
-                            disabled={activateAcademicVersion.isPending || deleteAcademicVersion.isPending}
+                            disabled={activateAcademicVersion.isPending || updateAcademicVersion.isPending || deleteAcademicVersion.isPending}
                             onClick={() => openDeleteDialog(version.id)}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -579,6 +658,72 @@ export default function SettingsPage() {
           onConfirm={handleDeleteVersion}
           isDeleting={deleteAcademicVersion.isPending}
         />
+        <Dialog open={!!versionToEdit} onOpenChange={(open) => {
+          if (!open) {
+            closeEditDialog()
+          }
+        }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Academic Version</DialogTitle>
+              <DialogDescription>
+                Perbarui tahun ajaran dan tipe semester. Label semester dan PDF title akan dihitung otomatis.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-academic-year">Tahun Ajaran</Label>
+                <Select value={editAcademicYear} onValueChange={setEditAcademicYear} disabled={updateAcademicVersion.isPending}>
+                  <SelectTrigger id="edit-academic-year" className="w-full bg-secondary/50 border-border/60">
+                    <SelectValue placeholder="Pilih tahun ajaran" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {academicYearOptions.map((option) => (
+                      <SelectItem key={option} value={option}>
+                        {option}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-semester-type">Tipe Semester</Label>
+                <Select
+                  value={editSemesterType}
+                  onValueChange={(value) => setEditSemesterType(value as SemesterType)}
+                  disabled={updateAcademicVersion.isPending}
+                >
+                  <SelectTrigger id="edit-semester-type" className="w-full bg-secondary/50 border-border/60">
+                    <SelectValue placeholder="Pilih tipe semester" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SEMESTER_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="rounded-xl border border-border/60 bg-secondary/30 p-4">
+                <p className="text-sm font-medium text-foreground">
+                  {editPreviewSemesterLabel}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  PDF title: {editPreviewPdfTitle}
+                </p>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={closeEditDialog} disabled={updateAcademicVersion.isPending}>
+                Cancel
+              </Button>
+              <Button type="button" onClick={handleUpdateVersion} disabled={updateAcademicVersion.isPending || !editAcademicYear}>
+                {updateAcademicVersion.isPending ? 'Saving...' : 'Save Changes'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
         <Dialog
           open={integrationDialogOpen}
           onOpenChange={(open) => {

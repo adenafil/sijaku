@@ -6,6 +6,7 @@ import type {
   GeneralSettings,
   IntegrationSettings,
   RegenerateIntegrationApiKeyResponse,
+  UpdateAcademicVersionDto,
   UpdateOptimizationPreferencesDto,
 } from './settings.types'
 
@@ -64,6 +65,17 @@ export const activateAcademicVersion = createServerFn({ method: 'POST' })
       errorMessage: 'Failed to activate academic version',
       forwardCookies: true,
       method: 'PUT',
+    })
+  })
+
+export const updateAcademicVersion = createServerFn({ method: 'POST' })
+  .inputValidator((data: { id: string; payload: UpdateAcademicVersionDto }) => data)
+  .handler(async ({ data }): Promise<AcademicVersion> => {
+    return apiFetchJson<AcademicVersion>(`${BASE_URL}/versions/${data.id}`, {
+      errorMessage: 'Failed to update academic version',
+      forwardCookies: true,
+      method: 'PUT',
+      body: JSON.stringify(data.payload),
     })
   })
 

@@ -13,6 +13,7 @@ import {
   AcademicVersionDto,
   CreateAcademicVersionDto,
   GeneralSettingsDto,
+  UpdateAcademicVersionDto,
   UpdateOptimizationPreferencesDto,
 } from './dto/general-settings.dto';
 import { SettingsService } from './settings.service';
@@ -76,6 +77,24 @@ export class SettingsController {
     @Body() dto: CreateAcademicVersionDto,
   ): Promise<AcademicVersionDto> {
     return this.settingsService.createAcademicVersion(dto, {
+      userId: req.session?.user?.id ?? null,
+      actorName: req.session?.user?.name ?? null,
+    });
+  }
+
+  @Put('versions/:id')
+  @ApiOperation({ summary: 'Update an academic version' })
+  @ApiResponse({
+    status: 200,
+    description: 'Academic version updated successfully',
+    type: AcademicVersionDto,
+  })
+  updateAcademicVersion(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: UpdateAcademicVersionDto,
+  ): Promise<AcademicVersionDto> {
+    return this.settingsService.updateAcademicVersion(id, dto, {
       userId: req.session?.user?.id ?? null,
       actorName: req.session?.user?.name ?? null,
     });

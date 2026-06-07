@@ -41,6 +41,23 @@ describe('settings academic version delete contract', () => {
   })
 })
 
+describe('settings academic version edit contract', () => {
+  it('shows edit actions for both active and inactive versions', () => {
+    expect(source).toContain('useUpdateAcademicVersion()')
+    expect(source).toContain('Edit Academic Version')
+    expect(source).toContain('Save Changes')
+    expect(source).toContain('onClick={() => openEditDialog(version)}')
+    expect(source).toContain('const versionToEdit = useMemo(')
+  })
+
+  it('updates the selected version with derived preview copy', () => {
+    expect(source).toContain('await updateAcademicVersion.mutateAsync({')
+    expect(source).toContain('formatSemesterLabel(editAcademicYear, editSemesterType)')
+    expect(source).toContain('formatAcademicPdfTitle(editAcademicYear, editSemesterType)')
+    expect(source).toContain('toast.success(`Versi diperbarui: ${result.semesterLabel}`)')
+  })
+})
+
 describe('settings integration key contract', () => {
   it('renders the integration key management section with one-time reveal messaging', () => {
     expect(source).toContain('<CardTitle>Integration API</CardTitle>')

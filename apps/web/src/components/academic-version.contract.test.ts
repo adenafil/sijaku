@@ -8,6 +8,7 @@ const libDir = resolve(componentsDir, '../lib')
 const sidebarSource = readFileSync(resolve(componentsDir, 'app-sidebar.tsx'), 'utf8')
 const headerSource = readFileSync(resolve(componentsDir, 'dashboard-header.tsx'), 'utf8')
 const settingsSource = readFileSync(resolve(componentsDir, 'settings.tsx'), 'utf8')
+const settingsHooksSource = readFileSync(resolve(componentsDir, '../integrations/api/settings/settings.hooks.ts'), 'utf8')
 const coursesSource = readFileSync(resolve(componentsDir, 'courses.tsx'), 'utf8')
 const lecturersSource = readFileSync(resolve(componentsDir, 'lecturers.tsx'), 'utf8')
 const roomsSource = readFileSync(resolve(componentsDir, 'rooms.tsx'), 'utf8')
@@ -42,6 +43,11 @@ describe('academic version UI contract', () => {
     expect(settingsSource).toContain('formatSemesterLabel')
     expect(settingsSource).toContain('formatAcademicPdfTitle')
     expect(settingsSource).toContain('formatSemesterTypeLabel')
+  })
+
+  it('keeps academic version edits on the shared scoped invalidation path', () => {
+    expect(settingsHooksSource).toContain('export function useUpdateAcademicVersion()')
+    expect(settingsHooksSource).toContain('await invalidateAcademicVersionScopedQueries(queryClient)')
   })
 })
 

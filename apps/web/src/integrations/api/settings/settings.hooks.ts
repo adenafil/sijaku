@@ -21,10 +21,12 @@ import {
   getGeneralSettings,
   getIntegrationSettings,
   regenerateIntegrationApiKey,
+  updateAcademicVersion,
   updateOptimizationPreferences,
 } from './settings.api'
 import type {
   CreateAcademicVersionDto,
+  UpdateAcademicVersionDto,
   UpdateOptimizationPreferencesDto,
 } from './settings.types'
 
@@ -91,6 +93,18 @@ export function useActivateAcademicVersion() {
 
   return useMutation({
     mutationFn: (id: string) => activateAcademicVersion({ data: { id } }),
+    onSuccess: async () => {
+      await invalidateAcademicVersionScopedQueries(queryClient)
+    },
+  })
+}
+
+export function useUpdateAcademicVersion() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdateAcademicVersionDto }) =>
+      updateAcademicVersion({ data: { id, payload: data } }),
     onSuccess: async () => {
       await invalidateAcademicVersionScopedQueries(queryClient)
     },

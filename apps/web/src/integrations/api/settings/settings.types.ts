@@ -30,6 +30,11 @@ export interface CreateAcademicVersionDto {
   semesterType: SemesterType
 }
 
+export interface UpdateAcademicVersionDto {
+  academicYear: string
+  semesterType: SemesterType
+}
+
 export interface UpdateOptimizationPreferencesDto {
   defaultOptimizationPreset: OptimizationPreset
   askOptimizationPresetBeforeStart: boolean
