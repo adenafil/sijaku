@@ -1,7 +1,7 @@
 import {
   createLecturerImportExportRow,
   formatDayForLecturerContract,
-  formatPreferredTimeForLecturerContract,
+  formatUnavailabilityForLecturerContract,
   getLecturerImportFieldAliases,
   getLecturersTemplateRows,
   LECTURER_IMPORT_EXPORT_HEADERS,
@@ -13,11 +13,7 @@ describe('lecturer-import-export helper', () => {
       'Prodi',
       'Code',
       'Name',
-      'Prefered_Time',
-      'Research_Day',
-      'Transit_Time',
-      'Max_Daily_Periods',
-      'Prefered_Room',
+      'Unavailability',
     ]);
   });
 
@@ -27,9 +23,9 @@ describe('lecturer-import-export helper', () => {
     expect(formatDayForLecturerContract('JUMAT')).toBe('Friday');
   });
 
-  it('formats preferred times to the dosen contract shape', () => {
+  it('formats unavailability ranges to the dosen contract shape', () => {
     expect(
-      formatPreferredTimeForLecturerContract({
+      formatUnavailabilityForLecturerContract({
         day: 'MONDAY',
         startSlot: 1,
         endSlot: 11,
@@ -37,7 +33,7 @@ describe('lecturer-import-export helper', () => {
     ).toBe('07.30 - 16.20 Monday');
 
     expect(
-      formatPreferredTimeForLecturerContract({
+      formatUnavailabilityForLecturerContract({
         day: 'THURSDAY',
         startSlot: 15,
         endSlot: 17,
@@ -50,11 +46,7 @@ describe('lecturer-import-export helper', () => {
       prodi: { name: 'Informatika' },
       code: 'NGT',
       name: 'Dr. Nama',
-      transitTime: 15,
-      maxDailyPeriods: 9,
-      preferredRoom: 'CM-206',
-      researchDays: [{ day: 'FRIDAY' }],
-      preferredTimes: [{ day: 'MONDAY', startSlot: 1, endSlot: 12 }],
+      unavailabilities: [{ day: 'MONDAY', startSlot: 1, endSlot: 12 }],
     });
 
     expect(Object.keys(row)).toEqual([...LECTURER_IMPORT_EXPORT_HEADERS]);
@@ -62,41 +54,26 @@ describe('lecturer-import-export helper', () => {
       Prodi: 'Informatika',
       Code: 'NGT',
       Name: 'Dr. Nama',
-      Prefered_Time: '07.30 - 17.00 Monday',
-      Research_Day: 'Friday',
-      Transit_Time: 15,
-      Max_Daily_Periods: 9,
-      Prefered_Room: 'CM-206',
+      Unavailability: '07.30 - 17.00 Monday',
     });
   });
 
-  it('keeps import aliases for official, legacy, and corrected preferred headers', () => {
+  it('keeps import aliases for the unavailability contract field', () => {
     const aliases = getLecturerImportFieldAliases();
 
-    expect(aliases.preferredTime).toEqual([
-      'Prefered_Time',
-      'Preferred_Time',
-      'preferredTime',
-      'preferred_time',
-    ]);
-    expect(aliases.preferredRoom).toEqual([
-      'Prefered_Room',
-      'Preferred_Room',
-      'preferredRoom',
-      'preferred_room',
+    expect(aliases.unavailability).toEqual([
+      'Unavailability',
+      'unavailability',
     ]);
   });
 
   it('provides template rows aligned with the official sample contract', () => {
     expect(getLecturersTemplateRows()[0]).toEqual({
-      Prodi: 'Informatika',
-      Code: 'NGT',
-      Name: 'Dr. Nama Lengkap',
-      Prefered_Time: '07.30 - 17.00 Monday, 07.30 - 17.00 Tuesday',
-      Research_Day: 'Friday',
-      Transit_Time: 15,
-      Max_Daily_Periods: 9,
-      Prefered_Room: 'CM-206, CM-207, CM-Lab3',
+      Prodi: 'Magister Manajemen',
+      Code: 'RPA',
+      Name: 'Dr. Contoh Dosen',
+      Unavailability:
+        '18.30 - 21.00 Thursday, 18.30 - 21.00 Friday, 07.30 - 16.20 Saturday',
     });
   });
 });

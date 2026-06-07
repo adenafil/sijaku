@@ -37,10 +37,7 @@ export interface ClassRequirement {
   SKS: number;                         // Credit hours
   Jenis: string;                       // Course type
   Peserta: number;                     // Number of participants
-  Kode_Dosen1: string;                 // Primary lecturer code
-  Kode_Dosen2: string;                 // Secondary lecturer code
-  Kode_Dosen_Prodi_Lain1: string;     // External lecturer 1
-  Kode_Dosen_Prodi_Lain2: string;     // External lecturer 2
+  Lecturers: string;                   // Lecturer codes (comma-separated)
   Class_Type: string;                  // "pagi" or "sore" (morning/evening)
   should_on_the_lab: string;           // "yes" or "no"
   rooms: string;                       // Allowed room codes (comma-separated)

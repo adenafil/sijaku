@@ -21,6 +21,9 @@ import { getOrCreateActiveAcademicVersionId } from '../settings/settings-version
 const lecturerListInclude = {
   prodi: true,
   courses: {
+    orderBy: {
+      position: 'asc',
+    },
     include: {
       course: {
         select: {
@@ -124,6 +127,9 @@ export class LecturersService {
       include: {
         prodi: true,
         courses: {
+          orderBy: {
+            position: 'asc',
+          },
           include: {
             course: {
               select: {
@@ -155,6 +161,9 @@ export class LecturersService {
       include: {
         prodi: true,
         courses: {
+          orderBy: {
+            position: 'asc',
+          },
           include: {
             course: {
               select: {
@@ -221,6 +230,7 @@ export class LecturersService {
 
     const courseLecturers = await prisma.courseLecturer.findMany({
       where: { lecturerId: id },
+      orderBy: { position: 'asc' },
       include: {
         course: {
           include: {
@@ -232,7 +242,7 @@ export class LecturersService {
 
     return courseLecturers.map((cl) => ({
       ...cl.course,
-      lecturerType: cl.lecturerType,
+      position: cl.position,
     }));
   }
 

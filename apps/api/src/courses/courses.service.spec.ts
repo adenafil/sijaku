@@ -3,6 +3,7 @@ import { CoursesService } from './courses.service';
 import {
   ConflictException,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 
 jest.mock('../import/helpers/excel.helper', () => ({
@@ -14,7 +15,6 @@ jest.mock('@sijaku/database', () => ({
   prisma: {
     course: {
       findMany: jest.fn(),
-      findUnique: jest.fn(),
       findFirst: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -25,13 +25,23 @@ jest.mock('@sijaku/database', () => ({
     courseLecturer: {
       findFirst: jest.fn(),
       create: jest.fn(),
+      createMany: jest.fn(),
+      deleteMany: jest.fn(),
       delete: jest.fn(),
+    },
+    lecturer: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
     courseRoom: {
       findFirst: jest.fn(),
       create: jest.fn(),
       delete: jest.fn(),
     },
+    scheduleEntry: {
+      findMany: jest.fn(),
+    },
+    $transaction: jest.fn(async (callback) => callback(prisma)),
   },
 }));
 
@@ -42,6 +52,7 @@ import {
   UpdateCourseDto,
   AssignLecturerDto,
   AssignRoomDto,
+  ReplaceCourseLecturersDto,
 } from './dto/course.dto';
 
 describe('CoursesService', () => {
@@ -89,7 +100,7 @@ describe('CoursesService', () => {
         name: 'Introduction to Programming',
         prodi: { id: '1', name: 'Sistem Informasi' },
       };
-      (prisma.course.findUnique as jest.Mock).mockResolvedValue(mockCourse);
+      (prisma.course.findFirst as jest.Mock).mockResolvedValue(mockCourse);
 
       const result = await service.findOne('1');
 
@@ -97,7 +108,7 @@ describe('CoursesService', () => {
     });
 
     it('should throw NotFoundException when course not found', async () => {
-      (prisma.course.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.course.findFirst as jest.Mock).mockResolvedValue(null);
 
       await expect(service.findOne('999')).rejects.toThrow(NotFoundException);
     });
@@ -153,17 +164,21 @@ describe('CoursesService', () => {
         lecturerId: '2',
         lecturerType: 'PRIMARY_1',
       };
-      const mockCourse = { id: courseId, name: 'Test Course' };
+      const mockCourse = { id: courseId, name: 'Test Course', lecturers: [], rooms: [], prodi: {} };
       const mockAssignment = {
         id: '3',
         courseId,
         lecturerId: '2',
-        lecturerType: 'PRIMARY_1',
+        position: 1,
         lecturer: { id: '2', name: 'Dr. John' },
       };
 
-      (prisma.course.findUnique as jest.Mock).mockResolvedValue(mockCourse);
+      (prisma.course.findFirst as jest.Mock).mockResolvedValue(mockCourse);
+      (prisma.lecturer.findFirst as jest.Mock).mockResolvedValue({ id: '2' });
       (prisma.courseLecturer.findFirst as jest.Mock).mockResolvedValue(null);
+      (prisma.courseLecturer.findFirst as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null);
       (prisma.courseLecturer.create as jest.Mock).mockResolvedValue(
         mockAssignment,
       );
@@ -179,9 +194,10 @@ describe('CoursesService', () => {
         lecturerId: '2',
         lecturerType: 'PRIMARY_1',
       };
-      const mockCourse = { id: courseId, name: 'Test Course' };
+      const mockCourse = { id: courseId, name: 'Test Course', lecturers: [], rooms: [], prodi: {} };
 
-      (prisma.course.findUnique as jest.Mock).mockResolvedValue(mockCourse);
+      (prisma.course.findFirst as jest.Mock).mockResolvedValue(mockCourse);
+      (prisma.lecturer.findFirst as jest.Mock).mockResolvedValue({ id: '2' });
       (prisma.courseLecturer.findFirst as jest.Mock).mockResolvedValue({
         id: '3',
       });
@@ -192,13 +208,51 @@ describe('CoursesService', () => {
     });
   });
 
+  describe('replaceLecturers', () => {
+    it('should replace lecturers with ordered positions', async () => {
+      const courseId = '1';
+      const dto: ReplaceCourseLecturersDto = { lecturerIds: ['2', '3'] };
+      const course = { id: courseId, name: 'Test Course', lecturers: [], rooms: [], prodi: {} };
+
+      (prisma.course.findFirst as jest.Mock)
+        .mockResolvedValueOnce(course)
+        .mockResolvedValueOnce({ ...course, lecturers: dto.lecturerIds.map((id, index) => ({ id: `${index + 1}`, position: index + 1, lecturer: { id } })) });
+      (prisma.lecturer.findMany as jest.Mock).mockResolvedValue([
+        { id: '2' },
+        { id: '3' },
+      ]);
+
+      const result = await service.replaceLecturers(courseId, dto);
+
+      expect(prisma.courseLecturer.deleteMany).toHaveBeenCalledWith({ where: { courseId } });
+      expect(prisma.courseLecturer.createMany).toHaveBeenCalledWith({
+        data: [
+          { courseId, lecturerId: '2', position: 1 },
+          { courseId, lecturerId: '3', position: 2 },
+        ],
+      });
+      expect(result.lecturers).toHaveLength(2);
+    });
+
+    it('should reject duplicate lecturer ids', async () => {
+      const courseId = '1';
+      const dto: ReplaceCourseLecturersDto = { lecturerIds: ['2', '2'] };
+      const course = { id: courseId, name: 'Test Course', lecturers: [], rooms: [], prodi: {} };
+
+      (prisma.course.findFirst as jest.Mock).mockResolvedValue(course);
+
+      await expect(service.replaceLecturers(courseId, dto)).rejects.toThrow(BadRequestException);
+      expect(prisma.courseLecturer.deleteMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('assignRoom', () => {
     it('should assign a room to a course', async () => {
       const courseId = '1';
       const assignDto: AssignRoomDto = {
         roomId: '2',
       };
-      const mockCourse = { id: courseId, name: 'Test Course' };
+      const mockCourse = { id: courseId, name: 'Test Course', lecturers: [], rooms: [], prodi: {} };
       const mockAssignment = {
         id: '3',
         courseId,
@@ -206,7 +260,7 @@ describe('CoursesService', () => {
         room: { id: '2', name: 'Room 101' },
       };
 
-      (prisma.course.findUnique as jest.Mock).mockResolvedValue(mockCourse);
+      (prisma.course.findFirst as jest.Mock).mockResolvedValue(mockCourse);
       (prisma.courseRoom.findFirst as jest.Mock).mockResolvedValue(null);
       (prisma.courseRoom.create as jest.Mock).mockResolvedValue(mockAssignment);
 
@@ -224,7 +278,7 @@ describe('CoursesService', () => {
 
       expect(result).toEqual({ count: 2 });
       expect(prisma.course.deleteMany).toHaveBeenCalledWith({
-        where: { id: { in: ['1', '2'] } },
+        where: { id: { in: ['1', '2'] }, versionId: 'version-default' },
       });
     });
   });
@@ -244,8 +298,8 @@ describe('CoursesService', () => {
           shouldOnTheLab: false,
           prodi: { name: 'Informatika' },
           lecturers: [
-            { lecturerType: 'PRIMARY_1', lecturer: { code: 'NGT' } },
-            { lecturerType: 'EXTERNAL_1', lecturer: { code: 'EXT01' } },
+            { position: 1, lecturer: { code: 'NGT' } },
+            { position: 2, lecturer: { code: 'EXT01' } },
           ],
           rooms: [{ room: { code: 'CM-101' } }],
         },
@@ -265,10 +319,7 @@ describe('CoursesService', () => {
             SKS: 3,
             Jenis: 'wajib',
             Peserta: 35,
-            Kode_Dosen1: 'NGT',
-            Kode_Dosen2: '',
-            Kode_Dosen_Prodi_Lain1: 'EXT01',
-            Kode_Dosen_Prodi_Lain2: '',
+            Lecturers: 'NGT, EXT01',
             Class_Type: 'pagi',
             should_on_the_lab: 'no',
             rooms: 'CM-101',
@@ -283,10 +334,7 @@ describe('CoursesService', () => {
           'SKS',
           'Jenis',
           'Peserta',
-          'Kode_Dosen1',
-          'Kode_Dosen2',
-          'Kode_Dosen_Prodi_Lain1',
-          'Kode_Dosen_Prodi_Lain2',
+          'Lecturers',
           'Class_Type',
           'should_on_the_lab',
           'rooms',

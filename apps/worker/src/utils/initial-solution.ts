@@ -201,11 +201,10 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
     
 
     // Extract lecturer codes
-    const lecturerCodes: string[] = [];
-    if (classReq.Kode_Dosen1) lecturerCodes.push(classReq.Kode_Dosen1);
-    if (classReq.Kode_Dosen2) lecturerCodes.push(classReq.Kode_Dosen2);
-    if (classReq.Kode_Dosen_Prodi_Lain1) lecturerCodes.push(classReq.Kode_Dosen_Prodi_Lain1);
-    if (classReq.Kode_Dosen_Prodi_Lain2) lecturerCodes.push(classReq.Kode_Dosen_Prodi_Lain2);
+    const lecturerCodes = (classReq.Lecturers || '')
+      .split(',')
+      .map((code) => code.trim())
+      .filter(Boolean);
 
     if (lecturerCodes.length === 0) {
       console.warn(`  ⚠️  Skipping ${classReq.Kode_Matakuliah}: No lecturers on class ${classReq.Mata_Kuliah}`);

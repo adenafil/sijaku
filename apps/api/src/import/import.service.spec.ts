@@ -108,6 +108,10 @@ jest.mock('@sijaku/database', () => ({
       create: jest.fn(),
       createMany: jest.fn(),
     },
+    lecturerUnavailability: {
+      deleteMany: jest.fn(),
+      createMany: jest.fn(),
+    },
   },
 }));
 
@@ -183,6 +187,7 @@ describe('ImportService', () => {
       expect(result.imported).toBe(1);
       expect(prisma.room.create).toHaveBeenCalledWith({
         data: {
+          versionId: 'version-default',
           code: 'Lab-1',
           name: 'Laboratorium Multimedia 1',
           location: 'A',
@@ -210,6 +215,7 @@ describe('ImportService', () => {
       expect(result.imported).toBe(1);
       expect(prisma.room.create).toHaveBeenCalledWith({
         data: {
+          versionId: 'version-default',
           code: 'Lab-2',
           name: 'Laboratorium Multimedia 2',
           location: 'B',
@@ -340,11 +346,7 @@ describe('ImportService', () => {
           Prodi: 'Informatika',
           Code: 'NGT',
           Name: 'Dr. Nama Lengkap',
-          Prefered_Time: '07.30 - 17.00 Monday',
-          Research_Day: 'Wednesday',
-          Transit_Time: 15,
-          Max_Daily_Periods: 9,
-          Prefered_Room: 'CM-206',
+          Unavailability: '07.30 - 17.00 Monday',
         },
       ]);
 
@@ -352,13 +354,12 @@ describe('ImportService', () => {
 
       expect(result.imported).toBe(1);
       expect(prisma.lecturer.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
+        data: {
+          versionId: 'version-default',
+          prodiId: '1',
           code: 'NGT',
           name: 'Dr. Nama Lengkap',
-          transitTime: 15,
-          maxDailyPeriods: 9,
-          preferredRoom: 'CM-206',
-        }),
+        },
       });
     });
 
@@ -370,11 +371,7 @@ describe('ImportService', () => {
           prodi: 'Informatika',
           code: 'NGT',
           name: 'Dr. Nama Lengkap',
-          preferredTime: '07.30 - 17.00 Monday',
-          researchDay: 'Wednesday',
-          transitTime: 15,
-          maxDailyPeriods: 9,
-          preferredRoom: 'CM-206',
+          unavailability: '07.30 - 17.00 Monday',
         },
       ]);
 
@@ -384,7 +381,7 @@ describe('ImportService', () => {
       expect(prisma.lecturer.create).toHaveBeenCalled();
     });
 
-    it('should create research days and preferred times', async () => {
+    it('should create lecturer unavailabilities', async () => {
       const mockExcelBuffer = Buffer.from('mock excel data');
 
       (parseExcelFile as jest.Mock).mockReturnValue([
@@ -392,20 +389,16 @@ describe('ImportService', () => {
           prodi: 'Informatika',
           code: 'NGT',
           name: 'Dr. Nama Lengkap',
-          transitTime: 15,
-          maxDailyPeriods: 4,
-          researchDay: 'Friday',
-          preferredTime: '07.30 - 17.00 Monday',
+          unavailability: '07.30 - 17.00 Monday',
         },
       ]);
 
       await service.importLecturers(mockExcelBuffer);
 
-      expect(prisma.lecturerResearchDay.createMany).toHaveBeenCalled();
-      expect(prisma.lecturerPreferredTime.createMany).toHaveBeenCalled();
+      expect(prisma.lecturerUnavailability.createMany).toHaveBeenCalled();
     });
 
-    it('should bulk reset lecturer relations for overwritten lecturer ids', async () => {
+    it('should bulk reset lecturer unavailabilities for overwritten lecturer ids', async () => {
       const mockExcelBuffer = Buffer.from('mock excel data');
 
       (prisma.lecturer.findMany as jest.Mock).mockResolvedValue([
@@ -421,17 +414,13 @@ describe('ImportService', () => {
           prodi: 'Informatika',
           code: 'NGT',
           name: 'Updated Name',
-          researchDay: 'Friday',
-          preferredTime: '07.30 - 17.00 Monday',
+          unavailability: '07.30 - 17.00 Monday',
         },
       ]);
 
       await service.importLecturers(mockExcelBuffer, true);
 
-      expect(prisma.lecturerResearchDay.deleteMany).toHaveBeenCalledWith({
-        where: { lecturerId: { in: ['1'] } },
-      });
-      expect(prisma.lecturerPreferredTime.deleteMany).toHaveBeenCalledWith({
+      expect(prisma.lecturerUnavailability.deleteMany).toHaveBeenCalledWith({
         where: { lecturerId: { in: ['1'] } },
       });
     });
@@ -489,8 +478,7 @@ describe('ImportService', () => {
           peserta: 35,
           classType: 'pagi',
           shouldOnTheLab: 'no',
-          kodeDosen1: 'NGT',
-          kodeDosen2: 'PAY',
+          lecturers: 'NGT, PAY',
           rooms: 'CM-101, CM-102',
         },
       ]);
@@ -518,7 +506,7 @@ describe('ImportService', () => {
           peserta: 35,
           classType: 'pagi',
           shouldOnTheLab: 'no',
-          kodeDosen1: 'NGT',
+          lecturers: 'NGT',
         },
       ]);
 
@@ -537,7 +525,7 @@ describe('ImportService', () => {
           kodeMatakuliah: 'IF13KA14',
           mataKuliah: 'Kalkulus',
           sks: 3,
-          kodeDosen1: 'NGT',
+          lecturers: 'NGT',
           rooms: 'CM-101',
         },
       ]);
@@ -565,7 +553,7 @@ describe('ImportService', () => {
           kodeMatakuliah: 'IF13KA14',
           mataKuliah: 'Kalkulus',
           sks: 3,
-          kodeDosen1: 'UNKNOWN',
+          lecturers: 'UNKNOWN',
         },
       ]);
 
@@ -586,7 +574,7 @@ describe('ImportService', () => {
           kodeMatakuliah: 'IF13KA14',
           mataKuliah: 'Kalkulus',
           sks: 3,
-          kodeDosen1: 'NGT',
+          lecturers: 'NGT',
           rooms: 'CM-404',
         },
       ]);
@@ -633,7 +621,7 @@ describe('ImportService', () => {
           kodeMatakuliah: 'IF13KA14',
           mataKuliah: 'Kalkulus',
           sks: 3,
-          kodeDosen1: 'UNKNOWN',
+          lecturers: 'UNKNOWN',
         },
         {
           prodi: 'Informatika',
@@ -641,7 +629,7 @@ describe('ImportService', () => {
           kodeMatakuliah: 'IF13KA15',
           mataKuliah: 'Aljabar',
           sks: 3,
-          kodeDosen1: 'NGT',
+          lecturers: 'NGT',
         },
       ]);
 
@@ -651,7 +639,7 @@ describe('ImportService', () => {
       expect(result.imported).toBe(1);
     });
 
-    it('should preserve lecturer slots when middle slots are empty', async () => {
+    it('should preserve lecturer ordering from the Lecturers column', async () => {
       const mockExcelBuffer = Buffer.from('mock excel data');
 
       (prisma.lecturer.findMany as jest.Mock).mockResolvedValue([
@@ -666,8 +654,7 @@ describe('ImportService', () => {
           kodeMatakuliah: 'IF13KA14',
           mataKuliah: 'Kalkulus',
           sks: 3,
-          kodeDosen1: 'NGT',
-          kodeDosenProdiLain1: 'EXT01',
+          lecturers: 'NGT, EXT01',
         },
       ]);
 
@@ -675,8 +662,8 @@ describe('ImportService', () => {
 
       expect(prisma.courseLecturer.createMany).toHaveBeenCalledWith({
         data: [
-          { courseId: '1', lecturerId: '1', lecturerType: 'PRIMARY_1' },
-          { courseId: '1', lecturerId: '2', lecturerType: 'EXTERNAL_1' },
+          { courseId: '1', lecturerId: '1', position: 1 },
+          { courseId: '1', lecturerId: '2', position: 2 },
         ],
         skipDuplicates: true,
       });
@@ -735,7 +722,7 @@ describe('ImportService', () => {
 
       expect(prisma.room.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { type: 'THEORY' },
+          where: { type: 'THEORY', versionId: 'version-default' },
         }),
       );
     });
@@ -749,11 +736,7 @@ describe('ImportService', () => {
           code: 'NGT',
           name: 'Dr. Nama',
           prodi: { name: 'Informatika' },
-          transitTime: 15,
-          maxDailyPeriods: 4,
-          preferredRoom: 'CM-101',
-          researchDays: [{ day: 'FRIDAY' }],
-          preferredTimes: [{ day: 'MONDAY', startSlot: 1, endSlot: 12 }],
+          unavailabilities: [{ day: 'MONDAY', startSlot: 1, endSlot: 12 }],
         },
       ]);
 
@@ -766,21 +749,13 @@ describe('ImportService', () => {
         'Prodi',
         'Code',
         'Name',
-        'Prefered_Time',
-        'Research_Day',
-        'Transit_Time',
-        'Max_Daily_Periods',
-        'Prefered_Room',
+        'Unavailability',
       ]);
       expect(data[0]).toEqual({
         Prodi: 'Informatika',
         Code: 'NGT',
         Name: 'Dr. Nama',
-        Prefered_Time: '07.30 - 17.00 Monday',
-        Research_Day: 'Friday',
-        Transit_Time: 15,
-        Max_Daily_Periods: 4,
-        Prefered_Room: 'CM-101',
+        Unavailability: '07.30 - 17.00 Monday',
       });
     });
   });
@@ -800,8 +775,8 @@ describe('ImportService', () => {
           shouldOnTheLab: false,
           prodi: { name: 'Informatika' },
           lecturers: [
-            { lecturerType: 'PRIMARY_1', lecturer: { code: 'NGT' } },
-            { lecturerType: 'EXTERNAL_1', lecturer: { code: 'EXT01' } },
+            { position: 1, lecturer: { code: 'NGT' } },
+            { position: 2, lecturer: { code: 'EXT01' } },
           ],
           rooms: [{ room: { code: 'CM-101' } }],
         },
@@ -820,10 +795,7 @@ describe('ImportService', () => {
         'SKS',
         'Jenis',
         'Peserta',
-        'Kode_Dosen1',
-        'Kode_Dosen2',
-        'Kode_Dosen_Prodi_Lain1',
-        'Kode_Dosen_Prodi_Lain2',
+        'Lecturers',
         'Class_Type',
         'should_on_the_lab',
         'rooms',
@@ -836,10 +808,7 @@ describe('ImportService', () => {
         SKS: 3,
         Jenis: 'wajib',
         Peserta: 35,
-        Kode_Dosen1: 'NGT',
-        Kode_Dosen2: '',
-        Kode_Dosen_Prodi_Lain1: 'EXT01',
-        Kode_Dosen_Prodi_Lain2: '',
+        Lecturers: 'NGT, EXT01',
         Class_Type: 'pagi',
         should_on_the_lab: 'no',
         rooms: 'CM-101',
@@ -883,21 +852,14 @@ describe('ImportService', () => {
         'Prodi',
         'Code',
         'Name',
-        'Prefered_Time',
-        'Research_Day',
-        'Transit_Time',
-        'Max_Daily_Periods',
-        'Prefered_Room',
+        'Unavailability',
       ]);
       expect(data[0]).toEqual({
-        Prodi: 'Informatika',
-        Code: 'NGT',
-        Name: 'Dr. Nama Lengkap',
-        Prefered_Time: '07.30 - 17.00 Monday, 07.30 - 17.00 Tuesday',
-        Research_Day: 'Friday',
-        Transit_Time: 15,
-        Max_Daily_Periods: 9,
-        Prefered_Room: 'CM-206, CM-207, CM-Lab3',
+        Prodi: 'Magister Manajemen',
+        Code: 'RPA',
+        Name: 'Dr. Contoh Dosen',
+        Unavailability:
+          '18.30 - 21.00 Thursday, 18.30 - 21.00 Friday, 07.30 - 16.20 Saturday',
       });
     });
   });
@@ -916,10 +878,7 @@ describe('ImportService', () => {
         'SKS',
         'Jenis',
         'Peserta',
-        'Kode_Dosen1',
-        'Kode_Dosen2',
-        'Kode_Dosen_Prodi_Lain1',
-        'Kode_Dosen_Prodi_Lain2',
+        'Lecturers',
         'Class_Type',
         'should_on_the_lab',
         'rooms',

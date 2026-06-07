@@ -48,12 +48,8 @@ const workerSrcDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Transform functions copied from worker
 function transformCoursesData(courses: any[]) {
   return courses.map((course) => {
-    const lecturers = course.lecturers || [];
-    const primaryLecturers = lecturers.filter((l: any) => 
-      l.lecturerType === 'PRIMARY_1' || l.lecturerType === 'PRIMARY_2'
-    );
-    const externalLecturers = lecturers.filter((l: any) => 
-      l.lecturerType === 'EXTERNAL_1' || l.lecturerType === 'EXTERNAL_2'
+    const lecturers = [...(course.lecturers || [])].sort(
+      (left: any, right: any) => (left.position ?? 0) - (right.position ?? 0),
     );
 
     return {
@@ -64,10 +60,7 @@ function transformCoursesData(courses: any[]) {
       SKS: course.sks,
       Jenis: course.jenis,
       Peserta: course.peserta,
-      Kode_Dosen1: primaryLecturers[0]?.lecturer?.code || '',
-      Kode_Dosen2: primaryLecturers[1]?.lecturer?.code || '',
-      Kode_Dosen_Prodi_Lain1: externalLecturers[0]?.lecturer?.code || '',
-      Kode_Dosen_Prodi_Lain2: externalLecturers[1]?.lecturer?.code || '',
+      Lecturers: lecturers.map((assignment: any) => assignment.lecturer?.code).filter(Boolean).join(', '),
       Class_Type: course.classType?.toLowerCase() || 'pagi',
       should_on_the_lab: course.shouldOnTheLab ? 'yes' : 'no',
       rooms: course.rooms?.map((r: any) => r.room?.code).filter(Boolean).join(', ') || '',
@@ -180,9 +173,7 @@ async function runOptimization(data: any, label: string) {
   
   // Filter out classes without lecturers to match DB behavior
   const validClasses = data.classes.filter((cls: any) => {
-    const hasLecturer = cls.Kode_Dosen1 || cls.Kode_Dosen2 || 
-                        cls.Kode_Dosen_Prodi_Lain1 || cls.Kode_Dosen_Prodi_Lain2;
-    return hasLecturer;
+    return Boolean(cls.Lecturers);
   });
   
   const filteredData = {

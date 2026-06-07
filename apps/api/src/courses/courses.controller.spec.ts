@@ -6,6 +6,7 @@ import {
   CreateCourseDto,
   UpdateCourseDto,
   AssignLecturerDto,
+  ReplaceCourseLecturersDto,
   AssignRoomDto,
   BulkDeleteDto,
 } from './dto/course.dto';
@@ -22,6 +23,7 @@ describe('CoursesController', () => {
     update: jest.fn(),
     remove: jest.fn(),
     bulkDelete: jest.fn(),
+    replaceLecturers: jest.fn(),
     assignLecturer: jest.fn(),
     removeLecturer: jest.fn(),
     assignRoom: jest.fn(),
@@ -151,6 +153,21 @@ describe('CoursesController', () => {
       const result = await controller.assignLecturer('1', assignDto);
 
       expect(result).toEqual(mockAssignment);
+    });
+  });
+
+  describe('replaceLecturers', () => {
+    it('should replace lecturers for a course', async () => {
+      const dto: ReplaceCourseLecturersDto = {
+        lecturerIds: ['2', '3'],
+      };
+      const mockCourse = { id: '1', lecturers: [{ position: 1 }, { position: 2 }] };
+      mockCoursesService.replaceLecturers.mockResolvedValue(mockCourse);
+
+      const result = await controller.replaceLecturers('1', dto);
+
+      expect(result).toEqual(mockCourse);
+      expect(service.replaceLecturers).toHaveBeenCalledWith('1', dto);
     });
   });
 

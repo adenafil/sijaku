@@ -152,7 +152,7 @@ function generateWorkerTimeSlots(): WorkerTimeSlot[] {
 }
 
 function buildUnavailabilityFromRanges(
-  unavailabilities: Array<{ day: DayOfWeek; startSlot: number; endSlot: number }>,
+  unavailabilities: Array<{ day: DayOfWeek; startSlot: number; endSlot: number }> = [],
 ) {
   if (unavailabilities.length === 0) return '';
 

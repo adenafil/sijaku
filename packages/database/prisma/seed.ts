@@ -1,6 +1,6 @@
 /**
  * Database Seeder for SIJAKU
- * Seeds data from Excel file (apps/worker/src/data_uisi.xlsx)
+ * Seeds data from Excel file (apps/worker/src/data_uisi20252026Ganjil.xlsx)
  * with filtering like the optimization worker
  */
 
@@ -14,7 +14,10 @@ import { join } from 'path';
 let prisma: Awaited<ReturnType<typeof getPrisma>>;
 
 // Excel file path
-const EXCEL_PATH = join(process.cwd(), '../../apps/worker/src/data_uisi.xlsx');
+const EXCEL_PATH = join(
+  process.cwd(),
+  '../../apps/worker/src/data_uisi20252026Ganjil.xlsx',
+);
 
 // Admin user config
 const ADMIN_EMAIL = 'admin@uisi.ac.id';
@@ -137,6 +140,13 @@ function normalizeProdiName(name: string): string {
   return name.replace(/\w\S*/g, (txt) =>
     txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
   );
+}
+
+function parseCourseLecturerCodes(value: unknown): string[] {
+  return String(value ?? '')
+    .split(',')
+    .map((code) => code.trim())
+    .filter(Boolean);
 }
 
 /**
@@ -535,12 +545,7 @@ async function createPlaceholderLecturers(
   // Collect all unique lecturer codes from courses
   const courseLecturerCodes = new Set<string>();
   for (const course of courses) {
-    const codes = [
-      course.Kode_Dosen1,
-      course.Kode_Dosen2,
-      course.Kode_Dosen_Prodi_Lain1,
-      course.Kode_Dosen_Prodi_Lain2,
-    ].filter(Boolean);
+    const codes = parseCourseLecturerCodes(course.Lecturers);
     codes.forEach(code => courseLecturerCodes.add(code));
   }
   
@@ -634,12 +639,7 @@ async function seedCourses(courses: any[], versionId: string) {
   
   for (const course of courses) {
     // Check if course has any lecturers FIRST (same as worker logic)
-    const lecturerCodes = [
-      course.Kode_Dosen1,
-      course.Kode_Dosen2,
-      course.Kode_Dosen_Prodi_Lain1,
-      course.Kode_Dosen_Prodi_Lain2,
-    ].filter(Boolean);
+    const lecturerCodes = parseCourseLecturerCodes(course.Lecturers);
     
     const validLecturers = lecturerCodes
       .map(code => lecturerByCode.get(code))
@@ -737,28 +737,25 @@ async function seedCourses(courses: any[], versionId: string) {
     }
     
     // Add lecturers to course
-    let lecturerIndex = 0;
-    const lecturerTypes = ['PRIMARY_1', 'PRIMARY_2', 'EXTERNAL_1', 'EXTERNAL_2'] as const;
-    
-    for (const code of lecturerCodes) {
+    for (const [index, code] of lecturerCodes.entries()) {
       const lecturer = lecturerByCode.get(code);
-      if (lecturer && lecturerIndex < 4) {
+      if (lecturer) {
         await prisma.courseLecturer.upsert({
           where: {
-            courseId_lecturerId_lecturerType: {
+            courseId_lecturerId: {
               courseId: courseRecord.id,
               lecturerId: lecturer.id,
-              lecturerType: lecturerTypes[lecturerIndex],
             },
           },
-          update: {},
+          update: {
+            position: index + 1,
+          },
           create: {
             courseId: courseRecord.id,
             lecturerId: lecturer.id,
-            lecturerType: lecturerTypes[lecturerIndex],
+            position: index + 1,
           },
         });
-        lecturerIndex++;
       }
     }
     

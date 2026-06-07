@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { prisma } from '@sijaku/database';
 import { Prisma } from '@sijaku/database';
@@ -9,6 +10,7 @@ import {
   CreateCourseDto,
   UpdateCourseDto,
   AssignLecturerDto,
+  ReplaceCourseLecturersDto,
   AssignRoomDto,
   GetCoursesQueryDto,
 } from './dto/course.dto';
@@ -25,6 +27,9 @@ import { getOrCreateActiveAcademicVersionId } from '../settings/settings-version
 const courseListInclude = {
   prodi: true,
   lecturers: {
+    orderBy: {
+      position: 'asc',
+    },
     include: {
       lecturer: {
         select: {
@@ -55,6 +60,34 @@ type CourseListItem = Prisma.CourseGetPayload<{
 
 @Injectable()
 export class CoursesService {
+  private async getCourseOrThrow(id: string, versionId: string) {
+    const course = await prisma.course.findFirst({
+      where: { id, versionId },
+      include: {
+        prodi: true,
+        lecturers: {
+          orderBy: {
+            position: 'asc',
+          },
+          include: {
+            lecturer: true,
+          },
+        },
+        rooms: {
+          include: {
+            room: true,
+          },
+        },
+      },
+    });
+
+    if (!course) {
+      throw new NotFoundException(`Course with ID ${id} not found`);
+    }
+
+    return course;
+  }
+
   async findAll(
     query?: GetCoursesQueryDto,
   ): Promise<PaginatedResponse<CourseListItem>> {
@@ -94,28 +127,7 @@ export class CoursesService {
   async findOne(id: string) {
     const versionId = await getOrCreateActiveAcademicVersionId();
 
-    const course = await prisma.course.findFirst({
-      where: { id, versionId },
-      include: {
-        prodi: true,
-        lecturers: {
-          include: {
-            lecturer: true,
-          },
-        },
-        rooms: {
-          include: {
-            room: true,
-          },
-        },
-      },
-    });
-
-    if (!course) {
-      throw new NotFoundException(`Course with ID ${id} not found`);
-    }
-
-    return course;
+    return this.getCourseOrThrow(id, versionId);
   }
 
   async findByCode(code: string, kelas?: string) {
@@ -133,6 +145,9 @@ export class CoursesService {
       include: {
         prodi: true,
         lecturers: {
+          orderBy: {
+            position: 'asc',
+          },
           include: {
             lecturer: {
               select: {
@@ -212,33 +227,38 @@ export class CoursesService {
   }
 
   async assignLecturer(courseId: string, data: AssignLecturerDto) {
-    await this.findOne(courseId);
+    const versionId = await getOrCreateActiveAcademicVersionId();
+    await this.getCourseOrThrow(courseId, versionId);
 
-    const lecturerTypeTyped = data.lecturerType as
-      | 'PRIMARY_1'
-      | 'PRIMARY_2'
-      | 'EXTERNAL_1'
-      | 'EXTERNAL_2';
+    const lecturer = await prisma.lecturer.findFirst({
+      where: { id: data.lecturerId, versionId },
+    });
+
+    if (!lecturer) {
+      throw new NotFoundException(`Lecturer with ID ${data.lecturerId} not found`);
+    }
 
     const existing = await prisma.courseLecturer.findFirst({
       where: {
         courseId,
         lecturerId: data.lecturerId,
-        lecturerType: lecturerTypeTyped,
       },
     });
 
     if (existing) {
-      throw new ConflictException(
-        'This lecturer is already assigned to this course with the same type',
-      );
+      throw new ConflictException('This lecturer is already assigned to this course');
     }
+
+    const lastAssignment = await prisma.courseLecturer.findFirst({
+      where: { courseId },
+      orderBy: { position: 'desc' },
+    });
 
     return prisma.courseLecturer.create({
       data: {
         courseId,
         lecturerId: data.lecturerId,
-        lecturerType: lecturerTypeTyped,
+        position: (lastAssignment?.position ?? 0) + 1,
       },
       include: {
         lecturer: true,
@@ -246,22 +266,65 @@ export class CoursesService {
     });
   }
 
-  async removeLecturer(
-    courseId: string,
-    lecturerId: string,
-    lecturerType: string,
-  ) {
-    await this.findOne(courseId);
+  async replaceLecturers(courseId: string, data: ReplaceCourseLecturersDto) {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+    await this.getCourseOrThrow(courseId, versionId);
+
+    const lecturerIds = data.lecturerIds.map((lecturerId) => lecturerId.trim());
+
+    if (lecturerIds.some((lecturerId) => lecturerId.length === 0)) {
+      throw new BadRequestException('Lecturer IDs must not be empty');
+    }
+
+    const uniqueLecturerIds = new Set(lecturerIds);
+    if (uniqueLecturerIds.size !== lecturerIds.length) {
+      throw new BadRequestException('Duplicate lecturer IDs are not allowed');
+    }
+
+    const lecturers = await prisma.lecturer.findMany({
+      where: {
+        versionId,
+        id: { in: lecturerIds },
+      },
+      select: { id: true },
+    });
+
+    if (lecturers.length !== lecturerIds.length) {
+      const foundIds = new Set(lecturers.map((lecturer) => lecturer.id));
+      const missingLecturerId = lecturerIds.find(
+        (lecturerId) => !foundIds.has(lecturerId),
+      );
+
+      throw new NotFoundException(
+        `Lecturer with ID ${missingLecturerId ?? 'unknown'} not found`,
+      );
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.courseLecturer.deleteMany({
+        where: { courseId },
+      });
+
+      await tx.courseLecturer.createMany({
+        data: lecturerIds.map((lecturerId, index) => ({
+          courseId,
+          lecturerId,
+          position: index + 1,
+        })),
+      });
+    });
+
+    return this.getCourseOrThrow(courseId, versionId);
+  }
+
+  async removeLecturer(courseId: string, lecturerId: string) {
+    const versionId = await getOrCreateActiveAcademicVersionId();
+    await this.getCourseOrThrow(courseId, versionId);
 
     const assignment = await prisma.courseLecturer.findFirst({
       where: {
         courseId,
         lecturerId,
-        lecturerType: lecturerType as
-          | 'PRIMARY_1'
-          | 'PRIMARY_2'
-          | 'EXTERNAL_1'
-          | 'EXTERNAL_2',
       },
     });
 

@@ -16,11 +16,8 @@ export function transformCoursesData(courses: any[]) {
 
   return courses.map((course) => {
     const lecturers = course.lecturers || [];
-    const primaryLecturers = lecturers.filter((l: any) =>
-      l.lecturerType === 'PRIMARY_1' || l.lecturerType === 'PRIMARY_2'
-    );
-    const externalLecturers = lecturers.filter((l: any) =>
-      l.lecturerType === 'EXTERNAL_1' || l.lecturerType === 'EXTERNAL_2'
+    const orderedLecturers = [...lecturers].sort(
+      (left: any, right: any) => (left.position ?? 0) - (right.position ?? 0),
     );
 
     return {
@@ -31,10 +28,10 @@ export function transformCoursesData(courses: any[]) {
       SKS: course.sks,
       Jenis: course.jenis,
       Peserta: course.peserta,
-      Kode_Dosen1: primaryLecturers[0]?.lecturer?.code || '',
-      Kode_Dosen2: primaryLecturers[1]?.lecturer?.code || '',
-      Kode_Dosen_Prodi_Lain1: externalLecturers[0]?.lecturer?.code || '',
-      Kode_Dosen_Prodi_Lain2: externalLecturers[1]?.lecturer?.code || '',
+      Lecturers: orderedLecturers
+        .map((assignment: any) => assignment.lecturer?.code)
+        .filter(Boolean)
+        .join(', '),
       Class_Type: course.classType?.toLowerCase() || 'pagi',
       should_on_the_lab: course.shouldOnTheLab ? 'yes' : 'no',
       rooms:

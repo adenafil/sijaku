@@ -14,6 +14,7 @@ import {
   bulkDeleteCourses,
   deleteCourse,
   assignLecturer,
+  replaceCourseLecturers,
   removeLecturer,
   assignRoom,
   removeRoom,
@@ -25,6 +26,7 @@ import type {
   CourseFilters,
   CreateCourseDto,
   PaginatedCourses,
+  ReplaceCourseLecturersDto,
   UpdateCourseDto,
 } from './courses.types';
 
@@ -136,9 +138,24 @@ export function useRemoveLecturer() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ courseId, lecturerId, lecturerType }: { courseId: string; lecturerId: string; lecturerType: string }) =>
-      removeLecturer({ data: { courseId, lecturerId, lecturerType } }),
+    mutationFn: ({ courseId, lecturerId }: { courseId: string; lecturerId: string }) =>
+      removeLecturer({ data: { courseId, lecturerId } }),
     retry: false,
+    onSuccess: async (_, variables) => {
+      await invalidateMany(queryClient, [
+        courseKeys.all,
+        courseKeys.detail(variables.courseId),
+      ]);
+    },
+  });
+}
+
+export function useReplaceCourseLecturers() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ courseId, data }: { courseId: string; data: ReplaceCourseLecturersDto }) =>
+      replaceCourseLecturers({ data: { courseId, data } }),
     onSuccess: async (_, variables) => {
       await invalidateMany(queryClient, [
         courseKeys.all,

@@ -4,8 +4,11 @@ import {
   IsInt,
   IsEnum,
   IsBoolean,
+  IsArray,
   Min,
   Max,
+  ArrayMinSize,
+  ArrayUnique,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
@@ -151,6 +154,19 @@ export class AssignLecturerDto {
   @ApiProperty({ description: 'Lecturer type', example: 'PRIMARY_1' })
   @IsString()
   lecturerType: string;
+}
+
+export class ReplaceCourseLecturersDto {
+  @ApiProperty({
+    description: 'Ordered lecturer IDs for the course',
+    type: [String],
+    example: ['cm8z3b1d80001abc123def456', 'cm8z3b1d80001abc123def457'],
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique()
+  @IsString({ each: true })
+  lecturerIds: string[];
 }
 
 export class AssignRoomDto {

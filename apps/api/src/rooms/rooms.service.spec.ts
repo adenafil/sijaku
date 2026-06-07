@@ -23,6 +23,7 @@ jest.mock('../import/helpers/excel.helper', () => ({
 }));
 
 import { prisma } from '@sijaku/database';
+import { generateExcelBuffer } from '../import/helpers/excel.helper';
 import { CreateRoomDto, RoomLocation, UpdateRoomDto } from './dto/room.dto';
 
 describe('RoomsService', () => {
@@ -34,7 +35,8 @@ describe('RoomsService', () => {
     }).compile();
 
     service = module.get<RoomsService>(RoomsService);
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+    (generateExcelBuffer as jest.Mock).mockReturnValue(Buffer.from('mock excel data'));
   });
 
   it('should be defined', () => {
@@ -74,7 +76,7 @@ describe('RoomsService', () => {
         capacity: 40,
         courses: [],
       };
-      (prisma.room.findUnique as jest.Mock).mockResolvedValue(mockRoom);
+      (prisma.room.findFirst as jest.Mock).mockResolvedValue(mockRoom);
 
       const result = await service.findOne('1');
 
@@ -82,7 +84,7 @@ describe('RoomsService', () => {
     });
 
     it('should throw NotFoundException when room not found', async () => {
-      (prisma.room.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.room.findFirst as jest.Mock).mockResolvedValue(null);
 
       await expect(service.findOne('999')).rejects.toThrow(NotFoundException);
     });
@@ -98,7 +100,7 @@ describe('RoomsService', () => {
         type: 'THEORY',
         capacity: 40,
       };
-      (prisma.room.findUnique as jest.Mock).mockResolvedValue(mockRoom);
+      (prisma.room.findFirst as jest.Mock).mockResolvedValue(mockRoom);
 
       const result = await service.findByCode('R101');
 
@@ -119,7 +121,7 @@ describe('RoomsService', () => {
       expect(result).toEqual(mockRooms);
       expect(prisma.room.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { isActive: true },
+          where: { isActive: true, versionId: 'version-default' },
         }),
       );
     });
@@ -135,7 +137,7 @@ describe('RoomsService', () => {
       expect(result).toEqual(mockRooms);
       expect(prisma.room.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { isActive: true, capacity: { gte: 40 } },
+          where: { isActive: true, capacity: { gte: 40 }, versionId: 'version-default' },
         }),
       );
     });
@@ -155,7 +157,7 @@ describe('RoomsService', () => {
         type: 'THEORY',
         isActive: true,
       };
-      (prisma.room.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.room.findFirst as jest.Mock).mockResolvedValue(null);
       (prisma.room.create as jest.Mock).mockResolvedValue(mockRoom);
 
       const result = await service.create(createDto);
@@ -170,7 +172,7 @@ describe('RoomsService', () => {
         location: RoomLocation.B,
         capacity: 40,
       };
-      (prisma.room.findUnique as jest.Mock).mockResolvedValue({ id: '1' });
+      (prisma.room.findFirst as jest.Mock).mockResolvedValue({ id: '1' });
 
       await expect(service.create(createDto)).rejects.toThrow(
         ConflictException,
@@ -184,8 +186,9 @@ describe('RoomsService', () => {
       const existingRoom = { id: '1', code: 'R101', name: 'Room 101', location: 'B' };
       const updatedRoom = { ...existingRoom, ...updateDto };
 
-      (prisma.room.findUnique as jest.Mock).mockResolvedValue(existingRoom);
-      (prisma.room.findFirst as jest.Mock).mockResolvedValue(null);
+      (prisma.room.findFirst as jest.Mock)
+        .mockResolvedValueOnce(existingRoom)
+        .mockResolvedValueOnce(null);
       (prisma.room.update as jest.Mock).mockResolvedValue(updatedRoom);
 
       const result = await service.update('1', updateDto);
@@ -199,7 +202,7 @@ describe('RoomsService', () => {
       const mockRoom = { id: '1', code: 'R101', isActive: true };
       const toggledRoom = { ...mockRoom, isActive: false };
 
-      (prisma.room.findUnique as jest.Mock).mockResolvedValue(mockRoom);
+      (prisma.room.findFirst as jest.Mock).mockResolvedValue(mockRoom);
       (prisma.room.update as jest.Mock).mockResolvedValue(toggledRoom);
 
       const result = await service.toggleActive('1');
@@ -216,7 +219,7 @@ describe('RoomsService', () => {
 
       expect(result).toEqual({ count: 2 });
       expect(prisma.room.deleteMany).toHaveBeenCalledWith({
-        where: { id: { in: ['1', '2'] } },
+        where: { id: { in: ['1', '2'] }, versionId: 'version-default' },
       });
     });
   });

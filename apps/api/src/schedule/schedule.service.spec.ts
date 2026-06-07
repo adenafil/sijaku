@@ -10,6 +10,9 @@ jest.mock('@sijaku/database', () => ({
     scheduleEntry: {
       findMany: jest.fn(),
     },
+    optimizationResult: {
+      findUnique: jest.fn(),
+    },
     course: {
       findMany: jest.fn(),
     },
@@ -147,6 +150,7 @@ describe('ScheduleService (worker validation)', () => {
     jest.clearAllMocks();
 
     (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue(baselineEntries);
+    (prisma.optimizationResult.findUnique as jest.Mock).mockResolvedValue({ versionId: 'version-default' });
     (prisma.course.findMany as jest.Mock).mockResolvedValue(courses);
     (prisma.room.findMany as jest.Mock).mockResolvedValue(rooms);
     (prisma.lecturer.findMany as jest.Mock).mockResolvedValue(lecturers);

@@ -12,6 +12,7 @@ import type {
   CourseFilters,
   CreateCourseDto,
   PaginatedCourses,
+  ReplaceCourseLecturersDto,
   UpdateCourseDto,
 } from './courses.types';
 
@@ -98,17 +99,25 @@ export const assignLecturer = createServerFn({ method: 'POST' })
     });
   });
 
+export const replaceCourseLecturers = createServerFn({ method: 'POST' })
+  .inputValidator((data: { courseId: string; data: ReplaceCourseLecturersDto }) => data)
+  .handler(async ({ data }): Promise<Course> => {
+    return apiFetchJson<Course>(`${BASE_URL}/${data.courseId}/lecturers`, {
+      errorMessage: 'Failed to replace lecturers',
+      forwardCookies: true,
+      method: 'PUT',
+      body: JSON.stringify(data.data),
+    });
+  });
+
 export const removeLecturer = createServerFn({ method: 'POST' })
-  .inputValidator((data: { courseId: string; lecturerId: string; lecturerType: string }) => data)
+  .inputValidator((data: { courseId: string; lecturerId: string }) => data)
   .handler(async ({ data }): Promise<void> => {
-    await apiFetchJson<void>(
-      `${BASE_URL}/${data.courseId}/lecturers/${data.lecturerId}${buildQueryString({ type: data.lecturerType })}`,
-      {
-        errorMessage: 'Failed to remove lecturer',
-        forwardCookies: true,
-        method: 'DELETE',
-      },
-    );
+    await apiFetchJson<void>(`${BASE_URL}/${data.courseId}/lecturers/${data.lecturerId}`, {
+      errorMessage: 'Failed to remove lecturer',
+      forwardCookies: true,
+      method: 'DELETE',
+    });
   });
 
 export const assignRoom = createServerFn({ method: 'POST' })

@@ -24,6 +24,7 @@ import {
   CreateCourseDto,
   UpdateCourseDto,
   AssignLecturerDto,
+  ReplaceCourseLecturersDto,
   AssignRoomDto,
   GetCoursesQueryDto,
   BulkDeleteDto,
@@ -97,6 +98,19 @@ export class CoursesController {
     return this.coursesService.update(id, updateCourseDto);
   }
 
+  @Put(':id/lecturers')
+  @ApiOperation({ summary: 'Replace lecturers assigned to a course' })
+  @ApiParam({ name: 'id', description: 'Course ID' })
+  @ApiResponse({ status: 200, description: 'Course lecturers replaced successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid lecturer list' })
+  @ApiResponse({ status: 404, description: 'Course or lecturer not found' })
+  replaceLecturers(
+    @Param('id') id: string,
+    @Body() data: ReplaceCourseLecturersDto,
+  ) {
+    return this.coursesService.replaceLecturers(id, data);
+  }
+
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete course' })
@@ -138,15 +152,13 @@ export class CoursesController {
   @ApiOperation({ summary: 'Remove lecturer from course' })
   @ApiParam({ name: 'id', description: 'Course ID' })
   @ApiParam({ name: 'lecturerId', description: 'Lecturer ID' })
-  @ApiQuery({ name: 'type', required: true, description: 'Lecturer type' })
   @ApiResponse({ status: 204, description: 'Lecturer removed successfully' })
   @ApiResponse({ status: 404, description: 'Assignment not found' })
   async removeLecturer(
     @Param('id') id: string,
     @Param('lecturerId') lecturerId: string,
-    @Query('type') type: string,
   ) {
-    await this.coursesService.removeLecturer(id, lecturerId, type);
+    await this.coursesService.removeLecturer(id, lecturerId);
   }
 
   @Post(':id/rooms')

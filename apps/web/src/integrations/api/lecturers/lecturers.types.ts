@@ -18,7 +18,7 @@ export interface Lecturer {
       code: string;
       name: string;
     };
-    lecturerType: string;
+    position: number;
   }>;
   unavailabilities?: Array<{
     id: string;

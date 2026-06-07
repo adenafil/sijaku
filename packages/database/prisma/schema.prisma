@@ -270,16 +270,17 @@ model LecturerUnavailability {
 // ============================================
 
 model CourseLecturer {
-  id           String       @id @default(uuid()) @db.VarChar(36)
-  courseId     String       @db.VarChar(36)
-  lecturerId   String       @db.VarChar(36)
-  lecturerType LecturerType
-  createdAt    DateTime     @default(now()) @db.DateTime(0)
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  courseId   String   @db.VarChar(36)
+  lecturerId String   @db.VarChar(36)
+  position   Int
+  createdAt  DateTime @default(now()) @db.DateTime(0)
 
   course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   lecturer Lecturer @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
 
-  @@unique([courseId, lecturerId, lecturerType])
+  @@unique([courseId, position])
+  @@unique([courseId, lecturerId])
   @@index([courseId])
   @@index([lecturerId])
   @@map("course_lecturers")
@@ -583,13 +584,6 @@ enum DayOfWeek {
   FRIDAY
   SATURDAY
   SUNDAY
-}
-
-enum LecturerType {
-  PRIMARY_1
-  PRIMARY_2
-  EXTERNAL_1
-  EXTERNAL_2
 }
 
 enum AlgorithmType {

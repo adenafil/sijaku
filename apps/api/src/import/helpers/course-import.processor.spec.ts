@@ -1,4 +1,4 @@
-import { ClassType, CourseJenis, LecturerType } from '@sijaku/database';
+import { ClassType, CourseJenis } from '@sijaku/database';
 
 import { processCourseImport } from './course-import.processor';
 
@@ -45,7 +45,7 @@ const validCourseRow = {
   jenis: 'wajib',
   peserta: 40,
   classType: 'pagi',
-  kodeDosen1: 'D001',
+  lecturers: 'D001',
   rooms: 'R101',
 };
 
@@ -53,11 +53,12 @@ describe('course import processor', () => {
   it('creates new courses and child rows', async () => {
     const prisma = createPrismaMock();
 
-    const result = await processCourseImport([validCourseRow], false, prisma as any);
+    const result = await processCourseImport([validCourseRow], false, prisma as any, 'version-1');
 
     expect(result.imported).toBe(1);
     expect(prisma.course.create).toHaveBeenCalledWith({
       data: {
+        versionId: 'version-1',
         prodiId: 'prodi-1',
         kelas: 'IF-1A, IF-1B',
         code: 'MK001',
@@ -81,7 +82,7 @@ describe('course import processor', () => {
         {
           courseId: 'course-1',
           lecturerId: 'lecturer-1',
-          lecturerType: LecturerType.PRIMARY_1,
+          position: 1,
         },
       ],
       skipDuplicates: true,
@@ -98,7 +99,7 @@ describe('course import processor', () => {
       { id: 'course-1', code: 'MK001', kelas: 'IF-1A, IF-1B', prodiId: 'prodi-1' },
     ]);
 
-    const result = await processCourseImport([validCourseRow], false, prisma as any);
+    const result = await processCourseImport([validCourseRow], false, prisma as any, 'version-1');
 
     expect(result.skipped).toBe(1);
     expect(prisma.course.create).not.toHaveBeenCalled();
@@ -111,7 +112,7 @@ describe('course import processor', () => {
       { id: 'course-1', code: 'MK001', kelas: 'IF-1A, IF-1B', prodiId: 'prodi-1' },
     ]);
 
-    const result = await processCourseImport([validCourseRow], true, prisma as any);
+    const result = await processCourseImport([validCourseRow], true, prisma as any, 'version-1');
 
     expect(result.updated).toBe(1);
     expect(prisma.course.update).toHaveBeenCalled();
@@ -134,6 +135,7 @@ describe('course import processor', () => {
       [validCourseRow],
       false,
       prisma as any,
+      'version-1',
     );
     expect(missingProdi.failed).toBe(1);
     expect(missingProdi.errors[0].message).toBe(
@@ -146,6 +148,7 @@ describe('course import processor', () => {
       [validCourseRow],
       false,
       missingLecturerPrisma as any,
+      'version-1',
     );
     expect(missingLecturer.failed).toBe(1);
     expect(missingLecturer.errors[0].message).toBe('Lecturer not found: D001');
@@ -156,6 +159,7 @@ describe('course import processor', () => {
       [validCourseRow],
       false,
       missingRoomPrisma as any,
+      'version-1',
     );
     expect(missingRoom.failed).toBe(1);
     expect(missingRoom.errors[0].message).toBe('Room not found: R101');
@@ -168,11 +172,12 @@ describe('course import processor', () => {
       [
         {
           ...validCourseRow,
-          kodeDosen1: '',
+          lecturers: '',
         },
       ],
       true,
       prisma as any,
+      'version-1',
     );
 
     expect(result.failed).toBe(1);
@@ -182,5 +187,26 @@ describe('course import processor', () => {
     expect(prisma.course.create).not.toHaveBeenCalled();
     expect(prisma.course.update).not.toHaveBeenCalled();
     expect(prisma.courseLecturer.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects duplicate lecturer codes in a row', async () => {
+    const prisma = createPrismaMock();
+
+    const result = await processCourseImport(
+      [
+        {
+          ...validCourseRow,
+          lecturers: 'D001, D001',
+        },
+      ],
+      true,
+      prisma as any,
+      'version-1',
+    );
+
+    expect(result.failed).toBe(1);
+    expect(result.errors[0].message).toBe(
+      'Duplicate lecturer codes are not allowed for course MK001 - IF-1A, IF-1B',
+    );
   });
 });

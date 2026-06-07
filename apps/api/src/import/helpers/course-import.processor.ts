@@ -1,7 +1,6 @@
 import {
   ClassType,
   CourseJenis,
-  LecturerType,
 } from '@sijaku/database';
 
 import { ImportStats } from '../dto/import.dto';
@@ -32,6 +31,24 @@ import type {
 import type { ExcelRow } from '../types/import-internal.types';
 
 const IMPORT_CHUNK_SIZE = 100;
+
+function parseLecturerCodes(rawValue: unknown, courseLabel: string): string[] {
+  const lecturerCodes = String(rawValue ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+
+  if (lecturerCodes.length === 0) {
+    throw new Error(`At least one lecturer is required for course ${courseLabel}`);
+  }
+
+  const normalizedCodes = lecturerCodes.map((code) => code.toLowerCase());
+  if (new Set(normalizedCodes).size !== normalizedCodes.length) {
+    throw new Error(`Duplicate lecturer codes are not allowed for course ${courseLabel}`);
+  }
+
+  return lecturerCodes;
+}
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -107,57 +124,17 @@ function parseCourseImportRows(
           ),
         ),
         classNames: parseKelasToClasses(String(kelasValue).trim()),
-        lecturerCodes: [
-          {
-            lecturerType: LecturerType.PRIMARY_1,
-            code: String(
-              getFieldValue(row, 'kodeDosen1', 'Kode_Dosen1', 'kode_dosen1') || '',
-            ).trim(),
-          },
-          {
-            lecturerType: LecturerType.PRIMARY_2,
-            code: String(
-              getFieldValue(row, 'kodeDosen2', 'Kode_Dosen2', 'kode_dosen2') || '',
-            ).trim(),
-          },
-          {
-            lecturerType: LecturerType.EXTERNAL_1,
-            code: String(
-              getFieldValue(
-                row,
-                'kodeDosenProdiLain1',
-                'Kode_Dosen_Prodi_Lain1',
-                'kode_dosen_prodi_lain1',
-              ) || '',
-            ).trim(),
-          },
-          {
-            lecturerType: LecturerType.EXTERNAL_2,
-            code: String(
-              getFieldValue(
-                row,
-                'kodeDosenProdiLain2',
-                'Kode_Dosen_Prodi_Lain2',
-                'kode_dosen_prodi_lain2',
-              ) || '',
-            ).trim(),
-          },
-        ].filter((assignment) => assignment.code),
+        lecturerCodes: parseLecturerCodes(
+          getFieldValue(row, 'lecturers', 'Lecturers'),
+          `${String(codeValue).trim()} - ${String(kelasValue).trim()}`,
+        ),
         roomCodes: String(getFieldValue(row, 'rooms', 'Rooms') || '')
           .split(',')
           .map((value) => value.trim())
           .filter(Boolean),
       };
 
-      if (parsed.lecturerCodes.length === 0) {
-        throw new Error(
-          `At least one lecturer is required for course ${parsed.code} - ${parsed.kelas}`,
-        );
-      }
-
-      parsed.lecturerCodes.forEach((assignment) =>
-        lecturerCodes.add(assignment.code.toLowerCase()),
-      );
+      parsed.lecturerCodes.forEach((code) => lecturerCodes.add(code.toLowerCase()));
       parsed.roomCodes.forEach((roomCode) =>
         roomCodes.add(roomCode.toLowerCase()),
       );
@@ -221,16 +198,16 @@ async function resolveCourseImportRows(
         throw new Error(`Program Studi not found: ${row.prodiName}`);
       }
 
-      const lecturersForRow = row.lecturerCodes.map((assignment) => {
-        const lecturer = lecturerLookup.get(assignment.code.toLowerCase());
+      const lecturersForRow = row.lecturerCodes.map((lecturerCode, index) => {
+        const lecturer = lecturerLookup.get(lecturerCode.toLowerCase());
 
         if (!lecturer) {
-          throw new Error(`Lecturer not found: ${assignment.code}`);
+          throw new Error(`Lecturer not found: ${lecturerCode}`);
         }
 
         return {
           lecturerId: lecturer.id,
-          lecturerType: assignment.lecturerType,
+          position: index + 1,
         };
       });
 
@@ -310,7 +287,7 @@ export async function persistCourseImportRows(
     const classRowsByCourse = new Map<string, string[]>();
     const lecturerRowsByCourse = new Map<
       string,
-      Array<{ lecturerId: string; lecturerType: LecturerType }>
+      Array<{ lecturerId: string; position: number }>
     >();
     const roomRowsByCourse = new Map<string, Array<{ roomId: string }>>();
 
@@ -398,7 +375,7 @@ export async function persistCourseImportRows(
       (lecturerRowsByCourse.get(courseId) || []).map((lecturer) => ({
         courseId,
         lecturerId: lecturer.lecturerId,
-        lecturerType: lecturer.lecturerType,
+        position: lecturer.position,
       })),
     );
     const roomRows = courseIds.flatMap((courseId) =>

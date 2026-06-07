@@ -1,4 +1,4 @@
-import type { ClassType, CourseJenis, LecturerType } from '@sijaku/database';
+import type { ClassType, CourseJenis } from '@sijaku/database';
 import type { prisma } from '@sijaku/database';
 
 import type { ExcelRow } from './import-internal.types';
@@ -18,10 +18,7 @@ export type ParsedCourseImportRow = {
   classType: ClassType;
   shouldOnTheLab: boolean;
   classNames: string[];
-  lecturerCodes: Array<{
-    lecturerType: LecturerType;
-    code: string;
-  }>;
+  lecturerCodes: string[];
   roomCodes: string[];
 };
 
@@ -41,7 +38,7 @@ export type PreparedCourseRow = {
   classNames: string[];
   lecturers: Array<{
     lecturerId: string;
-    lecturerType: LecturerType;
+    position: number;
   }>;
   rooms: Array<{
     roomId: string;

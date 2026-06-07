@@ -14,10 +14,15 @@ jest.mock('../../auth/auth', () => ({
 
 import { OptimizationGateway } from './optimization.gateway';
 import { QueueEvents } from 'bullmq';
+import { Logger } from '@nestjs/common';
 import { auth } from '../../auth/auth';
 
 const MockedQueueEvents = QueueEvents as unknown as jest.Mock;
 const mockGetSession = auth.api.getSession as unknown as jest.Mock;
+const mockLoggerLog = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+const mockLoggerWarn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+const mockLoggerError = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+const mockLoggerDebug = jest.spyOn(Logger.prototype, 'debug').mockImplementation();
 
 describe('OptimizationGateway', () => {
   let gateways: OptimizationGateway[];
@@ -33,15 +38,22 @@ describe('OptimizationGateway', () => {
     MockedQueueEvents.mockClear();
     MockedQueueEvents.mockImplementation(() => ({
       on: jest.fn(),
-      close: jest.fn(),
+      close: jest.fn().mockResolvedValue(undefined),
     }));
     mockGetSession.mockReset();
     delete process.env.REDIS_HOST;
     delete process.env.REDIS_PORT;
   });
 
-  afterEach(() => {
-    gateways.forEach((gateway) => gateway.onModuleDestroy());
+  afterEach(async () => {
+    await Promise.all(gateways.map((gateway) => gateway.onModuleDestroy()));
+  });
+
+  afterAll(() => {
+    mockLoggerLog.mockRestore();
+    mockLoggerWarn.mockRestore();
+    mockLoggerError.mockRestore();
+    mockLoggerDebug.mockRestore();
   });
 
   it('initializes queue events with Redis defaults', () => {

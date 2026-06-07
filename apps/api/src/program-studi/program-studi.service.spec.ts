@@ -8,7 +8,7 @@ jest.mock('@sijaku/database', () => ({
   prisma: {
     programStudi: {
       findMany: jest.fn(),
-      findUnique: jest.fn(),
+      findFirst: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -47,6 +47,7 @@ describe('ProgramStudiService', () => {
       expect(result).toEqual(mockProdi);
       expect(prisma.programStudi.findMany).toHaveBeenCalledWith({
         orderBy: { name: 'asc' },
+        where: { versionId: 'version-default' },
       });
     });
   });
@@ -54,20 +55,20 @@ describe('ProgramStudiService', () => {
   describe('findOne', () => {
     it('should return a program studi by id', async () => {
       const mockProdi = { id: '1', code: 'SI', name: 'Sistem Informasi' };
-      (prisma.programStudi.findUnique as jest.Mock).mockResolvedValue(
+      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(
         mockProdi,
       );
 
       const result = await service.findOne('1');
 
       expect(result).toEqual(mockProdi);
-      expect(prisma.programStudi.findUnique).toHaveBeenCalledWith({
-        where: { id: '1' },
+      expect(prisma.programStudi.findFirst).toHaveBeenCalledWith({
+        where: { id: '1', versionId: 'version-default' },
       });
     });
 
     it('should throw NotFoundException when program studi not found', async () => {
-      (prisma.programStudi.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(null);
 
       await expect(service.findOne('999')).rejects.toThrow(NotFoundException);
     });
@@ -76,20 +77,20 @@ describe('ProgramStudiService', () => {
   describe('findByCode', () => {
     it('should return a program studi by code', async () => {
       const mockProdi = { id: '1', code: 'SI', name: 'Sistem Informasi' };
-      (prisma.programStudi.findUnique as jest.Mock).mockResolvedValue(
+      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(
         mockProdi,
       );
 
       const result = await service.findByCode('SI');
 
       expect(result).toEqual(mockProdi);
-      expect(prisma.programStudi.findUnique).toHaveBeenCalledWith({
-        where: { code: 'SI' },
+      expect(prisma.programStudi.findFirst).toHaveBeenCalledWith({
+        where: { code: 'SI', versionId: 'version-default' },
       });
     });
 
     it('should throw NotFoundException when code not found', async () => {
-      (prisma.programStudi.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(null);
 
       await expect(service.findByCode('XX')).rejects.toThrow(NotFoundException);
     });
@@ -105,7 +106,7 @@ describe('ProgramStudiService', () => {
 
       expect(result).toEqual(mockProdi);
       expect(prisma.programStudi.create).toHaveBeenCalledWith({
-        data: createDto,
+        data: { ...createDto, versionId: 'version-default' },
       });
     });
   });
@@ -116,7 +117,7 @@ describe('ProgramStudiService', () => {
       const existingProdi = { id: '1', code: 'SI', name: 'Sistem Informasi' };
       const updatedProdi = { ...existingProdi, ...updateDto };
 
-      (prisma.programStudi.findUnique as jest.Mock).mockResolvedValue(
+      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(
         existingProdi,
       );
       (prisma.programStudi.update as jest.Mock).mockResolvedValue(updatedProdi);
@@ -131,7 +132,7 @@ describe('ProgramStudiService', () => {
     });
 
     it('should throw NotFoundException when updating non-existent program studi', async () => {
-      (prisma.programStudi.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(null);
 
       await expect(service.update('999', { name: 'Test' })).rejects.toThrow(
         NotFoundException,
@@ -142,7 +143,7 @@ describe('ProgramStudiService', () => {
   describe('remove', () => {
     it('should delete a program studi', async () => {
       const mockProdi = { id: '1', code: 'SI', name: 'Sistem Informasi' };
-      (prisma.programStudi.findUnique as jest.Mock).mockResolvedValue(
+      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(
         mockProdi,
       );
       (prisma.programStudi.delete as jest.Mock).mockResolvedValue(mockProdi);
@@ -156,7 +157,7 @@ describe('ProgramStudiService', () => {
     });
 
     it('should throw NotFoundException when deleting non-existent program studi', async () => {
-      (prisma.programStudi.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(null);
 
       await expect(service.remove('999')).rejects.toThrow(NotFoundException);
     });

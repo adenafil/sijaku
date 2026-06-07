@@ -4,8 +4,7 @@ import {
   useCourse,
   useCreateCourse,
   useUpdateCourse,
-  useAssignLecturer,
-  useRemoveLecturer,
+  useReplaceCourseLecturers,
   useAssignRoom,
   useRemoveRoom,
 } from '@/integrations/api/courses'
@@ -56,14 +55,9 @@ interface FormData {
   peserta: number
   classType: ClassType
   shouldOnTheLab: boolean
-  lecturerId1: string
-  lecturerId2: string
-  externalLecturerId1: string
-  externalLecturerId2: string
+  lecturerIds: string[]
   rooms: string[]
 }
-
-type LecturerType = 'PRIMARY_1' | 'PRIMARY_2' | 'EXTERNAL_1' | 'EXTERNAL_2'
 
 const COURSES_KEY = 'courses'
 
@@ -97,8 +91,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
   } = useRooms({ page: 1, limit: 100 })
   const { data: programStudiList, isPending: isLoadingProgramStudi } = useProgramStudi()
   
-  const assignLecturer = useAssignLecturer()
-  const removeLecturer = useRemoveLecturer()
+  const replaceCourseLecturers = useReplaceCourseLecturers()
   const assignRoom = useAssignRoom()
   const removeRoom = useRemoveRoom()
   
@@ -125,13 +118,11 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
     peserta: 30,
     classType: ClassType.PAGI,
     shouldOnTheLab: false,
-    lecturerId1: '',
-    lecturerId2: '',
-    externalLecturerId1: '',
-    externalLecturerId2: '',
+    lecturerIds: [],
     rooms: [],
   })
   const [roomSearchQuery, setRoomSearchQuery] = useState('')
+  const [lecturerSearchQuery, setLecturerSearchQuery] = useState('')
 
   const resetForm = () => {
     hasHydratedFormRef.current = false
@@ -145,16 +136,14 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
       peserta: 30,
       classType: ClassType.PAGI,
       shouldOnTheLab: false,
-      lecturerId1: '',
-      lecturerId2: '',
-      externalLecturerId1: '',
-      externalLecturerId2: '',
+      lecturerIds: [],
       rooms: [],
     })
     setRoomSearchQuery('')
+    setLecturerSearchQuery('')
   }
 
-  const isSubmitting = createCourse.isPending || updateCourse.isPending || assignLecturer.isPending || removeLecturer.isPending || assignRoom.isPending || removeRoom.isPending || isActuallyLoadingCourse || isLoadingProgramStudi
+  const isSubmitting = createCourse.isPending || updateCourse.isPending || replaceCourseLecturers.isPending || assignRoom.isPending || removeRoom.isPending || isActuallyLoadingCourse || isLoadingProgramStudi
   const normalizedParticipants = Number.isFinite(formData.peserta) && formData.peserta > 0 ? formData.peserta : 0
   const selectedRooms = formData.rooms.map((roomId) => {
     const room = roomMap.get(roomId)
@@ -181,11 +170,26 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
     return room.code.toLowerCase().includes(query) || room.name.toLowerCase().includes(query)
   })
 
-  // Filter lecturers based on prodi code
-  // Primary lecturers = non-LB (dosen dalam kampus)
-  // External lecturers = LB (dosen luar biasa/luar kampus)
-  const primaryLecturers = lecturersList.filter(l => l.prodi?.code !== "LB")
-  const externalLecturers = lecturersList.filter(l => l.prodi?.code === "LB")
+  const lecturerMap = new Map(lecturersList.map((lecturer) => [lecturer.id, lecturer] as const))
+  const selectedLecturers = formData.lecturerIds
+    .map((lecturerId) => lecturerMap.get(lecturerId))
+    .filter((lecturer): lecturer is NonNullable<typeof lecturer> => Boolean(lecturer))
+  const filteredLecturers = lecturersList.filter((lecturer) => {
+    if (formData.lecturerIds.includes(lecturer.id)) return false
+    if (!lecturerSearchQuery.trim()) return true
+
+    const query = lecturerSearchQuery.toLowerCase()
+    const searchableText = [
+      lecturer.code,
+      lecturer.name,
+      lecturer.prodi?.name ?? '',
+      lecturer.prodi?.code ?? '',
+    ]
+      .join(' ')
+      .toLowerCase()
+
+    return searchableText.includes(query)
+  })
 
   useEffect(() => {
     if (!isOpen) {
@@ -201,80 +205,15 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
       return
     }
 
-    // Helper to check if a lecturer is LB
-    const isLbLecturer = (lecturerId: string | undefined): boolean => {
-      if (!lecturerId) return false
-      const lecturer = lecturersList.find(l => l.id === lecturerId)
-      return lecturer?.prodi?.code === 'LB'
-    }
-
-    const allLecturers = course.lecturers || []
-
-    // Get lecturers by their assigned type from API
-    const assignedPrimary1 = allLecturers.find(l => l.lecturerType === 'PRIMARY_1')?.lecturer?.id
-    const assignedPrimary2 = allLecturers.find(l => l.lecturerType === 'PRIMARY_2')?.lecturer?.id
-    const assignedExternal1 = allLecturers.find(l => l.lecturerType === 'EXTERNAL_1')?.lecturer?.id
-    const assignedExternal2 = allLecturers.find(l => l.lecturerType === 'EXTERNAL_2')?.lecturer?.id
-
-    // Check if any primary lecturers are actually LB lecturers (wrong assignment)
-    const primary1IsLb = isLbLecturer(assignedPrimary1)
-    const primary2IsLb = isLbLecturer(assignedPrimary2)
-
-    // Build final lists ensuring LB lecturers go to external fields only
-    let lecturerId1 = ''
-    let lecturerId2 = ''
-    let externalLecturerId1 = ''
-    let externalLecturerId2 = ''
-
-    // Handle PRIMARY_1 assignment
-    if (assignedPrimary1) {
-      if (primary1IsLb) {
-        // LB lecturer wrongly assigned as primary -> move to external
-        externalLecturerId1 = assignedPrimary1
-      } else {
-        // Non-LB lecturer correctly assigned as primary
-        lecturerId1 = assignedPrimary1
-      }
-    }
-
-    // Handle PRIMARY_2 assignment
-    if (assignedPrimary2) {
-      if (primary2IsLb) {
-        // LB lecturer wrongly assigned as primary -> move to external
-        if (!externalLecturerId1) {
-          externalLecturerId1 = assignedPrimary2
-        } else {
-          externalLecturerId2 = assignedPrimary2
-        }
-      } else {
-        // Non-LB lecturer correctly assigned as primary
-        lecturerId2 = assignedPrimary2
-      }
-    }
-
-    // Handle EXTERNAL_1 assignment
-    if (assignedExternal1 && isLbLecturer(assignedExternal1)) {
-      if (!externalLecturerId1) {
-        externalLecturerId1 = assignedExternal1
-      } else if (!externalLecturerId2) {
-        externalLecturerId2 = assignedExternal1
-      }
-    }
-
-    // Handle EXTERNAL_2 assignment
-    if (assignedExternal2 && isLbLecturer(assignedExternal2)) {
-      if (!externalLecturerId1) {
-        externalLecturerId1 = assignedExternal2
-      } else if (!externalLecturerId2) {
-        externalLecturerId2 = assignedExternal2
-      }
-    }
-
     const courseRooms = course.rooms ?? course.preferredRooms ?? []
     const rooms = [...courseRooms]
       .sort((a, b) => (a.room?.code ?? '').localeCompare(b.room?.code ?? ''))
       .map((assignment) => assignment.room?.id?.trim())
       .filter((roomId): roomId is string => Boolean(roomId))
+    const lecturerIds = [...(course.lecturers ?? [])]
+      .sort((left, right) => left.position - right.position)
+      .map((assignment) => assignment.lecturer?.id?.trim())
+      .filter((lecturerId): lecturerId is string => Boolean(lecturerId))
 
     setFormData({
       prodiId: course.prodiId,
@@ -286,88 +225,12 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
       peserta: course.peserta,
       classType: course.classType,
       shouldOnTheLab: course.shouldOnTheLab,
-      lecturerId1,
-      lecturerId2,
-      externalLecturerId1,
-      externalLecturerId2,
+      lecturerIds,
       rooms,
     })
 
     hasHydratedFormRef.current = true
   }, [course, isOpen, lecturersList])
-
-  // Clear lecturer selections when prodi changes (only when not editing or when prodi actually changes)
-  useEffect(() => {
-    if (!isEditing && formData.prodiId) {
-      setFormData(prev => ({
-        ...prev,
-        lecturerId1: '',
-        lecturerId2: '',
-        externalLecturerId1: '',
-        externalLecturerId2: '',
-      }))
-    }
-  }, [formData.prodiId, isEditing])
-
-  async function syncLecturers(
-    targetCourseId: string,
-    newLecturers: Record<LecturerType, string>,
-    currentCourse?: Course
-  ) {
-    // Get current lecturers from the course data
-    const currentLecturers = currentCourse?.lecturers || []
-    
-    // Process each lecturer type
-    const operations: Promise<void>[] = []
-    
-    for (const [type, newLecturerId] of Object.entries(newLecturers)) {
-      const lecturerType = type as LecturerType
-      const currentAssignment = currentLecturers.find(l => l.lecturerType === lecturerType)
-      const currentLecturerId = currentAssignment?.lecturer?.id
-      
-      // Case 1: No change
-      if (currentLecturerId === newLecturerId) continue
-      
-      // Case 2: Remove existing lecturer
-      if (currentLecturerId && !newLecturerId) {
-        operations.push(
-          removeLecturer.mutateAsync({ 
-            courseId: targetCourseId, 
-            lecturerId: currentLecturerId,
-            lecturerType: lecturerType 
-          })
-        )
-        continue
-      }
-      
-      // Case 3: Replace existing lecturer (remove old, add new)
-      if (currentLecturerId && newLecturerId) {
-        operations.push(
-          removeLecturer.mutateAsync({ 
-            courseId: targetCourseId, 
-            lecturerId: currentLecturerId,
-            lecturerType: lecturerType 
-          })
-        )
-      }
-      
-      // Case 4: Add new lecturer (or replacement)
-      if (newLecturerId) {
-        operations.push(
-          assignLecturer.mutateAsync({ 
-            courseId: targetCourseId, 
-            data: { 
-              lecturerId: newLecturerId, 
-              lecturerType: lecturerType 
-            } 
-          })
-        )
-      }
-    }
-    
-    // Execute all operations
-    await Promise.all(operations)
-  }
 
   async function syncRooms(
     targetCourseId: string,
@@ -410,13 +273,15 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    if (formData.lecturerIds.length === 0) {
+      toast.error('Select at least one lecturer before saving the course')
+      return
+    }
     
     try {
       const { 
-        lecturerId1, 
-        lecturerId2, 
-        externalLecturerId1, 
-        externalLecturerId2, 
+        lecturerIds,
         rooms,
         ...courseData 
       } = formData
@@ -436,12 +301,10 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
       }
       
       // Step 2: Sync lecturers
-      await syncLecturers(targetCourseId, {
-        PRIMARY_1: lecturerId1,
-        PRIMARY_2: lecturerId2,
-        EXTERNAL_1: externalLecturerId1,
-        EXTERNAL_2: externalLecturerId2,
-      }, course || undefined)
+      await replaceCourseLecturers.mutateAsync({
+        courseId: targetCourseId,
+        data: { lecturerIds },
+      })
 
       // Step 2b: Sync rooms
       await syncRooms(targetCourseId, rooms, course || undefined)
@@ -722,110 +585,87 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
             )}
           </div>
 
-          {/* Primary Lecturers Section */}
-          <div className="border-t pt-4 space-y-4">
-            <Label className="text-base font-semibold">Primary Lecturers (Internal)</Label>
-            
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Primary Lecturer 1</Label>
-                <Select
-                  value={formData.lecturerId1 || "__none__"}
-                  onValueChange={(value) => setFormData({ ...formData, lecturerId1: value === "__none__" ? "" : value })}
-                  disabled={isSubmitting || !formData.prodiId}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder={formData.prodiId ? "Select lecturer" : "Select Program Studi first"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">None</SelectItem>
-                    {primaryLecturers?.map((l) => (
-                      <SelectItem key={l.id} value={l.id}>
-                          <span className="block truncate" title={`${l.code} - ${l.name}`}>
-                            {l.code} - {l.name}
-                          </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+          <div className="space-y-2 border-t pt-4">
+            <Label htmlFor="lecturers" className="text-base font-semibold">Lecturers</Label>
+            <Input
+              id="lecturers"
+              value={lecturerSearchQuery}
+              onChange={(e) => setLecturerSearchQuery(e.target.value)}
+              placeholder="Search lecturers by code, name, or prodi"
+              disabled={isSubmitting}
+            />
 
-              <div className="space-y-2">
-                <Label>Primary Lecturer 2</Label>
-                <Select
-                  value={formData.lecturerId2 || "__none__"}
-                  onValueChange={(value) => setFormData({ ...formData, lecturerId2: value === "__none__" ? "" : value })}
-                  disabled={isSubmitting || !formData.prodiId}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder={formData.prodiId ? "Select lecturer" : "Select Program Studi first"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">None</SelectItem>
-                    {primaryLecturers?.map((l) => (
-                      <SelectItem key={l.id} value={l.id}>
-                          <span className="block truncate" title={`${l.code} - ${l.name}`}>
-                            {l.code} - {l.name}
-                          </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            {selectedLecturers.length > 0 && (
+              <div className="flex flex-wrap gap-2 rounded-md border border-border/60 bg-muted/20 p-2">
+                {selectedLecturers.map((lecturer, index) => (
+                  <Badge key={lecturer.id} variant="secondary" className="gap-1.5 pr-1">
+                    <span className="flex flex-col items-start gap-0.5 py-0.5">
+                      <span>{index + 1}. {lecturer.code} - {lecturer.name}</span>
+                      <span className="text-[10px] font-normal opacity-80">
+                        {lecturer.prodi?.name ?? 'Unknown prodi'}{lecturer.prodi?.code ? ` · ${lecturer.prodi.code}` : ''}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      className="rounded-sm p-0.5 hover:bg-muted"
+                      onClick={() => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          lecturerIds: prev.lecturerIds.filter((id) => id !== lecturer.id),
+                        }))
+                      }}
+                      disabled={isSubmitting}
+                      aria-label={`Remove lecturer ${lecturer.code}`}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                ))}
               </div>
-            </div>
-          </div>
+            )}
 
-          {/* External Lecturers Section */}
-          <div className="border-t pt-4 space-y-4">
-            <Label className="text-base font-semibold">External Lecturers (LB)</Label>
-            
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label>External Lecturer 1</Label>
-                <Select
-                  value={formData.externalLecturerId1 || "__none__"}
-                  onValueChange={(value) => setFormData({ ...formData, externalLecturerId1: value === "__none__" ? "" : value })}
-                  disabled={isSubmitting || !formData.prodiId}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder={formData.prodiId ? "Select external lecturer" : "Select Program Studi first"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">None</SelectItem>
-                    {externalLecturers?.map((l) => (
-                      <SelectItem key={l.id} value={l.id}>
-                          <span className="block truncate" title={`${l.code} - ${l.name}`}>
-                            {l.code} - {l.name}
-                          </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            <ScrollArea className="h-44 rounded-md border border-border/60">
+              <div className="p-1">
+                {filteredLecturers.map((lecturer) => (
+                  <button
+                    key={lecturer.id}
+                    type="button"
+                    className="flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm hover:bg-muted"
+                    onClick={() => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        lecturerIds: [...prev.lecturerIds, lecturer.id],
+                      }))
+                    }}
+                    disabled={isSubmitting}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{lecturer.code} - {lecturer.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {lecturer.prodi?.name ?? 'Unknown prodi'}{lecturer.prodi?.code ? ` · ${lecturer.prodi.code}` : ''}
+                      </p>
+                    </div>
+                    <Plus className="h-4 w-4 text-primary" />
+                  </button>
+                ))}
 
-              <div className="space-y-2">
-                <Label>External Lecturer 2</Label>
-                <Select
-                  value={formData.externalLecturerId2 || "__none__"}
-                  onValueChange={(value) => setFormData({ ...formData, externalLecturerId2: value === "__none__" ? "" : value })}
-                  disabled={isSubmitting || !formData.prodiId}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder={formData.prodiId ? "Select external lecturer" : "Select Program Studi first"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">None</SelectItem>
-                    {externalLecturers?.map((l) => (
-                      <SelectItem key={l.id} value={l.id}>
-                          <span className="block truncate" title={`${l.code} - ${l.name}`}>
-                            {l.code} - {l.name}
-                          </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {lecturersList.length === 0 && (
+                  <p className="px-3 py-6 text-center text-sm text-muted-foreground">No lecturers available</p>
+                )}
+
+                {lecturersList.length > 0 && filteredLecturers.length === 0 && (
+                  <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+                    {lecturerSearchQuery.trim()
+                      ? 'No lecturers match your search'
+                      : 'All lecturers are already selected'}
+                  </p>
+                )}
               </div>
-            </div>
+            </ScrollArea>
+
+            <p className="text-xs text-muted-foreground">
+              Select one or more lecturers. Order is preserved for display and export.
+            </p>
           </div>
           
           {/* Submit Buttons */}

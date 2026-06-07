@@ -48,12 +48,12 @@ export interface Course {
   };
   lecturers?: Array<{
     id: string
+    position: number
     lecturer: {
       id: string
       name: string
       code: string
     }
-    lecturerType: 'PRIMARY_1' | 'PRIMARY_2' | 'EXTERNAL_1' | 'EXTERNAL_2'
   }>;
   rooms?: Array<{
     id: string;
@@ -104,6 +104,10 @@ export interface UpdateCourseDto {
 export interface AssignLecturerDto {
   lecturerId: string;
   lecturerType: string;
+}
+
+export interface ReplaceCourseLecturersDto {
+  lecturerIds: string[];
 }
 
 export interface AssignRoomDto {

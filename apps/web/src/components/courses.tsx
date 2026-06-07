@@ -60,12 +60,12 @@ interface CourseDisplay {
   shouldOnTheLab: boolean
   lecturers: Array<{
     id: string
+    position: number
     lecturer: {
       id: string
       name: string
       code: string
     }
-    lecturerType: 'PRIMARY_1' | 'PRIMARY_2' | 'EXTERNAL_1' | 'EXTERNAL_2'
   }>
 }
 
@@ -216,12 +216,12 @@ export default function CoursesPage() {
         return (
           <div className="flex flex-wrap gap-1">
             {lecturers.length > 0 ? (
-              lecturers.map((cl, idx) => (
+              lecturers.map((cl) => (
                 <Badge
-                  key={idx}
+                  key={cl.id}
                   variant="outline"
                   className="text-xs font-medium border-chart-2/30 text-chart-2 bg-chart-2/5"
-                  title={`${cl.lecturer.code} - ${cl.lecturer.name} (${cl.lecturerType})`}
+                  title={`${cl.lecturer.code} - ${cl.lecturer.name}`}
                 >
                   {cl.lecturer.code}
                 </Badge>

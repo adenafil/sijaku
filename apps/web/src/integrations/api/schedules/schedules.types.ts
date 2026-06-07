@@ -50,7 +50,7 @@ export interface Schedule {
       code: string;
     };
     lecturers?: Array<{
-      lecturerType?: string;
+      position?: number;
       lecturer: {
         id: string;
         code: string;

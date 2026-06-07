@@ -1,10 +1,7 @@
-import { DayOfWeek } from '@sijaku/database';
-
 import { processLecturerImport } from './lecturer-import.processor';
 
 function createPrismaMock() {
   return {
-    $transaction: jest.fn((operations) => Promise.all(operations)),
     programStudi: {
       findMany: jest
         .fn()
@@ -19,11 +16,7 @@ function createPrismaMock() {
         Promise.resolve({ id: 'lecturer-1', ...data }),
       ),
     },
-    lecturerResearchDay: {
-      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
-      createMany: jest.fn().mockResolvedValue({ count: 1 }),
-    },
-    lecturerPreferredTime: {
+    lecturerUnavailability: {
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       createMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
@@ -40,24 +33,20 @@ describe('lecturer import processor', () => {
           code: 'D001',
           name: 'Lecturer 1',
           prodi: 'Informatika',
-          researchDay: 'Senin',
-          preferredTime: '07.30 - 08.20 Senin',
+          unavailability: '07.30 - 08.20 Monday',
         },
       ],
       false,
       prisma as any,
+      'version-1',
     );
 
     expect(result.imported).toBe(1);
-    expect(prisma.lecturerResearchDay.createMany).toHaveBeenCalledWith({
-      data: [{ lecturerId: 'lecturer-1', day: DayOfWeek.MONDAY }],
-      skipDuplicates: true,
-    });
-    expect(prisma.lecturerPreferredTime.createMany).toHaveBeenCalledWith({
+    expect(prisma.lecturerUnavailability.createMany).toHaveBeenCalledWith({
       data: [
         {
           lecturerId: 'lecturer-1',
-          day: DayOfWeek.MONDAY,
+          day: 'MONDAY',
           startSlot: 1,
           endSlot: 1,
         },
@@ -74,6 +63,7 @@ describe('lecturer import processor', () => {
       [{ code: 'D001', name: 'Lecturer 1', prodi: 'Informatika' }],
       false,
       prisma as any,
+      'version-1',
     );
 
     expect(result.skipped).toBe(1);
@@ -88,14 +78,12 @@ describe('lecturer import processor', () => {
       [{ code: 'D001', name: 'Updated Lecturer', prodi: 'Informatika' }],
       true,
       prisma as any,
+      'version-1',
     );
 
     expect(result.updated).toBe(1);
     expect(prisma.lecturer.update).toHaveBeenCalled();
-    expect(prisma.lecturerResearchDay.deleteMany).toHaveBeenCalledWith({
-      where: { lecturerId: { in: ['lecturer-1'] } },
-    });
-    expect(prisma.lecturerPreferredTime.deleteMany).toHaveBeenCalledWith({
+    expect(prisma.lecturerUnavailability.deleteMany).toHaveBeenCalledWith({
       where: { lecturerId: { in: ['lecturer-1'] } },
     });
   });
@@ -107,6 +95,7 @@ describe('lecturer import processor', () => {
       [{ code: 'D001', name: 'Lecturer 1', prodi: 'Unknown' }],
       false,
       prisma as any,
+      'version-1',
     );
 
     expect(result.failed).toBe(1);

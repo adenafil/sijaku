@@ -519,9 +519,9 @@ export class OptimizationGateway
   /**
    * Cleanup on module destroy
    */
-  onModuleDestroy() {
+  async onModuleDestroy() {
     if (this.queueEvents) {
-      this.queueEvents.close();
+      await this.queueEvents.close();
     }
   }
 }

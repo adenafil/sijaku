@@ -73,7 +73,7 @@ interface LecturerDisplay {
       code: string
       name: string
     }
-    lecturerType: string
+    position: number
   }>
 }
 
