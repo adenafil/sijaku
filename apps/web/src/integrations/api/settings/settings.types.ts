@@ -35,3 +35,16 @@ export interface UpdateOptimizationPreferencesDto {
   askOptimizationPresetBeforeStart: boolean
   optimizationAdvancedOverrides?: Partial<OptimizationParams>
 }
+
+export interface IntegrationSettings {
+  hasActiveKey: boolean
+  keyPreview: string | null
+  keyPrefix: string | null
+  keyLastFour: string | null
+  keyCreatedAt: string | null
+  keyLastUsedAt: string | null
+}
+
+export interface RegenerateIntegrationApiKeyResponse extends IntegrationSettings {
+  apiKey: string
+}

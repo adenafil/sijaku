@@ -58,13 +58,19 @@ INSERT INTO `academic_versions` (
     NOW()
 );
 
+UPDATE `app_settings`
+SET
+    `academicYear` = @source_academic_year,
+    `semesterType` = @source_semester_type,
+    `activeVersionId` = @active_version_id,
+    `updatedAt` = NOW()
+WHERE `id` = 'general';
+
 INSERT INTO `app_settings` (`id`, `academicYear`, `semesterType`, `activeVersionId`, `createdAt`, `updatedAt`)
-VALUES ('general', @source_academic_year, @source_semester_type, @active_version_id, NOW(), NOW())
-ON DUPLICATE KEY UPDATE
-    `academicYear` = VALUES(`academicYear`),
-    `semesterType` = VALUES(`semesterType`),
-    `activeVersionId` = VALUES(`activeVersionId`),
-    `updatedAt` = NOW();
+SELECT 'general', @source_academic_year, @source_semester_type, @active_version_id, NOW(), NOW()
+WHERE NOT EXISTS (
+    SELECT 1 FROM `app_settings` WHERE `id` = 'general'
+);
 
 UPDATE `program_studi` SET `versionId` = @active_version_id WHERE `versionId` IS NULL;
 UPDATE `courses` SET `versionId` = @active_version_id WHERE `versionId` IS NULL;

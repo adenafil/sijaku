@@ -38,6 +38,8 @@ export async function getOrCreateActiveAcademicVersionId(): Promise<string> {
     create: {
       id: GENERAL_SETTINGS_ID,
       activeVersionId: activeVersion.id,
+      defaultOptimizationPreset: 'FAST',
+      askOptimizationPresetBeforeStart: true,
     },
   });
 

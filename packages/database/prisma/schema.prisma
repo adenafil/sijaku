@@ -96,6 +96,11 @@ model AppSetting {
   defaultOptimizationPreset        String   @default("FAST") @db.VarChar(10)
   askOptimizationPresetBeforeStart Boolean  @default(true)
   optimizationAdvancedOverrides    Json?
+  integrationApiKeyHash            String?  @db.VarChar(64)
+  integrationApiKeyPrefix          String?  @db.VarChar(24)
+  integrationApiKeyLastFour        String?  @db.VarChar(4)
+  integrationApiKeyCreatedAt       DateTime? @db.DateTime(0)
+  integrationApiKeyLastUsedAt      DateTime? @db.DateTime(0)
   createdAt                        DateTime @default(now()) @db.DateTime(0)
   updatedAt                        DateTime @updatedAt @db.DateTime(0)
 

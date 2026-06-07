@@ -337,6 +337,11 @@ async function seedAppSettings() {
       defaultOptimizationPreset: 'FAST',
       askOptimizationPresetBeforeStart: true,
       optimizationAdvancedOverrides: null,
+      integrationApiKeyHash: null,
+      integrationApiKeyPrefix: null,
+      integrationApiKeyLastFour: null,
+      integrationApiKeyCreatedAt: null,
+      integrationApiKeyLastUsedAt: null,
     },
     create: {
       id: 'general',
@@ -344,6 +349,11 @@ async function seedAppSettings() {
       defaultOptimizationPreset: 'FAST',
       askOptimizationPresetBeforeStart: true,
       optimizationAdvancedOverrides: null,
+      integrationApiKeyHash: null,
+      integrationApiKeyPrefix: null,
+      integrationApiKeyLastFour: null,
+      integrationApiKeyCreatedAt: null,
+      integrationApiKeyLastUsedAt: null,
     },
   });
 

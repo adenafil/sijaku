@@ -5,6 +5,24 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -19,6 +37,8 @@ import {
   useCreateAcademicVersion,
   useDeleteAcademicVersion,
   useGeneralSettings,
+  useIntegrationSettings,
+  useRegenerateIntegrationApiKey,
   type SemesterType,
 } from '@/integrations/api/settings'
 import { useAuth } from '@/hooks/use-auth'
@@ -29,7 +49,7 @@ import {
 } from '@/lib/academic-version'
 import { toast } from 'sonner'
 import { useEffect, useMemo, useState } from 'react'
-import { Moon, Sun, Monitor, Settings2, LockKeyhole, Loader2, Plus, CheckCircle2, Trash2 } from 'lucide-react'
+import { Moon, Sun, Monitor, Settings2, LockKeyhole, Loader2, Plus, CheckCircle2, Trash2, KeyRound, Copy, RefreshCw } from 'lucide-react'
 
 const SEMESTER_OPTIONS: Array<{ value: SemesterType; label: string }> = [
   { value: 'GANJIL', label: 'Ganjil' },
@@ -40,10 +60,12 @@ export default function SettingsPage() {
   const { theme, setTheme } = useTheme()
   const { changePassword } = useAuth()
   const { data: generalSettings, isLoading } = useGeneralSettings()
+  const { data: integrationSettings } = useIntegrationSettings()
   const { data: versions } = useAcademicVersions()
   const createAcademicVersion = useCreateAcademicVersion()
   const activateAcademicVersion = useActivateAcademicVersion()
   const deleteAcademicVersion = useDeleteAcademicVersion()
+  const regenerateIntegrationApiKey = useRegenerateIntegrationApiKey()
   const [newAcademicYear, setNewAcademicYear] = useState('')
   const [newSemesterType, setNewSemesterType] = useState<SemesterType>('GENAP')
   const [deleteDialogVersionId, setDeleteDialogVersionId] = useState<string | null>(null)
@@ -52,6 +74,9 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState('')
   const [confirmNewPassword, setConfirmNewPassword] = useState('')
   const [isChangingPassword, setIsChangingPassword] = useState(false)
+  const [integrationDialogOpen, setIntegrationDialogOpen] = useState(false)
+  const [regenerateDialogOpen, setRegenerateDialogOpen] = useState(false)
+  const [revealedApiKey, setRevealedApiKey] = useState<string | null>(null)
 
   const versionToDelete = useMemo(
     () => (versions ?? []).find((version) => version.id === deleteDialogVersionId) ?? null,
@@ -135,6 +160,40 @@ export default function SettingsPage() {
   }
 
   const isPasswordFormIncomplete = !currentPassword || !newPassword || !confirmNewPassword
+
+  const integrationKeyCreatedAt = formatOptionalDateTime(integrationSettings?.keyCreatedAt)
+  const integrationKeyLastUsedAt = formatOptionalDateTime(integrationSettings?.keyLastUsedAt)
+
+  async function handleRegenerateIntegrationKey() {
+    try {
+      const result = await regenerateIntegrationApiKey.mutateAsync()
+      setRevealedApiKey(result.apiKey)
+      setIntegrationDialogOpen(true)
+      setRegenerateDialogOpen(false)
+      toast.success(
+        integrationSettings?.hasActiveKey
+          ? 'Integration API key regenerated'
+          : 'Integration API key generated',
+      )
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Gagal membuat integration API key',
+      )
+    }
+  }
+
+  async function handleCopyIntegrationKey() {
+    if (!revealedApiKey) return
+
+    try {
+      await navigator.clipboard.writeText(revealedApiKey)
+      toast.success('Integration API key copied')
+    } catch {
+      toast.error('Gagal menyalin integration API key')
+    }
+  }
 
   async function handleChangePassword() {
     if (!currentPassword) {
@@ -370,6 +429,75 @@ export default function SettingsPage() {
             <Card className="border-border/60 shadow-sm">
               <CardHeader>
                 <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-xl bg-chart-3/10 border border-chart-3/20">
+                    <KeyRound className="h-5 w-5 text-chart-3" />
+                  </div>
+                  <div>
+                    <CardTitle>Integration API</CardTitle>
+                    <CardDescription>
+                      Generate a one-time server key for SIAKAD or room-booking integration.
+                    </CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="rounded-xl border border-border/60 bg-secondary/30 p-4 space-y-2">
+                  <p className="text-sm font-medium text-foreground">
+                    {integrationSettings?.hasActiveKey
+                      ? 'An active integration key is configured.'
+                      : 'No integration key has been generated yet.'}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Setelah generate, key hanya ditampilkan sekali. Jika hilang, Anda harus regenerate dan key lama langsung tidak berlaku.
+                  </p>
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="rounded-xl border border-border/60 bg-background/80 p-4">
+                    <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Key Preview</p>
+                    <p className="mt-2 font-mono text-sm text-foreground">
+                      {integrationSettings?.keyPreview ?? 'Belum tersedia'}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border/60 bg-background/80 p-4">
+                    <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Last Used</p>
+                    <p className="mt-2 text-sm text-foreground">{integrationKeyLastUsedAt}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Created: {integrationKeyCreatedAt}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      if (integrationSettings?.hasActiveKey) {
+                        setRegenerateDialogOpen(true)
+                        return
+                      }
+
+                      void handleRegenerateIntegrationKey()
+                    }}
+                    disabled={regenerateIntegrationApiKey.isPending}
+                    className="bg-gradient-to-r from-chart-3 to-chart-3/90 hover:opacity-90 shadow-lg shadow-chart-3/20"
+                  >
+                    {regenerateIntegrationApiKey.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : integrationSettings?.hasActiveKey ? (
+                      <RefreshCw className="h-4 w-4" />
+                    ) : (
+                      <KeyRound className="h-4 w-4" />
+                    )}
+                    {integrationSettings?.hasActiveKey ? 'Regenerate Key' : 'Generate Key'}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/60 shadow-sm">
+              <CardHeader>
+                <div className="flex items-center gap-3">
                   <div className="p-2 rounded-xl bg-chart-4/10 border border-chart-4/20">
                     <LockKeyhole className="h-5 w-5 text-chart-4" />
                   </div>
@@ -451,6 +579,75 @@ export default function SettingsPage() {
           onConfirm={handleDeleteVersion}
           isDeleting={deleteAcademicVersion.isPending}
         />
+        <Dialog
+          open={integrationDialogOpen}
+          onOpenChange={(open) => {
+            setIntegrationDialogOpen(open)
+            if (!open) {
+              setRevealedApiKey(null)
+            }
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Integration API Key</DialogTitle>
+              <DialogDescription>
+                Copy this key now. It will not be visible again after this dialog is closed.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-950 dark:text-amber-100">
+                Key ini dipakai oleh sistem eksternal. Simpan di password manager atau secret store internal kampus sebelum menutup dialog.
+              </div>
+              <div className="rounded-xl border border-border/60 bg-secondary/40 p-4 font-mono text-sm break-all">
+                {revealedApiKey}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={handleCopyIntegrationKey}>
+                <Copy className="h-4 w-4" />
+                Copy Key
+              </Button>
+              <Button type="button" onClick={() => setIntegrationDialogOpen(false)}>
+                I have saved this key
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        <AlertDialog open={regenerateDialogOpen} onOpenChange={setRegenerateDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Regenerate integration key?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Key lama akan langsung tidak berlaku. Pastikan staff IT memperbarui konfigurasi integrasi setelah key baru dibuat.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={regenerateIntegrationApiKey.isPending}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                onClick={(event) => {
+                  event.preventDefault()
+                  void handleRegenerateIntegrationKey()
+                }}
+                disabled={regenerateIntegrationApiKey.isPending}
+              >
+                {regenerateIntegrationApiKey.isPending ? 'Regenerating...' : 'Regenerate Key'}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
     </>
   )
+}
+
+function formatOptionalDateTime(value?: string | null) {
+  if (!value) {
+    return 'Belum pernah'
+  }
+
+  return new Date(value).toLocaleString('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
 }

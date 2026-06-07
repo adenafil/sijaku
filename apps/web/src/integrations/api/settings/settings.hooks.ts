@@ -19,6 +19,8 @@ import {
   deleteAcademicVersion,
   getAcademicVersions,
   getGeneralSettings,
+  getIntegrationSettings,
+  regenerateIntegrationApiKey,
   updateOptimizationPreferences,
 } from './settings.api'
 import type {
@@ -61,6 +63,14 @@ export function useAcademicVersions() {
     queryKey: [SETTINGS_KEY, 'versions'],
     queryFn: () => getAcademicVersions(),
     staleTime: 1000 * 60 * 5,
+  })
+}
+
+export function useIntegrationSettings() {
+  return useQuery({
+    queryKey: [SETTINGS_KEY, 'integration'],
+    queryFn: () => getIntegrationSettings(),
+    staleTime: 1000 * 60,
   })
 }
 
@@ -107,6 +117,20 @@ export function useUpdateOptimizationPreferences() {
       updateOptimizationPreferences({ data }),
     onSuccess: async () => {
       await invalidateMany(queryClient, [[SETTINGS_KEY]])
+    },
+  })
+}
+
+export function useRegenerateIntegrationApiKey() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: () => regenerateIntegrationApiKey(),
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [SETTINGS_KEY, 'integration'],
+        [SETTINGS_KEY, 'general'],
+      ])
     },
   })
 }

@@ -267,6 +267,11 @@ export class SettingsService {
           defaultOptimizationPreset: OptimizationPreset.FAST,
           askOptimizationPresetBeforeStart: true,
           optimizationAdvancedOverrides: Prisma.DbNull,
+          integrationApiKeyHash: null,
+          integrationApiKeyPrefix: null,
+          integrationApiKeyLastFour: null,
+          integrationApiKeyCreatedAt: null,
+          integrationApiKeyLastUsedAt: null,
         },
       }),
     ]);
@@ -384,6 +389,11 @@ export class SettingsService {
         defaultOptimizationPreset: OptimizationPreset.FAST,
         askOptimizationPresetBeforeStart: true,
         optimizationAdvancedOverrides: Prisma.DbNull,
+        integrationApiKeyHash: null,
+        integrationApiKeyPrefix: null,
+        integrationApiKeyLastFour: null,
+        integrationApiKeyCreatedAt: null,
+        integrationApiKeyLastUsedAt: null,
       },
     });
   }

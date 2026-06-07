@@ -4,6 +4,8 @@ import type {
   AcademicVersion,
   CreateAcademicVersionDto,
   GeneralSettings,
+  IntegrationSettings,
+  RegenerateIntegrationApiKeyResponse,
   UpdateOptimizationPreferencesDto,
 } from './settings.types'
 
@@ -21,6 +23,14 @@ export const getAcademicVersions = createServerFn({ method: 'GET' }).handler(
   async (): Promise<AcademicVersion[]> => {
     return apiFetchJson<AcademicVersion[]>(`${BASE_URL}/versions`, {
       errorMessage: 'Failed to fetch academic versions',
+    })
+  },
+)
+
+export const getIntegrationSettings = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<IntegrationSettings> => {
+    return apiFetchJson<IntegrationSettings>('/integration/settings', {
+      errorMessage: 'Failed to fetch integration settings',
     })
   },
 )
@@ -66,3 +76,16 @@ export const deleteAcademicVersion = createServerFn({ method: 'POST' })
       method: 'DELETE',
     })
   })
+
+export const regenerateIntegrationApiKey = createServerFn({ method: 'POST' }).handler(
+  async (): Promise<RegenerateIntegrationApiKeyResponse> => {
+    return apiFetchJson<RegenerateIntegrationApiKeyResponse>(
+      '/integration/settings/regenerate-key',
+      {
+        errorMessage: 'Failed to regenerate integration API key',
+        forwardCookies: true,
+        method: 'POST',
+      },
+    )
+  },
+)

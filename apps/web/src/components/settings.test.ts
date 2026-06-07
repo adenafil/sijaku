@@ -40,3 +40,23 @@ describe('settings academic version delete contract', () => {
     expect(source).toContain('toast.success(`Versi dihapus: ${result.semesterLabel}`)')
   })
 })
+
+describe('settings integration key contract', () => {
+  it('renders the integration key management section with one-time reveal messaging', () => {
+    expect(source).toContain('<CardTitle>Integration API</CardTitle>')
+    expect(source).toContain('useIntegrationSettings()')
+    expect(source).toContain('useRegenerateIntegrationApiKey()')
+    expect(source).toContain("Integration API Key")
+    expect(source).toContain('It will not be visible again after this dialog is closed.')
+    expect(source).toContain("'Regenerate Key'")
+    expect(source).toContain("'Generate Key'")
+  })
+
+  it('warns that regeneration invalidates the previous key and exposes copy flow', () => {
+    expect(source).toContain('Key lama akan langsung tidak berlaku.')
+    expect(source).toContain('await navigator.clipboard.writeText(revealedApiKey)')
+    expect(source).toContain('setRevealedApiKey(null)')
+    expect(source).toContain('Copy Key')
+    expect(source).toContain('I have saved this key')
+  })
+})
