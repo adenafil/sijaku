@@ -180,9 +180,7 @@ async function resolveCourseImportRows(
   preparedRows: PreparedCourseRow[];
   courseKeys: Array<{ code: string; audienceSignature: string }>;
 }> {
-  const allProdi = await prismaClient.programStudi.findMany({
-    where: { versionId },
-  });
+  const allProdi = await prismaClient.programStudi.findMany();
   const prodiLookup = buildLookupMap(allProdi);
   const prodiByCode = new Map(allProdi.map((prodi) => [prodi.code.toLowerCase(), prodi]));
   const [lecturers, rooms] = await Promise.all([

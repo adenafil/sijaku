@@ -302,6 +302,25 @@ describe('ImportService', () => {
       expect(result.failed).toBe(1);
       expect(result.errors[0].message).toContain('code is required');
     });
+
+    it('should reject room rows that omit Location from the official template', async () => {
+      const mockExcelBuffer = Buffer.from('mock excel data');
+
+      (parseExcelFile as jest.Mock).mockReturnValue([
+        {
+          Code: 'CM-101',
+          Name: 'Cendekia Merdeka 101',
+          Type: 'theory',
+          Capacity: 40,
+        },
+      ]);
+
+      const result = await service.importRooms(mockExcelBuffer);
+
+      expect(result.failed).toBe(1);
+      expect(result.errors[0].message).toContain('location is required');
+      expect(prisma.room.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('importLecturers', () => {
@@ -773,7 +792,13 @@ describe('ImportService', () => {
           peserta: 35,
           classType: 'PAGI',
           shouldOnTheLab: false,
-          prodi: { name: 'Informatika' },
+          courseClasses: [
+            {
+              className: 'IF-3A',
+              sortOrder: 1,
+              prodi: { name: 'Informatika' },
+            },
+          ],
           lecturers: [
             { position: 1, lecturer: { code: 'NGT' } },
             { position: 2, lecturer: { code: 'EXT01' } },
@@ -812,6 +837,58 @@ describe('ImportService', () => {
         Class_Type: 'pagi',
         should_on_the_lab: 'no',
         rooms: 'CM-101',
+      });
+    });
+
+    it('should export combined prodi names for shared courses from course classes', async () => {
+      (prisma.course.findMany as jest.Mock).mockResolvedValue([
+        {
+          id: 'shared-1',
+          code: 'GS13EL03',
+          name: 'Bahasa Inggris',
+          kelas: 'MR-1S, ES-1A',
+          sks: 3,
+          jenis: 'WAJIB',
+          peserta: 30,
+          classType: 'SORE',
+          shouldOnTheLab: false,
+          courseClasses: [
+            {
+              className: 'MR-1S',
+              sortOrder: 1,
+              prodi: { name: 'Manajemen Rekayasa' },
+            },
+            {
+              className: 'ES-1A',
+              sortOrder: 2,
+              prodi: { name: 'Ekonomi Syariah' },
+            },
+            {
+              className: 'ES-1B',
+              sortOrder: 3,
+              prodi: { name: 'Ekonomi Syariah' },
+            },
+          ],
+          lecturers: [{ position: 1, lecturer: { code: 'MAF' } }],
+          rooms: [{ room: { code: 'B2-R1' } }],
+        },
+      ]);
+
+      const buffer = await service.exportCourses({});
+      const data = JSON.parse(buffer.toString());
+
+      expect(data[0]).toEqual({
+        Prodi: 'Manajemen Rekayasa, Ekonomi Syariah',
+        Kelas: 'MR-1S, ES-1A, ES-1B',
+        Kode_Matakuliah: 'GS13EL03',
+        Mata_Kuliah: 'Bahasa Inggris',
+        SKS: 3,
+        Jenis: 'wajib',
+        Peserta: 30,
+        Lecturers: 'MAF',
+        Class_Type: 'sore',
+        should_on_the_lab: 'no',
+        rooms: 'B2-R1',
       });
     });
   });

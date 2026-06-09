@@ -9,19 +9,14 @@ import { getOrCreateActiveAcademicVersionId } from '../settings/settings-version
 @Injectable()
 export class ProgramStudiService {
   async findAll() {
-    const versionId = await getOrCreateActiveAcademicVersionId();
-
     return prisma.programStudi.findMany({
-      where: { versionId },
       orderBy: { name: 'asc' },
     });
   }
 
   async findOne(id: string) {
-    const versionId = await getOrCreateActiveAcademicVersionId();
-
     const programStudi = await prisma.programStudi.findFirst({
-      where: { id, versionId },
+      where: { id },
     });
 
     if (!programStudi) {
@@ -32,10 +27,8 @@ export class ProgramStudiService {
   }
 
   async findByCode(code: string) {
-    const versionId = await getOrCreateActiveAcademicVersionId();
-
     const programStudi = await prisma.programStudi.findFirst({
-      where: { versionId, code },
+      where: { code },
     });
 
     if (!programStudi) {
@@ -46,11 +39,8 @@ export class ProgramStudiService {
   }
 
   async create(data: CreateProgramStudiDto) {
-    const versionId = await getOrCreateActiveAcademicVersionId();
-
     return prisma.programStudi.create({
       data: {
-        versionId,
         code: data.code,
         name: data.name,
       },

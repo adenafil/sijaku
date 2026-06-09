@@ -494,15 +494,9 @@ async function seedProdiAndLecturers(lecturers: any[], courses: any[], versionId
   const prodiRecords: Record<string, any> = {};
   for (const [code, data] of prodiMap) {
     const prodi = await prisma.programStudi.upsert({
-      where: {
-        versionId_code: {
-          versionId,
-          code,
-        },
-      },
+      where: { code },
       update: { name: data.name },
       create: {
-        versionId,
         code,
         name: data.name,
       },
@@ -591,15 +585,9 @@ async function createPlaceholderLecturers(
   let defaultProdi = prodiRecords.GEN;
   if (!defaultProdi) {
     defaultProdi = await prisma.programStudi.upsert({
-      where: {
-        versionId_code: {
-          versionId,
-          code: 'GEN',
-        },
-      },
+      where: { code: 'GEN' },
       update: { name: 'Generic Program' },
       create: {
-        versionId,
         code: 'GEN',
         name: 'Generic Program',
       },
@@ -641,7 +629,7 @@ async function seedCourses(courses: any[], versionId: string) {
   console.log('   🏗️  Filtering classes with no lecturers...\n');
 
   const [allProdi, allLecturers, allRooms] = await Promise.all([
-    prisma.programStudi.findMany({ where: { versionId } }),
+    prisma.programStudi.findMany(),
     prisma.lecturer.findMany({ where: { versionId } }),
     prisma.room.findMany({ where: { versionId } }),
   ]);

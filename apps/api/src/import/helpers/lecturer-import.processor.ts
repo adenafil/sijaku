@@ -35,16 +35,14 @@ function toDayOfWeek(day: string): DayOfWeek {
 export async function parseLecturerImportRows(
   rows: ExcelRow[],
   prismaClient: PrismaImportClient,
-  versionId: string,
+  _versionId: string,
   stats: ImportStats,
 ): Promise<{
   parsedRows: PreparedLecturerRow[];
   lecturerCodes: Set<string>;
 }> {
   const lecturerFieldAliases = getLecturerImportFieldAliases();
-  const allProdi = await prismaClient.programStudi.findMany({
-    where: { versionId },
-  });
+  const allProdi = await prismaClient.programStudi.findMany();
   const prodiLookup = buildLookupMap(allProdi);
   const parsedRows: PreparedLecturerRow[] = [];
   const lecturerCodes = new Set<string>();

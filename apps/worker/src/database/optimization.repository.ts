@@ -127,7 +127,7 @@ export async function getOptimizationData(versionId?: string) {
         },
       },
     }),
-    prisma.programStudi.findMany({ where: versionId ? { versionId } : undefined }),
+    prisma.programStudi.findMany(),
   ]);
 
   return {

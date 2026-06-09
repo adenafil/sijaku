@@ -20,11 +20,13 @@ describe('room import processor', () => {
       [{ code: 'R101', name: 'Room 101', location: 'B', type: 'theory', capacity: 40 }],
       false,
       prisma as any,
+      'version-1',
     );
 
     expect(result.imported).toBe(1);
     expect(prisma.room.create).toHaveBeenCalledWith({
       data: {
+        versionId: 'version-1',
         code: 'R101',
         name: 'Room 101',
         location: 'B',
@@ -42,6 +44,7 @@ describe('room import processor', () => {
       [{ code: 'R101', name: 'Room 101', location: 'B' }],
       false,
       prisma as any,
+      'version-1',
     );
 
     expect(result.skipped).toBe(1);
@@ -57,6 +60,7 @@ describe('room import processor', () => {
       [{ code: 'R101', name: 'Updated Room', location: 'A', type: 'lab_multimedia' }],
       true,
       prisma as any,
+      'version-1',
     );
 
     expect(result.updated).toBe(1);
@@ -69,5 +73,20 @@ describe('room import processor', () => {
         capacity: 30,
       },
     });
+  });
+
+  it('fails rows that omit the required Location column', async () => {
+    const prisma = createPrismaMock();
+
+    const result = await processRoomImport(
+      [{ code: 'R101', name: 'Room 101', type: 'theory', capacity: 40 }],
+      false,
+      prisma as any,
+      'version-1',
+    );
+
+    expect(result.failed).toBe(1);
+    expect(result.errors[0].message).toBe('location is required');
+    expect(prisma.room.create).not.toHaveBeenCalled();
   });
 });

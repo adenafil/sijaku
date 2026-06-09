@@ -47,7 +47,6 @@ describe('ProgramStudiService', () => {
       expect(result).toEqual(mockProdi);
       expect(prisma.programStudi.findMany).toHaveBeenCalledWith({
         orderBy: { name: 'asc' },
-        where: { versionId: 'version-default' },
       });
     });
   });
@@ -63,7 +62,7 @@ describe('ProgramStudiService', () => {
 
       expect(result).toEqual(mockProdi);
       expect(prisma.programStudi.findFirst).toHaveBeenCalledWith({
-        where: { id: '1', versionId: 'version-default' },
+        where: { id: '1' },
       });
     });
 
@@ -85,7 +84,7 @@ describe('ProgramStudiService', () => {
 
       expect(result).toEqual(mockProdi);
       expect(prisma.programStudi.findFirst).toHaveBeenCalledWith({
-        where: { code: 'SI', versionId: 'version-default' },
+        where: { code: 'SI' },
       });
     });
 
@@ -106,7 +105,7 @@ describe('ProgramStudiService', () => {
 
       expect(result).toEqual(mockProdi);
       expect(prisma.programStudi.create).toHaveBeenCalledWith({
-        data: { ...createDto, versionId: 'version-default' },
+        data: createDto,
       });
     });
   });

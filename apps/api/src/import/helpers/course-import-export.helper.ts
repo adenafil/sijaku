@@ -46,6 +46,13 @@ type CourseImportExportSource = {
   programStudis?: Array<{
     name: string;
   }>;
+  courseClasses?: Array<{
+    className: string;
+    sortOrder: number;
+    prodi?: {
+      name: string;
+    } | null;
+  }>;
   classes?: Array<{
     className: string;
     sortOrder: number;
@@ -71,18 +78,35 @@ function getLecturerCodes(lecturers: CourseImportExportLecturer[] | undefined): 
     .join(', ');
 }
 
+function getProgramStudiNames(source: CourseImportExportSource): string {
+  const seen = new Set<string>();
+  const names = [
+    ...(source.programStudis ?? []).map((item) => item.name),
+    ...(source.courseClasses ?? []).map((item) => item.prodi?.name ?? ''),
+  ]
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0)
+    .filter((value) => {
+      const key = value.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+  return names.join(', ');
+}
+
 export function createCourseImportExportRow(
   source: CourseImportExportSource,
 ): CourseImportExportRow {
-  const prodiNames = (source.programStudis ?? []).map((item) => item.name).join(', ');
-  const orderedClasses = (source.classes ?? [])
+  const orderedClasses = (source.classes ?? source.courseClasses ?? [])
     .slice()
     .sort((left, right) => left.sortOrder - right.sortOrder)
     .map((item) => item.className)
     .join(', ');
 
   return {
-    Prodi: prodiNames,
+    Prodi: getProgramStudiNames(source),
     Kelas: orderedClasses || source.kelas,
     Kode_Matakuliah: source.code,
     Mata_Kuliah: source.name,

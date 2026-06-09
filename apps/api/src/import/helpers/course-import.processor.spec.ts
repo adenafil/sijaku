@@ -59,7 +59,7 @@ describe('course import processor', () => {
     expect(prisma.course.create).toHaveBeenCalledWith({
       data: {
         versionId: 'version-1',
-        prodiId: 'prodi-1',
+        audienceSignature: 'if-1a::if-1b',
         kelas: 'IF-1A, IF-1B',
         code: 'MK001',
         name: 'Algoritma',
@@ -72,8 +72,8 @@ describe('course import processor', () => {
     });
     expect(prisma.courseClass.createMany).toHaveBeenCalledWith({
       data: [
-        { courseId: 'course-1', className: 'IF-1A' },
-        { courseId: 'course-1', className: 'IF-1B' },
+        { courseId: 'course-1', prodiId: 'prodi-1', className: 'IF-1A', sortOrder: 1 },
+        { courseId: 'course-1', prodiId: 'prodi-1', className: 'IF-1B', sortOrder: 2 },
       ],
       skipDuplicates: true,
     });
@@ -96,7 +96,7 @@ describe('course import processor', () => {
   it('skips existing courses when overwrite is false', async () => {
     const prisma = createPrismaMock();
     prisma.course.findMany.mockResolvedValue([
-      { id: 'course-1', code: 'MK001', kelas: 'IF-1A, IF-1B', prodiId: 'prodi-1' },
+      { id: 'course-1', code: 'MK001', kelas: 'IF-1A, IF-1B', audienceSignature: 'if-1a::if-1b' },
     ]);
 
     const result = await processCourseImport([validCourseRow], false, prisma as any, 'version-1');
@@ -109,7 +109,7 @@ describe('course import processor', () => {
   it('updates existing courses and replaces child rows when overwrite is true', async () => {
     const prisma = createPrismaMock();
     prisma.course.findMany.mockResolvedValue([
-      { id: 'course-1', code: 'MK001', kelas: 'IF-1A, IF-1B', prodiId: 'prodi-1' },
+      { id: 'course-1', code: 'MK001', kelas: 'IF-1A, IF-1B', audienceSignature: 'if-1a::if-1b' },
     ]);
 
     const result = await processCourseImport([validCourseRow], true, prisma as any, 'version-1');
@@ -208,5 +208,13 @@ describe('course import processor', () => {
     expect(result.errors[0].message).toBe(
       'Duplicate lecturer codes are not allowed for course MK001 - IF-1A, IF-1B',
     );
+  });
+
+  it('uses global program studi data even when the course import targets another version', async () => {
+    const prisma = createPrismaMock();
+
+    await processCourseImport([validCourseRow], false, prisma as any, 'different-version');
+
+    expect(prisma.programStudi.findMany).toHaveBeenCalledWith();
   });
 });

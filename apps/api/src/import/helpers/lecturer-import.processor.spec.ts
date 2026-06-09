@@ -102,4 +102,17 @@ describe('lecturer import processor', () => {
     expect(result.errors[0].message).toBe('Program Studi not found: Unknown');
     expect(prisma.lecturer.create).not.toHaveBeenCalled();
   });
+
+  it('uses global program studi data even when importing into another version', async () => {
+    const prisma = createPrismaMock();
+
+    await processLecturerImport(
+      [{ code: 'D001', name: 'Lecturer 1', prodi: 'Informatika' }],
+      false,
+      prisma as any,
+      'different-version',
+    );
+
+    expect(prisma.programStudi.findMany).toHaveBeenCalledWith();
+  });
 });

@@ -118,7 +118,6 @@ model AcademicVersion {
   updatedAt          DateTime             @updatedAt @db.DateTime(0)
 
   settings           AppSetting[]
-  programStudis      ProgramStudi[]
   courses            Course[]
   lecturers          Lecturer[]
   rooms              Room[]
@@ -136,7 +135,6 @@ model AcademicVersion {
 
 model ProgramStudi {
   id        String   @id @default(uuid()) @db.VarChar(36)
-  versionId String   @db.VarChar(36)
   code      String   @db.VarChar(10)
   name      String   @db.VarChar(255)
   createdAt DateTime @default(now()) @db.DateTime(0)
@@ -144,14 +142,12 @@ model ProgramStudi {
   createdBy String?  @db.VarChar(36)
   updatedBy String?  @db.VarChar(36)
 
-  version   AcademicVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
   creator   User?           @relation("ProdiCreatedBy", fields: [createdBy], references: [id])
   updater   User?           @relation("ProdiUpdatedBy", fields: [updatedBy], references: [id])
   courseClasses CourseClass[]
   lecturers Lecturer[]
 
-  @@unique([versionId, code])
-  @@index([versionId])
+  @@unique([code])
   @@index([code])
   @@map("program_studi")
 }

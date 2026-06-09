@@ -155,11 +155,10 @@ export class CoursesService {
     return course;
   }
 
-  private async assertClassesExist(versionId: string, classes: CourseClassInput[]) {
+  private async assertClassesExist(classes: CourseClassInput[]) {
     const prodiIds = Array.from(new Set(classes.map((item) => item.prodiId)));
     const programStudis = await prisma.programStudi.findMany({
       where: {
-        versionId,
         id: { in: prodiIds },
       },
       select: { id: true, code: true },
@@ -268,7 +267,7 @@ export class CoursesService {
     const versionId = await getOrCreateActiveAcademicVersionId();
     const classes = normalizeCourseClasses(data.classes);
 
-    await this.assertClassesExist(versionId, classes);
+    await this.assertClassesExist(classes);
 
     const audienceSignature = buildAudienceSignature(classes);
     const kelas = buildKelasLabel(classes);
@@ -327,7 +326,7 @@ export class CoursesService {
 
     if (data.classes) {
       const classes = normalizeCourseClasses(data.classes);
-      await this.assertClassesExist(versionId, classes);
+      await this.assertClassesExist(classes);
 
       const audienceSignature = buildAudienceSignature(classes);
       const kelas = buildKelasLabel(classes);
