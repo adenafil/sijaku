@@ -255,14 +255,12 @@ export function validateUnavailabilityRows(rows: UnavailabilityRow[]): Unavailab
   }
 }
 
-function buildRowsFromLecturer(lecturer?: Lecturer | null): UnavailabilityRow[] {
-  const rows = groupUnavailabilitiesToRows((lecturer?.unavailabilities || []).map((item) => ({
+export function buildRowsFromLecturer(lecturer?: Lecturer | null): UnavailabilityRow[] {
+  return groupUnavailabilitiesToRows((lecturer?.unavailabilities || []).map((item) => ({
     day: item.day,
     startSlot: item.startSlot,
     endSlot: item.endSlot,
   })))
-
-  return rows.length > 0 ? rows : [createUnavailabilityRow()]
 }
 
 export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerFormDialogProps) {
@@ -280,7 +278,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
     name: '',
     prodiId: '',
   })
-  const [unavailabilityRows, setUnavailabilityRows] = useState<UnavailabilityRow[]>([createUnavailabilityRow()])
+  const [unavailabilityRows, setUnavailabilityRows] = useState<UnavailabilityRow[]>([])
   const [unavailabilityIssues, setUnavailabilityIssues] = useState<string[]>([])
   const [unavailabilityRowErrors, setUnavailabilityRowErrors] = useState<Record<string, string>>({})
   const hasUserEditedFormRef = useRef(false)
@@ -301,7 +299,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
     hasUserEditedFormRef.current = false
     lastHydratedLecturerIdRef.current = null
     setFormData({ code: '', name: '', prodiId: '' })
-    setUnavailabilityRows([createUnavailabilityRow()])
+    setUnavailabilityRows([])
     setUnavailabilityIssues([])
     setUnavailabilityRowErrors({})
   }
@@ -474,6 +472,12 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
             </div>
 
             <div className="space-y-3">
+              {unavailabilityRows.length === 0 ? (
+                <div className="rounded-2xl border border-dashed bg-background/70 px-4 py-6 text-sm text-muted-foreground">
+                  No unavailability set.
+                </div>
+              ) : null}
+
               {unavailabilityRows.map((row, index) => {
                 const rowError = unavailabilityRowErrors[row.id]
                 const selectedDays = normalizeDays(row.days)
@@ -495,7 +499,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
                         type="button"
                         variant="ghost"
                         size="icon-sm"
-                        disabled={isSubmitting || unavailabilityRows.length === 1}
+                        disabled={isSubmitting}
                         onClick={() => updateRows((rows) => rows.filter((item) => item.id !== row.id))}
                         aria-label={`Remove range ${index + 1}`}
                       >

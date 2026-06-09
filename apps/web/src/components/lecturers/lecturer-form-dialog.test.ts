@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildRowsFromLecturer,
   expandRowsToUnavailabilities,
   groupUnavailabilitiesToRows,
   validateUnavailabilityRows,
@@ -45,6 +46,31 @@ describe('lecturer unavailability helpers', () => {
       { day: 'WEDNESDAY', startSlot: 1, endSlot: 9 },
       { day: 'FRIDAY', startSlot: 1, endSlot: 9 },
     ])
+  })
+
+  it('treats zero rows as a valid optional unavailability state', () => {
+    const validation = validateUnavailabilityRows([])
+
+    expect(validation.issues).toEqual([])
+    expect(validation.rowErrors).toEqual({})
+  })
+
+  it('expands zero rows into zero generated entries', () => {
+    expect(expandRowsToUnavailabilities([])).toEqual([])
+  })
+
+  it('does not create a fallback blank row when a lecturer has no unavailability', () => {
+    expect(
+      buildRowsFromLecturer({
+        id: 'lecturer-1',
+        code: 'L001',
+        name: 'Lecturer One',
+        prodiId: 'prodi-1',
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        unavailabilities: [],
+      }),
+    ).toEqual([])
   })
 
   it('rejects overlap on the same day but allows the same time on different days', () => {
