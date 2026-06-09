@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { ClassRequirement, ScheduleEntry, TimetableInput } from '../../../types/index.js';
-import { generateInitialSolution } from '../../../utils/initial-solution.js';
+import { evaluateForcePlacementForTesting, generateInitialSolution } from '../../../utils/initial-solution.js';
 import {
   auditAudienceGroupFeasibility,
   diagnoseInitialPlacementFailure,
@@ -339,5 +339,181 @@ describe('initial solution diagnostics', () => {
     expect(forcedEntry?.initialViolationSummary).toEqual(
       expect.arrayContaining(['class_type']),
     );
+  });
+
+  test('uses only MM window slots for diagnostics and initial placement candidates', () => {
+    const targetClass = createBaseClass({
+      Prodi: 'S2 Manajemen',
+      Class_Type: 'pagi',
+      Kelas: 'MM-1A',
+      Kode_Matakuliah: 'MM701',
+      Mata_Kuliah: 'Kepemimpinan',
+    });
+    const data: TimetableInput = {
+      rooms: [{ Code: 'R101', Name: 'Room 101', Type: 'theory', Capacity: 40 }],
+      lecturers: [createLecturer('DSN01')],
+      classes: [targetClass],
+    };
+
+    const audit = auditAudienceGroupFeasibility(data);
+    const diagnostics = diagnoseInitialPlacementFailure(data, [], targetClass, audit);
+    const result = generateInitialSolution(data, { randomize: false, seed: 42 });
+    const placedEntry = result.schedule.find((entry) => entry.classId === 'MM701');
+
+    expect(diagnostics.structurallyValidSlotCount).toBeGreaterThan(0);
+    expect(placedEntry).toBeDefined();
+    expect(['Thursday', 'Friday', 'Saturday']).toContain(placedEntry?.timeSlot.day ?? '');
+    if (placedEntry?.timeSlot.day === 'Thursday' || placedEntry?.timeSlot.day === 'Friday') {
+      expect(['15:30', '18:30']).toContain(placedEntry.timeSlot.startTime);
+    }
+    expect(['16:20', '17:10', '19:20', '20:10']).not.toContain(placedEntry?.timeSlot.startTime ?? '');
+  });
+
+  test('does not split MM audience feasibility by pagi vs sore classType', () => {
+    const mmClasses = Array.from({ length: 7 }, (_, index) =>
+      createBaseClass({
+        Prodi: 'Magister Management',
+        Kelas: 'MM-1A',
+        Kode_Matakuliah: `MM80${index + 1}`,
+        Class_Type: index % 2 === 0 ? 'pagi' : 'sore',
+        Lecturers: `DSN0${index + 1}`,
+        SKS: 6,
+        rooms: 'R101, R102',
+      }),
+    );
+
+    const data: TimetableInput = {
+      rooms: [
+        { Code: 'R101', Name: 'Room 101', Type: 'theory', Capacity: 40 },
+        { Code: 'R102', Name: 'Room 102', Type: 'theory', Capacity: 40 },
+      ],
+      lecturers: mmClasses.map((classReq) => createLecturer(classReq.Lecturers)),
+      classes: mmClasses,
+    };
+
+    const audit = auditAudienceGroupFeasibility(data);
+    const warning = audit.warnings.find((entry) => entry.group === 'MM-1A');
+
+    expect(warning?.classType).toBe('magister_management_window');
+    expect(warning?.demandCount).toBe(7);
+  });
+
+  test('force placement uses magister_management_window violation label for illegal MM slots', () => {
+    const targetClass = createBaseClass({
+      Prodi: 'Magister Manajemen',
+      Kelas: 'MM-2A',
+      Kode_Matakuliah: 'MM901',
+      Class_Type: 'pagi',
+      Lecturers: 'DSN01',
+      rooms: 'R101',
+    });
+    const mmWindowSlots = [...TIME_SLOTS_PAGI, ...TIME_SLOTS_SORE].filter((slot) =>
+      slot.day === 'Saturday' || ((slot.day === 'Thursday' || slot.day === 'Friday') && timeToMinutes(slot.startTime) >= 15 * 60 + 30),
+    );
+    const blockingClasses = createBlockingClassesForSlots(targetClass, mmWindowSlots, {
+      roomCode: 'R101',
+      classType: 'pagi',
+      sks: 6,
+      lecturerCode: 'DSN01',
+    });
+
+    const data: TimetableInput = {
+      rooms: [{ Code: 'R101', Name: 'Room 101', Type: 'theory', Capacity: 40 }],
+      lecturers: [createLecturer('DSN01')],
+      classes: [...blockingClasses, targetClass],
+    };
+
+    const result = generateInitialSolution(data, { randomize: false, seed: 42 });
+    const forcedEntry = result.schedule.find((entry) => entry.classId === 'MM901');
+
+    expect(forcedEntry?.initialPlacementMode).toBe('forced_min_violation');
+    expect(forcedEntry?.initialViolationSummary).toEqual(
+      expect.arrayContaining(['magister_management_window']),
+    );
+  });
+
+  test('greedy initial solution packs MM classes contiguously when a chain is available', () => {
+    const mmClasses = [
+      createBaseClass({
+        Prodi: 'Magister Manajemen',
+        Kelas: 'MM-9A',
+        Kode_Matakuliah: 'MM911',
+        Mata_Kuliah: 'MM Block 1',
+        SKS: 3,
+        Class_Type: 'pagi',
+        Lecturers: 'MM01',
+        rooms: 'R101',
+      }),
+      createBaseClass({
+        Prodi: 'Magister Manajemen',
+        Kelas: 'MM-9A',
+        Kode_Matakuliah: 'MM912',
+        Mata_Kuliah: 'MM Block 2',
+        SKS: 3,
+        Class_Type: 'pagi',
+        Lecturers: 'MM02',
+        rooms: 'R101',
+      }),
+    ];
+
+    const data: TimetableInput = {
+      rooms: [{ Code: 'R101', Name: 'Room 101', Type: 'theory', Capacity: 40 }],
+      lecturers: [createLecturer('MM01'), createLecturer('MM02')],
+      classes: mmClasses,
+    };
+
+    const result = generateInitialSolution(data, { randomize: false, seed: 42 });
+    const placed = result.schedule
+      .filter((entry) => entry.class === 'MM-9A')
+      .sort((left, right) => timeToMinutes(left.timeSlot.startTime) - timeToMinutes(right.timeSlot.startTime));
+
+    expect(placed).toHaveLength(2);
+    expect(placed[0]?.timeSlot.day).toBe(placed[1]?.timeSlot.day);
+    expect(placed[0]?.timeSlot.endTime).toBe(placed[1]?.timeSlot.startTime);
+  });
+
+  test('force placement emits magister_management_sequence_gap for broken MM chains', () => {
+    const evaluation = evaluateForcePlacementForTesting(
+      [
+        {
+          classId: 'MMB1',
+          className: 'MM Block',
+          class: 'MM-3A',
+          prodi: 'Magister Manajemen',
+          lecturers: ['BLK1'],
+          allowedRooms: ['R101'],
+          room: 'R101',
+          timeSlot: {
+            day: 'Saturday',
+            startTime: '07:30',
+            endTime: '10:00',
+            period: 1,
+          },
+          sks: 3,
+          needsLab: false,
+          participants: 25,
+          classType: 'pagi',
+          prayerTimeAdded: 0,
+          isOverflowToLab: false,
+        },
+      ],
+      ['Magister Manajemen'],
+      ['MM-3A'],
+      ['DSN01'],
+      3,
+      25,
+      false,
+      'pagi',
+      ['R101'],
+      { day: 'Saturday', startTime: '15:30', endTime: '18:20', period: 2 },
+      '18:20',
+      { Code: 'R101', Name: 'Room 101', Type: 'theory', Capacity: 40 },
+      0,
+    );
+
+    expect(evaluation.violationSummary).toEqual(
+      expect.arrayContaining(['magister_management_sequence_gap']),
+    );
+    expect(evaluation.sequenceGapViolationFlag).toBe(1);
   });
 });

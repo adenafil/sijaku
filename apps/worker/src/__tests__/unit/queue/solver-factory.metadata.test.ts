@@ -12,6 +12,8 @@ describe('solver factory metadata', () => {
     expect(keyedHardConstraints.get('No Room Conflict')).toBe('no_room_conflict');
     expect(keyedHardConstraints.get('Room Capacity')).toBe('room_capacity');
     expect(keyedHardConstraints.get('No Prodi Conflict')).toBe('no_prodi_conflict');
+    expect(keyedHardConstraints.get('Magister Management Schedule Window')).toBe('magister_management_schedule_window');
+    expect(keyedHardConstraints.get('Magister Management Sequential Classes')).toBe('magister_management_sequential_classes');
   });
 
   test('includes the daily campus consistency soft constraint in active solver constraints', () => {

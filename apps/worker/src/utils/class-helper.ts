@@ -22,8 +22,8 @@ export function hasClassOverlap(
   class2: string | string[]
 ): boolean {
   // Convert both to arrays for consistent processing
-  const classes1 = normalizeClassToArray(class1);
-  const classes2 = normalizeClassToArray(class2);
+  const classes1 = normalizeClassValues(class1);
+  const classes2 = normalizeClassValues(class2);
 
   // Check if there's any intersection
   for (const c1 of classes1) {
@@ -44,16 +44,20 @@ export function hasClassOverlap(
  * @param classValue Class value (string or array)
  * @returns Array of class codes
  */
-function normalizeClassToArray(classValue: string | string[]): string[] {
-  if (Array.isArray(classValue)) {
-    return classValue;
-  }
+export function normalizeClassValues(classValue: string | string[]): string[] {
+  const values = Array.isArray(classValue) ? classValue : String(classValue).split(',');
+  const seen = new Set<string>();
 
-  // If string contains comma, split it
-  if (classValue.includes(",")) {
-    return classValue.split(",").map((c) => c.trim());
-  }
+  return values
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .filter((value) => {
+      const key = value.toLowerCase();
+      if (seen.has(key)) {
+        return false;
+      }
 
-  // Single class string
-  return [classValue];
+      seen.add(key);
+      return true;
+    });
 }

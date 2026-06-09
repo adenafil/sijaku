@@ -3,14 +3,17 @@ import {
   TIME_SLOTS_PAGI,
   TIME_SLOTS_SORE,
   calculateEndTime,
+  filterSlotsBySchedulePolicy,
   hasClassOverlap,
   hasProdiOverlap,
+  isMagisterManagementRestrictedClass,
   isSaturdayAllowedForProdi,
   isValidFridayStartTime,
   normalizeAllowedRooms,
   normalizeProdiValues,
   partitionRoomsByWhitelist,
   timeToMinutes,
+  wouldViolateMagisterManagementSequence,
 } from './index.js';
 
 type RoomCandidate = Pick<Room, 'Code' | 'Type' | 'Capacity'>;
@@ -31,6 +34,8 @@ export interface OversubscribedAudienceGroupWarning {
   maximumPlacements: number;
   affectedClassSignatures: string[];
 }
+
+const MAGISTER_MANAGEMENT_AUDIENCE_GROUP = 'magister_management_window';
 
 export interface AudienceGroupFeasibilityAudit {
   warnings: OversubscribedAudienceGroupWarning[];
@@ -197,8 +202,44 @@ function hasRoomConflictForInterval(
   });
 }
 
+function hasMagisterManagementSequenceConflictForInterval(
+  prepared: PreparedClass,
+  interval: SlotInterval,
+  schedule: ScheduleEntry[],
+): boolean {
+  if (!isMagisterManagementRestrictedClass(prepared.prodi)) {
+    return false;
+  }
+
+  return wouldViolateMagisterManagementSequence(schedule, {
+    classId: prepared.code,
+    className: prepared.className,
+    class: prepared.classGroups,
+    prodi: prepared.prodi,
+    lecturers: prepared.lecturers,
+    allowedRooms: prepared.allowedRooms,
+    room: '__MM_SEQUENCE__',
+    timeSlot: {
+      period: interval.slot.period,
+      day: interval.slot.day,
+      startTime: interval.slot.startTime,
+      endTime: interval.endTime,
+    },
+    sks: prepared.sks,
+    needsLab: prepared.needsLab,
+    participants: prepared.participants,
+    classType: prepared.classType,
+    prayerTimeAdded: interval.prayerTimeAdded,
+    isOverflowToLab: false,
+  });
+}
+
 function getCandidateSlots(prepared: PreparedClass): SlotInterval[] {
-  let slots = prepared.classType === 'sore' ? [...TIME_SLOTS_SORE] : [...TIME_SLOTS_PAGI];
+  let slots = filterSlotsBySchedulePolicy(
+    [...TIME_SLOTS_PAGI, ...TIME_SLOTS_SORE],
+    prepared.classType,
+    prepared.prodi,
+  );
 
   if (!isSaturdayAllowedForProdi(prepared.prodi)) {
     slots = slots.filter((slot) => slot.day !== 'Saturday');
@@ -312,7 +353,10 @@ export function auditAudienceGroupFeasibility(data: TimetableInput): AudienceGro
 
     for (const prodi of prepared.prodi) {
       for (const group of prepared.classGroups) {
-        const key = `${prodi.toLowerCase()}::${group.toLowerCase()}::${prepared.classType}`;
+        const classTypeGroup = isMagisterManagementRestrictedClass(prepared.prodi)
+          ? MAGISTER_MANAGEMENT_AUDIENCE_GROUP
+          : prepared.classType;
+        const key = `${prodi.toLowerCase()}::${group.toLowerCase()}::${classTypeGroup}`;
         const existing = grouped.get(key);
         if (existing) {
           existing.classes.push(classReq);
@@ -322,7 +366,7 @@ export function auditAudienceGroupFeasibility(data: TimetableInput): AudienceGro
         grouped.set(key, {
           group,
           prodiLabel: prodi,
-          classType: prepared.classType,
+          classType: classTypeGroup,
           classes: [classReq],
         });
       }
@@ -385,15 +429,20 @@ export function diagnoseInitialPlacementFailure(
 
   const candidateSlots = getCandidateSlots(prepared);
   const validSlotsIgnoringAudience = candidateSlots.filter(
-    (interval) => !hasLecturerConflictForInterval(prepared, interval, schedule),
+    (interval) =>
+      !hasLecturerConflictForInterval(prepared, interval, schedule)
+      && !hasMagisterManagementSequenceConflictForInterval(prepared, interval, schedule),
   );
   const validSlotsIgnoringLecturer = candidateSlots.filter(
-    (interval) => !hasAudienceConflictForInterval(prepared, interval, schedule),
+    (interval) =>
+      !hasAudienceConflictForInterval(prepared, interval, schedule)
+      && !hasMagisterManagementSequenceConflictForInterval(prepared, interval, schedule),
   );
   const validSlotsBeforeRoomAssignment = candidateSlots.filter(
     (interval) =>
       !hasLecturerConflictForInterval(prepared, interval, schedule)
-      && !hasAudienceConflictForInterval(prepared, interval, schedule),
+      && !hasAudienceConflictForInterval(prepared, interval, schedule)
+      && !hasMagisterManagementSequenceConflictForInterval(prepared, interval, schedule),
   );
 
   let strictValidSlotRoomCombinationCount = 0;

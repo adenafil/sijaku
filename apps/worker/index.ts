@@ -24,6 +24,8 @@ export {
   NoProdiConflict,
   NoFridayPrayConflict,
   ClassTypeTime,
+  MagisterManagementScheduleWindow,
+  MagisterManagementSequentialClasses,
   SaturdayRestriction,
   FridayTimeRestriction,
   PrayerTimeStart,

@@ -23,6 +23,7 @@ export {
 } from './room-whitelist.js';
 
 export {
+  normalizeClassValues,
   hasClassOverlap,
 } from './class-helper.js';
 
@@ -32,6 +33,16 @@ export {
   formatProdiLabel,
   buildProdiDayKeys,
   isSaturdayAllowedForProdi,
+  isMagisterManagementRestrictedClass,
+  isValidMagisterManagementScheduleWindow,
+  getMandatoryBreakMinutesBetween,
+  getMagisterManagementEffectiveGapMinutes,
+  collectMagisterManagementSequenceViolations,
+  wouldViolateMagisterManagementSequence,
+  type MagisterManagementSequenceViolation,
+  isValidGenericClassTypeWindow,
+  isValidSchedulePolicyTimeSlot,
+  filterSlotsBySchedulePolicy,
 } from './prodi-helper.js';
 
 export {

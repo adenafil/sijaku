@@ -6,16 +6,25 @@
 
 import type { Constraint } from 'timetable-sa';
 import type { TimetableState } from '../../types/index.js';
+import {
+  isMagisterManagementRestrictedClass,
+  isValidGenericClassTypeWindow,
+} from '../../utils/index.js';
 
 export class ClassTypeTime implements Constraint<TimetableState> {
   name = 'Class Type Time Match';
   type = 'hard' as const;
+  key = 'class_type_time';
 
   evaluate(state: TimetableState): number {
     const { schedule } = state;
     let violationCount = 0;
 
     for (const entry of schedule) {
+      if (this.shouldSkipClassTypeRule(entry)) {
+        continue;
+      }
+
       if (!this.isValidClassTypeTime(entry.timeSlot.startTime, entry.classType)) {
         violationCount++;
       }
@@ -29,6 +38,10 @@ export class ClassTypeTime implements Constraint<TimetableState> {
     const { schedule } = state;
 
     for (const entry of schedule) {
+      if (this.shouldSkipClassTypeRule(entry)) {
+        continue;
+      }
+
       if (!this.isValidClassTypeTime(entry.timeSlot.startTime, entry.classType)) {
         const [hour, minute] = entry.timeSlot.startTime.split(':').map(Number);
         const startMinutes = hour! * 60 + minute!;
@@ -52,6 +65,10 @@ export class ClassTypeTime implements Constraint<TimetableState> {
     const violations: string[] = [];
 
     for (const entry of schedule) {
+      if (this.shouldSkipClassTypeRule(entry)) {
+        continue;
+      }
+
       if (!this.isValidClassTypeTime(entry.timeSlot.startTime, entry.classType)) {
         const [hour, minute] = entry.timeSlot.startTime.split(':').map(Number);
         const startMinutes = hour! * 60 + minute!;
@@ -77,16 +94,10 @@ export class ClassTypeTime implements Constraint<TimetableState> {
   }
 
   private isValidClassTypeTime(startTime: string, classType: string): boolean {
-    const [hour, minute] = startTime.split(':').map(Number);
-    const startMinutes = hour! * 60 + minute!;
+    return isValidGenericClassTypeWindow(startTime, classType);
+  }
 
-    if (classType === 'sore') {
-      // Evening classes must start at or after 15:30 and before 21:00
-      // Common times: 15:30, 18:00, 18:30
-      return startMinutes >= 15 * 60 + 30 && startMinutes < 21 * 60;
-    } else {
-      // Morning classes can start up to 15:30 (inclusive)
-      return startMinutes <= 15 * 60 + 30;
-    }
+  private shouldSkipClassTypeRule(entry: TimetableState['schedule'][number]): boolean {
+    return isMagisterManagementRestrictedClass(entry.prodi);
   }
 }

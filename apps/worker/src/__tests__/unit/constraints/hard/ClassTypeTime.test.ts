@@ -154,6 +154,20 @@ describe('ClassTypeTime', () => {
       expect(result).toBe(1 / 3);
     });
 
+    test('ignores classType mismatch for Magister Manajemen classes', () => {
+      const state = createMockState([
+        createMockScheduleEntry({
+          prodi: 'S2 Manajemen',
+          classType: 'pagi',
+          timeSlot: { day: 'Thursday', startTime: '18:30', endTime: '20:00', period: 1 },
+        }),
+      ]);
+
+      expect(constraint.evaluate(state)).toBe(1);
+      expect(constraint.describe(state)).toBeUndefined();
+      expect(constraint.getViolations(state)).toEqual([]);
+    });
+
     test('handles empty schedule', () => {
       const state = createMockState([]);
       const result = constraint.evaluate(state);

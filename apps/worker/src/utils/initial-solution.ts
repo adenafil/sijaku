@@ -12,8 +12,13 @@ import {
   timeToMinutes,
   hasClassOverlap,
   hasProdiOverlap,
+  wouldViolateMagisterManagementSequence,
+  filterSlotsBySchedulePolicy,
+  isMagisterManagementRestrictedClass,
   isSaturdayAllowedForProdi,
   isStartingDuringPrayerTime,
+  isValidGenericClassTypeWindow,
+  isValidMagisterManagementScheduleWindow,
   normalizeProdiValues,
   isValidFridayStartTime,
   normalizeAllowedRooms,
@@ -36,6 +41,7 @@ type RoomCandidate = {
 type ForcePlacementEvaluation = {
   totalHardViolations: number;
   timingViolationCount: number;
+  sequenceGapViolationFlag: 0 | 1;
   audienceConflictCount: number;
   lecturerConflictCount: number;
   roomConflictCount: number;
@@ -54,6 +60,12 @@ type CandidateSlot = {
   endTime: string;
   prayerTimeAdded: number;
 };
+
+const MAGISTER_MANAGEMENT_DAY_ORDER = new Map([
+  ['Thursday', 0],
+  ['Friday', 1],
+  ['Saturday', 2],
+]);
 
 /**
  * Configuration for greedy initial solution.
@@ -214,13 +226,7 @@ function hasTimeOverlap(startA: number, endA: number, startB: number, endB: numb
 }
 
 function isValidClassTypeTime(startTime: string, classType: string): boolean {
-  const startMinutes = timeToMinutes(startTime);
-
-  if (classType === 'sore') {
-    return startMinutes >= 15 * 60 + 30 && startMinutes < 21 * 60;
-  }
-
-  return startMinutes <= 15 * 60 + 30;
+  return isValidGenericClassTypeWindow(startTime, classType);
 }
 
 function getForcePlacementRoomPool(rooms: RoomCandidate[], needsLab: boolean): RoomCandidate[] {
@@ -239,6 +245,7 @@ function compareForcePlacementEvaluations(
   const leftTuple = [
     left.totalHardViolations,
     left.timingViolationCount,
+    left.sequenceGapViolationFlag,
     left.audienceConflictCount,
     left.lecturerConflictCount,
     left.roomConflictCount,
@@ -251,6 +258,7 @@ function compareForcePlacementEvaluations(
   const rightTuple = [
     right.totalHardViolations,
     right.timingViolationCount,
+    right.sequenceGapViolationFlag,
     right.audienceConflictCount,
     right.lecturerConflictCount,
     right.roomConflictCount,
@@ -271,11 +279,106 @@ function compareForcePlacementEvaluations(
   return left.roomCode.localeCompare(right.roomCode);
 }
 
+function buildMagisterManagementCandidateEntry(
+  classReq: TimetableInput['classes'][number],
+  lecturerCodes: string[],
+  prodi: string[],
+  classType: string,
+  sks: number,
+  participants: number,
+  needsLab: boolean,
+  allowedRooms: string[],
+  slot: TimeSlot,
+  endTime: string,
+  prayerTimeAdded: number,
+): ScheduleEntry {
+  return {
+    classId: classReq.Kode_Matakuliah,
+    className: classReq.Mata_Kuliah || 'Unknown',
+    class: classReq.Kelas || 'A',
+    prodi,
+    lecturers: lecturerCodes,
+    allowedRooms,
+    room: '__MM_SEQUENCE__',
+    timeSlot: {
+      period: slot.period,
+      day: slot.day,
+      startTime: slot.startTime,
+      endTime,
+    },
+    sks,
+    needsLab,
+    participants,
+    classType,
+    prayerTimeAdded,
+    isOverflowToLab: false,
+  };
+}
+
+function compareMagisterManagementCandidateSlots(
+  left: CandidateSlot,
+  right: CandidateSlot,
+  schedule: ScheduleEntry[],
+  classReq: TimetableInput['classes'][number],
+  lecturerCodes: string[],
+  prodi: string[],
+  classType: string,
+  sks: number,
+  participants: number,
+  needsLab: boolean,
+  allowedRooms: string[],
+): number {
+  const rankSlot = (candidate: CandidateSlot): [number, number, number, number] => {
+    const candidateEntry = buildMagisterManagementCandidateEntry(
+      classReq,
+      lecturerCodes,
+      prodi,
+      classType,
+      sks,
+      participants,
+      needsLab,
+      allowedRooms,
+      candidate.slot,
+      candidate.endTime,
+      candidate.prayerTimeAdded,
+    );
+    const relatedEntries = schedule.filter((existing) =>
+      existing.timeSlot.day === candidate.slot.day
+      && hasProdiOverlap(existing.prodi, prodi)
+      && hasClassOverlap(existing.class, classReq.Kelas || 'A'),
+    );
+
+    const bucket = relatedEntries.length === 0
+      ? 1
+      : (wouldViolateMagisterManagementSequence(schedule, candidateEntry) ? 2 : 0);
+
+    return [
+      bucket,
+      bucket === 1 ? timeToMinutes(candidate.slot.startTime) : (MAGISTER_MANAGEMENT_DAY_ORDER.get(candidate.slot.day) ?? 99),
+      bucket === 1 ? (MAGISTER_MANAGEMENT_DAY_ORDER.get(candidate.slot.day) ?? 99) : timeToMinutes(candidate.slot.startTime),
+      candidate.slot.period,
+    ];
+  };
+
+  const leftRank = rankSlot(left);
+  const rightRank = rankSlot(right);
+
+  for (let index = 0; index < leftRank.length; index += 1) {
+    const difference = leftRank[index]! - rightRank[index]!;
+    if (difference !== 0) {
+      return difference;
+    }
+  }
+
+  return 0;
+}
+
 function evaluateForcePlacement(
   schedule: ScheduleEntry[],
   prodi: string[],
   classGroups: string[],
   lecturerCodes: string[],
+  sks: number,
   participants: number,
   needsLab: boolean,
   classType: string,
@@ -289,8 +392,39 @@ function evaluateForcePlacement(
   const endMinutes = timeToMinutes(endTime);
   const violationSummary: string[] = [];
   const categorySummary = new Set<'timing' | 'audience' | 'lecturer' | 'room' | 'capacity' | 'lab' | 'whitelist'>();
+  const isMagisterManagementClass = isMagisterManagementRestrictedClass(prodi);
+  const candidateEntry = buildMagisterManagementCandidateEntry(
+    {
+      Kode_Matakuliah: '__FORCED__',
+      Mata_Kuliah: '__FORCED__',
+      Kelas: classGroups.join(', '),
+      Prodi: prodi.join(', '),
+      SKS: sks,
+      Jenis: '',
+      Peserta: participants,
+      Lecturers: lecturerCodes.join(', '),
+      Class_Type: classType,
+      should_on_the_lab: needsLab ? 'yes' : 'no',
+      rooms: allowedRooms.join(', '),
+    },
+    lecturerCodes,
+    prodi,
+    classType,
+    sks,
+    participants,
+    needsLab,
+    allowedRooms,
+    slot,
+    endTime,
+    0,
+  );
 
-  if (!isValidClassTypeTime(slot.startTime, classType)) {
+  if (isMagisterManagementClass && !isValidMagisterManagementScheduleWindow(slot.day, slot.startTime)) {
+    violationSummary.push('magister_management_window');
+    categorySummary.add('timing');
+  }
+
+  if (!isMagisterManagementClass && !isValidClassTypeTime(slot.startTime, classType)) {
     violationSummary.push('class_type');
     categorySummary.add('timing');
   }
@@ -307,6 +441,15 @@ function evaluateForcePlacement(
 
   if (isStartingDuringPrayerTime(slot.startTime, slot.day)) {
     violationSummary.push('prayer_time_start');
+    categorySummary.add('timing');
+  }
+
+  const sequenceGapViolationFlag: 0 | 1 = isMagisterManagementClass
+    && wouldViolateMagisterManagementSequence(schedule, candidateEntry)
+      ? 1
+      : 0;
+  if (sequenceGapViolationFlag) {
+    violationSummary.push('magister_management_sequence_gap');
     categorySummary.add('timing');
   }
 
@@ -377,7 +520,7 @@ function evaluateForcePlacement(
   }
 
   const timingViolationCount = violationSummary.filter((label) =>
-    ['class_type', 'friday_start', 'friday_prayer_overlap', 'prayer_time_start', 'saturday_restriction'].includes(label),
+    ['class_type', 'magister_management_window', 'magister_management_sequence_gap', 'friday_start', 'friday_prayer_overlap', 'prayer_time_start', 'saturday_restriction'].includes(label),
   ).length;
 
   return {
@@ -388,6 +531,7 @@ function evaluateForcePlacement(
       + roomConflictCount
       + roomCapacityViolationFlag,
     timingViolationCount,
+    sequenceGapViolationFlag,
     audienceConflictCount,
     lecturerConflictCount,
     roomConflictCount,
@@ -403,6 +547,38 @@ function evaluateForcePlacement(
     violationSummary,
     categorySummary: [...categorySummary],
   };
+}
+
+export function evaluateForcePlacementForTesting(
+  schedule: ScheduleEntry[],
+  prodi: string[],
+  classGroups: string[],
+  lecturerCodes: string[],
+  sks: number,
+  participants: number,
+  needsLab: boolean,
+  classType: string,
+  allowedRooms: string[],
+  slot: TimeSlot,
+  endTime: string,
+  room: RoomCandidate,
+  slotOrder: number,
+): ForcePlacementEvaluation {
+  return evaluateForcePlacement(
+    schedule,
+    prodi,
+    classGroups,
+    lecturerCodes,
+    sks,
+    participants,
+    needsLab,
+    classType,
+    allowedRooms,
+    slot,
+    endTime,
+    room,
+    slotOrder,
+  );
 }
 
 function buildScheduleEntry(
@@ -513,7 +689,11 @@ function buildGreedyCandidateSlots(
   prodi: string[],
   sks: number,
 ): CandidateSlot[] {
-  let slots = classType === 'sore' ? [...TIME_SLOTS_SORE] : [...TIME_SLOTS_PAGI];
+  let slots = filterSlotsBySchedulePolicy(
+    [...TIME_SLOTS_PAGI, ...TIME_SLOTS_SORE],
+    classType,
+    prodi,
+  );
 
   if (!isSaturdayAllowedForProdi(prodi)) {
     slots = slots.filter((slot) => slot.day !== 'Saturday');
@@ -609,6 +789,23 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
       : String(classReq.Kelas || 'A').split(',').map((value) => value.trim()).filter(Boolean);
 
     const slots = buildGreedyCandidateSlots(classType, prodi, sks);
+    if (isMagisterManagementRestrictedClass(prodi)) {
+      slots.sort((left, right) =>
+        compareMagisterManagementCandidateSlots(
+          left,
+          right,
+          schedule,
+          classReq,
+          lecturerCodes,
+          prodi,
+          classType,
+          sks,
+          participants,
+          needsLab,
+          allowedRooms,
+        ),
+      );
+    }
     const strictRooms = selectStrictRooms(rooms, participants, needsLab, allowedRooms);
     const fallbackRooms = selectFallbackRooms(rooms, participants, needsLab, allowedRooms);
 
@@ -634,6 +831,10 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
           strictRoom,
           'strict',
         );
+
+        if (isMagisterManagementRestrictedClass(prodi) && wouldViolateMagisterManagementSequence(schedule, strictEntry)) {
+          continue;
+        }
 
         if (!hasConflict(strictEntry, schedule)) {
           schedule.push(strictEntry);
@@ -664,6 +865,10 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
           fallback.room,
           fallback.reason,
         );
+
+        if (isMagisterManagementRestrictedClass(prodi) && wouldViolateMagisterManagementSequence(schedule, fallbackEntry)) {
+          continue;
+        }
 
         if (hasConflict(fallbackEntry, schedule)) {
           continue;
@@ -732,6 +937,7 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
             prodi,
             classGroups,
             lecturerCodes,
+            sks,
             participants,
             needsLab,
             classType,

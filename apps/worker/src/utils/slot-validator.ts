@@ -25,8 +25,13 @@ import {
 } from './index-builders.js';
 import {
   buildProdiDayKeys,
+  filterSlotsBySchedulePolicy,
   hasProdiOverlap,
+  isMagisterManagementRestrictedClass,
   isSaturdayAllowedForProdi,
+  isValidGenericClassTypeWindow,
+  isValidMagisterManagementScheduleWindow,
+  wouldViolateMagisterManagementSequence,
 } from './prodi-helper.js';
 
 const GLOBAL_MAX_DAILY_PERIODS = 9;
@@ -207,19 +212,34 @@ function wouldCauseProdiConflictIndexed(
  * - Morning classes (pagi): 07:00 - 15:30
  */
 function wouldViolateClassTypeTime(
+  prodi: string | string[],
   classType: string,
   startTime: string
 ): boolean {
-  const [hour, minute] = startTime.split(':').map(Number);
-  const startMinutes = hour! * 60 + minute!;
+  return !isMagisterManagementRestrictedClass(prodi)
+    && !isValidGenericClassTypeWindow(startTime, classType);
+}
 
-  if (classType === 'sore') {
-    // Evening class must start between 15:30 and 17:59
-    return startMinutes < 15 * 60 + 30 || startMinutes >= 18 * 60;
-  } else {
-    // Morning class can start up to 15:30 (inclusive)
-    return startMinutes > 15 * 60 + 30;
-  }
+function wouldViolateMagisterManagementScheduleWindow(
+  prodi: string | string[],
+  day: string,
+  startTime: string,
+): boolean {
+  return isMagisterManagementRestrictedClass(prodi)
+    && !isValidMagisterManagementScheduleWindow(day, startTime);
+}
+
+function wouldCreateMagisterManagementSequenceGap(
+  state: TimetableState,
+  entry: ScheduleEntry,
+  newTimeSlot: TimeSlotType,
+): boolean {
+  const candidateEntry: ScheduleEntry = {
+    ...entry,
+    timeSlot: newTimeSlot,
+  };
+
+  return wouldViolateMagisterManagementSequence(state.schedule, candidateEntry);
 }
 
 /**
@@ -285,7 +305,11 @@ export function getValidTimeSlots(
   const validSlots: Array<{ day: string; startTime: string; endTime: string; period: number }> = [];
 
   // Get base time slots based on class type
-  const baseSlots = entry.classType === 'sore' ? TIME_SLOTS_SORE : TIME_SLOTS_PAGI;
+  const baseSlots = filterSlotsBySchedulePolicy(
+    [...TIME_SLOTS_PAGI, ...TIME_SLOTS_SORE],
+    entry.classType,
+    entry.prodi,
+  );
 
   for (const slot of baseSlots) {
     // Calculate end time for this class at this slot
@@ -307,11 +331,16 @@ export function getValidTimeSlots(
     }
 
     // 2. Class type time match
-    if (isValid && wouldViolateClassTypeTime(entry.classType, slot.startTime)) {
+    if (isValid && wouldViolateMagisterManagementScheduleWindow(entry.prodi, slot.day, slot.startTime)) {
       isValid = false;
     }
 
-    // 3. Prayer time start
+    // 3. Class type time match
+    if (isValid && wouldViolateClassTypeTime(entry.prodi, entry.classType, slot.startTime)) {
+      isValid = false;
+    }
+
+    // 4. Prayer time start
     if (isValid && wouldStartDuringPrayerTime(slot.day, slot.startTime)) {
       isValid = false;
     }
@@ -338,6 +367,11 @@ export function getValidTimeSlots(
 
     // 8. Prodi conflict
     if (isValid && wouldCauseProdiConflict(state, entry, newTimeSlot)) {
+      isValid = false;
+    }
+
+    // 9. MM same-cohort sequence gap
+    if (isValid && wouldCreateMagisterManagementSequenceGap(state, entry, newTimeSlot)) {
       isValid = false;
     }
 
@@ -371,10 +405,12 @@ export function getValidTimeSlots(
 
       // Must check: Saturday, class type, prayer-time start, Friday restrictions
       if (wouldViolateSaturdayRestriction(entry.prodi, slot.day)) isValid = false;
-      if (isValid && wouldViolateClassTypeTime(entry.classType, slot.startTime)) isValid = false;
+      if (isValid && wouldViolateMagisterManagementScheduleWindow(entry.prodi, slot.day, slot.startTime)) isValid = false;
+      if (isValid && wouldViolateClassTypeTime(entry.prodi, entry.classType, slot.startTime)) isValid = false;
       if (isValid && wouldStartDuringPrayerTime(slot.day, slot.startTime)) isValid = false;
       if (isValid && wouldViolateFridayStartRestriction(slot.day, slot.startTime)) isValid = false;
       if (isValid && wouldOverlapFridayPrayerWindow(slot.day, slot.startTime, endTime)) isValid = false;
+      if (isValid && wouldCreateMagisterManagementSequenceGap(state, entry, newTimeSlot)) isValid = false;
 
       if (isValid) {
         validSlots.push({
@@ -456,7 +492,11 @@ export function getValidTimeSlotsWithIndexes(
   const lecturerMap = new Map(state.lecturers.map(l => [l.Code, l]));
 
   // Get base time slots based on class type
-  const baseSlots = entry.classType === 'sore' ? TIME_SLOTS_SORE : TIME_SLOTS_PAGI;
+  const baseSlots = filterSlotsBySchedulePolicy(
+    [...TIME_SLOTS_PAGI, ...TIME_SLOTS_SORE],
+    entry.classType,
+    entry.prodi,
+  );
 
   for (const slot of baseSlots) {
     // Calculate end time for this class at this slot
@@ -483,7 +523,12 @@ export function getValidTimeSlotsWithIndexes(
     }
 
     // 2. Class type time match
-    if (isValid && wouldViolateClassTypeTime(entry.classType, slot.startTime)) {
+    if (isValid && wouldViolateMagisterManagementScheduleWindow(entry.prodi, slot.day, slot.startTime)) {
+      isValid = false;
+    }
+
+    // 3. Class type time match
+    if (isValid && wouldViolateClassTypeTime(entry.prodi, entry.classType, slot.startTime)) {
       isValid = false;
     }
 
@@ -528,6 +573,11 @@ export function getValidTimeSlotsWithIndexes(
       }
     }
 
+    // 9. MM same-cohort sequence gap
+    if (isValid && wouldCreateMagisterManagementSequenceGap(state, entry, newTimeSlot)) {
+      isValid = false;
+    }
+
     // If passed all checks, add to valid slots
     if (isValid) {
       validSlots.push({
@@ -548,10 +598,18 @@ export function getValidTimeSlotsWithIndexes(
       let isValid = true;
 
       if (wouldViolateSaturdayRestriction(entry.prodi, slot.day)) isValid = false;
-      if (isValid && wouldViolateClassTypeTime(entry.classType, slot.startTime)) isValid = false;
+      if (isValid && wouldViolateMagisterManagementScheduleWindow(entry.prodi, slot.day, slot.startTime)) isValid = false;
+      if (isValid && wouldViolateClassTypeTime(entry.prodi, entry.classType, slot.startTime)) isValid = false;
       if (isValid && wouldStartDuringPrayerTime(slot.day, slot.startTime)) isValid = false;
       if (isValid && wouldViolateFridayStartRestriction(slot.day, slot.startTime)) isValid = false;
       if (isValid && wouldOverlapFridayPrayerWindow(slot.day, slot.startTime, endTime)) isValid = false;
+      const newTimeSlot: TimeSlotType = {
+        period: slot.period,
+        day: slot.day,
+        startTime: slot.startTime,
+        endTime,
+      };
+      if (isValid && wouldCreateMagisterManagementSequenceGap(state, entry, newTimeSlot)) isValid = false;
 
       if (isValid) {
         validSlots.push({
@@ -736,7 +794,8 @@ export function isTimeSlotValid(
 
   // Run all constraint checks
   if (wouldViolateSaturdayRestriction(entry.prodi, normalizedTimeSlot.day)) return false;
-  if (wouldViolateClassTypeTime(entry.classType, normalizedTimeSlot.startTime)) return false;
+  if (wouldViolateMagisterManagementScheduleWindow(entry.prodi, normalizedTimeSlot.day, normalizedTimeSlot.startTime)) return false;
+  if (wouldViolateClassTypeTime(entry.prodi, entry.classType, normalizedTimeSlot.startTime)) return false;
   if (wouldStartDuringPrayerTime(normalizedTimeSlot.day, normalizedTimeSlot.startTime)) return false;
   if (wouldViolateFridayStartRestriction(normalizedTimeSlot.day, normalizedTimeSlot.startTime)) return false;
   if (
@@ -751,6 +810,7 @@ export function isTimeSlotValid(
   if (wouldCauseLecturerConflict(state, entry, normalizedTimeSlot)) return false;
   if (wouldCauseRoomConflict(state, entry, normalizedTimeSlot)) return false;
   if (wouldCauseProdiConflict(state, entry, normalizedTimeSlot)) return false;
+  if (wouldCreateMagisterManagementSequenceGap(state, entry, normalizedTimeSlot)) return false;
 
   return true;
 }
