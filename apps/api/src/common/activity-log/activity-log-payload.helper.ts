@@ -13,6 +13,7 @@ import {
   LecturerActivitySnapshot,
   RoomActivitySnapshot,
 } from './activity-log.types';
+import { getCourseProgramStudiLabel } from '../helpers/course-program-studi.helper';
 
 /**
  * Builds the final activity-log payload for course actions.
@@ -76,7 +77,7 @@ export function buildCourseActivityPayload(
 
   const entityLabel = buildCourseLabel(source);
   const details = {
-    prodi: source.prodi?.name,
+    prodi: getCourseProgramStudiLabel(source),
     sks: source.sks,
     lecturers:
       source.lecturers?.map((item) => buildLecturerLabel(item.lecturer)) ?? [],
@@ -94,7 +95,7 @@ export function buildCourseActivityPayload(
             code: before.code,
             name: before.name,
             kelas: before.kelas,
-            prodi: before.prodi?.name,
+            prodi: getCourseProgramStudiLabel(before),
             sks: before.sks,
             lecturers:
               before.lecturers?.map((item) =>
@@ -105,7 +106,7 @@ export function buildCourseActivityPayload(
             code: after.code,
             name: after.name,
             kelas: after.kelas,
-            prodi: after.prodi?.name,
+            prodi: getCourseProgramStudiLabel(after),
             sks: after.sks,
             lecturers:
               after.lecturers?.map((item) =>

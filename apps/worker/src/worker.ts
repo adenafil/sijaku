@@ -8,7 +8,7 @@ import './bootstrap-env.js';
  */
 
 import { createOptimizationWorker } from './queue/optimization.worker.js';
-import { prisma, getPrisma, getOptimizationMasterDataCounts } from './database/index.js';
+import { prisma, getPrisma, getOptimizationMasterDataCounts, disconnectPrisma } from './database/index.js';
 import { startWorkerHeartbeat } from './monitoring/worker-heartbeat.js';
 import { getMaskedDatabaseIdentity } from './utils/database-diagnostics.js';
 
@@ -59,24 +59,35 @@ async function start() {
     // Create and start optimization worker
     const worker = createOptimizationWorker();
     const stopHeartbeat = startWorkerHeartbeat();
+    let isShuttingDown = false;
+
+    const shutdown = async (signal: 'SIGINT' | 'SIGTERM') => {
+      if (isShuttingDown) {
+        return;
+      }
+
+      isShuttingDown = true;
+      console.log(`\n\n🛑 Received ${signal}, shutting down gracefully...`);
+
+      stopHeartbeat();
+
+      try {
+        await worker.close();
+      } finally {
+        await disconnectPrisma();
+      }
+
+      console.log('✅ Worker stopped');
+      process.exit(0);
+    };
 
     // Handle graceful shutdown
     process.on('SIGINT', async () => {
-      console.log('\n\n🛑 Received SIGINT, shutting down gracefully...');
-      stopHeartbeat();
-      await worker.close();
-      await prisma.$disconnect();
-      console.log('✅ Worker stopped');
-      process.exit(0);
+      await shutdown('SIGINT');
     });
 
     process.on('SIGTERM', async () => {
-      console.log('\n\n🛑 Received SIGTERM, shutting down gracefully...');
-      stopHeartbeat();
-      await worker.close();
-      await prisma.$disconnect();
-      console.log('✅ Worker stopped');
-      process.exit(0);
+      await shutdown('SIGTERM');
     });
 
     console.log('\n✨ Worker is ready and waiting for jobs!');

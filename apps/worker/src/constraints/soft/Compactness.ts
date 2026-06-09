@@ -5,7 +5,7 @@
 
 import type { Constraint } from 'timetable-sa';
 import type { TimetableState } from '../../types/index.js';
-import { timeToMinutes, calculateEndTime } from '../../utils/index.js';
+import { timeToMinutes, calculateEndTime, formatProdiLabel, normalizeProdiValues } from '../../utils/index.js';
 
 export class Compactness implements Constraint<TimetableState> {
   name = 'Compactness';
@@ -23,11 +23,13 @@ export class Compactness implements Constraint<TimetableState> {
     const scheduleByProdiDay = new Map<string, typeof schedule>();
 
     for (const entry of schedule) {
-      const key = `${entry.prodi}-${entry.timeSlot.day}`;
-      if (!scheduleByProdiDay.has(key)) {
-        scheduleByProdiDay.set(key, []);
+      for (const prodi of normalizeProdiValues(entry.prodi)) {
+        const key = `${prodi}-${entry.timeSlot.day}`;
+        if (!scheduleByProdiDay.has(key)) {
+          scheduleByProdiDay.set(key, []);
+        }
+        scheduleByProdiDay.get(key)!.push(entry);
       }
-      scheduleByProdiDay.get(key)!.push(entry);
     }
 
     let totalScore = 0;
@@ -84,11 +86,13 @@ export class Compactness implements Constraint<TimetableState> {
     const scheduleByProdiDay = new Map<string, typeof schedule>();
 
     for (const entry of schedule) {
-      const key = `${entry.prodi}-${entry.timeSlot.day}`;
-      if (!scheduleByProdiDay.has(key)) {
-        scheduleByProdiDay.set(key, []);
+      for (const prodi of normalizeProdiValues(entry.prodi)) {
+        const key = `${prodi}-${entry.timeSlot.day}`;
+        if (!scheduleByProdiDay.has(key)) {
+          scheduleByProdiDay.set(key, []);
+        }
+        scheduleByProdiDay.get(key)!.push(entry);
       }
-      scheduleByProdiDay.get(key)!.push(entry);
     }
 
     for (const [key, daySchedule] of scheduleByProdiDay) {
@@ -118,7 +122,7 @@ export class Compactness implements Constraint<TimetableState> {
         if (gap > 60) {
           const [prodi, day] = key.split('-');
           violations.push(
-            `${prodi}: Large gap of ${gap} minutes between ${current.classId} (${current.timeSlot.startTime}) and ${next.classId} (${next.timeSlot.startTime}) on ${day}`
+            `${formatProdiLabel(prodi)}: Large gap of ${gap} minutes between ${current.classId} (${current.timeSlot.startTime}) and ${next.classId} (${next.timeSlot.startTime}) on ${day}`
           );
         }
       }

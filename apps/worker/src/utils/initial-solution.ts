@@ -11,11 +11,43 @@ import {
   calculateEndTime,
   timeToMinutes,
   hasClassOverlap,
+  hasProdiOverlap,
+  isSaturdayAllowedForProdi,
+  isStartingDuringPrayerTime,
+  normalizeProdiValues,
   isValidFridayStartTime,
   normalizeAllowedRooms,
   partitionRoomsByWhitelist,
 } from './index.js';
+import {
+  auditAudienceGroupFeasibility,
+  diagnoseInitialPlacementFailure,
+} from './initial-solution-diagnostics.js';
 import fs from 'fs';
+
+type PlacementReason = 'strict' | 'fallback_non_whitelist' | 'fallback_capacity_overflow' | 'forced_min_violation';
+
+type RoomCandidate = {
+  Code: string;
+  Type: string;
+  Capacity: number;
+};
+
+type ForcePlacementEvaluation = {
+  totalHardViolations: number;
+  timingViolationCount: number;
+  audienceConflictCount: number;
+  lecturerConflictCount: number;
+  roomConflictCount: number;
+  roomCapacityViolationFlag: 0 | 1;
+  labMismatchFlag: 0 | 1;
+  nonWhitelistFlag: 0 | 1;
+  capacityPreferenceScore: number;
+  slotOrder: number;
+  roomCode: string;
+  violationSummary: string[];
+  categorySummary: Array<'timing' | 'audience' | 'lecturer' | 'room' | 'capacity' | 'lab' | 'whitelist'>;
+};
 
 /**
  * Configuration for greedy initial solution.
@@ -152,7 +184,7 @@ function hasConflict(entry: ScheduleEntry, schedule: ScheduleEntry[]): boolean {
     }
 
     // 3. Prodi/Class conflict
-    if (entry.prodi === existing.prodi && hasClassOverlap(entry.class, existing.class)) {
+    if (hasProdiOverlap(entry.prodi, existing.prodi) && hasClassOverlap(entry.class, existing.class)) {
       return true;
     }
   }
@@ -167,6 +199,309 @@ function overlapsFridayPrayerWindow(startTime: string, endTime: string): boolean
   const endMinutes = timeToMinutes(endTime);
 
   return startMinutes < prayerEnd && endMinutes >= prayerStart;
+}
+
+function supportsLabRequirement(room: RoomCandidate, needsLab: boolean): boolean {
+  return !needsLab || room.Type.toLowerCase().includes('lab');
+}
+
+function hasTimeOverlap(startA: number, endA: number, startB: number, endB: number): boolean {
+  return startA < endB && startB < endA;
+}
+
+function isValidClassTypeTime(startTime: string, classType: string): boolean {
+  const startMinutes = timeToMinutes(startTime);
+
+  if (classType === 'sore') {
+    return startMinutes >= 15 * 60 + 30 && startMinutes < 21 * 60;
+  }
+
+  return startMinutes <= 15 * 60 + 30;
+}
+
+function getForcePlacementRoomPool(rooms: RoomCandidate[], needsLab: boolean): RoomCandidate[] {
+  if (!needsLab) {
+    return rooms;
+  }
+
+  const labRooms = rooms.filter((room) => supportsLabRequirement(room, true));
+  return labRooms.length > 0 ? labRooms : rooms;
+}
+
+function compareForcePlacementEvaluations(
+  left: ForcePlacementEvaluation,
+  right: ForcePlacementEvaluation,
+): number {
+  const leftTuple = [
+    left.totalHardViolations,
+    left.timingViolationCount,
+    left.audienceConflictCount,
+    left.lecturerConflictCount,
+    left.roomConflictCount,
+    left.roomCapacityViolationFlag,
+    left.labMismatchFlag,
+    left.nonWhitelistFlag,
+    left.capacityPreferenceScore,
+    left.slotOrder,
+  ];
+  const rightTuple = [
+    right.totalHardViolations,
+    right.timingViolationCount,
+    right.audienceConflictCount,
+    right.lecturerConflictCount,
+    right.roomConflictCount,
+    right.roomCapacityViolationFlag,
+    right.labMismatchFlag,
+    right.nonWhitelistFlag,
+    right.capacityPreferenceScore,
+    right.slotOrder,
+  ];
+
+  for (let index = 0; index < leftTuple.length; index += 1) {
+    const difference = leftTuple[index]! - rightTuple[index]!;
+    if (difference !== 0) {
+      return difference;
+    }
+  }
+
+  return left.roomCode.localeCompare(right.roomCode);
+}
+
+function evaluateForcePlacement(
+  schedule: ScheduleEntry[],
+  prodi: string[],
+  classGroups: string[],
+  lecturerCodes: string[],
+  participants: number,
+  needsLab: boolean,
+  classType: string,
+  allowedRooms: string[],
+  slot: TimeSlot,
+  endTime: string,
+  room: RoomCandidate,
+  slotOrder: number,
+): ForcePlacementEvaluation {
+  const startMinutes = timeToMinutes(slot.startTime);
+  const endMinutes = timeToMinutes(endTime);
+  const violationSummary: string[] = [];
+  const categorySummary = new Set<'timing' | 'audience' | 'lecturer' | 'room' | 'capacity' | 'lab' | 'whitelist'>();
+
+  if (!isValidClassTypeTime(slot.startTime, classType)) {
+    violationSummary.push('class_type');
+    categorySummary.add('timing');
+  }
+
+  if (slot.day === 'Friday' && !isValidFridayStartTime(slot.startTime)) {
+    violationSummary.push('friday_start');
+    categorySummary.add('timing');
+  }
+
+  if (slot.day === 'Friday' && overlapsFridayPrayerWindow(slot.startTime, endTime)) {
+    violationSummary.push('friday_prayer_overlap');
+    categorySummary.add('timing');
+  }
+
+  if (isStartingDuringPrayerTime(slot.startTime, slot.day)) {
+    violationSummary.push('prayer_time_start');
+    categorySummary.add('timing');
+  }
+
+  if (slot.day === 'Saturday' && !isSaturdayAllowedForProdi(prodi)) {
+    violationSummary.push('saturday_restriction');
+    categorySummary.add('timing');
+  }
+
+  let audienceConflictCount = 0;
+  let lecturerConflictCount = 0;
+  let roomConflictCount = 0;
+
+  for (const existing of schedule) {
+    if (existing.timeSlot.day !== slot.day) {
+      continue;
+    }
+
+    const existingStart = timeToMinutes(existing.timeSlot.startTime);
+    const existingEnd = timeToMinutes(existing.timeSlot.endTime);
+    if (!hasTimeOverlap(startMinutes, endMinutes, existingStart, existingEnd)) {
+      continue;
+    }
+
+    if (hasProdiOverlap(prodi, existing.prodi) && hasClassOverlap(classGroups, existing.class)) {
+      audienceConflictCount += 1;
+    }
+
+    if (lecturerCodes.some((lecturer) => existing.lecturers.includes(lecturer))) {
+      lecturerConflictCount += 1;
+    }
+
+    if (existing.room === room.Code) {
+      roomConflictCount += 1;
+    }
+  }
+
+  if (audienceConflictCount > 0) {
+    violationSummary.push(`audience_conflict:${audienceConflictCount}`);
+    categorySummary.add('audience');
+  }
+
+  if (lecturerConflictCount > 0) {
+    violationSummary.push(`lecturer_conflict:${lecturerConflictCount}`);
+    categorySummary.add('lecturer');
+  }
+
+  if (roomConflictCount > 0) {
+    violationSummary.push(`room_conflict:${roomConflictCount}`);
+    categorySummary.add('room');
+  }
+
+  const roomCapacityViolationFlag: 0 | 1 = room.Capacity < participants ? 1 : 0;
+  if (roomCapacityViolationFlag) {
+    violationSummary.push(`capacity_overflow:${participants - room.Capacity}`);
+    categorySummary.add('capacity');
+  }
+
+  const labMismatchFlag: 0 | 1 = needsLab && !supportsLabRequirement(room, true) ? 1 : 0;
+  if (labMismatchFlag) {
+    violationSummary.push('lab_mismatch');
+    categorySummary.add('lab');
+  }
+
+  const nonWhitelistFlag: 0 | 1 = allowedRooms.length > 0 && !allowedRooms.includes(room.Code) ? 1 : 0;
+  if (nonWhitelistFlag) {
+    violationSummary.push('non_whitelist_room');
+    categorySummary.add('whitelist');
+  }
+
+  const timingViolationCount = violationSummary.filter((label) =>
+    ['class_type', 'friday_start', 'friday_prayer_overlap', 'prayer_time_start', 'saturday_restriction'].includes(label),
+  ).length;
+
+  return {
+    totalHardViolations:
+      timingViolationCount
+      + audienceConflictCount
+      + lecturerConflictCount
+      + roomConflictCount
+      + roomCapacityViolationFlag,
+    timingViolationCount,
+    audienceConflictCount,
+    lecturerConflictCount,
+    roomConflictCount,
+    roomCapacityViolationFlag,
+    labMismatchFlag,
+    nonWhitelistFlag,
+    capacityPreferenceScore:
+      roomCapacityViolationFlag === 0
+        ? room.Capacity - participants
+        : participants - room.Capacity,
+    slotOrder,
+    roomCode: room.Code,
+    violationSummary,
+    categorySummary: [...categorySummary],
+  };
+}
+
+function buildScheduleEntry(
+  classReq: TimetableInput['classes'][number],
+  lecturerCodes: string[],
+  prodi: string[],
+  sks: number,
+  participants: number,
+  needsLab: boolean,
+  classType: string,
+  allowedRooms: string[],
+  slot: TimeSlot,
+  endTime: string,
+  prayerTimeAdded: number,
+  room: RoomCandidate,
+  placementReason: PlacementReason,
+): ScheduleEntry {
+  const nonWhitelistFallback = allowedRooms.length > 0 && !allowedRooms.includes(room.Code);
+  const roomCapacityOverflow = room.Capacity < participants;
+
+  return {
+    classId: classReq.Kode_Matakuliah,
+    className: classReq.Mata_Kuliah || 'Unknown',
+    class: classReq.Kelas || 'A',
+    prodi,
+    lecturers: lecturerCodes,
+    allowedRooms,
+    room: room.Code,
+    timeSlot: {
+      period: slot.period,
+      day: slot.day,
+      startTime: slot.startTime,
+      endTime,
+    },
+    sks,
+    needsLab,
+    participants,
+    classType,
+    prayerTimeAdded,
+    isOverflowToLab: false,
+    usedRoomWhitelistFallback:
+      placementReason === 'fallback_non_whitelist'
+      || (placementReason === 'forced_min_violation' && nonWhitelistFallback),
+    hasRoomCapacityOverflow:
+      placementReason === 'fallback_capacity_overflow'
+      || (placementReason === 'forced_min_violation' && roomCapacityOverflow),
+    initialPlacementMode: placementReason,
+  };
+}
+
+function selectStrictRooms(
+  rooms: RoomCandidate[],
+  participants: number,
+  needsLab: boolean,
+  allowedRooms: string[],
+): RoomCandidate[] {
+  const suitableRooms = rooms.filter((room) => {
+    if (room.Capacity < participants) return false;
+    return supportsLabRequirement(room, needsLab);
+  });
+
+  if (suitableRooms.length === 0) {
+    return [];
+  }
+
+  const { preferred } = partitionRoomsByWhitelist(
+    { allowedRooms },
+    suitableRooms,
+    (room) => room.Code,
+  );
+
+  return preferred;
+}
+
+function selectFallbackRooms(
+  rooms: RoomCandidate[],
+  participants: number,
+  needsLab: boolean,
+  allowedRooms: string[],
+): Array<{ room: RoomCandidate; reason: PlacementReason }> {
+  const compatibleRooms = rooms.filter((room) => supportsLabRequirement(room, needsLab));
+
+  if (compatibleRooms.length === 0) {
+    return [];
+  }
+
+  const sufficientRooms = compatibleRooms
+    .filter((room) => room.Capacity >= participants)
+    .sort((left, right) => left.Capacity - right.Capacity);
+
+  if (sufficientRooms.length > 0) {
+    return sufficientRooms.map((room) => ({
+      room,
+      reason: allowedRooms.includes(room.Code) ? 'strict' : 'fallback_non_whitelist',
+    }));
+  }
+
+  return [...compatibleRooms]
+    .sort((left, right) => right.Capacity - left.Capacity)
+    .map((room) => ({
+      room,
+      reason: 'fallback_capacity_overflow' as const,
+    }));
 }
 
 /**
@@ -191,8 +526,18 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
     console.log(`   🔀 Randomization enabled (seed: ${seed}) - shuffling class order`);
   }
 
+  const feasibilityAudit = auditAudienceGroupFeasibility(data);
+  for (const warning of feasibilityAudit.warnings) {
+    console.warn(
+      `  ⚠️  Structural audience infeasibility: ${warning.group} [${warning.prodiLabel}] ${warning.classType} demand=${warning.demandCount} classes, maximum non-overlapping supply=${warning.maximumPlacements}`,
+    );
+  }
+
   let successCount = 0;
   let failCount = 0;
+  let strictPlacementCount = 0;
+  let fallbackPlacementCount = 0;
+  let forcePlacementCount = 0;
 
   // Shuffle classes if randomization is enabled for diverse starting points
   const classesToPlace = config.randomize ? shuffleArray(classes, seed) : classes;
@@ -216,16 +561,18 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
     const participants = classReq.Peserta || 30;
     const needsLab = classReq.should_on_the_lab?.toLowerCase() === 'yes';
     const classType = classReq.Class_Type?.toLowerCase() || 'pagi';
-    const prodi = classReq.Prodi || 'Unknown';
+    const prodi = normalizeProdiValues(classReq.Prodi || 'Unknown');
     const sks = classReq.SKS || 3;
     const allowedRooms = normalizeAllowedRooms(classReq.rooms);
+    const classGroups = Array.isArray(classReq.Kelas)
+      ? classReq.Kelas.map((value) => String(value).trim()).filter(Boolean)
+      : String(classReq.Kelas || 'A').split(',').map((value) => value.trim()).filter(Boolean);
 
     // Filter time slots
     let slots = classType === 'sore' ? [...TIME_SLOTS_SORE] : [...TIME_SLOTS_PAGI];
 
     // Filter Saturday for non-Magister Manajemen
-    const isMM = prodi.toLowerCase().includes('magister manajemen');
-    if (!isMM) {
+    if (!isSaturdayAllowedForProdi(prodi)) {
       slots = slots.filter(s => s.day !== 'Saturday');
     }
 
@@ -245,76 +592,176 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
         }
       }
 
-      // Find suitable rooms
-      const suitableRooms = rooms.filter(room => {
-        // Check capacity
-        if (room.Capacity < participants) return false;
-
-        // Check if lab requirement matches
-        if (needsLab && !room.Type.toLowerCase().includes('lab')) return false;
-
-        return true;
-      });
-
-      if (suitableRooms.length === 0) continue;
-
-      const { preferred } = partitionRoomsByWhitelist(
-        { allowedRooms },
-        suitableRooms,
-        (candidateRoom) => candidateRoom.Code,
-      );
-      const prioritizedRooms = preferred;
-      if (prioritizedRooms.length === 0) continue;
-
-      // Try each suitable room until find one without conflict
-      let roomPlaced = false;
-
-      for (const room of prioritizedRooms) {
-        // Create schedule entry
-        const entry: ScheduleEntry = {
-          classId: classReq.Kode_Matakuliah,
-          className: classReq.Mata_Kuliah || 'Unknown',
-          class: classReq.Kelas || 'A',
-          prodi: prodi,
-          lecturers: lecturerCodes,
+      const strictRooms = selectStrictRooms(rooms, participants, needsLab, allowedRooms);
+      for (const strictRoom of strictRooms) {
+        const strictEntry = buildScheduleEntry(
+          classReq,
+          lecturerCodes,
+          prodi,
+          sks,
+          participants,
+          needsLab,
+          classType,
           allowedRooms,
-          room: room.Code,
-          timeSlot: {
-            period: slot.period,
-            day: slot.day,
-            startTime: slot.startTime,
-            endTime: calc.endTime,
-          },
-          sks: sks,
-          needsLab: needsLab,
-          participants: participants,
-          classType: classType,
-          prayerTimeAdded: calc.prayerTimeAdded,
-          isOverflowToLab: false,
-        };
+          slot,
+          calc.endTime,
+          calc.prayerTimeAdded,
+          strictRoom,
+          'strict',
+        );
 
-        // Check if this placement causes conflict
-        if (!hasConflict(entry, schedule)) {
-          schedule.push(entry);
+        if (!hasConflict(strictEntry, schedule)) {
+          schedule.push(strictEntry);
           placed = true;
-          roomPlaced = true;
           successCount++;
-          break; // Found valid room, break room loop
+          strictPlacementCount++;
+          break;
         }
       }
 
-      if (roomPlaced) break; // Found valid slot+room, break slot loop
+      if (placed) {
+        break;
+      }
+
+      const fallbackRooms = selectFallbackRooms(rooms, participants, needsLab, allowedRooms);
+      for (const fallback of fallbackRooms) {
+        const fallbackEntry = buildScheduleEntry(
+          classReq,
+          lecturerCodes,
+          prodi,
+          sks,
+          participants,
+          needsLab,
+          classType,
+          allowedRooms,
+          slot,
+          calc.endTime,
+          calc.prayerTimeAdded,
+          fallback.room,
+          fallback.reason,
+        );
+
+        if (hasConflict(fallbackEntry, schedule)) {
+          continue;
+        }
+
+        schedule.push(fallbackEntry);
+        placed = true;
+        successCount++;
+
+        if (fallback.reason === 'strict') {
+          strictPlacementCount++;
+        } else {
+          fallbackPlacementCount++;
+          const fallbackNotes = [
+            fallback.reason === 'fallback_non_whitelist' ? 'non-whitelist room' : null,
+            fallback.reason === 'fallback_capacity_overflow'
+              ? `undersized room ${fallback.room.Code} (${fallback.room.Capacity}/${participants})`
+              : null,
+          ].filter(Boolean).join(', ');
+
+          console.warn(
+            `  ↪️  Fallback placed ${classReq.Kode_Matakuliah} [${classReq.Kelas || 'A'} | ${prodi.join(', ')}] in ${fallback.room.Code}${fallbackNotes ? ` (${fallbackNotes})` : ''}`,
+          );
+        }
+
+        break;
+      }
+
+      if (placed) {
+        break;
+      }
     }
 
     if (!placed) {
-      console.warn(`  ⚠️  Could not place ${classReq.Kode_Matakuliah}: ${classReq.Mata_Kuliah}`);
-      failCount++;
+      const forcedSlots: TimeSlot[] = [...TIME_SLOTS_PAGI, ...TIME_SLOTS_SORE];
+      const candidateRooms = getForcePlacementRoomPool(rooms, needsLab);
+      let bestForcedCandidate:
+        | {
+          entry: ScheduleEntry;
+          evaluation: ForcePlacementEvaluation;
+        }
+        | null = null;
+
+      for (let slotIndex = 0; slotIndex < forcedSlots.length; slotIndex += 1) {
+        const slot = forcedSlots[slotIndex]!;
+        const calc = calculateEndTime(slot.startTime, sks, slot.day);
+
+        for (const room of candidateRooms) {
+          const forcedEntry = buildScheduleEntry(
+            classReq,
+            lecturerCodes,
+            prodi,
+            sks,
+            participants,
+            needsLab,
+            classType,
+            allowedRooms,
+            slot,
+            calc.endTime,
+            calc.prayerTimeAdded,
+            room,
+            'forced_min_violation',
+          );
+          const evaluation = evaluateForcePlacement(
+            schedule,
+            prodi,
+            classGroups,
+            lecturerCodes,
+            participants,
+            needsLab,
+            classType,
+            allowedRooms,
+            slot,
+            calc.endTime,
+            room,
+            slotIndex,
+          );
+
+          forcedEntry.initialViolationSummary = evaluation.violationSummary;
+
+          if (!bestForcedCandidate || compareForcePlacementEvaluations(evaluation, bestForcedCandidate.evaluation) < 0) {
+            bestForcedCandidate = {
+              entry: forcedEntry,
+              evaluation,
+            };
+          }
+        }
+      }
+
+      if (bestForcedCandidate) {
+        schedule.push(bestForcedCandidate.entry);
+        placed = true;
+        successCount++;
+        forcePlacementCount++;
+
+        const dominantViolation = bestForcedCandidate.evaluation.violationSummary[0] ?? 'minimal_violation';
+        const categories = bestForcedCandidate.evaluation.categorySummary.join(', ') || 'none';
+        console.warn(
+          `  ↪️  Force placed ${classReq.Kode_Matakuliah} [${classReq.Kelas || 'A'} | ${prodi.join(', ')}] in ${bestForcedCandidate.entry.room} at ${bestForcedCandidate.entry.timeSlot.day} ${bestForcedCandidate.entry.timeSlot.startTime} (dominant=${dominantViolation}, categories=${categories}, violations=${bestForcedCandidate.evaluation.violationSummary.join(', ') || 'none'})`,
+        );
+      } else {
+        const diagnostics = diagnoseInitialPlacementFailure(data, schedule, classReq, feasibilityAudit);
+        const oversubscribedNotes = diagnostics.oversubscribedGroups.length > 0
+          ? `, oversubscribed=${diagnostics.oversubscribedGroups
+            .map((warning) => `${warning.group}:${warning.demandCount}/${warning.maximumPlacements}`)
+            .join(';')}`
+          : '';
+
+        console.warn(
+          `  ⚠️  Could not place ${classReq.Kode_Matakuliah} [${classReq.Kelas || 'A'} | ${prodi.join(', ')}]: ${classReq.Mata_Kuliah} (reason=${diagnostics.failureReason}, classType=${diagnostics.classType}, lecturers=${diagnostics.lecturerCodes.join(', ') || 'none'}, compatibleRooms=${diagnostics.compatibleRoomsIgnoringCapacityCount}, capacityFitRooms=${diagnostics.sufficientCapacityRoomsCount}, strictRooms=${diagnostics.strictCompatibleRoomCount}, validSlotsBeforeRoom=${diagnostics.validSlotsBeforeRoomAssignmentCount}${oversubscribedNotes})`,
+        );
+        failCount++;
+      }
     }
   }
 
   console.log(`\n✅ Initial solution generated:`);
   console.log(`   Successfully placed: ${successCount}/${classes.length}`);
-  console.log(`   Failed to place: ${failCount}/${classes.length}\n`);
+  console.log(`   Strict placements: ${strictPlacementCount}`);
+  console.log(`   Fallback placements: ${fallbackPlacementCount}`);
+  console.log(`   Force placements: ${forcePlacementCount}`);
+  console.log(`   Failed placements: ${failCount}/${classes.length}\n`);
 
   if (config.debugOutputPath) {
     writeDebugSchedule(config.debugOutputPath, schedule);

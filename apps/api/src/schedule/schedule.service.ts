@@ -54,6 +54,7 @@ import {
 import { buildBulkScheduleChangeLog } from './helpers/schedule-bulk-save.helper';
 import { validateScheduleEntities } from './helpers/schedule-entity.helper';
 import { getOrCreateActiveAcademicVersionId } from '../settings/settings-version.helper';
+import { getCourseProgramStudis } from '../common/helpers/course-program-studi.helper';
 
 @Injectable()
 export class ScheduleService {
@@ -88,7 +89,11 @@ export class ScheduleService {
       include: {
         course: {
           include: {
-            prodi: true,
+            courseClasses: {
+              include: {
+                prodi: true,
+              },
+            },
             lecturers: {
               include: {
                 lecturer: true,
@@ -199,9 +204,14 @@ export class ScheduleService {
             code: true,
             name: true,
             kelas: true,
-            prodi: {
+            courseClasses: {
               select: {
-                name: true,
+                className: true,
+                prodi: {
+                  select: {
+                    name: true,
+                  },
+                },
               },
             },
           },
@@ -240,9 +250,14 @@ export class ScheduleService {
             code: true,
             name: true,
             kelas: true,
-            prodi: {
+            courseClasses: {
               select: {
-                name: true,
+                className: true,
+                prodi: {
+                  select: {
+                    name: true,
+                  },
+                },
               },
             },
           },
@@ -299,7 +314,11 @@ export class ScheduleService {
       include: {
         course: {
           include: {
-            prodi: true,
+            courseClasses: {
+              include: {
+                prodi: true,
+              },
+            },
           },
         },
         lecturer: true,
@@ -378,7 +397,11 @@ export class ScheduleService {
       include: {
         course: {
           include: {
-            prodi: true,
+            courseClasses: {
+              include: {
+                prodi: true,
+              },
+            },
           },
         },
         lecturer: true,
@@ -553,7 +576,11 @@ export class ScheduleService {
       prisma.course.findMany({
         where: { versionId: optimization.versionId },
         include: {
-          prodi: { select: { name: true } },
+          courseClasses: {
+            include: {
+              prodi: { select: { name: true, code: true } },
+            },
+          },
           lecturers: {
             include: {
               lecturer: { select: { code: true } },
@@ -853,7 +880,13 @@ export class ScheduleService {
     // Get course info for Prodi conflict check
     const course = await prisma.course.findUnique({
       where: { id: data.courseId },
-      include: { prodi: true },
+      include: {
+        courseClasses: {
+          include: {
+            prodi: true,
+          },
+        },
+      } as any,
     });
 
     if (!course) {
@@ -934,16 +967,15 @@ export class ScheduleService {
 
     // Check Prodi conflicts (same prodi, same class, different course)
     if (course) {
+      const courseClassNames = new Set((course as any).courseClasses.map((item: any) => item.className));
+      const courseProdiIds = new Set((course as any).courseClasses.map((item: any) => item.prodiId));
+
       const prodiConflicts = await prisma.scheduleEntry.findMany({
         where: {
-        id: data.excludeId ? { not: data.excludeId } : undefined,
-        versionId,
-        day: data.day,
-          course: {
-            prodiId: course.prodiId,
-            kelas: course.kelas,
-            id: { not: data.courseId },
-          },
+          id: data.excludeId ? { not: data.excludeId } : undefined,
+          versionId,
+          day: data.day,
+          courseId: { not: data.courseId },
           AND: [
             { startSlot: { lte: endSlot } },
             {
@@ -959,9 +991,15 @@ export class ScheduleService {
               code: true,
               name: true,
               kelas: true,
-              prodi: {
+              courseClasses: {
                 select: {
-                  name: true,
+                  className: true,
+                  prodiId: true,
+                  prodi: {
+                    select: {
+                      name: true,
+                    },
+                  },
                 },
               },
             },
@@ -981,7 +1019,22 @@ export class ScheduleService {
         },
       });
 
-      conflicts.push(...findProdiConflicts(prodiConflicts, data.startSlot, endSlot));
+      const filteredProdiConflicts = prodiConflicts
+        .filter((entry) => {
+          const classes = (entry.course as any).courseClasses ?? [];
+          return classes.some(
+            (item: any) => courseClassNames.has(item.className) && courseProdiIds.has(item.prodiId),
+          );
+        })
+        .map((entry) => ({
+          ...entry,
+          course: {
+            ...entry.course,
+            programStudis: getCourseProgramStudis(entry.course),
+          },
+        }));
+
+      conflicts.push(...findProdiConflicts(filteredProdiConflicts as any, data.startSlot, endSlot));
     }
 
     return {

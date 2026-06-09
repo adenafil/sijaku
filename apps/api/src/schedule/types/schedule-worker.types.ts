@@ -29,7 +29,7 @@ export type ScheduleWorkerEntrySource = {
 
 export type WorkerCoursePayload = {
   id: string;
-  prodiId: string;
+  audienceSignature: string;
   kelas: string;
   code: string;
   name: string;
@@ -42,7 +42,12 @@ export type WorkerCoursePayload = {
   updatedAt: Date;
   createdBy: string | null;
   updatedBy: string | null;
-  prodi: { name: string };
+  courseClasses: Array<{
+    className: string;
+    sortOrder: number;
+    prodiId: string;
+    prodi: { name: string; code: string };
+  }>;
   lecturers: Array<{ lecturer: { code: string } }>;
 };
 

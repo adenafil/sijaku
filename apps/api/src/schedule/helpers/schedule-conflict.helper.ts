@@ -32,9 +32,9 @@ export type ProdiConflictEntry = ScheduleConflictEntry & {
     code: string;
     name: string;
     kelas: string;
-    prodi: {
+    programStudis: Array<{
       name: string;
-    };
+    }>;
   };
 };
 
@@ -108,9 +108,10 @@ export function buildConflictDetail(
   }
 
   const prodiEntry = entry as ProdiConflictEntry;
+  const prodiLabel = prodiEntry.course.programStudis.map((item) => item.name).join(', ');
   return {
     type,
-    description: `Prodi ${prodiEntry.course.prodi.name} class ${prodiEntry.course.kelas} has conflict with ${prodiEntry.course.code} - ${prodiEntry.course.name}`,
+    description: `Prodi ${prodiLabel} class ${prodiEntry.course.kelas} has conflict with ${prodiEntry.course.code} - ${prodiEntry.course.name}`,
     conflictingEntry: prodiEntry,
   };
 }

@@ -5,11 +5,16 @@ import {
   dayToReadable,
   slotToTime,
 } from '../../common/schedule-time';
+import { getCourseProgramStudis } from '../../common/helpers/course-program-studi.helper';
 
-const scheduleInclude = {
+const scheduleInclude: any = {
   course: {
     include: {
-      prodi: true,
+      courseClasses: {
+        include: {
+          prodi: true,
+        },
+      },
       lecturers: {
         include: {
           lecturer: {
@@ -45,7 +50,7 @@ const scheduleInclude = {
       status: true,
     },
   },
-} satisfies Prisma.ScheduleEntryInclude;
+};
 
 export function buildScheduleInclude() {
   return scheduleInclude;
@@ -87,9 +92,7 @@ export function buildScheduleWhere(
   return where;
 }
 
-export type ScheduleResponseEntry = Prisma.ScheduleEntryGetPayload<{
-  include: typeof scheduleInclude;
-}>;
+export type ScheduleResponseEntry = any;
 
 export function mapScheduleResponse(entry: ScheduleResponseEntry) {
   const startTime = entry.startTime || slotToTime(entry.startSlot);
@@ -98,6 +101,12 @@ export function mapScheduleResponse(entry: ScheduleResponseEntry) {
 
   return {
     ...entry,
+    course: entry.course
+      ? {
+          ...entry.course,
+          programStudis: getCourseProgramStudis(entry.course),
+        }
+      : entry.course,
     timeSlot: {
       period: entry.startSlot,
       day: dayToReadable(entry.day),

@@ -27,6 +27,14 @@ export {
 } from './class-helper.js';
 
 export {
+  normalizeProdiValues,
+  hasProdiOverlap,
+  formatProdiLabel,
+  buildProdiDayKeys,
+  isSaturdayAllowedForProdi,
+} from './prodi-helper.js';
+
+export {
   PRAYER_TIMES,
   BREAK_WINDOWS,
   ACTIVE_BREAK_DAYS,

@@ -9,7 +9,9 @@ import {
   Max,
   ArrayMinSize,
   ArrayUnique,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 export {
@@ -26,17 +28,29 @@ export enum ClassType {
   SORE = 'SORE',
 }
 
-export class CreateCourseDto {
+export class CourseClassAudienceDto {
   @ApiProperty({
-    description: 'Program studi ID',
+    description: 'Program studi ID for this class audience',
     example: 'cm8z3b1d80001abc123def456',
   })
   @IsString()
   prodiId: string;
 
-  @ApiProperty({ description: 'Class name', example: 'A' })
+  @ApiProperty({ description: 'Class name', example: 'IF-3A' })
   @IsString()
-  kelas: string;
+  className: string;
+}
+
+export class CreateCourseDto {
+  @ApiProperty({
+    description: 'Ordered class audiences for this shared course',
+    type: [CourseClassAudienceDto],
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CourseClassAudienceDto)
+  classes: CourseClassAudienceDto[];
 
   @ApiProperty({ description: 'Course code', example: 'INF101' })
   @IsString()
@@ -89,17 +103,15 @@ export class CreateCourseDto {
 
 export class UpdateCourseDto {
   @ApiPropertyOptional({
-    description: 'Program studi ID',
-    example: 'cm8z3b1d80001abc123def456',
+    description: 'Ordered class audiences for this shared course',
+    type: [CourseClassAudienceDto],
   })
   @IsOptional()
-  @IsString()
-  prodiId?: string;
-
-  @ApiPropertyOptional({ description: 'Class name', example: 'A' })
-  @IsOptional()
-  @IsString()
-  kelas?: string;
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CourseClassAudienceDto)
+  classes?: CourseClassAudienceDto[];
 
   @ApiPropertyOptional({ description: 'Course code', example: 'INF101' })
   @IsOptional()

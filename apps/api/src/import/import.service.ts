@@ -55,7 +55,11 @@ export class ImportService {
     const where: Prisma.CourseWhereInput = { versionId };
 
     if (query.prodiId) {
-      where.prodiId = query.prodiId;
+      (where as any).courseClasses = {
+        some: {
+          prodiId: query.prodiId,
+        },
+      };
     }
 
     if (query.classType) {
@@ -65,7 +69,14 @@ export class ImportService {
     const courses = await prisma.course.findMany({
       where,
       include: {
-        prodi: true,
+        courseClasses: {
+          include: {
+            prodi: true,
+          },
+          orderBy: {
+            sortOrder: 'asc',
+          },
+        },
         lecturers: {
           include: {
             lecturer: true,

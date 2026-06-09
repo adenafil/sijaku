@@ -147,7 +147,7 @@ model ProgramStudi {
   version   AcademicVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
   creator   User?           @relation("ProdiCreatedBy", fields: [createdBy], references: [id])
   updater   User?           @relation("ProdiUpdatedBy", fields: [updatedBy], references: [id])
-  courses   Course[]
+  courseClasses CourseClass[]
   lecturers Lecturer[]
 
   @@unique([versionId, code])
@@ -159,8 +159,8 @@ model ProgramStudi {
 model Course {
   id             String      @id @default(uuid()) @db.VarChar(36)
   versionId      String      @db.VarChar(36)
-  prodiId        String      @db.VarChar(36)
-  kelas          String      @db.VarChar(100)  // Increased from 20 to support multiple classes like "IF-3A, IF-3B,IF-5A, IF-5B"
+  audienceSignature String   @db.VarChar(255)
+  kelas          String      @db.VarChar(255)
   code           String      @db.VarChar(20)
   name           String      @db.VarChar(255)
   sks            Int
@@ -174,18 +174,17 @@ model Course {
   updatedBy      String?     @db.VarChar(36)
 
   version         AcademicVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  prodi           ProgramStudi    @relation(fields: [prodiId], references: [id], onDelete: Cascade)
   creator         User?           @relation("CourseCreatedBy", fields: [createdBy], references: [id])
   updater         User?           @relation("CourseUpdatedBy", fields: [updatedBy], references: [id])
   lecturers       CourseLecturer[]
   rooms           CourseRoom[]
   scheduleEntries ScheduleEntry[]
-  courseClasses   CourseClass[]   // [B-02] Normalized many-to-many relation for individual classes
+  courseClasses   CourseClass[]
 
-  @@unique([versionId, code, kelas, prodiId])
+  @@unique([versionId, code, audienceSignature])
   @@index([versionId])
   @@index([code])
-  @@index([prodiId])
+  @@index([audienceSignature])
   @@index([classType])
   @@index([shouldOnTheLab])
   @@map("courses")
@@ -301,18 +300,21 @@ model CourseRoom {
   @@map("course_rooms")
 }
 
-// [B-02] Normalized model for individual class instances within a course
-// A course can have multiple classes (e.g., "IF-7A", "IF-7B" in "IF-3A, IF-3B,IF-5A, IF-5B")
 model CourseClass {
   id          String   @id @default(uuid()) @db.VarChar(36)
   courseId    String   @db.VarChar(36)
-  className   String   @db.VarChar(20)  // Individual class like "IF-7A", "IF-7B"
+  prodiId     String   @db.VarChar(36)
+  className   String   @db.VarChar(20)
+  sortOrder   Int
   createdAt   DateTime @default(now()) @db.DateTime(0)
 
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  prodi  ProgramStudi @relation(fields: [prodiId], references: [id], onDelete: Cascade)
 
   @@unique([courseId, className])
   @@index([courseId])
+  @@index([courseId, sortOrder])
+  @@index([prodiId])
   @@index([className])
   @@map("course_classes")
 }

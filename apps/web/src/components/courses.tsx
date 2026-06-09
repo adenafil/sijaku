@@ -32,27 +32,16 @@ import {
   getVersionEmptyStateCopy,
 } from '@/lib/academic-version'
 
-// Static Program Studi list for display
-const STATIC_PROGRAM_STUDI = [
-  { id: 'magister-manajemen', name: 'Magister Manajemen' },
-  { id: 'akuntansi', name: 'Akuntansi' },
-  { id: 'ekonomi-syariah', name: 'Ekonomi Syariah' },
-  { id: 'manajemen', name: 'Manajemen' },
-  { id: 'manajemen-rekayasa', name: 'Manajemen Rekayasa' },
-  { id: 'teknik-kimia', name: 'Teknik Kimia' },
-  { id: 'teknik-logistik', name: 'Teknik Logistik' },
-  { id: 'teknologi-industri-pertanian', name: 'Teknologi Industri Pertanian' },
-  { id: 'desain-komunikasi-visual', name: 'Desain Komunikasi Visual' },
-  { id: 'informatika', name: 'Informatika' },
-  { id: 'sistem-informasi', name: 'Sistem Informasi' },
-]
-
 interface CourseDisplay {
   id: string
   kodeMatakuliah: string
   mataKuliah: string
-  prodi: string
-  kelas: string
+  programStudis: Array<{
+    id: string
+    name: string
+    code: string
+  }>
+  classes: string[]
   sks: number
   jenis: 'wajib' | 'pilihan'
   peserta: number
@@ -70,16 +59,15 @@ interface CourseDisplay {
 }
 
 function mapApiCourseToDisplay(apiCourse: ApiCourse): CourseDisplay {
-  // Priority: API prodi > Static mapping > Unknown
-  const prodiName = apiCourse.prodi?.name
-    || STATIC_PROGRAM_STUDI.find(p => p.id === apiCourse.prodiId)?.name
-    || 'Unknown'
   return {
     id: apiCourse.id,
     kodeMatakuliah: apiCourse.code,
     mataKuliah: apiCourse.name,
-    prodi: prodiName,
-    kelas: apiCourse.kelas,
+    programStudis: apiCourse.programStudis,
+    classes: apiCourse.classes
+      .slice()
+      .sort((left, right) => left.sortOrder - right.sortOrder)
+      .map((courseClass) => courseClass.className),
     sks: apiCourse.sks,
     jenis: apiCourse.jenis.toLowerCase() as 'wajib' | 'pilihan',
     peserta: apiCourse.peserta,
@@ -167,18 +155,34 @@ export default function CoursesPage() {
       ),
     },
     {
-      key: 'prodi',
+      key: 'programStudis',
       header: 'Program Studi',
-      cell: (course) => <span className="text-sm text-muted-foreground">{course.prodi}</span>,
+      cell: (course) => (
+        <div className="flex flex-wrap gap-1">
+          {course.programStudis.length > 0 ? (
+            course.programStudis.map((prodi) => (
+              <Badge key={prodi.id} variant="outline" className="text-xs">
+                {prodi.code}
+              </Badge>
+            ))
+          ) : (
+            <span className="text-sm text-muted-foreground italic">No program studi</span>
+          )}
+        </div>
+      ),
     },
     {
-      key: 'kelas',
+      key: 'classes',
       header: 'Class',
       cell: (course) => (
         <div>
-          <Badge variant="secondary" className="font-normal bg-secondary/60">
-            {course.kelas}
-          </Badge>
+          <div className="flex flex-wrap gap-1">
+            {course.classes.map((className) => (
+              <Badge key={className} variant="secondary" className="font-normal bg-secondary/60">
+                {className}
+              </Badge>
+            ))}
+          </div>
           <div className="text-xs text-muted-foreground mt-1 capitalize">
             {course.classType}
           </div>

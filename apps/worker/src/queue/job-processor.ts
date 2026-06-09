@@ -187,7 +187,15 @@ export async function processOptimizationJob(job: Job) {
   async function checkCancellation(iteration?: number): Promise<boolean> {
     if (abortController.signal.aborted) return true;
 
-    const cancelled = await progressRedisClient.get(cancellationKey);
+    let cancelled: string | null = null;
+
+    try {
+      cancelled = await progressRedisClient.get(cancellationKey);
+    } catch (error) {
+      console.error('Failed to read cancellation state from Redis:', error);
+      return false;
+    }
+
     if (!cancelled) return false;
 
     if (!cancellationLogged) {
@@ -456,7 +464,11 @@ export async function processOptimizationJob(job: Job) {
       );
     }
 
-    await batchWriter.flush();
+    try {
+      await batchWriter.flush();
+    } catch (error) {
+      console.error('Final iteration batch flush failed; continuing with optimization finalization:', error);
+    }
 
     console.log('\n📈 Performance Metrics:');
     // console.log(performanceCollector.getReport());
@@ -687,8 +699,12 @@ export async function processOptimizationJob(job: Job) {
         status: OptimizationStatus.CANCELLED,
         errorMessage: null,
       });
-      await progressRedisClient.del(cancellationKey);
-      await progressRedisClient.del(progressKey);
+      try {
+        await progressRedisClient.del(cancellationKey);
+        await progressRedisClient.del(progressKey);
+      } catch (error) {
+        console.error('Failed to clear cancellation/progress keys from Redis:', error);
+      }
       await cleanupWorkerResources('cancelled');
       return { success: false, cancelled: true, optimizationId };
     }

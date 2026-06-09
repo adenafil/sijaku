@@ -102,13 +102,13 @@ export class FixRoomCapacity implements MoveGenerator<TimetableState> {
     // Sort by capacity (prefer smaller rooms that still fit, to save larger rooms)
     suitableRooms.sort((a, b) => a.capacity - b.capacity);
 
-    const { preferred } = partitionRoomsByWhitelist(
+    const { preferred, fallback } = partitionRoomsByWhitelist(
       entry,
       suitableRooms,
       (room) => room.code,
     );
 
-    return preferred;
+    return preferred.length > 0 ? preferred : fallback;
   }
 
   generate(state: TimetableState, temperature: number): TimetableState {
@@ -134,6 +134,8 @@ export class FixRoomCapacity implements MoveGenerator<TimetableState> {
       // Found a suitable room at current time - just change room
       const newRoom = suitableRooms[0]!; // Already sorted by capacity
       entry.room = newRoom.code;
+      entry.usedRoomWhitelistFallback = !!entry.allowedRooms?.length && !entry.allowedRooms.includes(newRoom.code);
+      entry.hasRoomCapacityOverflow = false;
 
       // Update overflow status
       const isLabRoom = newRoom.type.toLowerCase().includes('lab');
@@ -177,6 +179,8 @@ export class FixRoomCapacity implements MoveGenerator<TimetableState> {
       endTime: combo.timeSlot.endTime,
     };
     entry.room = combo.room;
+    entry.usedRoomWhitelistFallback = !!entry.allowedRooms?.length && !entry.allowedRooms.includes(combo.room);
+    entry.hasRoomCapacityOverflow = false;
 
     // Update overflow status
     const isLabRoom = combo.roomType.toLowerCase().includes('lab');

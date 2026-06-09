@@ -44,6 +44,8 @@ function setStoredPrisma(prisma: PrismaClient | undefined): void {
   globalThis.prismaInitialized = Boolean(prisma);
 }
 
+let prismaDisconnectPromise: Promise<void> | null = null;
+
 export async function getPrisma(): Promise<PrismaClient> {
   const existingPrisma = getStoredPrisma();
   if (existingPrisma) {
@@ -53,6 +55,27 @@ export async function getPrisma(): Promise<PrismaClient> {
   const prisma = await initializePrisma();
   setStoredPrisma(prisma);
   return prisma;
+}
+
+export async function disconnectPrisma(): Promise<void> {
+  const prismaClient = getStoredPrisma();
+  if (!prismaClient) {
+    return;
+  }
+
+  if (!prismaDisconnectPromise) {
+    prismaDisconnectPromise = prismaClient
+      .$disconnect()
+      .catch((error) => {
+        throw error;
+      })
+      .finally(() => {
+        setStoredPrisma(undefined);
+        prismaDisconnectPromise = null;
+      });
+  }
+
+  await prismaDisconnectPromise;
 }
 
 // For modules that need sync access but will be initialized
@@ -72,32 +95,5 @@ export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
 if (process.env.NODE_ENV === 'production') {
   initializePrisma().catch(console.error);
 }
-
-// Graceful shutdown
-process.on('beforeExit', async () => {
-  const prismaClient = getStoredPrisma();
-  if (prismaClient) {
-    await prismaClient.$disconnect();
-    setStoredPrisma(undefined);
-  }
-});
-
-process.on('SIGINT', async () => {
-  const prismaClient = getStoredPrisma();
-  if (prismaClient) {
-    await prismaClient.$disconnect();
-    setStoredPrisma(undefined);
-  }
-  process.exit(0);
-});
-
-process.on('SIGTERM', async () => {
-  const prismaClient = getStoredPrisma();
-  if (prismaClient) {
-    await prismaClient.$disconnect();
-    setStoredPrisma(undefined);
-  }
-  process.exit(0);
-});
 
 export * from '@prisma/client';

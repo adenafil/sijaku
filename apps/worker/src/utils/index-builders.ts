@@ -4,6 +4,7 @@
  */
 
 import type { ScheduleEntry } from '../types/index.js';
+import { buildProdiDayKeys } from './prodi-helper.js';
 import { timeToMinutes } from './time.js';
 
 export interface TimeRange {
@@ -77,14 +78,15 @@ export function buildProdiDayIndex(schedule: ScheduleEntry[]): Map<string, TimeR
   const index = new Map<string, TimeRange[]>();
   
   for (const entry of schedule) {
-    const key = `${entry.prodi}_${entry.timeSlot.day}`;
     const start = timeToMinutes(entry.timeSlot.startTime);
     const end = timeToMinutes(entry.timeSlot.endTime);
-    
-    if (!index.has(key)) {
-      index.set(key, []);
+
+    for (const key of buildProdiDayKeys(entry.prodi, entry.timeSlot.day)) {
+      if (!index.has(key)) {
+        index.set(key, []);
+      }
+      index.get(key)!.push({ start, end, entry });
     }
-    index.get(key)!.push({ start, end, entry });
   }
   
   // Sort each group by start time

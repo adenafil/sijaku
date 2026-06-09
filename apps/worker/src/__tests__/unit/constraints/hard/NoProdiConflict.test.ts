@@ -53,6 +53,10 @@ describe('NoProdiConflict', () => {
     PrayerOverlapCache.clear();
   });
 
+  test('exposes a stable constraint key for targeted repair operators', () => {
+    expect(constraint.key).toBe('no_prodi_conflict');
+  });
+
   describe('evaluate', () => {
     test('returns 1 when no prodi conflicts exist', () => {
       const state = createMockState([

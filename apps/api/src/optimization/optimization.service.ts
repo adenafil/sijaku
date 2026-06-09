@@ -198,7 +198,7 @@ export class OptimizationService {
    * Get optimization result by ID
    */
   async findOne(id: string) {
-    const result = await prisma.optimizationResult.findUnique({
+    const result: any = await prisma.optimizationResult.findUnique({
       where: { id },
       include: {
         user: {
@@ -221,7 +221,11 @@ export class OptimizationService {
           include: {
             course: {
               include: {
-                prodi: true,
+                courseClasses: {
+                  include: {
+                    prodi: true,
+                  },
+                },
                 lecturers: {
                   include: {
                     lecturer: {
@@ -265,7 +269,7 @@ export class OptimizationService {
           },
         },
       },
-    });
+    } as any);
 
     if (!result) {
       throw new NotFoundException(

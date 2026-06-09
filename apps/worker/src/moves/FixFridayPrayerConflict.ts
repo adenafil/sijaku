@@ -12,7 +12,7 @@
 
 import type { MoveGenerator } from 'timetable-sa';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
-import { getValidTimeSlotAndRoomCombinationsWithPriority, calculateEndTime, isValidFridayStartTime } from '../utils/index.js';
+import { getValidTimeSlotAndRoomCombinationsWithPriority, calculateEndTime, hasProdiOverlap, isValidFridayStartTime } from '../utils/index.js';
 
 export class FixFridayPrayerConflict implements MoveGenerator<TimetableState> {
   name = 'Fix Friday Prayer Conflict';
@@ -100,7 +100,7 @@ export class FixFridayPrayerConflict implements MoveGenerator<TimetableState> {
         const sharesLecturer = targetEntry.lecturers.some(lec => other.lecturers.includes(lec));
         
         // Or if they share the same prodi (would cause prodi conflict)
-        const sharesProdi = targetEntry.prodi === other.prodi;
+        const sharesProdi = hasProdiOverlap(targetEntry.prodi, other.prodi);
         
         if (sharesLecturer || sharesProdi) {
           // This class might be blocking us - it's a push candidate

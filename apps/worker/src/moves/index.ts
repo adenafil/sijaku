@@ -12,3 +12,4 @@ export { ChangeTimeSlotAndRoom } from './ChangeTimeSlotAndRoom.js';
 export { FixLecturerConflict } from './FixLecturerConflict.js';
 export { FixRoomConflict } from './FixRoomConflict.js';
 export { FixRoomCapacity } from './FixRoomCapacity.js';
+export { FixProdiConflict } from './FixProdiConflict.js';

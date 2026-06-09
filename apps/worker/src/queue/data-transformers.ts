@@ -9,20 +9,30 @@ export function transformCoursesData(courses: any[]) {
       id: courses[0].id,
       code: courses[0].code,
       name: courses[0].name,
-      prodi: courses[0].prodi?.name,
+      prodi: (courses[0].courseClasses ?? []).map((item: any) => item.prodi?.name).filter(Boolean).join(', '),
       lecturersCount: courses[0].lecturers?.length,
     });
   }
 
   return courses.map((course) => {
     const lecturers = course.lecturers || [];
+    const courseClasses = [...(course.courseClasses ?? [])].sort(
+      (left: any, right: any) => (left.sortOrder ?? 0) - (right.sortOrder ?? 0),
+    );
+    const uniqueProdiNames = Array.from(
+      new Map(
+        courseClasses
+          .filter((item: any) => item.prodi)
+          .map((item: any) => [item.prodi.id, item.prodi.name]),
+      ).values(),
+    );
     const orderedLecturers = [...lecturers].sort(
       (left: any, right: any) => (left.position ?? 0) - (right.position ?? 0),
     );
 
     return {
-      Prodi: (course.prodi?.name || 'Unknown').toUpperCase(),
-      Kelas: course.kelas || 'A',
+      Prodi: (uniqueProdiNames.join(', ') || 'Unknown').toUpperCase(),
+      Kelas: courseClasses.map((item: any) => item.className).join(', ') || course.kelas || 'A',
       Kode_Matakuliah: course.code,
       Mata_Kuliah: course.name,
       SKS: course.sks,
@@ -40,7 +50,7 @@ export function transformCoursesData(courses: any[]) {
           .filter(Boolean)
           .join(', ') || '',
       _id: course.id,
-      _prodiId: course.prodiId,
+      _prodiIds: courseClasses.map((item: any) => item.prodiId),
     };
   });
 }

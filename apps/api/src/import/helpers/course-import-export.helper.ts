@@ -43,9 +43,13 @@ type CourseImportExportRoom = {
 };
 
 type CourseImportExportSource = {
-  prodi: {
+  programStudis?: Array<{
     name: string;
-  } | null;
+  }>;
+  classes?: Array<{
+    className: string;
+    sortOrder: number;
+  }>;
   kelas: string;
   code: string;
   name: string;
@@ -70,9 +74,16 @@ function getLecturerCodes(lecturers: CourseImportExportLecturer[] | undefined): 
 export function createCourseImportExportRow(
   source: CourseImportExportSource,
 ): CourseImportExportRow {
+  const prodiNames = (source.programStudis ?? []).map((item) => item.name).join(', ');
+  const orderedClasses = (source.classes ?? [])
+    .slice()
+    .sort((left, right) => left.sortOrder - right.sortOrder)
+    .map((item) => item.className)
+    .join(', ');
+
   return {
-    Prodi: source.prodi?.name ?? '',
-    Kelas: source.kelas,
+    Prodi: prodiNames,
+    Kelas: orderedClasses || source.kelas,
     Kode_Matakuliah: source.code,
     Mata_Kuliah: source.name,
     SKS: source.sks,

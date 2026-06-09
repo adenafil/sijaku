@@ -228,29 +228,45 @@ export async function bulkInsertIterations(
 ): Promise<void> {
   if (iterations.length === 0) return
 
-  // Use createMany for better performance
-  // Note: This requires the iterations to not already exist
-  await prisma.optimizationIteration.createMany({
-    data: iterations.map(data => ({
+  const payload = iterations.map(data => ({
+    optimizationId,
+    iteration: data.iteration,
+    cost: data.cost,
+    bestCost: data.bestCost ?? null,
+    temperature: data.temperature,
+    hardViolations: data.hardViolations,
+    softViolations: data.softViolations,
+    tabuHits: data.tabuHits,
+    tabuSize: data.tabuSize ?? null,
+    acceptedMoves: data.acceptedMoves ?? 0,
+    rejectedMoves: data.rejectedMoves ?? 0,
+    totalReheats: data.totalReheats ?? 0,
+    stagnationCount: data.stagnationCount ?? 0,
+    phase: data.phase ?? null,
+    improvement: data.improvement ?? null,
+  }))
+
+  try {
+    await prisma.optimizationIteration.createMany({
+      data: payload,
+      skipDuplicates: true,
+    })
+    return
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.error('bulkInsertIterations createMany failed, falling back to per-iteration upsert', {
       optimizationId,
-      iteration: data.iteration,
-      cost: data.cost,
-      bestCost: data.bestCost ?? null,            // v2.4.0: Save best cost for convergence tracking
-      temperature: data.temperature,
-      hardViolations: data.hardViolations,
-      softViolations: data.softViolations,
-      tabuHits: data.tabuHits,
-      tabuSize: data.tabuSize ?? null,           // v2.4.0: Current tabu list size
-      // v2.4.0: Additional real-time metrics
-      acceptedMoves: data.acceptedMoves ?? 0,
-      rejectedMoves: data.rejectedMoves ?? 0,
-      totalReheats: data.totalReheats ?? 0,
-      stagnationCount: data.stagnationCount ?? 0,
-      phase: data.phase ?? null,
-      improvement: data.improvement ?? null,
-    })),
-    skipDuplicates: true,
-  })
+      count: iterations.length,
+      message,
+    })
+  }
+
+  for (const data of iterations) {
+    await upsertIterationOptimized(prisma, {
+      ...data,
+      optimizationId,
+    })
+  }
 }
 
 /**

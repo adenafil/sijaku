@@ -29,6 +29,7 @@ import {
   FixLecturerConflict,
   FixRoomConflict,
   FixRoomCapacity,
+  FixProdiConflict,
 } from '../moves/index.js';
 
 const HARD_CONSTRAINTS: Constraint<TimetableState>[] = [
@@ -61,6 +62,7 @@ export function buildMoveGenerators(): MoveGenerator<TimetableState>[] {
     new FixLecturerConflict(),
     new FixRoomConflict(),
     new FixRoomCapacity(),
+    new FixProdiConflict(),
     new ChangeTimeSlotAndRoom(),
     new ChangeTimeSlot(),
     new ChangeRoom(),

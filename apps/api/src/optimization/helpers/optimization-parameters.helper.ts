@@ -35,6 +35,7 @@ const DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES = [
   'Fix Lecturer Conflict',
   'Fix Room Conflict',
   'Fix Room Capacity',
+  'Fix Prodi Conflict',
 ] as const;
 
 const DEFAULT_OPTIMIZATION_PARAMETERS: NormalizedOptimizationParameters = {

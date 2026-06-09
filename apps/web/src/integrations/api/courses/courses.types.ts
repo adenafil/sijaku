@@ -30,7 +30,7 @@ export interface PaginatedResponse<T> {
 
 export interface Course {
   id: string;
-  prodiId: string;
+  audienceSignature: string;
   kelas: string;
   code: string;
   name: string;
@@ -41,11 +41,22 @@ export interface Course {
   shouldOnTheLab: boolean;
   createdAt: Date;
   updatedAt: Date;
-  prodi?: {
+  classes: Array<{
+    id: string;
+    prodiId: string;
+    className: string;
+    sortOrder: number;
+    prodi: {
+      id: string;
+      name: string;
+      code: string;
+    };
+  }>;
+  programStudis: Array<{
     id: string;
     name: string;
     code: string;
-  };
+  }>;
   lecturers?: Array<{
     id: string
     position: number
@@ -74,12 +85,16 @@ export interface Course {
   }>;
 }
 
+export interface CourseClassAudienceInput {
+  prodiId: string;
+  className: string;
+}
+
 // Paginated Course Response
 export type PaginatedCourses = PaginatedResponse<Course>;
 
 export interface CreateCourseDto {
-  prodiId: string;
-  kelas: string;
+  classes: CourseClassAudienceInput[];
   code: string;
   name: string;
   sks: number;
@@ -90,8 +105,7 @@ export interface CreateCourseDto {
 }
 
 export interface UpdateCourseDto {
-  prodiId?: string;
-  kelas?: string;
+  classes?: CourseClassAudienceInput[];
   code?: string;
   name?: string;
   sks?: number;

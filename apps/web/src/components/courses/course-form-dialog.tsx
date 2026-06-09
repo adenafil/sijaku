@@ -45,9 +45,13 @@ interface CourseFormDialogProps {
   onClose: () => void
 }
 
-interface FormData {
+interface CourseAudienceFormRow {
   prodiId: string
-  kelas: string
+  className: string
+}
+
+interface FormData {
+  classes: CourseAudienceFormRow[]
   code: string
   name: string
   sks: number
@@ -60,6 +64,13 @@ interface FormData {
 }
 
 const COURSES_KEY = 'courses'
+
+function createEmptyAudienceRow(): CourseAudienceFormRow {
+  return {
+    prodiId: '',
+    className: '',
+  }
+}
 
 function getRoomIneligibilityReason(
   room: { capacity: number; type: RoomType },
@@ -109,8 +120,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
   )
   
   const [formData, setFormData] = useState<FormData>({
-    prodiId: '',
-    kelas: '',
+    classes: [createEmptyAudienceRow()],
     code: '',
     name: '',
     sks: 3,
@@ -127,8 +137,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
   const resetForm = () => {
     hasHydratedFormRef.current = false
     setFormData({
-      prodiId: '',
-      kelas: '',
+      classes: [createEmptyAudienceRow()],
       code: '',
       name: '',
       sks: 3,
@@ -216,8 +225,12 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
       .filter((lecturerId): lecturerId is string => Boolean(lecturerId))
 
     setFormData({
-      prodiId: course.prodiId,
-      kelas: course.kelas,
+      classes: course.classes.length > 0
+        ? course.classes.map((courseClass) => ({
+            prodiId: courseClass.prodiId,
+            className: courseClass.className,
+          }))
+        : [createEmptyAudienceRow()],
       code: course.code,
       name: course.name,
       sks: course.sks,
@@ -274,6 +287,23 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    const normalizedClasses = formData.classes
+      .map((item) => ({
+        prodiId: item.prodiId.trim(),
+        className: item.className.trim().toUpperCase(),
+      }))
+      .filter((item) => item.prodiId.length > 0 || item.className.length > 0)
+
+    if (normalizedClasses.length === 0) {
+      toast.error('Add at least one class audience before saving the course')
+      return
+    }
+
+    if (normalizedClasses.some((item) => item.prodiId.length === 0 || item.className.length === 0)) {
+      toast.error('Every audience row must include both Program Studi and class name')
+      return
+    }
+
     if (formData.lecturerIds.length === 0) {
       toast.error('Select at least one lecturer before saving the course')
       return
@@ -285,17 +315,21 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
         rooms,
         ...courseData 
       } = formData
+      const payload = {
+        ...courseData,
+        classes: normalizedClasses,
+      }
       
       let targetCourseId: string
       let savedCourse: Course
       
       // Step 1: Create or update course (without lecturers)
       if (isEditing && courseId) {
-        savedCourse = await updateCourse.mutateAsync({ id: courseId, data: courseData })
+        savedCourse = await updateCourse.mutateAsync({ id: courseId, data: payload })
         targetCourseId = savedCourse.id
         toast.success('Course updated successfully')
       } else {
-        savedCourse = await createCourse.mutateAsync(courseData)
+        savedCourse = await createCourse.mutateAsync(payload)
         targetCourseId = savedCourse.id
         toast.success('Course created successfully')
       }
@@ -338,34 +372,6 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
         </SheetHeader>
 
         <form onSubmit={handleSubmit} className="mx-4 space-y-4 pb-24">
-          {/* Program Studi Select */}
-          <div className="space-y-2">
-            <Label>Program Studi</Label>
-            <Select
-              value={formData.prodiId}
-              onValueChange={(value) => setFormData({ ...formData, prodiId: value })}
-              disabled={isSubmitting}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select Program Studi" />
-              </SelectTrigger>
-              <SelectContent>
-                {isLoadingProgramStudi ? (
-                  <SelectItem value="__loading__" disabled>Loading...</SelectItem>
-                ) : programStudiList?.length === 0 ? (
-                  <SelectItem value="__empty__" disabled>No Program Studi available</SelectItem>
-                ) : (
-                  programStudiList?.map((prodi) => (
-                    <SelectItem key={prodi.id} value={prodi.id}>
-                      {prodi.name}
-                    </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
-          </div>
-          
-          {/* Code and Class */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <Label>Course Code</Label>
@@ -376,15 +382,114 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
                 disabled={isSubmitting}
               />
             </div>
-            
+
             <div className="space-y-2">
-              <Label>Class</Label>
-              <Input
-                value={formData.kelas}
-                onChange={(e) => setFormData({ ...formData, kelas: e.target.value })}
-                placeholder="e.g., IF-3A"
-                disabled={isSubmitting}
-              />
+              <Label>Audience Summary</Label>
+              <div className="min-h-10 rounded-md border border-dashed bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
+                {formData.classes
+                  .map((item) => item.className.trim())
+                  .filter(Boolean)
+                  .join(', ') || 'No class audience added yet'}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3 rounded-lg border border-border/60 bg-muted/10 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <Label>Class Audiences</Label>
+                <p className="text-sm text-muted-foreground">
+                  One course can target multiple Program Studi. Each class row must match the prodi code prefix, for example `TIP-2A` for TIP.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setFormData((prev) => ({
+                  ...prev,
+                  classes: [...prev.classes, createEmptyAudienceRow()],
+                }))}
+                disabled={isSubmitting || isLoadingProgramStudi}
+              >
+                <Plus className="mr-2 size-4" />
+                Add Class
+              </Button>
+            </div>
+
+            <div className="space-y-3">
+              {formData.classes.map((item, index) => (
+                <div key={`${index}-${item.prodiId}-${item.className}`} className="grid grid-cols-1 gap-3 rounded-md border bg-background p-3 md:grid-cols-[1.3fr_1fr_auto] md:items-end">
+                  <div className="space-y-2">
+                    <Label>Program Studi {index + 1}</Label>
+                    <Select
+                      value={item.prodiId}
+                      onValueChange={(value) => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          classes: prev.classes.map((audience, audienceIndex) =>
+                            audienceIndex === index ? { ...audience, prodiId: value } : audience,
+                          ),
+                        }))
+                      }}
+                      disabled={isSubmitting}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select Program Studi" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {isLoadingProgramStudi ? (
+                          <SelectItem value="__loading__" disabled>Loading...</SelectItem>
+                        ) : programStudiList?.length === 0 ? (
+                          <SelectItem value="__empty__" disabled>No Program Studi available</SelectItem>
+                        ) : (
+                          programStudiList?.map((prodi) => (
+                            <SelectItem key={prodi.id} value={prodi.id}>
+                              {prodi.code} · {prodi.name}
+                            </SelectItem>
+                          ))
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Class Name</Label>
+                    <Input
+                      value={item.className}
+                      onChange={(e) => {
+                        const value = e.target.value
+                        setFormData((prev) => ({
+                          ...prev,
+                          classes: prev.classes.map((audience, audienceIndex) =>
+                            audienceIndex === index ? { ...audience, className: value } : audience,
+                          ),
+                        }))
+                      }}
+                      placeholder="e.g., TIP-2A"
+                      disabled={isSubmitting}
+                    />
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        classes: prev.classes.length === 1
+                          ? [createEmptyAudienceRow()]
+                          : prev.classes.filter((_, audienceIndex) => audienceIndex !== index),
+                      }))
+                    }}
+                    disabled={isSubmitting}
+                    aria-label={`Remove audience row ${index + 1}`}
+                  >
+                    <X className="size-4" />
+                  </Button>
+                </div>
+              ))}
             </div>
           </div>
           

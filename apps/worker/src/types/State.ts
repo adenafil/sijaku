@@ -14,7 +14,7 @@ export interface ScheduleEntry {
   classId: string;              // Course code
   className: string;            // Course name
   class: string | string[];     // Class section(s)
-  prodi: string;                // Study program
+  prodi: string | string[];     // Study program(s)
   lecturers: string[];          // Lecturer codes
   allowedRooms?: string[];      // Preferred/allowed room codes from admin config
   room: string;                 // Room code
@@ -25,6 +25,10 @@ export interface ScheduleEntry {
   classType: string;           // "pagi" or "sore"
   prayerTimeAdded: number;     // Minutes added for prayer time
   isOverflowToLab?: boolean;   // Non-lab class using lab room
+  usedRoomWhitelistFallback?: boolean; // Assigned outside configured preferred rooms
+  hasRoomCapacityOverflow?: boolean;   // Assigned to a room below participant capacity
+  initialPlacementMode?: 'strict' | 'fallback_non_whitelist' | 'fallback_capacity_overflow' | 'forced_min_violation';
+  initialViolationSummary?: string[];
 }
 
 /**

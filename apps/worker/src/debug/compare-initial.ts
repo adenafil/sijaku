@@ -19,7 +19,7 @@ function transformCoursesData(courses: any[]) {
     );
 
     return {
-      Prodi: (course.prodi?.name || 'Unknown').toUpperCase(),
+      Prodi: ((course.courseClasses ?? []).map((item: any) => item.prodi?.name).filter(Boolean).join(', ') || 'Unknown').toUpperCase(),
       Kelas: course.kelas || 'A',
       Kode_Matakuliah: course.code,
       Mata_Kuliah: course.name,

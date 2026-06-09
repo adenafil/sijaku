@@ -73,12 +73,21 @@ export function mapEntriesToWorkerSchedule(
       course.lecturers.length > 0
         ? course.lecturers.map((item) => item.lecturer.code)
         : [selectedLecturer.code];
+    const orderedClasses = [...course.courseClasses].sort(
+      (left, right) => left.sortOrder - right.sortOrder,
+    );
+    const classNames = orderedClasses.map((item) => item.className);
+    const prodiNames = Array.from(
+      new Map(
+        orderedClasses.map((item) => [item.prodiId, item.prodi.name] as const),
+      ).values(),
+    );
 
     return {
       classId: course.code,
       className: course.name,
-      class: course.kelas,
-      prodi: course.prodi.name,
+      class: classNames.length === 1 ? classNames[0] : classNames,
+      prodi: prodiNames.length === 1 ? prodiNames[0] : prodiNames,
       lecturers: lecturersForClass,
       room: room.code,
       timeSlot: {

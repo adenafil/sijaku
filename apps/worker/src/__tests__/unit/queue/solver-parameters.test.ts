@@ -5,6 +5,12 @@ import { resolve } from 'node:path'
 import { resolveSolverParameters } from '../../../queue/solver-parameters.js'
 
 describe('solver parameters', () => {
+  test('includes Fix Prodi Conflict in the default intensification targeted operators', () => {
+    expect(resolveSolverParameters({}).intensificationTargetedOperatorNames).toContain(
+      'Fix Prodi Conflict',
+    )
+  })
+
   test('preserves logInterval from resolved parameters', () => {
     expect(resolveSolverParameters({ logInterval: 500 }).logInterval).toBe(500)
   })

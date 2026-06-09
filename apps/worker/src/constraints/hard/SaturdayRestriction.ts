@@ -4,6 +4,7 @@
 
 import type { Constraint } from 'timetable-sa';
 import type { TimetableState } from '../../types/index.js';
+import { formatProdiLabel, isSaturdayAllowedForProdi } from '../../utils/index.js';
 
 export class SaturdayRestriction implements Constraint<TimetableState> {
   name = 'Saturday Restriction';
@@ -15,8 +16,7 @@ export class SaturdayRestriction implements Constraint<TimetableState> {
 
     for (const entry of schedule) {
       if (entry.timeSlot.day === 'Saturday') {
-        const isMagisterManajemen = entry.prodi.toLowerCase().includes('magister manajemen');
-        if (!isMagisterManajemen) {
+        if (!isSaturdayAllowedForProdi(entry.prodi)) {
           violationCount++;
         }
       }
@@ -31,9 +31,8 @@ export class SaturdayRestriction implements Constraint<TimetableState> {
 
     for (const entry of schedule) {
       if (entry.timeSlot.day === 'Saturday') {
-        const isMagisterManajemen = entry.prodi.toLowerCase().includes('magister manajemen');
-        if (!isMagisterManajemen) {
-          return `Only Magister Manajemen allowed on Saturday, but class ${entry.classId} is from ${entry.prodi}`;
+        if (!isSaturdayAllowedForProdi(entry.prodi)) {
+          return `Only Magister Manajemen allowed on Saturday, but class ${entry.classId} is from ${formatProdiLabel(entry.prodi)}`;
         }
       }
     }
@@ -47,10 +46,9 @@ export class SaturdayRestriction implements Constraint<TimetableState> {
 
     for (const entry of schedule) {
       if (entry.timeSlot.day === 'Saturday') {
-        const isMagisterManajemen = entry.prodi.toLowerCase().includes('magister manajemen');
-        if (!isMagisterManajemen) {
+        if (!isSaturdayAllowedForProdi(entry.prodi)) {
           violations.push(
-            `Only Magister Manajemen allowed on Saturday, but class ${entry.classId} (${entry.className}) is from ${entry.prodi}`
+            `Only Magister Manajemen allowed on Saturday, but class ${entry.classId} (${entry.className}) is from ${formatProdiLabel(entry.prodi)}`
           );
         }
       }

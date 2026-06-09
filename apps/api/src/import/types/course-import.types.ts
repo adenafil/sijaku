@@ -8,7 +8,7 @@ export type PrismaImportClient = typeof prisma;
 export type ParsedCourseImportRow = {
   row: ExcelRow;
   rowNum: number;
-  prodiName: string;
+  prodiNames: string[];
   kelas: string;
   code: string;
   name: string;
@@ -26,16 +26,20 @@ export type PreparedCourseRow = {
   row: ExcelRow;
   rowNum: number;
   key: string;
+  audienceSignature: string;
   code: string;
   kelas: string;
   name: string;
-  prodiId: string;
   sks: number;
   jenis: CourseJenis;
   peserta: number;
   classType: ClassType;
   shouldOnTheLab: boolean;
-  classNames: string[];
+  classes: Array<{
+    className: string;
+    prodiId: string;
+    sortOrder: number;
+  }>;
   lecturers: Array<{
     lecturerId: string;
     position: number;

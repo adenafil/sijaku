@@ -11,6 +11,7 @@ describe('solver factory metadata', () => {
     expect(keyedHardConstraints.get('No Lecturer Conflict')).toBe('no_lecturer_conflict');
     expect(keyedHardConstraints.get('No Room Conflict')).toBe('no_room_conflict');
     expect(keyedHardConstraints.get('Room Capacity')).toBe('room_capacity');
+    expect(keyedHardConstraints.get('No Prodi Conflict')).toBe('no_prodi_conflict');
   });
 
   test('includes the daily campus consistency soft constraint in active solver constraints', () => {
@@ -48,6 +49,10 @@ describe('solver factory metadata', () => {
     expect(moveMetadata.get('Fix Room Capacity')).toEqual({
       targetConstraintTypes: ['hard'],
       targetConstraintKeys: ['room_capacity'],
+    });
+    expect(moveMetadata.get('Fix Prodi Conflict')).toEqual({
+      targetConstraintTypes: ['hard'],
+      targetConstraintKeys: ['no_prodi_conflict'],
     });
 
     expect(moveMetadata.has('Fix Max Daily Periods')).toBe(false);

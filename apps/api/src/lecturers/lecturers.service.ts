@@ -234,7 +234,11 @@ export class LecturersService {
       include: {
         course: {
           include: {
-            prodi: true,
+            courseClasses: {
+              include: {
+                prodi: true,
+              },
+            },
           },
         },
       },

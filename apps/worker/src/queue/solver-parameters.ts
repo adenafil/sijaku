@@ -2,6 +2,7 @@ const DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES: string[] = [
   'Fix Lecturer Conflict',
   'Fix Room Conflict',
   'Fix Room Capacity',
+  'Fix Prodi Conflict',
 ];
 
 export const DEFAULT_SOLVER_PARAMETERS = {

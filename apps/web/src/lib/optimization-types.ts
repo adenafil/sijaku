@@ -55,6 +55,7 @@ export const DEFAULT_INTENSIFICATION_TARGETED_OPERATOR_NAMES = [
   'Fix Lecturer Conflict',
   'Fix Room Conflict',
   'Fix Room Capacity',
+  'Fix Prodi Conflict',
 ] as const
 
 export const DEFAULT_SA_CONFIG: SAConfig = {

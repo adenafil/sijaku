@@ -224,12 +224,14 @@ export class ActivityLogMiddleware implements NestMiddleware {
               action === 'create'
                 ? {
                     code: this.getBodyValue(req.body?.code),
-                    kelas: this.getBodyValue(req.body?.kelas),
-                    prodiId: this.getBodyValue(req.body?.prodiId),
                   }
                 : { id },
             include: {
-              prodi: { select: { id: true, code: true, name: true } },
+              courseClasses: {
+                include: {
+                  prodi: { select: { id: true, code: true, name: true } },
+                },
+              },
               lecturers: {
                 include: {
                   lecturer: { select: { id: true, code: true, name: true } },

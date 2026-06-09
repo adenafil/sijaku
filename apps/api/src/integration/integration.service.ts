@@ -23,6 +23,10 @@ import {
   compareIntegrationApiKey,
   generateIntegrationApiKey,
 } from './integration-key.helper';
+import {
+  getCourseProgramStudis,
+  getPrimaryCourseProgramStudi,
+} from '../common/helpers/course-program-studi.helper';
 import type {
   IntegrationScheduleItemDto,
   IntegrationSettingsDto,
@@ -30,10 +34,14 @@ import type {
 } from './dto/integration.dto';
 
 const GENERAL_SETTINGS_ID = 'general';
-const INTEGRATION_SCHEDULE_INCLUDE = {
+const INTEGRATION_SCHEDULE_INCLUDE: any = {
   course: {
     include: {
-      prodi: true,
+      courseClasses: {
+        include: {
+          prodi: true,
+        },
+      },
     },
   },
   lecturer: {
@@ -53,11 +61,9 @@ const INTEGRATION_SCHEDULE_INCLUDE = {
       type: true,
     },
   },
-} satisfies Prisma.ScheduleEntryInclude;
+};
 
-type IntegrationScheduleEntry = Prisma.ScheduleEntryGetPayload<{
-  include: typeof INTEGRATION_SCHEDULE_INCLUDE;
-}>;
+type IntegrationScheduleEntry = any;
 
 type IntegrationAppSettings = Pick<
   Prisma.AppSettingGetPayload<Record<string, never>>,
@@ -264,9 +270,9 @@ export class IntegrationService {
       lecturerCode: entry.lecturer.code,
       lecturerName: entry.lecturer.name,
       sourceLecturerCode: entry.lecturerCode,
-      programStudiId: entry.course.prodi.id,
-      programStudiCode: entry.course.prodi.code,
-      programStudiName: entry.course.prodi.name,
+      programStudiId: getPrimaryCourseProgramStudi(entry.course)?.id ?? '',
+      programStudiCode: getPrimaryCourseProgramStudi(entry.course)?.code ?? '',
+      programStudiName: getCourseProgramStudis(entry.course).map((item) => item.name).filter(Boolean).join(', '),
       sourceRoomCode: entry.roomCode,
       isOptimized: entry.isOptimized,
       isManualEdit: entry.isManualEdit,

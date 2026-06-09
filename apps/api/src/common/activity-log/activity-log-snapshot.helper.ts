@@ -13,7 +13,11 @@ export async function getActivityBeforeSnapshot(
     return prismaClient.course.findUnique({
       where: { id },
       include: {
-        prodi: { select: { id: true, code: true, name: true } },
+        courseClasses: {
+          include: {
+            prodi: { select: { id: true, code: true, name: true } },
+          },
+        },
         lecturers: {
           include: {
             lecturer: { select: { id: true, code: true, name: true } },

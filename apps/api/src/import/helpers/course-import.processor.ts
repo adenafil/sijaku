@@ -1,7 +1,4 @@
-import {
-  ClassType,
-  CourseJenis,
-} from '@sijaku/database';
+import { ClassType, CourseJenis } from '@sijaku/database';
 
 import { ImportStats } from '../dto/import.dto';
 import {
@@ -12,11 +9,7 @@ import {
   parseKelasToClasses,
   parseLabFlag,
 } from './excel.helper';
-import {
-  buildLookupMap,
-  findProgramStudi,
-  getRequiredField,
-} from './import-lookup.helper';
+import { buildLookupMap, getRequiredField } from './import-lookup.helper';
 import {
   chunkArray,
   createEmptyStats,
@@ -50,16 +43,52 @@ function parseLecturerCodes(rawValue: unknown, courseLabel: string): string[] {
   return lecturerCodes;
 }
 
+function splitProdiNames(rawValue: unknown): string[] {
+  const seen = new Set<string>();
+
+  return String(rawValue ?? '')
+    .split(',')
+    .map((value) => normalizeProdiName(value))
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0)
+    .filter((value) => {
+      const key = value.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
+function normalizeClassName(className: string) {
+  return className
+    .trim()
+    .replace(/\s*-\s*/g, '-')
+    .replace(/\s+/g, ' ')
+    .toUpperCase();
+}
+
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function buildCourseKey(
-  code: string,
-  kelas: string,
-  prodiId: string,
-): string {
-  return `${code.toLowerCase()}::${kelas.toLowerCase()}::${prodiId}`;
+function getClassPrefix(className: string) {
+  const match = normalizeClassName(className).match(/^([A-Z]+)/);
+  if (!match) {
+    throw new Error(`Cannot derive Program Studi code from class ${className}`);
+  }
+
+  return match[1]!;
+}
+
+export function buildAudienceSignature(classNames: string[]): string {
+  return classNames
+    .map((className) => normalizeClassName(className).toLowerCase().replace(/\s+/g, ''))
+    .sort((left, right) => left.localeCompare(right))
+    .join('::');
+}
+
+export function buildCourseKey(code: string, audienceSignature: string): string {
+  return `${code.toLowerCase()}::${audienceSignature}`;
 }
 
 function parseCourseImportRows(
@@ -95,38 +124,29 @@ function parseCourseImportRows(
         'mata_kuliah',
       );
       const sksValue = getRequiredField(row, 'sks is required', 'sks', 'SKS');
+      const classNames = parseKelasToClasses(String(kelasValue).trim()).map(normalizeClassName);
 
-      const parsed = {
+      const parsed: ParsedCourseImportRow = {
         row,
         rowNum,
-        prodiName: normalizeProdiName(String(prodiValue)),
-        kelas: String(kelasValue).trim(),
+        prodiNames: splitProdiNames(prodiValue),
+        kelas: classNames.join(', '),
         code: String(codeValue).trim(),
         name: String(nameValue).trim(),
         sks: parseInt(String(sksValue), 10) || 3,
-        jenis: parseCourseType(
-          String(getFieldValue(row, 'jenis', 'Jenis') || ''),
-        ) as CourseJenis,
+        jenis: parseCourseType(String(getFieldValue(row, 'jenis', 'Jenis') || '')) as CourseJenis,
         peserta:
-          parseInt(String(getFieldValue(row, 'peserta', 'Peserta') || ''), 10) ||
-          30,
+          parseInt(String(getFieldValue(row, 'peserta', 'Peserta') || ''), 10) || 30,
         classType: parseClassType(
-          String(
-            getFieldValue(row, 'classType', 'Class_Type', 'class_type') || '',
-          ),
+          String(getFieldValue(row, 'classType', 'Class_Type', 'class_type') || ''),
         ) as ClassType,
         shouldOnTheLab: parseLabFlag(
-          getFieldValue(
-            row,
-            'shouldOnTheLab',
-            'should_on_the_lab',
-            'Should_On_The_Lab',
-          ),
+          getFieldValue(row, 'shouldOnTheLab', 'should_on_the_lab', 'Should_On_The_Lab'),
         ),
-        classNames: parseKelasToClasses(String(kelasValue).trim()),
+        classNames,
         lecturerCodes: parseLecturerCodes(
           getFieldValue(row, 'lecturers', 'Lecturers'),
-          `${String(codeValue).trim()} - ${String(kelasValue).trim()}`,
+          `${String(codeValue).trim()} - ${classNames.join(', ')}`,
         ),
         roomCodes: String(getFieldValue(row, 'rooms', 'Rooms') || '')
           .split(',')
@@ -134,10 +154,12 @@ function parseCourseImportRows(
           .filter(Boolean),
       };
 
+      if (parsed.prodiNames.length === 0) {
+        throw new Error('At least one Program Studi is required');
+      }
+
       parsed.lecturerCodes.forEach((code) => lecturerCodes.add(code.toLowerCase()));
-      parsed.roomCodes.forEach((roomCode) =>
-        roomCodes.add(roomCode.toLowerCase()),
-      );
+      parsed.roomCodes.forEach((roomCode) => roomCodes.add(roomCode.toLowerCase()));
       parsedRows.push(parsed);
     } catch (error: unknown) {
       pushImportError(stats, rowNum, getErrorMessage(error), row);
@@ -156,12 +178,13 @@ async function resolveCourseImportRows(
   stats: ImportStats,
 ): Promise<{
   preparedRows: PreparedCourseRow[];
-  courseKeys: Array<{ code: string; kelas: string; prodiId: string }>;
+  courseKeys: Array<{ code: string; audienceSignature: string }>;
 }> {
   const allProdi = await prismaClient.programStudi.findMany({
     where: { versionId },
   });
   const prodiLookup = buildLookupMap(allProdi);
+  const prodiByCode = new Map(allProdi.map((prodi) => [prodi.code.toLowerCase(), prodi]));
   const [lecturers, rooms] = await Promise.all([
     lecturerCodes.size > 0
       ? prismaClient.lecturer.findMany({
@@ -182,21 +205,42 @@ async function resolveCourseImportRows(
     ]),
   );
   const roomLookup = new Map<string, (typeof rooms)[number]>(
-    rooms.map((room): [string, (typeof rooms)[number]] => [
-      room.code.toLowerCase(),
-      room,
-    ]),
+    rooms.map((room): [string, (typeof rooms)[number]] => [room.code.toLowerCase(), room]),
   );
   const preparedRows: PreparedCourseRow[] = [];
-  const courseKeys: Array<{ code: string; kelas: string; prodiId: string }> = [];
+  const courseKeys: Array<{ code: string; audienceSignature: string }> = [];
 
   parsedRows.forEach((row) => {
     try {
-      const prodi = findProgramStudi(prodiLookup, row.prodiName);
+      const declaredProdiIds = new Set<string>();
+      row.prodiNames.forEach((prodiName) => {
+        const prodi = prodiLookup.get(prodiName.toLowerCase());
+        if (!prodi) {
+          throw new Error(`Program Studi not found: ${prodiName}`);
+        }
+        declaredProdiIds.add(prodi.id);
+      });
 
-      if (!prodi) {
-        throw new Error(`Program Studi not found: ${row.prodiName}`);
-      }
+      const classes = row.classNames.map((className, index) => {
+        const prodiCode = getClassPrefix(className).toLowerCase();
+        const prodi = prodiByCode.get(prodiCode);
+
+        if (!prodi) {
+          throw new Error(`Program Studi code not found for class: ${className}`);
+        }
+
+        if (!declaredProdiIds.has(prodi.id)) {
+          throw new Error(
+            `Class ${className} does not match declared Program Studi list ${row.prodiNames.join(', ')}`,
+          );
+        }
+
+        return {
+          className,
+          prodiId: prodi.id,
+          sortOrder: index + 1,
+        };
+      });
 
       const lecturersForRow = row.lecturerCodes.map((lecturerCode, index) => {
         const lecturer = lecturerLookup.get(lecturerCode.toLowerCase());
@@ -223,26 +267,27 @@ async function resolveCourseImportRows(
         };
       });
 
-      const key = buildCourseKey(row.code, row.kelas, prodi.id);
+      const audienceSignature = buildAudienceSignature(row.classNames);
+      const key = buildCourseKey(row.code, audienceSignature);
 
       preparedRows.push({
         row: row.row,
         rowNum: row.rowNum,
         key,
+        audienceSignature,
         code: row.code,
         kelas: row.kelas,
         name: row.name,
-        prodiId: prodi.id,
         sks: row.sks,
         jenis: row.jenis,
         peserta: row.peserta,
         classType: row.classType,
         shouldOnTheLab: row.shouldOnTheLab,
-        classNames: row.classNames,
+        classes,
         lecturers: lecturersForRow,
         rooms: roomsForRow,
       });
-      courseKeys.push({ code: row.code, kelas: row.kelas, prodiId: prodi.id });
+      courseKeys.push({ code: row.code, audienceSignature });
     } catch (error: unknown) {
       pushImportError(stats, row.rowNum, getErrorMessage(error), row.row);
     }
@@ -251,15 +296,11 @@ async function resolveCourseImportRows(
   return { preparedRows, courseKeys };
 }
 
-/**
- * Persists prepared course imports and replaces dependent class, lecturer, and
- * room rows only for courses created or updated in the current run.
- */
 export async function persistCourseImportRows(
   prismaClient: PrismaImportClient,
   versionId: string,
   preparedRows: PreparedCourseRow[],
-  courseKeys: Array<{ code: string; kelas: string; prodiId: string }>,
+  courseKeys: Array<{ code: string; audienceSignature: string }>,
   overwrite: boolean,
   stats: ImportStats,
 ): Promise<void> {
@@ -269,22 +310,25 @@ export async function persistCourseImportRows(
           OR: courseKeys.map((key) => ({
             versionId,
             code: key.code,
-            kelas: key.kelas,
-            prodiId: key.prodiId,
+            audienceSignature: key.audienceSignature,
           })),
         },
       })
     : [];
+
   const existingCourseMap = new Map(
     existingCourses.map((course) => [
-      buildCourseKey(course.code, course.kelas, course.prodiId),
+      buildCourseKey(course.code, (course as any).audienceSignature),
       course,
     ]),
   );
 
   for (const chunk of chunkArray(preparedRows, IMPORT_CHUNK_SIZE)) {
     const touchedCourseIds = new Set<string>();
-    const classRowsByCourse = new Map<string, string[]>();
+    const classRowsByCourse = new Map<
+      string,
+      Array<{ className: string; prodiId: string; sortOrder: number }>
+    >();
     const lecturerRowsByCourse = new Map<
       string,
       Array<{ lecturerId: string; position: number }>
@@ -308,18 +352,20 @@ export async function persistCourseImportRows(
           ? await prismaClient.course.update({
               where: { id: existingCourse.id },
               data: {
+                audienceSignature: row.audienceSignature,
+                kelas: row.kelas,
                 name: row.name,
                 sks: row.sks,
                 jenis: row.jenis,
                 peserta: row.peserta,
                 classType: row.classType,
                 shouldOnTheLab: row.shouldOnTheLab,
-              },
+              } as any,
             })
           : await prismaClient.course.create({
               data: {
                 versionId,
-                prodiId: row.prodiId,
+                audienceSignature: row.audienceSignature,
                 kelas: row.kelas,
                 code: row.code,
                 name: row.name,
@@ -328,7 +374,7 @@ export async function persistCourseImportRows(
                 peserta: row.peserta,
                 classType: row.classType,
                 shouldOnTheLab: row.shouldOnTheLab,
-              },
+              } as any,
             });
 
         if (existingCourse) {
@@ -339,7 +385,7 @@ export async function persistCourseImportRows(
 
         existingCourseMap.set(row.key, course);
         touchedCourseIds.add(course.id);
-        classRowsByCourse.set(course.id, row.classNames);
+        classRowsByCourse.set(course.id, row.classes);
         lecturerRowsByCourse.set(course.id, row.lecturers);
         roomRowsByCourse.set(course.id, row.rooms);
       } catch (error: unknown) {
@@ -348,7 +394,6 @@ export async function persistCourseImportRows(
     }
 
     const courseIds = Array.from(touchedCourseIds);
-
     if (courseIds.length === 0) {
       continue;
     }
@@ -366,9 +411,11 @@ export async function persistCourseImportRows(
     ]);
 
     const classRows = courseIds.flatMap((courseId) =>
-      (classRowsByCourse.get(courseId) || []).map((className) => ({
+      (classRowsByCourse.get(courseId) || []).map((courseClass) => ({
         courseId,
-        className,
+        prodiId: courseClass.prodiId,
+        className: courseClass.className,
+        sortOrder: courseClass.sortOrder,
       })),
     );
     const lecturerRows = courseIds.flatMap((courseId) =>
@@ -408,10 +455,6 @@ export async function persistCourseImportRows(
   }
 }
 
-/**
- * Imports course rows from parsed Excel data, resolving prodi, lecturer, and
- * room references before persisting parent and child rows.
- */
 export async function processCourseImport(
   rows: ExcelRow[],
   overwrite: boolean,
@@ -419,10 +462,7 @@ export async function processCourseImport(
   versionId: string,
 ): Promise<ImportStats> {
   const stats = createEmptyStats(rows.length);
-  const { parsedRows, lecturerCodes, roomCodes } = parseCourseImportRows(
-    rows,
-    stats,
-  );
+  const { parsedRows, lecturerCodes, roomCodes } = parseCourseImportRows(rows, stats);
   const { preparedRows, courseKeys } = await resolveCourseImportRows(
     prismaClient,
     versionId,

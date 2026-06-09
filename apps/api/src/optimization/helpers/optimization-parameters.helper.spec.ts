@@ -10,6 +10,7 @@ describe('optimization parameters helper', () => {
       'Fix Lecturer Conflict',
       'Fix Room Conflict',
       'Fix Room Capacity',
+      'Fix Prodi Conflict',
     ]);
   });
 

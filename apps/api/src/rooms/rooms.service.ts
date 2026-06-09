@@ -77,9 +77,14 @@ export class RoomsService {
                 code: true,
                 name: true,
                 kelas: true,
-                prodi: {
+                courseClasses: {
                   select: {
-                    name: true,
+                    className: true,
+                    prodi: {
+                      select: {
+                        name: true,
+                      },
+                    },
                   },
                 },
               },
@@ -224,9 +229,14 @@ export class RoomsService {
             code: true,
             name: true,
             kelas: true,
-            prodi: {
+            courseClasses: {
               select: {
-                name: true,
+                className: true,
+                prodi: {
+                  select: {
+                    name: true,
+                  },
+                },
               },
             },
           },

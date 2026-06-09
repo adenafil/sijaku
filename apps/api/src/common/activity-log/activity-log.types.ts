@@ -7,7 +7,9 @@ export type CourseActivitySnapshot = {
   name?: string | null;
   kelas?: string | null;
   sks?: number | null;
-  prodi?: { id?: string; code?: string; name?: string | null } | null;
+  courseClasses?: Array<{
+    prodi?: { id?: string; code?: string; name?: string | null } | null;
+  }>;
   lecturers?: Array<{
     lecturer: { id?: string; code?: string | null; name?: string | null };
   }>;

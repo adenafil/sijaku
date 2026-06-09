@@ -5,11 +5,13 @@
  */
 
 import type { Constraint } from 'timetable-sa';
-import type { TimetableState, ScheduleEntry } from '../../types/index.js';
+import type { TimetableState } from '../../types/index.js';
 import {
   timeToMinutes,
+  formatProdiLabel,
   hasClassOverlap,
   groupScheduleByKey,
+  hasProdiOverlap,
   sortEntriesByStartTime,
   getEndTimeInMinutes,
   startsAfterEnd,
@@ -18,15 +20,13 @@ import {
 export class NoProdiConflict implements Constraint<TimetableState> {
   name = 'No Prodi Conflict';
   type = 'hard' as const;
+  key = 'no_prodi_conflict';
 
   evaluate(state: TimetableState): number {
     const { schedule } = state;
     let violationCount = 0;
 
-    // Step 1: Group by prodi + day - O(N)
-    const grouped = groupScheduleByKey(schedule, (entry) =>
-      `${entry.prodi}_${entry.timeSlot.day}`
-    );
+    const grouped = groupScheduleByKey(schedule, (entry) => entry.timeSlot.day);
 
     // Step 2: Check conflicts within each group
     for (const entries of grouped.values()) {
@@ -50,7 +50,7 @@ export class NoProdiConflict implements Constraint<TimetableState> {
           }
 
           // Check if class sections overlap (A with AB, AB with B, etc.)
-          if (hasClassOverlap(entry1!.class, entry2!.class)) {
+          if (hasProdiOverlap(entry1!.prodi, entry2!.prodi) && hasClassOverlap(entry1!.class, entry2!.class)) {
             violationCount++;
           }
         }
@@ -64,9 +64,7 @@ export class NoProdiConflict implements Constraint<TimetableState> {
   describe(state: TimetableState): string | undefined {
     const { schedule } = state;
 
-    const grouped = groupScheduleByKey(schedule, (entry) =>
-      `${entry.prodi}_${entry.timeSlot.day}`
-    );
+    const grouped = groupScheduleByKey(schedule, (entry) => entry.timeSlot.day);
 
     for (const entries of grouped.values()) {
       if (entries.length < 2) continue;
@@ -85,8 +83,8 @@ export class NoProdiConflict implements Constraint<TimetableState> {
             break;
           }
 
-          if (hasClassOverlap(entry1!.class, entry2!.class)) {
-            return `Prodi ${entry1!.prodi} has overlapping classes ${entry1!.classId} (${entry1!.class}) and ${entry2!.classId} (${entry2!.class}) on ${entry1!.timeSlot.day}`;
+          if (hasProdiOverlap(entry1!.prodi, entry2!.prodi) && hasClassOverlap(entry1!.class, entry2!.class)) {
+            return `Prodi ${formatProdiLabel(entry1!.prodi)} has overlapping classes ${entry1!.classId} (${entry1!.class}) and ${entry2!.classId} (${entry2!.class}) on ${entry1!.timeSlot.day}`;
           }
         }
       }
@@ -99,9 +97,7 @@ export class NoProdiConflict implements Constraint<TimetableState> {
     const { schedule } = state;
     const violations: string[] = [];
 
-    const grouped = groupScheduleByKey(schedule, (entry) =>
-      `${entry.prodi}_${entry.timeSlot.day}`
-    );
+    const grouped = groupScheduleByKey(schedule, (entry) => entry.timeSlot.day);
 
     for (const entries of grouped.values()) {
       if (entries.length < 2) continue;
@@ -120,9 +116,9 @@ export class NoProdiConflict implements Constraint<TimetableState> {
             break;
           }
 
-          if (hasClassOverlap(entry1!.class, entry2!.class)) {
+          if (hasProdiOverlap(entry1!.prodi, entry2!.prodi) && hasClassOverlap(entry1!.class, entry2!.class)) {
             violations.push(
-              `Prodi ${entry1!.prodi} has overlapping classes ${entry1!.classId} (${entry1!.class}, ${entry1!.timeSlot.day} ${entry1!.timeSlot.startTime}) and ${entry2!.classId} (${entry2!.class}, ${entry2!.timeSlot.day} ${entry2!.timeSlot.startTime})`
+              `Prodi ${formatProdiLabel(entry1!.prodi)} has overlapping classes ${entry1!.classId} (${entry1!.class}, ${entry1!.timeSlot.day} ${entry1!.timeSlot.startTime}) and ${entry2!.classId} (${entry2!.class}, ${entry2!.timeSlot.day} ${entry2!.timeSlot.startTime})`
             );
           }
         }

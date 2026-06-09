@@ -83,8 +83,20 @@ export class ProgramStudiService {
     const versionId = await getOrCreateActiveAcademicVersionId();
 
     return prisma.course.findMany({
-      where: { versionId, prodiId: id },
+      where: {
+        versionId,
+        courseClasses: {
+          some: {
+            prodiId: id,
+          },
+        },
+      } as any,
       include: {
+        courseClasses: {
+          include: {
+            prodi: true,
+          },
+        },
         lecturers: {
           include: {
             lecturer: {

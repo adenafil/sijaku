@@ -81,7 +81,14 @@ export async function getOptimizationData(versionId?: string) {
     prisma.course.findMany({
       where: versionId ? { versionId } : undefined,
       include: {
-        prodi: true,
+        courseClasses: {
+          include: {
+            prodi: true,
+          },
+          orderBy: {
+            sortOrder: 'asc',
+          },
+        },
         lecturers: {
           include: {
             lecturer: {

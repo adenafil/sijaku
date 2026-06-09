@@ -23,6 +23,11 @@ import {
   type TimeRange,
   type ScheduleIndexes,
 } from './index-builders.js';
+import {
+  buildProdiDayKeys,
+  hasProdiOverlap,
+  isSaturdayAllowedForProdi,
+} from './prodi-helper.js';
 
 const GLOBAL_MAX_DAILY_PERIODS = 9;
 
@@ -156,7 +161,7 @@ function wouldCauseProdiConflict(
   // Check if any class from same prodi has a time conflict
   for (const other of state.schedule) {
     if (other.classId === entry.classId) continue; // Skip self
-    if (other.prodi !== entry.prodi) continue; // Different prodi
+    if (!hasProdiOverlap(other.prodi, entry.prodi)) continue; // Different prodi
 
     // Check if time slots overlap and on same day
     if (other.timeSlot.day === newTimeSlot.day) {
@@ -190,9 +195,10 @@ function wouldCauseProdiConflictIndexed(
   newEnd: number,
   prodiIndex: Map<string, TimeRange[]>
 ): boolean {
-  const key = `${entry.prodi}_${newTimeSlot.day}`;
-  const ranges = prodiIndex.get(key);
-  return hasConflictInSortedRanges(ranges, newStart, newEnd, entry.classId);
+  return buildProdiDayKeys(entry.prodi, newTimeSlot.day).some((key) => {
+    const ranges = prodiIndex.get(key);
+    return hasConflictInSortedRanges(ranges, newStart, newEnd, entry.classId);
+  });
 }
 
 /**
@@ -220,14 +226,13 @@ function wouldViolateClassTypeTime(
  * Check if Saturday restriction is violated (only MM can have Saturday classes)
  */
 function wouldViolateSaturdayRestriction(
-  prodi: string,
-  day: string
+  prodi: string | string[],
+  day: string,
 ): boolean {
   if (day !== 'Saturday') {
     return false;
   }
-  const isMM = prodi.toLowerCase().includes('magister manajemen');
-  return !isMM;
+  return !isSaturdayAllowedForProdi(prodi);
 }
 
 /**
@@ -627,12 +632,12 @@ export function getValidTimeSlotAndRoomCombinations(
       return true;
     });
 
-    const { preferred } = partitionRoomsByWhitelist(
+    const { preferred, fallback } = partitionRoomsByWhitelist(
       entry,
       suitableRooms,
       (room) => room.Code,
     );
-    const prioritizedRooms = preferred;
+    const prioritizedRooms = preferred.length > 0 ? preferred : fallback;
 
     // Add all combinations of this time slot with prioritized rooms
     for (const room of prioritizedRooms) {
@@ -698,12 +703,10 @@ export function getValidTimeSlotAndRoomCombinationsWithPriority(
     ...whitelistCombinations.filter((combo) => combo.timeSlot.day !== 'Friday'),
     ...whitelistCombinations.filter((combo) => combo.timeSlot.day === 'Friday'),
   ];
-  const acceptable = entry.allowedRooms && entry.allowedRooms.length > 0
-    ? []
-    : [
-        ...fallbackCombinations.filter((combo) => combo.timeSlot.day !== 'Friday'),
-        ...fallbackCombinations.filter((combo) => combo.timeSlot.day === 'Friday'),
-      ];
+  const acceptable = [
+    ...fallbackCombinations.filter((combo) => combo.timeSlot.day !== 'Friday'),
+    ...fallbackCombinations.filter((combo) => combo.timeSlot.day === 'Friday'),
+  ];
 
   return {
     preferred,
