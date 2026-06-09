@@ -49,6 +49,12 @@ type ForcePlacementEvaluation = {
   categorySummary: Array<'timing' | 'audience' | 'lecturer' | 'room' | 'capacity' | 'lab' | 'whitelist'>;
 };
 
+type CandidateSlot = {
+  slot: TimeSlot;
+  endTime: string;
+  prayerTimeAdded: number;
+};
+
 /**
  * Configuration for greedy initial solution.
  */
@@ -158,18 +164,16 @@ function shuffleArray<T>(array: T[], seed?: number): T[] {
  * Check if a new entry conflicts with existing schedule
  */
 function hasConflict(entry: ScheduleEntry, schedule: ScheduleEntry[]): boolean {
+  const start1 = timeToMinutes(entry.timeSlot.startTime);
+  const end1 = timeToMinutes(entry.timeSlot.endTime);
+
   for (const existing of schedule) {
     // Same day check
     if (entry.timeSlot.day !== existing.timeSlot.day) continue;
 
     // Time overlap check
-    const calc1 = calculateEndTime(entry.timeSlot.startTime, entry.sks, entry.timeSlot.day);
-    const calc2 = calculateEndTime(existing.timeSlot.startTime, existing.sks, existing.timeSlot.day);
-
-    const start1 = timeToMinutes(entry.timeSlot.startTime);
-    const end1 = timeToMinutes(calc1.endTime);
     const start2 = timeToMinutes(existing.timeSlot.startTime);
-    const end2 = timeToMinutes(calc2.endTime);
+    const end2 = timeToMinutes(existing.timeSlot.endTime);
 
     const timeOverlap = start1 < end2 && start2 < end1;
     if (!timeOverlap) continue;
@@ -504,6 +508,42 @@ function selectFallbackRooms(
     }));
 }
 
+function buildGreedyCandidateSlots(
+  classType: string,
+  prodi: string[],
+  sks: number,
+): CandidateSlot[] {
+  let slots = classType === 'sore' ? [...TIME_SLOTS_SORE] : [...TIME_SLOTS_PAGI];
+
+  if (!isSaturdayAllowedForProdi(prodi)) {
+    slots = slots.filter((slot) => slot.day !== 'Saturday');
+  }
+
+  const candidates: CandidateSlot[] = [];
+
+  for (const slot of slots) {
+    const calc = calculateEndTime(slot.startTime, sks, slot.day);
+
+    if (slot.day === 'Friday') {
+      if (!isValidFridayStartTime(slot.startTime)) {
+        continue;
+      }
+
+      if (overlapsFridayPrayerWindow(slot.startTime, calc.endTime)) {
+        continue;
+      }
+    }
+
+    candidates.push({
+      slot,
+      endTime: calc.endTime,
+      prayerTimeAdded: calc.prayerTimeAdded,
+    });
+  }
+
+  return candidates;
+}
+
 /**
  * Builds a feasible starting timetable using deterministic greedy placement.
  *
@@ -568,31 +608,16 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
       ? classReq.Kelas.map((value) => String(value).trim()).filter(Boolean)
       : String(classReq.Kelas || 'A').split(',').map((value) => value.trim()).filter(Boolean);
 
-    // Filter time slots
-    let slots = classType === 'sore' ? [...TIME_SLOTS_SORE] : [...TIME_SLOTS_PAGI];
-
-    // Filter Saturday for non-Magister Manajemen
-    if (!isSaturdayAllowedForProdi(prodi)) {
-      slots = slots.filter(s => s.day !== 'Saturday');
-    }
+    const slots = buildGreedyCandidateSlots(classType, prodi, sks);
+    const strictRooms = selectStrictRooms(rooms, participants, needsLab, allowedRooms);
+    const fallbackRooms = selectFallbackRooms(rooms, participants, needsLab, allowedRooms);
 
     // Try to find a valid slot and room
     let placed = false;
 
-    for (const slot of slots) {
-      const calc = calculateEndTime(slot.startTime, sks, slot.day);
+    for (const slotCandidate of slots) {
+      const { slot, endTime, prayerTimeAdded } = slotCandidate;
 
-      if (slot.day === 'Friday') {
-        if (!isValidFridayStartTime(slot.startTime)) {
-          continue;
-        }
-
-        if (overlapsFridayPrayerWindow(slot.startTime, calc.endTime)) {
-          continue;
-        }
-      }
-
-      const strictRooms = selectStrictRooms(rooms, participants, needsLab, allowedRooms);
       for (const strictRoom of strictRooms) {
         const strictEntry = buildScheduleEntry(
           classReq,
@@ -604,8 +629,8 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
           classType,
           allowedRooms,
           slot,
-          calc.endTime,
-          calc.prayerTimeAdded,
+          endTime,
+          prayerTimeAdded,
           strictRoom,
           'strict',
         );
@@ -623,7 +648,6 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
         break;
       }
 
-      const fallbackRooms = selectFallbackRooms(rooms, participants, needsLab, allowedRooms);
       for (const fallback of fallbackRooms) {
         const fallbackEntry = buildScheduleEntry(
           classReq,
@@ -635,8 +659,8 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
           classType,
           allowedRooms,
           slot,
-          calc.endTime,
-          calc.prayerTimeAdded,
+          endTime,
+          prayerTimeAdded,
           fallback.room,
           fallback.reason,
         );

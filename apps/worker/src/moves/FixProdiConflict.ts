@@ -8,16 +8,60 @@
 import type { MoveGenerator } from 'timetable-sa';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
 import {
+  buildProdiDayKeys,
   getValidTimeSlotAndRoomCombinationsWithPriority,
   calculateEndTime,
   timeToMinutes,
-  groupScheduleByKey,
   sortEntriesByStartTime,
   getEndTimeInMinutes,
   startsAfterEnd,
-  hasProdiOverlap,
   hasClassOverlap,
 } from '../utils/index.js';
+
+function collectConflictingEntries(schedule: ScheduleEntry[]): ScheduleEntry[] {
+  const grouped = new Map<string, ScheduleEntry[]>();
+
+  for (const entry of schedule) {
+    for (const key of buildProdiDayKeys(entry.prodi, entry.timeSlot.day)) {
+      const bucket = grouped.get(key);
+      if (bucket) {
+        bucket.push(entry);
+      } else {
+        grouped.set(key, [entry]);
+      }
+    }
+  }
+
+  const conflicts = new Map<string, ScheduleEntry>();
+
+  for (const entries of grouped.values()) {
+    if (entries.length < 2) continue;
+
+    sortEntriesByStartTime(entries);
+
+    for (let i = 0; i < entries.length; i++) {
+      const left = entries[i]!;
+      const leftEnd = getEndTimeInMinutes(left);
+
+      for (let j = i + 1; j < entries.length; j++) {
+        const right = entries[j]!;
+        const rightStart = timeToMinutes(right.timeSlot.startTime);
+
+        if (startsAfterEnd(leftEnd, rightStart)) break;
+        if (!hasClassOverlap(left.class, right.class)) continue;
+
+        if (!conflicts.has(left.classId)) {
+          conflicts.set(left.classId, left);
+        }
+        if (!conflicts.has(right.classId)) {
+          conflicts.set(right.classId, right);
+        }
+      }
+    }
+  }
+
+  return Array.from(conflicts.values());
+}
 
 export class FixProdiConflict implements MoveGenerator<TimetableState> {
   name = 'Fix Prodi Conflict';
@@ -25,34 +69,7 @@ export class FixProdiConflict implements MoveGenerator<TimetableState> {
   targetConstraintKeys = ['no_prodi_conflict'];
 
   private findProdiConflicts(schedule: ScheduleEntry[]): ScheduleEntry[] {
-    const conflicts = new Set<ScheduleEntry>();
-    const dayGroups = groupScheduleByKey(schedule, (entry) => entry.timeSlot.day);
-
-    for (const entries of dayGroups.values()) {
-      if (entries.length < 2) continue;
-
-      sortEntriesByStartTime(entries);
-
-      for (let i = 0; i < entries.length; i++) {
-        const entry1 = entries[i]!;
-        const end1 = getEndTimeInMinutes(entry1);
-
-        for (let j = i + 1; j < entries.length; j++) {
-          const entry2 = entries[j]!;
-          const start2 = timeToMinutes(entry2.timeSlot.startTime);
-
-          if (startsAfterEnd(end1, start2)) break;
-
-          if (!hasProdiOverlap(entry1.prodi, entry2.prodi)) continue;
-          if (!hasClassOverlap(entry1.class, entry2.class)) continue;
-
-          conflicts.add(entry1);
-          conflicts.add(entry2);
-        }
-      }
-    }
-
-    return Array.from(conflicts);
+    return collectConflictingEntries(schedule);
   }
 
   canApply(state: TimetableState): boolean {

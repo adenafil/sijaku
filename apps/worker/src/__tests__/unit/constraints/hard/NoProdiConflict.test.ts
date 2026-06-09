@@ -158,6 +158,26 @@ describe('NoProdiConflict', () => {
       expect(result).toBeLessThan(1);
     });
 
+    test('counts a shared multi-prodi conflict pair only once', () => {
+      const state = createMockState([
+        createMockScheduleEntry({
+          classId: 'CS101',
+          prodi: ['TI', 'SI'],
+          class: ['A', 'AB'],
+          timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
+        }),
+        createMockScheduleEntry({
+          classId: 'CS102',
+          prodi: ['SI', 'TI'],
+          class: 'A',
+          timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
+        }),
+      ]);
+
+      expect(constraint.evaluate(state)).toBe(0.5);
+      expect(constraint.getViolations(state)).toHaveLength(1);
+    });
+
     test('ignores back-to-back classes with overlapping sections', () => {
       const state = createMockState([
         createMockScheduleEntry({
