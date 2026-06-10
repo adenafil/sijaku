@@ -1,6 +1,6 @@
 import type { Schedule } from '@/integrations/api/schedules/schedules.types'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
-import { hasOverlapWithPrayerTime } from '@/lib/schedule-types'
+import { getCanonicalProdiLabel, hasOverlapWithPrayerTime } from '@/lib/schedule-types'
 
 /**
  * Maps Indonesian day names (from API timeSlot.day) to English day names
@@ -58,8 +58,7 @@ function transformScheduleToEntry(schedule: Schedule): ScheduleEntry | null {
     course.lecturers?.map((l) => l.lecturer.code).filter(Boolean) ??
     (schedule.lecturer?.code ? [schedule.lecturer.code] : [])
 
-  // Resolve prodi name (API returns `prodi`, type also has `programStudi`)
-  const prodiName = course.prodi?.name ?? course.programStudi?.name ?? ''
+  const prodiName = getCanonicalProdiLabel(resolveCourseProdiName(course))
 
   const prayerTimeAdded = hasOverlapWithPrayerTime(startTime, endTime) ? 1 : 0
 
@@ -90,6 +89,16 @@ function transformScheduleToEntry(schedule: Schedule): ScheduleEntry | null {
       optimizationId: schedule.optimizationId,
     },
   }
+}
+
+function resolveCourseProdiName(course: NonNullable<Schedule['course']>): string {
+  return (
+    course.prodi?.name
+    ?? course.programStudi?.name
+    ?? course.programStudis?.[0]?.name
+    ?? course.courseClasses?.find((courseClass) => courseClass.prodi?.name)?.prodi?.name
+    ?? ''
+  )
 }
 
 /**

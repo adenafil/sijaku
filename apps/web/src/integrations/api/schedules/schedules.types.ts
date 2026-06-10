@@ -44,11 +44,23 @@ export interface Schedule {
       name: string;
       code: string;
     };
+    programStudis?: Array<{
+      id: string;
+      name: string;
+      code: string;
+    }>;
     prodi?: {
       id: string;
       name: string;
       code: string;
     };
+    courseClasses?: Array<{
+      prodi?: {
+        id?: string;
+        name?: string;
+        code?: string;
+      };
+    }>;
     lecturers?: Array<{
       position?: number;
       lecturer: {

@@ -196,6 +196,10 @@ export const PRODI_COLORS: Record<string, ProdiPaletteItem['color']> = Object.fr
 export const getProdiPaletteItem = (prodi: string) =>
   PRODI_ALIAS_TO_ITEM.get(normalizeProdiName(prodi)) ?? null
 
+export const getCanonicalProdiLabel = (prodi: string) => {
+  return getProdiPaletteItem(prodi)?.legendLabel ?? prodi
+}
+
 export const getProdiColor = (prodi: string) => {
   return getProdiPaletteItem(prodi)?.color ?? DEFAULT_PRODI_COLOR
 }

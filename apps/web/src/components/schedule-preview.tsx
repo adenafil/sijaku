@@ -15,7 +15,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Link } from '@tanstack/react-router'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
-import { getProdiColor } from '@/lib/schedule-types'
+import { getCanonicalProdiLabel, getProdiColor } from '@/lib/schedule-types'
 import scheduleDataRaw from '../../data-contoh.json'
 
 const scheduleData = scheduleDataRaw as ScheduleData
@@ -299,6 +299,7 @@ export function SchedulePreview() {
                   <div className="space-y-2">
                     {dayEntries.map((entry) => {
                       const colors = getProdiColor(entry.prodi)
+                      const prodiLabel = getCanonicalProdiLabel(entry.prodi)
                       return (
                         <div
                           key={entry.classId}
@@ -320,7 +321,7 @@ export function SchedulePreview() {
                             <div className="flex items-start justify-between gap-2">
                               <div>
                                 <h5 className="font-medium text-sm truncate">{entry.className}</h5>
-                                <p className={`text-xs ${colors.text}`}>{entry.prodi}</p>
+                                <p className={`text-xs ${colors.text}`}>{prodiLabel}</p>
                               </div>
                             </div>
                             

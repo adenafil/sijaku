@@ -17,7 +17,7 @@ import {
   getTipDismissStorageKey as buildTipDismissStorageKey,
   persistTipDismissForSession as persistSharedTipDismissForSession,
 } from '@/components/schedule/schedule-tip-state'
-import { DAYS, getProdiColor } from '@/lib/schedule-types'
+import { DAYS, getCanonicalProdiLabel, getProdiColor } from '@/lib/schedule-types'
 import type {
   ScheduleSimpleProps,
   ScheduleSimpleSegment,
@@ -255,6 +255,7 @@ export function ScheduleSimple({
                             <div className="space-y-2">
                               {dayEntries.map((entry) => {
                                 const colors = getProdiColor(entry.prodi)
+                                const prodiLabel = getCanonicalProdiLabel(entry.prodi)
                                 return (
                                   <div
                                     key={getEntryIdentity(entry)}
@@ -281,7 +282,7 @@ export function ScheduleSimple({
                                       <div className="flex items-start justify-between gap-2">
                                         <div>
                                           <h5 className="font-medium text-sm truncate">{entry.className}</h5>
-                                          <p className={`text-xs ${colors.text}`}>{entry.prodi}</p>
+                                          <p className={`text-xs ${colors.text}`}>{prodiLabel}</p>
                                         </div>
                                         <Button
                                           variant="outline"

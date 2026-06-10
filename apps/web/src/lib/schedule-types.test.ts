@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_PRODI_COLOR,
+  getCanonicalProdiLabel,
   getProdiColor,
   getProdiLegendItems,
   getProdiPaletteItem,
@@ -69,9 +70,18 @@ describe('schedule-types prodi palette', () => {
     expect(getProdiColor(name)).not.toBe(DEFAULT_PRODI_COLOR)
   })
 
+  it.each([
+    ['Informatika', 'S1 Informatika'],
+    ['Magister Manajemen', 'S2 Manajemen'],
+    ['S1 Teknik Logistik', 'S1 Teknik Logistik'],
+  ])('normalizes %s to canonical label %s', (name, expected) => {
+    expect(getCanonicalProdiLabel(name)).toBe(expected)
+  })
+
   it('keeps Luar Biasa on neutral fallback colors', () => {
     expect(getProdiPaletteItem('Luar Biasa')).toBeNull()
     expect(getProdiColor('Luar Biasa')).toBe(DEFAULT_PRODI_COLOR)
+    expect(getCanonicalProdiLabel('Luar Biasa')).toBe('Luar Biasa')
   })
 
   it('returns legend items in the expected academic label order', () => {

@@ -22,7 +22,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import type { ScheduleEntry } from '@/lib/schedule-types'
-import { DAYS, TIME_SLOTS, getProdiColor } from '@/lib/schedule-types'
+import { DAYS, TIME_SLOTS, getCanonicalProdiLabel, getProdiColor } from '@/lib/schedule-types'
 import { getScheduleEntryIdentity, validateSchedulePlacement } from '@/lib/schedule-placement'
 import { calculateEndTimeWithBreaks, isBreakStartTime } from '@/lib/break-times'
 
@@ -110,6 +110,7 @@ export function ScheduleEditSheet({
   if (!formData) return null
 
   const colors = getProdiColor(formData.prodi)
+  const prodiLabel = getCanonicalProdiLabel(formData.prodi)
 
   const handleSave = async () => {
     if (!formData || !localValidationResult.valid || isSubmitting) return
@@ -162,7 +163,7 @@ export function ScheduleEditSheet({
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <Badge className={`${colors.bg} ${colors.text} border-0`}>
-                {formData.prodi}
+                {prodiLabel}
               </Badge>
               {formData.needsLab && (
                 <Badge variant="outline">Lab Required</Badge>
