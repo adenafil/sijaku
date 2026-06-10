@@ -49,20 +49,20 @@ const PRESET_OPTIONS: Array<{
   {
     value: 'FAST',
     label: 'Fast',
-    estimate: 'Estimasi sekitar 1 menit',
-    description: 'Pilihan tercepat untuk cek cepat kualitas jadwal dan validasi data.',
+    estimate: 'Proses paling singkat',
+    description: 'Cocok untuk pengecekan cepat, validasi awal, dan percobaan singkat sebelum menjalankan optimasi yang lebih dalam.',
   },
   {
     value: 'MEDIUM',
     label: 'Medium',
-    estimate: 'Estimasi sekitar 10 menit',
-    description: 'Pilihan seimbang untuk hasil yang lebih stabil tanpa menunggu terlalu lama.',
+    estimate: 'Durasi menengah',
+    description: 'Pilihan seimbang untuk eksplorasi yang lebih stabil saat Anda ingin hasil yang lebih baik tanpa proses terlalu panjang.',
   },
   {
     value: 'SLOW',
     label: 'Slow',
-    estimate: 'Estimasi sekitar 30 menit',
-    description: 'Eksplorasi paling panjang untuk pencarian solusi yang lebih dalam.',
+    estimate: 'Eksplorasi paling panjang',
+    description: 'Cocok untuk eksplorasi paling dalam ketika Anda ingin mencoba lebih banyak kemungkinan solusi.',
   },
 ]
 
@@ -684,10 +684,10 @@ export function OptimizationStartSheet({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <TimerReset className="size-5" />
-              Choose optimization preset
+              Pilih preset optimasi
             </DialogTitle>
             <DialogDescription>
-              Pilih preset yang ingin dijalankan. Durasi di bawah ini hanya estimasi, bukan jaminan runtime pasti.
+              Setiap preset memakai strategi pencarian yang berbeda. Lama proses dan kualitas hasil dapat bervariasi tergantung kompleksitas data, jumlah konflik, dan kondisi optimasi saat berjalan.
             </DialogDescription>
           </DialogHeader>
 
