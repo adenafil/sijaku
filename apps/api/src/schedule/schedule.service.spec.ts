@@ -38,20 +38,28 @@ describe('ScheduleService (worker validation)', () => {
     'No Room Conflict',
     'Room Capacity',
     'No Prodi Conflict',
-    'Max Daily Periods',
     'Class Type Time Match',
+    'Magister Management Schedule Window',
+    'Magister Management Sequential Classes',
     'Saturday Restriction',
+    'Friday Time Restriction',
+    'No Friday Pray Conflict',
     'No Prayer Time Start',
-    'Preferred Time',
-    'Preferred Room',
-    'Transit Time',
+    'Lecturer Unavailability',
+    'Daily Campus Consistency',
+    'Max Daily Periods',
+  ] as const;
+
+  const LEGACY_SOFT_CONSTRAINT_NAMES = [
     'Compactness',
     'Prayer Time Overlap',
     'Evening Class Priority',
-    'Research Day',
     'Overflow Penalty',
     'Class Daily Course Load Preference',
-    'Daily Campus Consistency',
+    'Preferred Room',
+    'Preferred Time',
+    'Transit Time',
+    'Research Day',
   ] as const;
 
   const optimizationId = 'opt-1';
@@ -94,6 +102,14 @@ describe('ScheduleService (worker validation)', () => {
       name: 'Algoritma',
       kelas: 'IF-1A',
       prodi: { name: 'Informatika' },
+      courseClasses: [
+        {
+          prodiId: 'prodi-if',
+          className: 'IF-1A',
+          sortOrder: 1,
+          prodi: { name: 'Informatika', code: 'IF' },
+        },
+      ],
       sks: 2,
       shouldOnTheLab: false,
       peserta: 30,
@@ -106,6 +122,14 @@ describe('ScheduleService (worker validation)', () => {
       name: 'Basis Data',
       kelas: 'IF-1B',
       prodi: { name: 'Informatika' },
+      courseClasses: [
+        {
+          prodiId: 'prodi-if',
+          className: 'IF-1B',
+          sortOrder: 1,
+          prodi: { name: 'Informatika', code: 'IF' },
+        },
+      ],
       sks: 2,
       shouldOnTheLab: false,
       peserta: 30,
@@ -268,6 +292,10 @@ describe('ScheduleService (worker validation)', () => {
     for (const constraintName of ALL_CONSTRAINT_NAMES) {
       expect(result.scores).toHaveProperty(constraintName);
     }
+
+    for (const constraintName of LEGACY_SOFT_CONSTRAINT_NAMES) {
+      expect(result.scores).not.toHaveProperty(constraintName);
+    }
   });
 
   it('should treat max daily periods overload as a soft violation and still allow save', async () => {
@@ -322,15 +350,7 @@ describe('ScheduleService (worker validation)', () => {
     ).toBe(false);
   });
 
-  it('should not flag preferred room when assigned room exists in lecturer CSV preference list', async () => {
-    (prisma.lecturer.findMany as jest.Mock).mockResolvedValue([
-      {
-        ...lecturers[0],
-        preferredRoom: 'G5-Lab2, G5-Lab1, CM-206, CM-207, CM-LabVirtual',
-      },
-      lecturers[1],
-    ]);
-
+  it('should not include legacy soft violations in worker validation output', async () => {
     const result = await service.validateWithWorker({
       optimizationId,
       changes: [
@@ -346,11 +366,13 @@ describe('ScheduleService (worker validation)', () => {
       ],
     });
 
-    expect(
-      result.softViolations.some(
-        (violation) => violation.constraintName === 'Preferred Room',
-      ),
-    ).toBe(false);
+    for (const constraintName of LEGACY_SOFT_CONSTRAINT_NAMES) {
+      expect(
+        result.softViolations.some(
+          (violation) => violation.constraintName === constraintName,
+        ),
+      ).toBe(false);
+    }
   });
 
   it('should report daily campus consistency when a lecturer switches campus after the first class', async () => {

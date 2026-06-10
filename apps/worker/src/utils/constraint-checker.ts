@@ -7,33 +7,11 @@
 
 import type { Constraint } from 'timetable-sa';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
-
-// Hard constraints
 import {
-  NoLecturerConflict,
-  NoRoomConflict,
-  RoomCapacity,
-  NoProdiConflict,
-  ClassTypeTime,
-  MagisterManagementScheduleWindow,
-  MagisterManagementSequentialClasses,
-  SaturdayRestriction,
-  FridayTimeRestriction,
-  NoFridayPrayConflict,
-  PrayerTimeStart,
-} from '../constraints/hard/index.js';
-
-// Soft constraints
-import {
-  MaxDailyPeriods,
-  Unavailability,
-  Compactness,
-  PrayerTimeOverlap,
-  EveningClassPriority,
-  OverflowPenalty,
-  ClassDailyCourseLoadPreference,
-  DailyCampusConsistency,
-} from '../constraints/soft/index.js';
+  buildHardConstraints,
+  buildSoftConstraints,
+  type ActiveSoftConstraintWeights,
+} from '../queue/solver-factory.js';
 
 /**
  * Represents a single constraint violation
@@ -63,12 +41,14 @@ export interface ConstraintCheckResult {
 
 interface SoftConstraintWeights {
   unavailability?: number;
+  dailyCampusConsistency?: number;
+  maxDailyPeriods?: number;
+
   compactness?: number;
   prayerTimeOverlap?: number;
   eveningClassPriority?: number;
   overflowPenalty?: number;
   classDailyCourseLoadPreference?: number;
-  dailyCampusConsistency?: number;
 }
 
 interface ConstraintCheckerOptions {
@@ -112,34 +92,24 @@ export class ConstraintChecker {
     const options: ConstraintCheckerOptions = isConstraintCheckerOptions(optionsOrWeights)
       ? optionsOrWeights
       : { softConstraintWeights: optionsOrWeights };
-
-    // Initialize hard constraints (weights don't apply to hard constraints)
-    this.hardConstraints = [
-      new NoLecturerConflict(),
-      new NoRoomConflict(),
-      new RoomCapacity(),
-      new NoProdiConflict(),
-      new ClassTypeTime(),
-      new MagisterManagementScheduleWindow(),
-      new MagisterManagementSequentialClasses(),
-      new SaturdayRestriction(),
-      new FridayTimeRestriction(),
-      new NoFridayPrayConflict(),
-      new PrayerTimeStart(),
-    ];
-
-    // Initialize soft constraints with configurable weights
     const weights = options.softConstraintWeights ?? {};
-    this.softConstraints = [
-      new Unavailability(weights.unavailability ?? 10),
-      new Compactness(weights.compactness ?? 15),
-      new PrayerTimeOverlap(weights.prayerTimeOverlap ?? 20),
-      new EveningClassPriority(weights.eveningClassPriority ?? 20),
-      new OverflowPenalty(weights.overflowPenalty ?? 10),
-      new ClassDailyCourseLoadPreference(weights.classDailyCourseLoadPreference ?? 35),
-      new DailyCampusConsistency(weights.dailyCampusConsistency ?? 15),
-      new MaxDailyPeriods(),
-    ];
+
+    this.hardConstraints = buildHardConstraints() as Array<
+      Constraint<TimetableState> & { name: string; type: 'hard' }
+    >;
+    this.softConstraints = buildSoftConstraints(
+      this.pickActiveSoftConstraintWeights(weights),
+    ) as Array<Constraint<TimetableState> & { name: string; type: 'soft'; weight?: number }>;
+  }
+
+  private pickActiveSoftConstraintWeights(
+    weights: SoftConstraintWeights,
+  ): ActiveSoftConstraintWeights {
+    return {
+      unavailability: weights.unavailability,
+      dailyCampusConsistency: weights.dailyCampusConsistency,
+      maxDailyPeriods: weights.maxDailyPeriods,
+    };
   }
 
   /**

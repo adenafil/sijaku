@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { buildConstraints, buildMoveGenerators } from '../../../queue/solver-factory.js';
+import {
+  buildConstraints,
+  buildHardConstraints,
+  buildMoveGenerators,
+  buildSoftConstraints,
+} from '../../../queue/solver-factory.js';
 
 describe('solver factory metadata', () => {
   test('exposes stable keys for hard constraints with active repair operators', () => {
@@ -19,6 +24,7 @@ describe('solver factory metadata', () => {
   test('includes the daily campus consistency soft constraint in active solver constraints', () => {
     const constraintNames = buildConstraints().map((constraint) => constraint.name);
 
+    expect(constraintNames).toContain('Lecturer Unavailability');
     expect(constraintNames).toContain('Daily Campus Consistency');
     expect(constraintNames).toContain('Max Daily Periods');
   });
@@ -27,6 +33,16 @@ describe('solver factory metadata', () => {
     const softConstraints = buildConstraints().filter((constraint) => constraint.type === 'soft');
 
     expect(softConstraints.map((constraint) => constraint.name)).toContain('Max Daily Periods');
+  });
+
+  test('buildConstraints matches the combined active hard and soft builders', () => {
+    const combinedNames = buildConstraints().map((constraint) => constraint.name);
+    const explicitNames = [
+      ...buildHardConstraints().map((constraint) => constraint.name),
+      ...buildSoftConstraints().map((constraint) => constraint.name),
+    ];
+
+    expect(combinedNames).toEqual(explicitNames);
   });
 
   test('matches active repair operators to stable hard-constraint metadata', () => {

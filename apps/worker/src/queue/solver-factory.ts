@@ -14,13 +14,8 @@ import {
   PrayerTimeStart,
 } from '../constraints/hard/index.js';
 import {
-  Compactness,
-  EveningClassPriority,
   MaxDailyPeriods,
-  OverflowPenalty,
-  PrayerTimeOverlap,
   Unavailability,
-  ClassDailyCourseLoadPreference,
   DailyCampusConsistency,
 } from '../constraints/soft/index.js';
 import {
@@ -34,30 +29,42 @@ import {
   FixProdiConflict,
 } from '../moves/index.js';
 
-const HARD_CONSTRAINTS: Constraint<TimetableState>[] = [
-  new NoLecturerConflict(),
-  new NoRoomConflict(),
-  new RoomCapacity(),
-  new NoProdiConflict(),
-  new ClassTypeTime(),
-  new MagisterManagementScheduleWindow(),
-  new MagisterManagementSequentialClasses(),
-  new SaturdayRestriction(),
-  new FridayTimeRestriction(),
-  new NoFridayPrayConflict(),
-  new PrayerTimeStart(),
-];
+export interface ActiveSoftConstraintWeights {
+  unavailability?: number;
+  dailyCampusConsistency?: number;
+  maxDailyPeriods?: number;
+}
 
-const SOFT_CONSTRAINTS: Constraint<TimetableState>[] = [
-  new Unavailability(10),
-  new DailyCampusConsistency(15),
-  new MaxDailyPeriods(),
-];
+export function buildHardConstraints(): Constraint<TimetableState>[] {
+  return [
+    new NoLecturerConflict(),
+    new NoRoomConflict(),
+    new RoomCapacity(),
+    new NoProdiConflict(),
+    new ClassTypeTime(),
+    new MagisterManagementScheduleWindow(),
+    new MagisterManagementSequentialClasses(),
+    new SaturdayRestriction(),
+    new FridayTimeRestriction(),
+    new NoFridayPrayConflict(),
+    new PrayerTimeStart(),
+  ];
+}
+
+export function buildSoftConstraints(
+  weights: ActiveSoftConstraintWeights = {},
+): Constraint<TimetableState>[] {
+  return [
+    new Unavailability(weights.unavailability ?? 10),
+    new DailyCampusConsistency(weights.dailyCampusConsistency ?? 15),
+    new MaxDailyPeriods(weights.maxDailyPeriods ?? 25),
+  ];
+}
 
 export function buildConstraints(): Constraint<TimetableState>[] {
   return [
-    ...HARD_CONSTRAINTS,
-    ...SOFT_CONSTRAINTS,
+    ...buildHardConstraints(),
+    ...buildSoftConstraints(),
   ];
 }
 
