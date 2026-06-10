@@ -68,7 +68,7 @@ export default function DashboardPage() {
       <main className="flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4 md:p-6 lg:p-8">
         <div className="mx-auto max-w-7xl space-y-4 sm:space-y-6 min-w-0">
           {/* Welcome Banner */}
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-primary/10 via-primary/5 to-background border border-primary/20 p-6 lg:p-8">
+          {/* <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-primary/10 via-primary/5 to-background border border-primary/20 p-6 lg:p-8">
             <div className="relative z-10">
               <h2 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">Selamat Datang di SIJAKU</h2>
               <p className="text-muted-foreground max-w-5xl">
@@ -79,7 +79,7 @@ export default function DashboardPage() {
               <div className="absolute right-8 top-1/2 -translate-y-1/2 w-48 h-48 rounded-full border-4 border-primary" />
               <div className="absolute right-16 top-1/2 -translate-y-1/2 w-32 h-32 rounded-full border-2 border-primary" />
             </div>
-          </div>
+          </div> */}
 
           {/* Stats Overview */}
           <section>

@@ -327,7 +327,7 @@ export function OptimizationStartSheet({
           </DialogHeader>
 
           <div className="space-y-5">
-            <Card className="border-border/70 py-0 shadow-sm">
+            <Card className="border-transparent bg-muted/10 py-0 shadow-sm shadow-black/5">
               <CardContent className="space-y-5 p-5">
                 <div className="space-y-1">
                   <p className="text-sm font-semibold tracking-tight">
@@ -339,7 +339,7 @@ export function OptimizationStartSheet({
                   </p>
                 </div>
 
-                <div className="space-y-4 rounded-xl border border-border/60 bg-muted/20 p-4">
+                <div className="space-y-4 rounded-xl bg-muted/25 p-4">
                   <div className="space-y-2">
                     <Label htmlFor="default-preset">Default preset</Label>
                     <Select
@@ -366,7 +366,7 @@ export function OptimizationStartSheet({
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/30 px-4 py-3">
+                  <div className="flex items-center justify-between rounded-xl bg-background/70 px-4 py-3">
                     <div className="space-y-1">
                       <Label
                         htmlFor="ask-before-start"
@@ -387,7 +387,7 @@ export function OptimizationStartSheet({
                   </div>
                 </div>
 
-                <div className="space-y-4 rounded-xl border border-dashed border-border/70 bg-background/60 p-4">
+                <div className="space-y-4 rounded-xl bg-background/60 p-4 shadow-inner shadow-black/5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold">Advanced settings</p>
@@ -429,7 +429,7 @@ export function OptimizationStartSheet({
                     </Button>
                   </div>
 
-                  <div className="rounded-lg border border-dashed border-border/70 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                  <div className="rounded-lg bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                     Override hanya diterapkan pada flow start berbasis preset.
                     Legacy raw-parameters payload tetap berjalan tanpa
                     dipengaruhi settings global ini.
@@ -440,7 +440,7 @@ export function OptimizationStartSheet({
 
             {isAdvancedOpen ? (
               <div className="space-y-4">
-                <Card className="border-border/70 mt-5 shadow-sm">
+                <Card className="mt-5 border-transparent bg-muted/10 shadow-sm shadow-black/5">
                   <CardHeader>
                     <CardTitle className="text-base">Core SA</CardTitle>
                   </CardHeader>
@@ -529,7 +529,7 @@ export function OptimizationStartSheet({
                   </CardContent>
                 </Card>
 
-                <Card className="border-border/70 mt-5 shadow-sm">
+                <Card className="mt-5 border-transparent bg-muted/10 shadow-sm shadow-black/5">
                   <CardHeader>
                     <CardTitle className="text-base">
                       Reheating & Logging
@@ -581,7 +581,7 @@ export function OptimizationStartSheet({
                   </CardContent>
                 </Card>
 
-                <Card className="border-border/70 mt-5 shadow-sm">
+                <Card className="mt-5 border-transparent bg-muted/10 shadow-sm shadow-black/5">
                   <CardHeader>
                     <CardTitle className="text-base">Tabu Search</CardTitle>
                   </CardHeader>
@@ -636,7 +636,7 @@ export function OptimizationStartSheet({
                   </CardContent>
                 </Card>
 
-                <Card className="border-border/70 mt-5 shadow-sm">
+                <Card className="mt-5 border-transparent bg-muted/10 shadow-sm shadow-black/5">
                   <CardHeader>
                     <CardTitle className="text-base">Intensification</CardTitle>
                   </CardHeader>
