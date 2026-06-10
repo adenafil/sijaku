@@ -301,7 +301,7 @@ export function OptimizationStartSheet({
           className="bg-gradient-to-r from-primary to-primary/90 shadow-lg shadow-primary/20"
           disabled={isBusy}
           onClick={() => {
-            void handleOpenStart()
+            void handleOpenStart();
           }}
         >
           {isStartingOptimization ? (
@@ -314,24 +314,40 @@ export function OptimizationStartSheet({
       </div>
 
       <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Settings2 className="size-5" />
               Optimization Settings
             </DialogTitle>
             <DialogDescription>
-              Atur preset default global, prompt start, dan advanced overrides yang akan diterapkan di atas preset backend.
+              Atur preset default global, prompt start, dan advanced overrides
+              yang akan diterapkan di atas preset backend.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-5">
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              <Card className="py-0">
-                <CardContent className="space-y-4 p-5">
+            <Card className="border-border/70 py-0 shadow-sm">
+              <CardContent className="space-y-5 p-5">
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold tracking-tight">
+                    General preferences
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Atur preset default dan perilaku saat memulai optimasi dari
+                    halaman ini.
+                  </p>
+                </div>
+
+                <div className="space-y-4 rounded-xl border border-border/60 bg-muted/20 p-4">
                   <div className="space-y-2">
                     <Label htmlFor="default-preset">Default preset</Label>
-                    <Select value={settingsPreset} onValueChange={(value) => handlePresetChange(value as OptimizationPreset)}>
+                    <Select
+                      value={settingsPreset}
+                      onValueChange={(value) =>
+                        handlePresetChange(value as OptimizationPreset)
+                      }
+                    >
                       <SelectTrigger id="default-preset" className="w-full">
                         <SelectValue placeholder="Select preset" />
                       </SelectTrigger>
@@ -344,17 +360,23 @@ export function OptimizationStartSheet({
                       </SelectContent>
                     </Select>
                     <p className="text-xs text-muted-foreground">
-                      Default saat ini: {getPresetMeta(settingsPreset).label}. Runtime tetap mengikuti baseline preset backend, lalu advanced override diterapkan di atasnya.
+                      Default saat ini: {getPresetMeta(settingsPreset).label}.
+                      Runtime tetap mengikuti baseline preset backend, lalu
+                      advanced override diterapkan di atasnya.
                     </p>
                   </div>
 
                   <div className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/30 px-4 py-3">
                     <div className="space-y-1">
-                      <Label htmlFor="ask-before-start" className="text-sm font-medium">
+                      <Label
+                        htmlFor="ask-before-start"
+                        className="text-sm font-medium"
+                      >
                         Ask before start optimization
                       </Label>
                       <p className="text-xs text-muted-foreground">
-                        Jika aktif, preset dipilih setiap kali memulai optimization.
+                        Jika aktif, preset dipilih setiap kali memulai
+                        optimization.
                       </p>
                     </div>
                     <Switch
@@ -363,19 +385,22 @@ export function OptimizationStartSheet({
                       onCheckedChange={setAskBeforeStart}
                     />
                   </div>
-                </CardContent>
-              </Card>
+                </div>
 
-              <Card className="py-0">
-                <CardContent className="space-y-4 p-5">
+                <div className="space-y-4 rounded-xl border border-dashed border-border/70 bg-background/60 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold">Advanced settings</p>
                       <p className="text-xs text-muted-foreground">
-                        {activeOverrideCount} override aktif di atas preset {getPresetMeta(settingsPreset).label}.
+                        {activeOverrideCount} override aktif di atas preset{' '}
+                        {getPresetMeta(settingsPreset).label}.
                       </p>
                     </div>
-                    {activeOverrideCount > 0 ? <Badge variant="secondary">{activeOverrideCount} overrides</Badge> : null}
+                    {activeOverrideCount > 0 ? (
+                      <Badge variant="secondary">
+                        {activeOverrideCount} overrides
+                      </Badge>
+                    ) : null}
                   </div>
 
                   <div className="flex flex-wrap gap-2">
@@ -384,8 +409,14 @@ export function OptimizationStartSheet({
                       variant="outline"
                       onClick={() => setIsAdvancedOpen((current) => !current)}
                     >
-                      {isAdvancedOpen ? <ChevronUp className="mr-2 size-4" /> : <ChevronDown className="mr-2 size-4" />}
-                      {isAdvancedOpen ? 'Hide advanced settings' : 'Show advanced settings'}
+                      {isAdvancedOpen ? (
+                        <ChevronUp className="mr-2 size-4" />
+                      ) : (
+                        <ChevronDown className="mr-2 size-4" />
+                      )}
+                      {isAdvancedOpen
+                        ? 'Hide advanced settings'
+                        : 'Show advanced settings'}
                     </Button>
                     <Button
                       type="button"
@@ -399,15 +430,17 @@ export function OptimizationStartSheet({
                   </div>
 
                   <div className="rounded-lg border border-dashed border-border/70 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-                    Override hanya diterapkan pada flow start berbasis preset. Legacy raw-parameters payload tetap berjalan tanpa dipengaruhi settings global ini.
+                    Override hanya diterapkan pada flow start berbasis preset.
+                    Legacy raw-parameters payload tetap berjalan tanpa
+                    dipengaruhi settings global ini.
                   </div>
-                </CardContent>
-              </Card>
-            </div>
+                </div>
+              </CardContent>
+            </Card>
 
             {isAdvancedOpen ? (
-              <div className="grid gap-4 xl:grid-cols-2">
-                <Card className="py-0">
+              <div className="space-y-4">
+                <Card className="border-border/70 mt-5 shadow-sm">
                   <CardHeader>
                     <CardTitle className="text-base">Core SA</CardTitle>
                   </CardHeader>
@@ -415,77 +448,123 @@ export function OptimizationStartSheet({
                     <NumberField
                       label="Initial temperature"
                       value={advancedConfig.initialTemperature}
-                      overridden={isOverridden(activeOverrides, 'initialTemperature')}
-                      onChange={(value) => updateAdvancedConfig('initialTemperature', value)}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'initialTemperature',
+                      )}
+                      onChange={(value) =>
+                        updateAdvancedConfig('initialTemperature', value)
+                      }
                     />
                     <NumberField
                       label="Min temperature"
                       value={advancedConfig.minTemperature}
-                      overridden={isOverridden(activeOverrides, 'minTemperature')}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'minTemperature',
+                      )}
                       step="0.0000001"
-                      onChange={(value) => updateAdvancedConfig('minTemperature', value)}
+                      onChange={(value) =>
+                        updateAdvancedConfig('minTemperature', value)
+                      }
                     />
                     <NumberField
                       label="Cooling rate"
                       value={advancedConfig.coolingRate}
                       overridden={isOverridden(activeOverrides, 'coolingRate')}
                       step="0.0001"
-                      onChange={(value) => updateAdvancedConfig('coolingRate', value)}
+                      onChange={(value) =>
+                        updateAdvancedConfig('coolingRate', value)
+                      }
                     />
                     <NumberField
                       label="Max iterations"
                       value={advancedConfig.maxIterations}
-                      overridden={isOverridden(activeOverrides, 'maxIterations')}
-                      onChange={(value) => updateAdvancedConfig('maxIterations', value)}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'maxIterations',
+                      )}
+                      onChange={(value) =>
+                        updateAdvancedConfig('maxIterations', value)
+                      }
                     />
                     <NumberField
                       label="Hard constraint weight"
                       value={advancedConfig.hardConstraintWeight}
-                      overridden={isOverridden(activeOverrides, 'hardConstraintWeight')}
-                      onChange={(value) => updateAdvancedConfig('hardConstraintWeight', value)}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'hardConstraintWeight',
+                      )}
+                      onChange={(value) =>
+                        updateAdvancedConfig('hardConstraintWeight', value)
+                      }
                     />
                     <FieldShell
                       label="Operator selection mode"
-                      overridden={isOverridden(activeOverrides, 'operatorSelectionMode')}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'operatorSelectionMode',
+                      )}
                     >
                       <Select
                         value={advancedConfig.operatorSelectionMode}
-                        onValueChange={(value) => updateAdvancedConfig('operatorSelectionMode', value as SAConfig['operatorSelectionMode'])}
+                        onValueChange={(value) =>
+                          updateAdvancedConfig(
+                            'operatorSelectionMode',
+                            value as SAConfig['operatorSelectionMode'],
+                          )
+                        }
                       >
                         <SelectTrigger className="w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="hybrid">Hybrid</SelectItem>
-                          <SelectItem value="roulette-wheel">Roulette wheel</SelectItem>
+                          <SelectItem value="roulette-wheel">
+                            Roulette wheel
+                          </SelectItem>
                         </SelectContent>
                       </Select>
                     </FieldShell>
                   </CardContent>
                 </Card>
 
-                <Card className="py-0">
+                <Card className="border-border/70 mt-5 shadow-sm">
                   <CardHeader>
-                    <CardTitle className="text-base">Reheating & Logging</CardTitle>
+                    <CardTitle className="text-base">
+                      Reheating & Logging
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="grid gap-3 p-5 pt-0">
                     <NumberField
                       label="Reheating threshold"
                       value={advancedConfig.reheatingThreshold}
-                      overridden={isOverridden(activeOverrides, 'reheatingThreshold')}
-                      onChange={(value) => updateAdvancedConfig('reheatingThreshold', value)}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'reheatingThreshold',
+                      )}
+                      onChange={(value) =>
+                        updateAdvancedConfig('reheatingThreshold', value)
+                      }
                     />
                     <NumberField
                       label="Reheating factor"
                       value={advancedConfig.reheatingFactor}
-                      overridden={isOverridden(activeOverrides, 'reheatingFactor')}
-                      onChange={(value) => updateAdvancedConfig('reheatingFactor', value)}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'reheatingFactor',
+                      )}
+                      onChange={(value) =>
+                        updateAdvancedConfig('reheatingFactor', value)
+                      }
                     />
                     <NumberField
                       label="Max reheats"
                       value={advancedConfig.maxReheats}
                       overridden={isOverridden(activeOverrides, 'maxReheats')}
-                      onChange={(value) => updateAdvancedConfig('maxReheats', value)}
+                      onChange={(value) =>
+                        updateAdvancedConfig('maxReheats', value)
+                      }
                     />
                     <NumberField
                       label="Log interval"
@@ -502,82 +581,130 @@ export function OptimizationStartSheet({
                   </CardContent>
                 </Card>
 
-                <Card className="py-0">
+                <Card className="border-border/70 mt-5 shadow-sm">
                   <CardHeader>
                     <CardTitle className="text-base">Tabu Search</CardTitle>
                   </CardHeader>
                   <CardContent className="grid gap-3 p-5 pt-0">
                     <FieldShell
                       label="Enable Tabu Search"
-                      overridden={isOverridden(activeOverrides, 'tabuSearchEnabled')}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'tabuSearchEnabled',
+                      )}
                     >
                       <Switch
                         checked={advancedConfig.tabuSearchEnabled}
-                        onCheckedChange={(value) => updateAdvancedConfig('tabuSearchEnabled', value)}
+                        onCheckedChange={(value) =>
+                          updateAdvancedConfig('tabuSearchEnabled', value)
+                        }
                       />
                     </FieldShell>
                     <NumberField
                       label="Tabu tenure"
                       value={advancedConfig.tabuTenure}
                       overridden={isOverridden(activeOverrides, 'tabuTenure')}
-                      onChange={(value) => updateAdvancedConfig('tabuTenure', value)}
+                      onChange={(value) =>
+                        updateAdvancedConfig('tabuTenure', value)
+                      }
                     />
                     <NumberField
                       label="Max tabu list size"
                       value={advancedConfig.maxTabuListSize}
-                      overridden={isOverridden(activeOverrides, 'maxTabuListSize')}
-                      onChange={(value) => updateAdvancedConfig('maxTabuListSize', value)}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'maxTabuListSize',
+                      )}
+                      onChange={(value) =>
+                        updateAdvancedConfig('maxTabuListSize', value)
+                      }
                     />
                     <FieldShell
                       label="Aspiration enabled"
-                      overridden={isOverridden(activeOverrides, 'aspirationEnabled')}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'aspirationEnabled',
+                      )}
                     >
                       <Switch
                         checked={advancedConfig.aspirationEnabled}
-                        onCheckedChange={(value) => updateAdvancedConfig('aspirationEnabled', value)}
+                        onCheckedChange={(value) =>
+                          updateAdvancedConfig('aspirationEnabled', value)
+                        }
                       />
                     </FieldShell>
                   </CardContent>
                 </Card>
 
-                <Card className="py-0 xl:col-span-2">
+                <Card className="border-border/70 mt-5 shadow-sm">
                   <CardHeader>
                     <CardTitle className="text-base">Intensification</CardTitle>
                   </CardHeader>
-                  <CardContent className="grid gap-3 p-5 pt-0 md:grid-cols-2 xl:grid-cols-3">
+                  <CardContent className="grid gap-3 p-5 pt-0">
                     <FieldShell
                       label="Enable intensification"
-                      overridden={isOverridden(activeOverrides, 'enableIntensification')}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'enableIntensification',
+                      )}
                     >
                       <Switch
                         checked={advancedConfig.enableIntensification}
-                        onCheckedChange={(value) => updateAdvancedConfig('enableIntensification', value)}
+                        onCheckedChange={(value) =>
+                          updateAdvancedConfig('enableIntensification', value)
+                        }
                       />
                     </FieldShell>
                     <NumberField
                       label="Intensification iterations"
                       value={advancedConfig.intensificationIterations}
-                      overridden={isOverridden(activeOverrides, 'intensificationIterations')}
-                      onChange={(value) => updateAdvancedConfig('intensificationIterations', value)}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'intensificationIterations',
+                      )}
+                      onChange={(value) =>
+                        updateAdvancedConfig('intensificationIterations', value)
+                      }
                     />
                     <NumberField
                       label="Max intensification attempts"
                       value={advancedConfig.maxIntensificationAttempts}
-                      overridden={isOverridden(activeOverrides, 'maxIntensificationAttempts')}
-                      onChange={(value) => updateAdvancedConfig('maxIntensificationAttempts', value)}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'maxIntensificationAttempts',
+                      )}
+                      onChange={(value) =>
+                        updateAdvancedConfig(
+                          'maxIntensificationAttempts',
+                          value,
+                        )
+                      }
                     />
                     <NumberField
                       label="Stagnation limit"
                       value={advancedConfig.intensificationStagnationLimit}
-                      overridden={isOverridden(activeOverrides, 'intensificationStagnationLimit')}
-                      onChange={(value) => updateAdvancedConfig('intensificationStagnationLimit', value)}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'intensificationStagnationLimit',
+                      )}
+                      onChange={(value) =>
+                        updateAdvancedConfig(
+                          'intensificationStagnationLimit',
+                          value,
+                        )
+                      }
                     />
                     <FieldShell
                       label="Start temperature mode"
-                      overridden={isOverridden(activeOverrides, 'intensificationStartTemperatureMode')}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'intensificationStartTemperatureMode',
+                      )}
                     >
                       <Select
-                        value={advancedConfig.intensificationStartTemperatureMode}
+                        value={
+                          advancedConfig.intensificationStartTemperatureMode
+                        }
                         onValueChange={(value) =>
                           updateAdvancedConfig(
                             'intensificationStartTemperatureMode',
@@ -589,62 +716,116 @@ export function OptimizationStartSheet({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="phase1-end">Phase 1 end</SelectItem>
-                          <SelectItem value="initial-reset">Initial reset</SelectItem>
+                          <SelectItem value="phase1-end">
+                            Phase 1 end
+                          </SelectItem>
+                          <SelectItem value="initial-reset">
+                            Initial reset
+                          </SelectItem>
                         </SelectContent>
                       </Select>
                     </FieldShell>
                     <NumberField
                       label="Start temp multiplier"
                       value={advancedConfig.intensificationStartTempMultiplier}
-                      overridden={isOverridden(activeOverrides, 'intensificationStartTempMultiplier')}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'intensificationStartTempMultiplier',
+                      )}
                       step="0.000001"
-                      onChange={(value) => updateAdvancedConfig('intensificationStartTempMultiplier', value)}
+                      onChange={(value) =>
+                        updateAdvancedConfig(
+                          'intensificationStartTempMultiplier',
+                          value,
+                        )
+                      }
                     />
                     <NumberField
                       label="Start temp cap ratio"
                       value={advancedConfig.intensificationStartTempCapRatio}
-                      overridden={isOverridden(activeOverrides, 'intensificationStartTempCapRatio')}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'intensificationStartTempCapRatio',
+                      )}
                       step="0.000001"
-                      onChange={(value) => updateAdvancedConfig('intensificationStartTempCapRatio', value)}
+                      onChange={(value) =>
+                        updateAdvancedConfig(
+                          'intensificationStartTempCapRatio',
+                          value,
+                        )
+                      }
                     />
                     <FieldShell
                       label="Use tabu during intensification"
-                      overridden={isOverridden(activeOverrides, 'intensificationUseTabu')}
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'intensificationUseTabu',
+                      )}
                     >
                       <Switch
                         checked={advancedConfig.intensificationUseTabu}
-                        onCheckedChange={(value) => updateAdvancedConfig('intensificationUseTabu', value)}
+                        onCheckedChange={(value) =>
+                          updateAdvancedConfig('intensificationUseTabu', value)
+                        }
                       />
                     </FieldShell>
                     <NumberField
                       label="Targeted selection rate"
-                      value={advancedConfig.intensificationTargetedSelectionRate}
-                      overridden={isOverridden(activeOverrides, 'intensificationTargetedSelectionRate')}
+                      value={
+                        advancedConfig.intensificationTargetedSelectionRate
+                      }
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'intensificationTargetedSelectionRate',
+                      )}
                       step="0.01"
-                      onChange={(value) => updateAdvancedConfig('intensificationTargetedSelectionRate', value)}
+                      onChange={(value) =>
+                        updateAdvancedConfig(
+                          'intensificationTargetedSelectionRate',
+                          value,
+                        )
+                      }
                     />
                     <NumberField
                       label="Early stop no-best-improve"
-                      value={advancedConfig.intensificationEarlyStopNoBestImproveIterations}
-                      overridden={isOverridden(activeOverrides, 'intensificationEarlyStopNoBestImproveIterations')}
+                      value={
+                        advancedConfig.intensificationEarlyStopNoBestImproveIterations
+                      }
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'intensificationEarlyStopNoBestImproveIterations',
+                      )}
                       onChange={(value) =>
-                        updateAdvancedConfig('intensificationEarlyStopNoBestImproveIterations', value)
+                        updateAdvancedConfig(
+                          'intensificationEarlyStopNoBestImproveIterations',
+                          value,
+                        )
                       }
                     />
                     <NumberField
                       label="Budget fraction of max iterations"
-                      value={advancedConfig.intensificationBudgetFractionOfMaxIterations}
-                      overridden={isOverridden(activeOverrides, 'intensificationBudgetFractionOfMaxIterations')}
+                      value={
+                        advancedConfig.intensificationBudgetFractionOfMaxIterations
+                      }
+                      overridden={isOverridden(
+                        activeOverrides,
+                        'intensificationBudgetFractionOfMaxIterations',
+                      )}
                       step="0.01"
                       onChange={(value) =>
-                        updateAdvancedConfig('intensificationBudgetFractionOfMaxIterations', value)
+                        updateAdvancedConfig(
+                          'intensificationBudgetFractionOfMaxIterations',
+                          value,
+                        )
                       }
                     />
-                    <div className="md:col-span-2 xl:col-span-3">
+                    <div>
                       <FieldShell
                         label="Targeted operator names"
-                        overridden={isOverridden(activeOverrides, 'intensificationTargetedOperatorNames')}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'intensificationTargetedOperatorNames',
+                        )}
                         helper="Pisahkan nama operator dengan koma atau baris baru."
                       >
                         <Textarea
@@ -671,8 +852,13 @@ export function OptimizationStartSheet({
             <Button variant="outline" onClick={() => setIsSettingsOpen(false)}>
               Cancel
             </Button>
-            <Button disabled={isSavingPreferences} onClick={() => void handleSaveSettings()}>
-              {isSavingPreferences ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+            <Button
+              disabled={isSavingPreferences}
+              onClick={() => void handleSaveSettings()}
+            >
+              {isSavingPreferences ? (
+                <Loader2 className="mr-2 size-4 animate-spin" />
+              ) : null}
               Save settings
             </Button>
           </DialogFooter>
@@ -687,13 +873,15 @@ export function OptimizationStartSheet({
               Pilih preset optimasi
             </DialogTitle>
             <DialogDescription>
-              Setiap preset memakai strategi pencarian yang berbeda. Lama proses dan kualitas hasil dapat bervariasi tergantung kompleksitas data, jumlah konflik, dan kondisi optimasi saat berjalan.
+              Setiap preset memakai strategi pencarian yang berbeda. Lama proses
+              dan kualitas hasil dapat bervariasi tergantung kompleksitas data,
+              jumlah konflik, dan kondisi optimasi saat berjalan.
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-3 md:grid-cols-3">
             {PRESET_OPTIONS.map((option) => {
-              const isSelected = selectedPreset === option.value
+              const isSelected = selectedPreset === option.value;
 
               return (
                 <button
@@ -701,16 +889,29 @@ export function OptimizationStartSheet({
                   type="button"
                   className={cn(
                     'text-left transition-transform hover:-translate-y-0.5',
-                    isSelected ? 'rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-background' : '',
+                    isSelected
+                      ? 'rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-background'
+                      : '',
                   )}
                   onClick={() => setSelectedPreset(option.value)}
                 >
-                  <Card className={cn('h-full border-border/70 py-0', isSelected ? 'border-primary/60 bg-primary/5' : 'bg-card/80')}>
+                  <Card
+                    className={cn(
+                      'h-full border-border/70 py-0',
+                      isSelected
+                        ? 'border-primary/60 bg-primary/5'
+                        : 'bg-card/80',
+                    )}
+                  >
                     <CardContent className="space-y-4 p-5">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-base font-semibold">{option.label}</p>
-                          <p className="mt-1 text-xs text-muted-foreground">{option.description}</p>
+                          <p className="text-base font-semibold">
+                            {option.label}
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {option.description}
+                          </p>
                         </div>
                         {option.value === defaultPresetMeta.value ? (
                           <Badge variant="secondary">Default</Badge>
@@ -726,7 +927,7 @@ export function OptimizationStartSheet({
                     </CardContent>
                   </Card>
                 </button>
-              )
+              );
             })}
           </div>
 
@@ -741,16 +942,23 @@ export function OptimizationStartSheet({
                 Don&apos;t ask again
               </Label>
               <p className="text-xs text-muted-foreground">
-                Start berikutnya akan langsung memakai preset {getPresetMeta(selectedPreset).label} sebagai default global.
+                Start berikutnya akan langsung memakai preset{' '}
+                {getPresetMeta(selectedPreset).label} sebagai default global.
               </p>
             </div>
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsStartDialogOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsStartDialogOpen(false)}
+            >
               Cancel
             </Button>
-            <Button disabled={isStartingOptimization || isSavingPreferences} onClick={() => void handleConfirmStart()}>
+            <Button
+              disabled={isStartingOptimization || isSavingPreferences}
+              onClick={() => void handleConfirmStart()}
+            >
               {isStartingOptimization || isSavingPreferences ? (
                 <Loader2 className="mr-2 size-4 animate-spin" />
               ) : (
@@ -762,5 +970,5 @@ export function OptimizationStartSheet({
         </DialogContent>
       </Dialog>
     </>
-  )
+  );
 }
