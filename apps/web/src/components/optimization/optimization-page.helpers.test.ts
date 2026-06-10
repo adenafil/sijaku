@@ -5,6 +5,7 @@ import {
   applyOptimizationAdvancedOverrides,
   buildOptimizationParamsPayload,
   buildSparseOptimizationOverrides,
+  getPresetConfig,
 } from '@/lib/optimization-types'
 import {
   AlgorithmType,
@@ -123,6 +124,32 @@ describe('optimization page helpers', () => {
     expect(buildSparseOptimizationOverrides(config, 'MEDIUM')).toEqual({
       maxIterations: 88_000,
       logInterval: 9000,
+    })
+  })
+
+  it('exposes updated medium and slow preset baselines to the settings UI', () => {
+    expect(buildOptimizationParamsPayload(getPresetConfig('MEDIUM'))).toMatchObject({
+      maxIterations: 60_000,
+      reheatingThreshold: 50_000_000,
+      reheatingFactor: 2,
+      maxReheats: 20,
+      tabuSearchEnabled: true,
+      tabuTenure: 5_000,
+      maxTabuListSize: 10_000,
+      aspirationEnabled: true,
+      logInterval: 1_000,
+    })
+
+    expect(buildOptimizationParamsPayload(getPresetConfig('SLOW'))).toMatchObject({
+      maxIterations: 100_000,
+      reheatingThreshold: 500,
+      reheatingFactor: 2,
+      maxReheats: 20,
+      tabuSearchEnabled: true,
+      tabuTenure: 5_000,
+      maxTabuListSize: 10_000,
+      aspirationEnabled: true,
+      logInterval: 2_000,
     })
   })
 })

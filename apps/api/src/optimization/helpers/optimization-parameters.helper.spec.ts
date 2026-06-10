@@ -74,6 +74,9 @@ describe('optimization parameters helper', () => {
       reheatingFactor: 150,
       maxReheats: 10,
       tabuSearchEnabled: false,
+      tabuTenure: 50,
+      maxTabuListSize: 1000,
+      aspirationEnabled: true,
       enableIntensification: false,
       logInterval: 500,
     });
@@ -81,18 +84,26 @@ describe('optimization parameters helper', () => {
 
   it('resolves MEDIUM and SLOW preset parameters from the backend matrix', () => {
     expect(getOptimizationPresetParameters(OptimizationPreset.MEDIUM)).toMatchObject({
-      maxIterations: 350_000,
-      reheatingThreshold: 2_000,
-      reheatingFactor: 500,
+      maxIterations: 60_000,
+      reheatingThreshold: 50_000_000,
+      reheatingFactor: 2,
       maxReheats: 20,
-      logInterval: 20_000,
+      logInterval: 1_000,
+      tabuSearchEnabled: true,
+      tabuTenure: 5_000,
+      maxTabuListSize: 10_000,
+      aspirationEnabled: true,
     });
     expect(getOptimizationPresetParameters(OptimizationPreset.SLOW)).toMatchObject({
-      maxIterations: 1_000_000,
-      reheatingThreshold: 2_000,
-      reheatingFactor: 500,
-      maxReheats: 100,
-      logInterval: 50_000,
+      maxIterations: 100_000,
+      reheatingThreshold: 500,
+      reheatingFactor: 2,
+      maxReheats: 20,
+      logInterval: 2_000,
+      tabuSearchEnabled: true,
+      tabuTenure: 5_000,
+      maxTabuListSize: 10_000,
+      aspirationEnabled: true,
     });
   });
 });

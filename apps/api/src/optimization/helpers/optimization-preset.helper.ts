@@ -14,6 +14,9 @@ export interface PresetOptimizationParameters {
   reheatingFactor: number;
   maxReheats: number;
   tabuSearchEnabled: boolean;
+  tabuTenure: number;
+  maxTabuListSize: number;
+  aspirationEnabled: boolean;
   enableIntensification: boolean;
   logInterval: number;
 }
@@ -24,6 +27,9 @@ const SHARED_PRESET_PARAMETERS = {
   coolingRate: 0.9995,
   hardConstraintWeight: 100000,
   tabuSearchEnabled: false,
+  tabuTenure: 50,
+  maxTabuListSize: 1000,
+  aspirationEnabled: true,
   enableIntensification: false,
 } as const;
 
@@ -38,19 +44,25 @@ const PRESET_PARAMETER_MATRIX: Record<OptimizationPreset, PresetOptimizationPara
   },
   [OptimizationPreset.MEDIUM]: {
     ...SHARED_PRESET_PARAMETERS,
-    maxIterations: 350_000,
-    reheatingThreshold: 2_000,
-    reheatingFactor: 500,
+    maxIterations: 60_000,
+    reheatingThreshold: 50_000_000,
+    reheatingFactor: 2,
     maxReheats: 20,
-    logInterval: 20_000,
+    tabuSearchEnabled: true,
+    tabuTenure: 5_000,
+    maxTabuListSize: 10_000,
+    logInterval: 1_000,
   },
   [OptimizationPreset.SLOW]: {
     ...SHARED_PRESET_PARAMETERS,
-    maxIterations: 1_000_000,
-    reheatingThreshold: 2_000,
-    reheatingFactor: 500,
-    maxReheats: 100,
-    logInterval: 50_000,
+    maxIterations: 100_000,
+    reheatingThreshold: 500,
+    reheatingFactor: 2,
+    maxReheats: 20,
+    tabuSearchEnabled: true,
+    tabuTenure: 5_000,
+    maxTabuListSize: 10_000,
+    logInterval: 2_000,
   },
 };
 

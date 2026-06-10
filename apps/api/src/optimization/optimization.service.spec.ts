@@ -169,6 +169,9 @@ describe('OptimizationService', () => {
             maxReheats: 10,
             logInterval: 500,
             tabuSearchEnabled: false,
+            tabuTenure: 50,
+            maxTabuListSize: 1000,
+            aspirationEnabled: true,
             enableIntensification: false,
           }),
         }),
@@ -265,11 +268,15 @@ describe('OptimizationService', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           parameters: expect.objectContaining({
-            maxIterations: 350_000,
-            reheatingThreshold: 2_000,
-            reheatingFactor: 500,
+            maxIterations: 60_000,
+            reheatingThreshold: 50_000_000,
+            reheatingFactor: 2,
             maxReheats: 20,
-            logInterval: 20_000,
+            logInterval: 1_000,
+            tabuSearchEnabled: true,
+            tabuTenure: 5_000,
+            maxTabuListSize: 10_000,
+            aspirationEnabled: true,
           }),
         }),
       }),
@@ -279,11 +286,15 @@ describe('OptimizationService', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           parameters: expect.objectContaining({
-            maxIterations: 1_000_000,
-            reheatingThreshold: 2_000,
-            reheatingFactor: 500,
-            maxReheats: 100,
-            logInterval: 50_000,
+            maxIterations: 100_000,
+            reheatingThreshold: 500,
+            reheatingFactor: 2,
+            maxReheats: 20,
+            logInterval: 2_000,
+            tabuSearchEnabled: true,
+            tabuTenure: 5_000,
+            maxTabuListSize: 10_000,
+            aspirationEnabled: true,
           }),
         }),
       }),
@@ -316,8 +327,15 @@ describe('OptimizationService', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           parameters: expect.objectContaining({
-            maxIterations: 1_000_000,
-            logInterval: 50_000,
+            maxIterations: 100_000,
+            reheatingThreshold: 500,
+            reheatingFactor: 2,
+            maxReheats: 20,
+            logInterval: 2_000,
+            tabuSearchEnabled: true,
+            tabuTenure: 5_000,
+            maxTabuListSize: 10_000,
+            aspirationEnabled: true,
           }),
         }),
       }),
