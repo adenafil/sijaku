@@ -37,6 +37,34 @@ export function hasLogoutRedirectIntent() {
   return window.sessionStorage.getItem(AUTH_LOGOUT_REDIRECT_KEY) === '1'
 }
 
+function getApiErrorMessage(
+  payload: unknown,
+  fallbackMessage: string,
+): string {
+  if (!payload || typeof payload !== 'object') {
+    return fallbackMessage
+  }
+
+  const { message } = payload as { message?: unknown }
+
+  if (typeof message === 'string' && message.trim()) {
+    return message
+  }
+
+  if (Array.isArray(message)) {
+    const messages = message
+      .filter((item): item is string => typeof item === 'string')
+      .map((item) => item.trim())
+      .filter(Boolean)
+
+    if (messages.length > 0) {
+      return messages.join('; ')
+    }
+  }
+
+  return fallbackMessage
+}
+
 export async function throwApiError(
   response: Response,
   fallbackMessage: string,
@@ -48,8 +76,8 @@ export async function throwApiError(
   let message = fallbackMessage
 
   try {
-    const payload = (await response.json()) as { message?: string }
-    message = payload.message || fallbackMessage
+    const payload = await response.json()
+    message = getApiErrorMessage(payload, fallbackMessage)
   } catch {
     // Fall back to the provided message when the response body is empty or invalid.
   }

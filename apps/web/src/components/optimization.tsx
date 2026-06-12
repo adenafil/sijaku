@@ -38,6 +38,7 @@ import {
 import { downloadBase64File } from '@/lib/download-file'
 import { logger } from '@/lib/logger'
 import { getActiveSemesterLabel } from '@/lib/academic-version'
+import { humanizeOptimizationSettingsErrorMessage } from '@/components/optimization/optimization-settings-error'
 
 export default function OptimizationPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -138,7 +139,14 @@ export default function OptimizationPage() {
       await updateOptimizationPreferencesMutation.mutateAsync(data)
       toast.success('Optimization settings saved')
     } catch (error) {
-      toast.error('Failed to save optimization settings')
+      const errorMessage =
+        error instanceof Error
+          ? humanizeOptimizationSettingsErrorMessage(error.message)
+          : 'Failed to save optimization settings'
+
+      toast.error(
+        errorMessage,
+      )
       throw error
     }
   }

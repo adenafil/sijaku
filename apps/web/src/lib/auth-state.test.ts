@@ -28,6 +28,41 @@ describe('auth-state helpers', () => {
     })
   })
 
+  it('joins backend validation messages when the payload message is an array', async () => {
+    const response = new Response(
+      JSON.stringify({
+        message: [
+          'optimizationAdvancedOverrides.logInterval must not be less than 1',
+          'optimizationAdvancedOverrides.populationSize must not be less than 1',
+        ],
+      }),
+      {
+        status: 400,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      },
+    )
+
+    await expect(throwApiError(response, 'fallback')).rejects.toMatchObject({
+      message:
+        'optimizationAdvancedOverrides.logInterval must not be less than 1; optimizationAdvancedOverrides.populationSize must not be less than 1',
+    })
+  })
+
+  it('falls back when the backend message is missing or unusable', async () => {
+    const response = new Response(JSON.stringify({ message: [null, '   '] }), {
+      status: 500,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    })
+
+    await expect(throwApiError(response, 'fallback')).rejects.toMatchObject({
+      message: 'fallback',
+    })
+  })
+
   it('detects only auth-expired errors', () => {
     expect(isAuthExpiredError(new Error(AUTH_EXPIRED_MESSAGE))).toBe(true)
     expect(isAuthExpiredError(new Error('different'))).toBe(false)

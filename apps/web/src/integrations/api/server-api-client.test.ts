@@ -111,6 +111,46 @@ describe('apiFetchJson', () => {
       }),
     ).rejects.toThrow('Course with ID x not found')
   })
+
+  it('joins backend validation messages for non-ok responses', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          message: [
+            'optimizationAdvancedOverrides.logInterval must not be less than 1',
+            'optimizationAdvancedOverrides.populationSize must not be less than 1',
+          ],
+        }),
+        {
+          status: 400,
+        },
+      ),
+    )
+
+    await expect(
+      apiFetchJson<void>('/settings/optimization-preferences', {
+        errorMessage: 'Failed to save optimization settings',
+        method: 'PATCH',
+      }),
+    ).rejects.toThrow(
+      'optimizationAdvancedOverrides.logInterval must not be less than 1; optimizationAdvancedOverrides.populationSize must not be less than 1',
+    )
+  })
+
+  it('falls back to the provided message when the backend error body is unusable', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ message: [] }), {
+        status: 500,
+      }),
+    )
+
+    await expect(
+      apiFetchJson<void>('/settings/optimization-preferences', {
+        errorMessage: 'Failed to save optimization settings',
+        method: 'PATCH',
+      }),
+    ).rejects.toThrow('Failed to save optimization settings')
+  })
 })
 
 describe('apiFetchBlobAsBase64', () => {

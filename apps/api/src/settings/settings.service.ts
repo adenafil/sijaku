@@ -94,6 +94,7 @@ export class SettingsService {
     const previousOverrides = normalizeOptimizationAdvancedOverrides(
       settings.optimizationAdvancedOverrides,
     );
+    
     const nextOverrides =
       dto.optimizationAdvancedOverrides === undefined
         ? previousOverrides
