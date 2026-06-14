@@ -1,21 +1,11 @@
 import { createServerFn } from '@tanstack/react-start';
-import { getRequestHeaders } from '@tanstack/react-start/server';
 import { throwApiError } from '@/lib/auth-state';
 import { apiClient } from '@/lib/api-client';
 import { AxiosError } from 'axios';
 import type { ImportResult } from './import.types';
+import { getApiBaseUrl, getAuthHeaders } from '../server-api-client';
 
-const API_URL = process.env.API_URL || 'http://localhost:3000';
 const BASE_URL = '/import';
-
-// Helper to get auth headers with cookies
-function getAuthHeaders() {
-  const headers = getRequestHeaders();
-  return {
-    'Cookie': headers.get('cookie') || '',
-    'Origin': 'http://localhost:3000',
-  };
-}
 
 function getImportErrorMessage(error: unknown, fallbackMessage: string) {
   if (error instanceof AxiosError) {
@@ -87,7 +77,7 @@ export function importRooms(
 export const downloadTemplate = createServerFn({ method: 'GET' })
   .inputValidator((data: { type: 'courses' | 'lecturers' | 'rooms' }) => data)
   .handler(async ({ data }): Promise<{ data: string; contentType: string; filename: string }> => {
-    const response = await fetch(`${API_URL}${BASE_URL}/template/${data.type}`, {
+    const response = await fetch(`${getApiBaseUrl()}${BASE_URL}/template/${data.type}`, {
       headers: getAuthHeaders(),
     });
 

@@ -1,0 +1,17 @@
+[Unit]
+Description=SIJAKU API
+After=network.target mysql.service redis-server.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=sijaku
+Group=sijaku
+WorkingDirectory=/srv/sijaku
+EnvironmentFile=/srv/sijaku/apps/api/.env
+ExecStart=/usr/bin/env bun run --cwd apps/api start:prod
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -9,10 +9,11 @@ import {
 import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
 import { MonitorService } from '../monitor.service';
+import { getCorsOrigins } from '../../config/runtime-env';
 
 @WebSocketGateway({
   cors: {
-    origin: '*',
+    origin: getCorsOrigins(),
   },
   namespace: '/monitor',
 })

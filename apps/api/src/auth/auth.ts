@@ -1,6 +1,12 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from '@better-auth/prisma-adapter';
 import { getPrisma } from '@sijaku/database';
+import {
+  getApiPublicUrl,
+  getCookieDomain,
+  getCookieSecure,
+  getTrustedOrigins,
+} from '../config/runtime-env';
 
 type AuthInstance = Awaited<ReturnType<typeof createAuthInstance>>;
 
@@ -10,13 +16,14 @@ let initPromise: Promise<AuthInstance> | null = null;
 
 async function createAuthInstance() {
   const prisma = await getPrisma();
+  const cookieDomain = getCookieDomain();
 
   return betterAuth({
     database: prismaAdapter(prisma, {
       provider: 'mysql',
     }),
     secret: process.env.BETTER_AUTH_SECRET,
-    baseURL: process.env.BETTER_AUTH_URL,
+    baseURL: getApiPublicUrl(),
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
@@ -32,21 +39,18 @@ async function createAuthInstance() {
       database: {
         generateId: 'uuid',
       },
-      crossSubDomainCookies: {
-        enabled: true,
-        domain: 'localhost',
-      },
+      crossSubDomainCookies: cookieDomain
+        ? {
+            enabled: true,
+            domain: cookieDomain,
+          }
+        : undefined,
       defaultCookieAttributes: {
         sameSite: 'lax',
-        secure: false,
+        secure: getCookieSecure(),
       },
     },
-    trustedOrigins: [
-      'http://localhost:3000',
-      'http://127.0.0.1:3000',
-      'http://localhost:5173',
-      'http://127.0.0.1:5173',
-    ],
+    trustedOrigins: getTrustedOrigins(),
   });
 }
 

@@ -3,22 +3,36 @@
   "tags": ["app", "server"],
   "tasks": {
     "build": {
-      "env": ["DATABASE_URL"],
+      "env": [
+        "DATABASE_URL",
+        "PORT",
+        "REDIS_HOST",
+        "REDIS_PORT",
+        "BETTER_AUTH_SECRET",
+        "BETTER_AUTH_URL",
+        "API_PUBLIC_URL",
+        "WEB_PUBLIC_URL",
+        "CORS_ORIGINS",
+        "TRUSTED_ORIGINS",
+        "COOKIE_DOMAIN",
+        "COOKIE_SECURE",
+        "ACTIVITY_LOG_MAX_ROWS"
+      ],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": ["dist/**"]
     },
     "test": {
-      "env": ["DATABASE_URL"],
+      "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": []
     },
     "test:integration": {
-      "env": ["DATABASE_URL"],
+      "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": ["coverage/**"]
     },
     "test:e2e": {
-      "env": ["DATABASE_URL"],
+      "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": ["coverage/**"]
     }

@@ -1,16 +1,7 @@
 import axios from 'axios';
+import { getClientApiBaseUrl } from './runtime-config';
 
-const getBaseUrl = () => {
-  if (typeof process !== 'undefined' && process.env.VITE_API_URL) {
-    return process.env.VITE_API_URL;
-  }
-  if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL;
-  }
-  return 'http://localhost:3000';
-};
-
-const API_BASE_URL = getBaseUrl();
+const API_BASE_URL = getClientApiBaseUrl();
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,

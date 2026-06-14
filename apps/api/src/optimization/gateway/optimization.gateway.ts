@@ -30,10 +30,11 @@ import type {
   OptimizationListPayload,
   OptimizationProgressEventPayload,
 } from './optimization-gateway.types';
+import { getCorsOrigins } from '../../config/runtime-env';
 
 @WebSocketGateway({
   cors: {
-    origin: '*',
+    origin: getCorsOrigins(),
   },
   namespace: '/optimization',
 })

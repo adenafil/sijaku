@@ -2,7 +2,30 @@
   "$schema": "https://turbo.build/schema.json",
   "globalEnv": [
     "CI",
-    "NODE_ENV"
+    "NODE_ENV",
+    "PORT",
+    "DATABASE_URL",
+    "REDIS_HOST",
+    "REDIS_PORT",
+    "BETTER_AUTH_SECRET",
+    "BETTER_AUTH_URL",
+    "API_PUBLIC_URL",
+    "API_INTERNAL_URL",
+    "WEB_PUBLIC_URL",
+    "VITE_API_URL",
+    "VITE_WS_URL",
+    "VITE_DEV_API_PROXY_TARGET",
+    "CORS_ORIGINS",
+    "TRUSTED_ORIGINS",
+    "COOKIE_DOMAIN",
+    "COOKIE_SECURE",
+    "ACTIVITY_LOG_MAX_ROWS",
+    "WORKER_HEARTBEAT_URL",
+    "WORKER_HEARTBEAT_INTERVAL_MS",
+    "SA_LOG_OUTPUT",
+    "SA_LOG_LEVEL",
+    "SA_LOG_DIR",
+    "SA_LOG_RETENTION_DAYS"
   ],
   "tasks": {
     "build": {

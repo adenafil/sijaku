@@ -1,0 +1,20 @@
+[Unit]
+Description=SIJAKU Worker
+After=network.target redis-server.service mysql.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=sijaku
+Group=sijaku
+WorkingDirectory=/srv/sijaku
+EnvironmentFile=/srv/sijaku/apps/worker/.env
+ExecStart=/usr/bin/env bun run --cwd apps/worker start:prod
+Restart=always
+RestartSec=5
+Nice=10
+CPUQuota=80%
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

@@ -14,6 +14,7 @@
   "scripts": {
     "dev": "bun --hot src/worker.ts",
     "start": "bun src/worker.ts",
+    "start:prod": "bun src/worker.ts",
     "start:worker": "bun src/worker.ts",
     "example:timetabling": "bun examples/timetabling-example.ts",
     "build": "bun build index.ts --format cjs --target node --outfile dist/index.cjs",

@@ -9,8 +9,9 @@ import type {
 } from '@/integrations/api/optimization/optimization.types';
 import type { SystemMetrics } from '@/integrations/api/monitor/monitor.types';
 import { logger } from '@/lib/logger';
+import { getClientWebSocketBaseUrl } from '@/lib/runtime-config';
 
-const WS_URL = import.meta.env.VITE_WS_URL || 'http://localhost:3000';
+const WS_URL = getClientWebSocketBaseUrl();
 const WS_TIMEOUT = 10_000; // 10s timeout for request-response
 
 type OptimizationErrorEvent = { optimizationId: string; error: string; message?: string };

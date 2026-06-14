@@ -9,7 +9,7 @@ export class RequestPasswordResetDto {
 
   @ApiProperty({
     description: 'URL to redirect after password reset',
-    example: 'http://localhost:5173/reset-password',
+    example: 'https://app.example.com/reset-password',
     required: false,
   })
   redirectTo?: string;

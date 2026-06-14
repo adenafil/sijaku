@@ -1,6 +1,9 @@
 import { getRequestHeaders, getResponseHeaders } from '@tanstack/react-start/server'
 import { throwApiError as throwAuthApiError } from '@/lib/auth-state'
 
+const LOCAL_DEV_API_URL = 'http://localhost:3000'
+const LOCAL_DEV_WEB_URL = 'http://localhost:5173'
+
 export interface ApiFetchOptions extends RequestInit {
   errorMessage: string
   forwardCookies?: boolean
@@ -17,7 +20,11 @@ export interface ApiBinaryPayload {
  * deployed API origins, or auth-related headers.
  */
 export function getApiBaseUrl(): string {
-  return process.env.API_URL || process.env.VITE_API_URL || 'http://localhost:3000'
+  return process.env.API_INTERNAL_URL || process.env.API_URL || process.env.VITE_API_URL || LOCAL_DEV_API_URL
+}
+
+export function getWebOrigin(): string {
+  return process.env.WEB_PUBLIC_URL || LOCAL_DEV_WEB_URL
 }
 
 /**
@@ -31,7 +38,7 @@ export function getAuthHeaders(
   return {
     'Content-Type': 'application/json',
     Cookie: requestHeaders.get('cookie') || '',
-    Origin: getApiBaseUrl(),
+    Origin: getWebOrigin(),
     ...headers,
   }
 }

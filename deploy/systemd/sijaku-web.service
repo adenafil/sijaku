@@ -1,0 +1,17 @@
+[Unit]
+Description=SIJAKU Web
+After=network.target sijaku-api.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=sijaku
+Group=sijaku
+WorkingDirectory=/srv/sijaku
+EnvironmentFile=/srv/sijaku/apps/web/.env
+ExecStart=/usr/bin/env bun run --cwd apps/web start:prod
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

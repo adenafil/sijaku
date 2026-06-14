@@ -3,6 +3,15 @@
   "tags": ["app", "web"],
   "tasks": {
     "build": {
+      "env": [
+        "PORT",
+        "API_INTERNAL_URL",
+        "API_URL",
+        "WEB_PUBLIC_URL",
+        "VITE_API_URL",
+        "VITE_WS_URL",
+        "VITE_DEV_API_PROXY_TARGET"
+      ],
       "outputs": ["dist/**", ".output/**"]
     },
     "test": {
