@@ -5,11 +5,11 @@ Wants=network.target
 
 [Service]
 Type=simple
-User=sijaku
-Group=sijaku
+User=root
+Group=root
 WorkingDirectory=/srv/sijaku
 EnvironmentFile=/srv/sijaku/apps/api/.env
-ExecStart=/usr/bin/env bun run --cwd apps/api start:prod
+ExecStart=/root/.bun/bin/bun run --cwd apps/api start:prod
 Restart=always
 RestartSec=5
 
