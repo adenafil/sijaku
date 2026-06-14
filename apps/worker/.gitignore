@@ -40,7 +40,6 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 timetable-solver
 
 # Large data files
-*.xlsx
 *.xls
 *.db
 *.sqlite
