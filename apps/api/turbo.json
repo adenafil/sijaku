@@ -8,6 +8,7 @@
         "PORT",
         "REDIS_HOST",
         "REDIS_PORT",
+        "REDIS_PASSWORD",
         "BETTER_AUTH_SECRET",
         "BETTER_AUTH_URL",
         "API_PUBLIC_URL",
@@ -22,17 +23,17 @@
       "outputs": ["dist/**"]
     },
     "test": {
-      "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT"],
+      "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT", "REDIS_PASSWORD"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": []
     },
     "test:integration": {
-      "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT"],
+      "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT", "REDIS_PASSWORD"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": ["coverage/**"]
     },
     "test:e2e": {
-      "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT"],
+      "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT", "REDIS_PASSWORD"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": ["coverage/**"]
     }
