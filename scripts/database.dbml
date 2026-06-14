@@ -1,0 +1,601 @@
+Enum "academic_versions_semesterType_enum" {
+  "GANJIL"
+  "GENAP"
+}
+
+Enum "activity_logs_type_enum" {
+  "OPTIMIZATION_STARTED"
+  "OPTIMIZATION_COMPLETED"
+  "OPTIMIZATION_FAILED"
+  "OPTIMIZATION_CANCELLED"
+  "OPTIMIZATION_RETRIED"
+  "OPTIMIZATION_APPLIED"
+  "OPTIMIZATION_DELETED"
+  "CONFLICT_DETECTED"
+  "COURSE_CREATED"
+  "COURSE_UPDATED"
+  "COURSE_DELETED"
+  "LECTURER_CREATED"
+  "LECTURER_UPDATED"
+  "LECTURER_DELETED"
+  "ROOM_CREATED"
+  "ROOM_UPDATED"
+  "ROOM_DELETED"
+  "SETTINGS_UPDATED"
+  "SCHEDULE_CREATED"
+  "SCHEDULE_UPDATED"
+  "SCHEDULE_DELETED"
+  "SCHEDULE_BULK_UPDATED"
+  "SCHEDULES_CLEARED"
+  "IMPORT_COMPLETED"
+  "EXPORT_COMPLETED"
+  "AUTH_LOGIN"
+  "AUTH_LOGOUT"
+  "SYSTEM_ERROR"
+}
+
+Enum "courses_jenis_enum" {
+  "WAJIB"
+  "PILIHAN"
+}
+
+Enum "courses_classType_enum" {
+  "PAGI"
+  "SORE"
+}
+
+Enum "lecturer_unavailabilities_day_enum" {
+  "MONDAY"
+  "TUESDAY"
+  "WEDNESDAY"
+  "THURSDAY"
+  "FRIDAY"
+  "SATURDAY"
+  "SUNDAY"
+}
+
+Enum "optimization_jobs_status_enum" {
+  "PENDING"
+  "RUNNING"
+  "COMPLETED"
+  "FAILED"
+  "CANCELLED"
+  "RETRYING"
+}
+
+Enum "optimization_results_algorithmType_enum" {
+  "SA"
+  "TS"
+  "HYBRID"
+}
+
+Enum "optimization_results_status_enum" {
+  "RUNNING"
+  "COMPLETED"
+  "FAILED"
+  "CANCELLED"
+}
+
+Enum "rooms_location_enum" {
+  "A"
+  "B"
+}
+
+Enum "rooms_type_enum" {
+  "THEORY"
+  "LAB_MULTIMEDIA"
+}
+
+Enum "schedule_entries_day_enum" {
+  "MONDAY"
+  "TUESDAY"
+  "WEDNESDAY"
+  "THURSDAY"
+  "FRIDAY"
+  "SATURDAY"
+  "SUNDAY"
+}
+
+Table "_prisma_migrations" {
+  "id" varchar(36) [pk, not null]
+  "checksum" varchar(64) [not null]
+  "finished_at" datetime(3)
+  "migration_name" varchar(255) [not null]
+  "logs" text
+  "rolled_back_at" datetime(3)
+  "started_at" datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
+  "applied_steps_count" "int unsigned" [not null, default: 0]
+}
+
+Table "academic_versions" {
+  "id" varchar(36) [pk, not null]
+  "academicYear" varchar(9) [not null]
+  "semesterType" academic_versions_semesterType_enum [not null]
+  "isActive" tinyint(1) [not null, default: 0]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+
+  Indexes {
+    isActive [type: btree, name: "academic_versions_isActive_idx"]
+    (academicYear, semesterType) [unique, name: "academic_versions_academicYear_semesterType_key"]
+  }
+}
+
+Table "accounts" {
+  "id" varchar(36) [pk, not null]
+  "userId" varchar(36) [not null]
+  "accountId" varchar(255) [not null]
+  "providerId" varchar(255) [not null]
+  "accessToken" text
+  "refreshToken" text
+  "accessTokenExpiresAt" datetime
+  "refreshTokenExpiresAt" datetime
+  "scope" text
+  "idToken" text
+  "password" varchar(255)
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+
+  Indexes {
+    userId [type: btree, name: "accounts_userId_idx"]
+  }
+}
+
+Table "activity_logs" {
+  "id" varchar(36) [pk, not null]
+  "userId" varchar(36)
+  "type" activity_logs_type_enum [not null]
+  "description" text [not null]
+  "metadata" json
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    createdAt [type: btree, name: "activity_logs_createdAt_idx"]
+    type [type: btree, name: "activity_logs_type_idx"]
+    userId [type: btree, name: "activity_logs_userId_idx"]
+  }
+}
+
+Table "app_settings" {
+  "id" varchar(50) [pk, not null]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+  "activeVersionId" varchar(36) [not null]
+  "defaultOptimizationPreset" varchar(10) [not null, default: 'FAST']
+  "askOptimizationPresetBeforeStart" tinyint(1) [not null, default: 1]
+  "optimizationAdvancedOverrides" json
+  "integrationApiKeyHash" varchar(64)
+  "integrationApiKeyPrefix" varchar(24)
+  "integrationApiKeyLastFour" varchar(4)
+  "integrationApiKeyCreatedAt" datetime
+  "integrationApiKeyLastUsedAt" datetime
+}
+
+Table "course_classes" {
+  "id" varchar(36) [pk, not null]
+  "courseId" varchar(36) [not null]
+  "className" varchar(20) [not null]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "prodiId" varchar(36) [not null]
+  "sortOrder" int [not null]
+
+  Indexes {
+    className [type: btree, name: "course_classes_className_idx"]
+    courseId [type: btree, name: "course_classes_courseId_idx"]
+    (courseId, sortOrder) [type: btree, name: "course_classes_courseId_sortOrder_idx"]
+    prodiId [type: btree, name: "course_classes_prodiId_idx"]
+    (courseId, className) [unique, name: "course_classes_courseId_className_key"]
+  }
+}
+
+Table "course_lecturers" {
+  "id" varchar(36) [pk, not null]
+  "courseId" varchar(36) [not null]
+  "lecturerId" varchar(36) [not null]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "position" int [not null]
+
+  Indexes {
+    courseId [type: btree, name: "course_lecturers_courseId_idx"]
+    lecturerId [type: btree, name: "course_lecturers_lecturerId_idx"]
+    (courseId, lecturerId) [unique, name: "course_lecturers_courseId_lecturerId_key"]
+    (courseId, position) [unique, name: "course_lecturers_courseId_position_key"]
+  }
+}
+
+Table "course_rooms" {
+  "id" varchar(36) [pk, not null]
+  "courseId" varchar(36) [not null]
+  "roomId" varchar(36) [not null]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    courseId [type: btree, name: "course_rooms_courseId_idx"]
+    roomId [type: btree, name: "course_rooms_roomId_idx"]
+    (courseId, roomId) [unique, name: "course_rooms_courseId_roomId_key"]
+  }
+}
+
+Table "courses" {
+  "id" varchar(36) [pk, not null]
+  "kelas" varchar(255) [not null]
+  "code" varchar(20) [not null]
+  "name" varchar(255) [not null]
+  "sks" int [not null]
+  "jenis" courses_jenis_enum [not null, default: 'WAJIB']
+  "peserta" int [not null]
+  "classType" courses_classType_enum [not null, default: 'PAGI']
+  "shouldOnTheLab" tinyint(1) [not null, default: 0]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+  "createdBy" varchar(36)
+  "updatedBy" varchar(36)
+  "versionId" varchar(36) [not null]
+  "audienceSignature" varchar(255) [not null]
+
+  Indexes {
+    audienceSignature [type: btree, name: "courses_audienceSignature_idx"]
+    classType [type: btree, name: "courses_classType_idx"]
+    code [type: btree, name: "courses_code_idx"]
+    shouldOnTheLab [type: btree, name: "courses_shouldOnTheLab_idx"]
+    versionId [type: btree, name: "courses_versionId_idx"]
+    (versionId, code, audienceSignature) [unique, name: "courses_versionId_code_audienceSignature_key"]
+  }
+}
+
+Table "lecturer_unavailabilities" {
+  "id" varchar(36) [pk, not null]
+  "lecturerId" varchar(36) [not null]
+  "day" lecturer_unavailabilities_day_enum [not null]
+  "startSlot" int [not null]
+  "endSlot" int [not null]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    day [type: btree, name: "lecturer_unavailabilities_day_idx"]
+    lecturerId [type: btree, name: "lecturer_unavailabilities_lecturerId_idx"]
+    (lecturerId, day, startSlot, endSlot) [unique, name: "lecturer_unavailabilities_lecturerId_day_startSlot_endSlot_key"]
+  }
+}
+
+Table "lecturers" {
+  "id" varchar(36) [pk, not null]
+  "code" varchar(20) [not null]
+  "name" varchar(255) [not null]
+  "prodiId" varchar(36) [not null]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+  "createdBy" varchar(36)
+  "updatedBy" varchar(36)
+  "versionId" varchar(36) [not null]
+
+  Indexes {
+    code [type: btree, name: "lecturers_code_idx"]
+    prodiId [type: btree, name: "lecturers_prodiId_idx"]
+    versionId [type: btree, name: "lecturers_versionId_idx"]
+    (versionId, code) [unique, name: "lecturers_versionId_code_key"]
+  }
+}
+
+Table "notification_cursors" {
+  "userId" varchar(36) [pk, not null]
+  "lastReadAt" datetime
+  "updatedAt" datetime [not null]
+}
+
+Table "optimization_iterations" {
+  "id" varchar(36) [pk, not null]
+  "optimizationId" varchar(36) [not null]
+  "iteration" int [not null]
+  "cost" decimal(10,4) [not null]
+  "temperature" decimal(10,4)
+  "hardViolations" int [not null, default: 0]
+  "softViolations" int [not null, default: 0]
+  "tabuHits" int [not null, default: 0]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "bestCost" decimal(10,4)
+  "tabuListSize" int [not null, default: 0]
+  "acceptanceProb" decimal(5,4)
+  "coolingRate" decimal(10,6)
+  "deltaCost" decimal(10,4)
+  "improvement" decimal(5,2)
+  "isReheating" tinyint(1) [not null, default: 0]
+  "tabuSize" int [not null, default: 0]
+  "acceptedMoves" int [default: 0]
+  "phase" varchar(20)
+  "rejectedMoves" int [default: 0]
+  "stagnationCount" int [default: 0]
+  "totalReheats" int [default: 0]
+
+  Indexes {
+    iteration [type: btree, name: "optimization_iterations_iteration_idx"]
+    (optimizationId, createdAt) [type: btree, name: "optimization_iterations_optimizationId_createdAt_idx"]
+    optimizationId [type: btree, name: "optimization_iterations_optimizationId_idx"]
+    (optimizationId, iteration) [unique, name: "optimization_iterations_optimizationId_iteration_key"]
+  }
+}
+
+Table "optimization_jobs" {
+  "id" varchar(36) [pk, not null]
+  "jobName" varchar(255) [not null]
+  "status" optimization_jobs_status_enum [not null, default: 'PENDING']
+  "priority" int [not null, default: 5]
+  "data" json [not null]
+  "progress" int [not null, default: 0]
+  "progressData" json
+  "errorMessage" text
+  "errorStack" text
+  "startedAt" datetime
+  "completedAt" datetime
+  "failedAt" datetime
+  "attempts" int [not null, default: 0]
+  "maxAttempts" int [not null, default: 3]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+
+  Indexes {
+    createdAt [type: btree, name: "optimization_jobs_createdAt_idx"]
+    priority [type: btree, name: "optimization_jobs_priority_idx"]
+    status [type: btree, name: "optimization_jobs_status_idx"]
+    (status, priority, createdAt) [type: btree, name: "optimization_jobs_status_priority_createdAt_idx"]
+  }
+}
+
+Table "optimization_operator_stats" {
+  "id" varchar(36) [pk, not null]
+  "optimizationId" varchar(36) [not null]
+  "operatorName" varchar(100) [not null]
+  "attempts" int [not null, default: 0]
+  "improvements" int [not null, default: 0]
+  "accepted" int [not null, default: 0]
+  "successRate" decimal(5,2) [not null]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+
+  Indexes {
+    optimizationId [type: btree, name: "optimization_operator_stats_optimizationId_idx"]
+    (optimizationId, operatorName) [unique, name: "optimization_operator_stats_optimizationId_operatorName_key"]
+  }
+}
+
+Table "optimization_results" {
+  "id" varchar(36) [pk, not null]
+  "userId" varchar(36) [not null]
+  "name" varchar(255) [not null]
+  "algorithmType" optimization_results_algorithmType_enum [not null, default: 'HYBRID']
+  "parameters" json [not null]
+  "initialCost" decimal(10,4)
+  "finalCost" decimal(10,4)
+  "improvement" decimal(5,2)
+  "hardViolations" int [not null, default: 0]
+  "softViolations" int [not null, default: 0]
+  "executionTime" int
+  "iterations" int
+  "status" optimization_results_status_enum [not null, default: 'RUNNING']
+  "errorMessage" text
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+  "acceptedMoves" int [default: 0]
+  "avgIterationTime" decimal(10,2)
+  "canceledAt" datetime
+  "canceledBy" varchar(36)
+  "convergenceIteration" int
+  "finalTemperature" decimal(10,4)
+  "jobId" varchar(36)
+  "peakMemoryUsage" decimal(10,2)
+  "rejectedMoves" int [default: 0]
+  "totalReheats" int [default: 0]
+  "versionId" varchar(36) [not null]
+
+  Indexes {
+    algorithmType [type: btree, name: "optimization_results_algorithmType_idx"]
+    createdAt [type: btree, name: "optimization_results_createdAt_idx"]
+    jobId [type: btree, name: "optimization_results_jobId_idx"]
+    (status, createdAt) [type: btree, name: "optimization_results_status_createdAt_idx"]
+    status [type: btree, name: "optimization_results_status_idx"]
+    userId [type: btree, name: "optimization_results_userId_idx"]
+    versionId [type: btree, name: "optimization_results_versionId_idx"]
+  }
+}
+
+Table "optimization_violations" {
+  "id" varchar(36) [pk, not null]
+  "optimizationId" varchar(36) [not null]
+  "constraintType" varchar(10) [not null]
+  "constraintName" varchar(100) [not null]
+  "description" text
+  "penalty" decimal(10,4) [not null, default: 0.0000]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    constraintType [type: btree, name: "optimization_violations_constraintType_idx"]
+    optimizationId [type: btree, name: "optimization_violations_optimizationId_idx"]
+  }
+}
+
+Table "program_studi" {
+  "id" varchar(36) [pk, not null]
+  "code" varchar(10) [unique, not null]
+  "name" varchar(255) [not null]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+  "createdBy" varchar(36)
+  "updatedBy" varchar(36)
+
+  Indexes {
+    code [type: btree, name: "program_studi_code_idx"]
+  }
+}
+
+Table "rooms" {
+  "id" varchar(36) [pk, not null]
+  "code" varchar(20) [not null]
+  "name" varchar(255) [not null]
+  "location" rooms_location_enum [not null]
+  "type" rooms_type_enum [not null, default: 'THEORY']
+  "capacity" int [not null]
+  "isActive" tinyint(1) [not null, default: 1]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+  "createdBy" varchar(36)
+  "updatedBy" varchar(36)
+  "versionId" varchar(36) [not null]
+
+  Indexes {
+    capacity [type: btree, name: "rooms_capacity_idx"]
+    code [type: btree, name: "rooms_code_idx"]
+    type [type: btree, name: "rooms_type_idx"]
+    versionId [type: btree, name: "rooms_versionId_idx"]
+    (versionId, code) [unique, name: "rooms_versionId_code_key"]
+  }
+}
+
+Table "schedule_entries" {
+  "id" varchar(36) [pk, not null]
+  "courseId" varchar(36) [not null]
+  "lecturerId" varchar(36) [not null]
+  "roomId" varchar(36) [not null]
+  "day" schedule_entries_day_enum [not null]
+  "startSlot" int [not null]
+  "duration" int [not null]
+  "isOptimized" tinyint(1) [not null, default: 1]
+  "isManualEdit" tinyint(1) [not null, default: 0]
+  "optimizationId" varchar(36)
+  "conflictInfo" json
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+  "createdBy" varchar(36)
+  "updatedBy" varchar(36)
+  "endTime" varchar(10)
+  "startTime" varchar(10)
+  "courseCode" varchar(50)
+  "lecturerCode" varchar(50)
+  "roomCode" varchar(50)
+  "versionId" varchar(36) [not null]
+
+  Indexes {
+    courseCode [type: btree, name: "schedule_entries_courseCode_idx"]
+    courseId [type: btree, name: "schedule_entries_courseId_idx"]
+    day [type: btree, name: "schedule_entries_day_idx"]
+    isOptimized [type: btree, name: "schedule_entries_isOptimized_idx"]
+    lecturerCode [type: btree, name: "schedule_entries_lecturerCode_idx"]
+    lecturerId [type: btree, name: "schedule_entries_lecturerId_idx"]
+    optimizationId [type: btree, name: "schedule_entries_optimizationId_idx"]
+    roomCode [type: btree, name: "schedule_entries_roomCode_idx"]
+    roomId [type: btree, name: "schedule_entries_roomId_idx"]
+    startSlot [type: btree, name: "schedule_entries_startSlot_idx"]
+    versionId [type: btree, name: "schedule_entries_versionId_idx"]
+  }
+}
+
+Table "sessions" {
+  "id" varchar(36) [pk, not null]
+  "userId" varchar(36) [not null]
+  "token" varchar(255) [unique, not null]
+  "expiresAt" datetime [not null]
+  "ipAddress" varchar(255)
+  "userAgent" text
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+
+  Indexes {
+    userId [type: btree, name: "sessions_userId_idx"]
+  }
+}
+
+Table "users" {
+  "id" varchar(36) [pk, not null]
+  "name" varchar(255) [not null]
+  "email" varchar(255) [unique, not null]
+  "emailVerified" tinyint(1) [not null, default: 0]
+  "image" text
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+}
+
+Table "verifications" {
+  "id" varchar(36) [pk, not null]
+  "identifier" varchar(255) [not null]
+  "value" varchar(255) [not null]
+  "expiresAt" datetime [not null]
+  "createdAt" datetime [not null, default: `CURRENT_TIMESTAMP`]
+  "updatedAt" datetime [not null]
+
+  Indexes {
+    identifier [type: btree, name: "verifications_identifier_idx"]
+  }
+}
+
+Ref "accounts_userId_fkey":"users"."id" < "accounts"."userId" [update: cascade, delete: cascade]
+
+Ref "activity_logs_userId_fkey":"users"."id" < "activity_logs"."userId" [update: cascade, delete: set null]
+
+Ref "app_settings_activeVersionId_fkey":"academic_versions"."id" < "app_settings"."activeVersionId" [update: cascade, delete: restrict]
+
+Ref "course_classes_courseId_fkey":"courses"."id" < "course_classes"."courseId" [update: cascade, delete: cascade]
+
+Ref "course_classes_prodiId_fkey":"program_studi"."id" < "course_classes"."prodiId" [update: cascade, delete: cascade]
+
+Ref "course_lecturers_courseId_fkey":"courses"."id" < "course_lecturers"."courseId" [update: cascade, delete: cascade]
+
+Ref "course_lecturers_lecturerId_fkey":"lecturers"."id" < "course_lecturers"."lecturerId" [update: cascade, delete: cascade]
+
+Ref "course_rooms_courseId_fkey":"courses"."id" < "course_rooms"."courseId" [update: cascade, delete: cascade]
+
+Ref "course_rooms_roomId_fkey":"rooms"."id" < "course_rooms"."roomId" [update: cascade, delete: cascade]
+
+Ref "courses_updatedBy_fkey":"users"."id" < "courses"."updatedBy" [update: cascade, delete: set null]
+
+Ref "courses_versionId_fkey":"academic_versions"."id" < "courses"."versionId" [update: cascade, delete: cascade]
+
+Ref "courses_createdBy_fkey":"users"."id" < "courses"."createdBy" [update: cascade, delete: set null]
+
+Ref "lecturer_unavailabilities_lecturerId_fkey":"lecturers"."id" < "lecturer_unavailabilities"."lecturerId" [update: cascade, delete: cascade]
+
+Ref "lecturers_createdBy_fkey":"users"."id" < "lecturers"."createdBy" [update: cascade, delete: set null]
+
+Ref "lecturers_prodiId_fkey":"program_studi"."id" < "lecturers"."prodiId" [update: cascade, delete: cascade]
+
+Ref "lecturers_updatedBy_fkey":"users"."id" < "lecturers"."updatedBy" [update: cascade, delete: set null]
+
+Ref "lecturers_versionId_fkey":"academic_versions"."id" < "lecturers"."versionId" [update: cascade, delete: cascade]
+
+Ref "notification_cursors_userId_fkey":"users"."id" < "notification_cursors"."userId" [update: cascade, delete: cascade]
+
+Ref "optimization_iterations_optimizationId_fkey":"optimization_results"."id" < "optimization_iterations"."optimizationId" [update: cascade, delete: cascade]
+
+Ref "optimization_operator_stats_optimizationId_fkey":"optimization_results"."id" < "optimization_operator_stats"."optimizationId" [update: cascade, delete: cascade]
+
+Ref "optimization_results_jobId_fkey":"optimization_jobs"."id" < "optimization_results"."jobId" [update: cascade, delete: set null]
+
+Ref "optimization_results_userId_fkey":"users"."id" < "optimization_results"."userId" [update: cascade, delete: cascade]
+
+Ref "optimization_results_versionId_fkey":"academic_versions"."id" < "optimization_results"."versionId" [update: cascade, delete: cascade]
+
+Ref "optimization_violations_optimizationId_fkey":"optimization_results"."id" < "optimization_violations"."optimizationId" [update: cascade, delete: cascade]
+
+Ref "program_studi_createdBy_fkey":"users"."id" < "program_studi"."createdBy" [update: cascade, delete: set null]
+
+Ref "program_studi_updatedBy_fkey":"users"."id" < "program_studi"."updatedBy" [update: cascade, delete: set null]
+
+Ref "rooms_versionId_fkey":"academic_versions"."id" < "rooms"."versionId" [update: cascade, delete: cascade]
+
+Ref "rooms_updatedBy_fkey":"users"."id" < "rooms"."updatedBy" [update: cascade, delete: set null]
+
+Ref "rooms_createdBy_fkey":"users"."id" < "rooms"."createdBy" [update: cascade, delete: set null]
+
+Ref "schedule_entries_courseId_fkey":"courses"."id" < "schedule_entries"."courseId" [update: cascade, delete: cascade]
+
+Ref "schedule_entries_createdBy_fkey":"users"."id" < "schedule_entries"."createdBy" [update: cascade, delete: set null]
+
+Ref "schedule_entries_lecturerId_fkey":"lecturers"."id" < "schedule_entries"."lecturerId" [update: cascade, delete: cascade]
+
+Ref "schedule_entries_optimizationId_fkey":"optimization_results"."id" < "schedule_entries"."optimizationId" [update: cascade, delete: cascade]
+
+Ref "schedule_entries_roomId_fkey":"rooms"."id" < "schedule_entries"."roomId" [update: cascade, delete: cascade]
+
+Ref "schedule_entries_updatedBy_fkey":"users"."id" < "schedule_entries"."updatedBy" [update: cascade, delete: set null]
+
+Ref "schedule_entries_versionId_fkey":"academic_versions"."id" < "schedule_entries"."versionId" [update: cascade, delete: cascade]
+
+Ref "sessions_userId_fkey":"users"."id" < "sessions"."userId" [update: cascade, delete: cascade]
