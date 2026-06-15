@@ -52,10 +52,25 @@ For production, set these values explicitly:
 
 - `WEB_PUBLIC_URL`
 - `API_PUBLIC_URL`
+- `VITE_API_URL`
+- `VITE_WS_URL`
 - `API_INTERNAL_URL` when the web host calls a colocated or private API
 - `CORS_ORIGINS`
 - `TRUSTED_ORIGINS`
 - `COOKIE_SECURE`
+
+In the default two-domain layout, set `VITE_API_URL` and `VITE_WS_URL` to the
+API host. For example, if the browser app runs on `https://app.sijaku.web.id`
+and the API runs on `https://api.sijaku.web.id`, the web build must use:
+
+```env
+VITE_API_URL="https://api.sijaku.web.id"
+VITE_WS_URL="https://api.sijaku.web.id"
+```
+
+The web client falls back to `window.location.origin` when `VITE_WS_URL` is
+missing. In production, that fallback points Socket.IO at the app host, which
+does not proxy `/socket.io` in the default Nginx layout.
 
 ## Start services with systemd
 
@@ -84,6 +99,10 @@ The `deploy/nginx/sijaku.conf` file provides a simple two-domain layout:
 
 - `app.example.com` proxies to the web service on `127.0.0.1:3001`
 - `api.example.com` proxies to the API service on `127.0.0.1:3000`
+
+In that layout, WebSocket traffic also goes to the API host. Do not expect the
+app host to terminate or proxy `/socket.io` unless you add that route
+explicitly.
 
 The API server trusts the reverse proxy and uses forwarded headers when it
 builds Better Auth request URLs and secure cookies. If you terminate TLS at

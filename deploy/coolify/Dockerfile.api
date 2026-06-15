@@ -1,0 +1,27 @@
+FROM oven/bun:1.4.0 AS builder
+
+WORKDIR /app
+
+COPY . .
+
+RUN bun install --frozen-lockfile
+RUN bun --cwd packages/database run db:generate
+RUN bun run build --filter=@sijaku/database
+RUN bun run build --filter=@sijaku/api
+RUN bun run build --filter=@sijaku/worker
+
+FROM mcr.microsoft.com/playwright:v1.59.1-jammy AS runtime
+
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    PORT=3000
+
+COPY --from=builder /app /app
+COPY deploy/coolify/api-entrypoint.sh /usr/local/bin/api-entrypoint.sh
+
+RUN chmod +x /usr/local/bin/api-entrypoint.sh
+
+EXPOSE 3000
+
+ENTRYPOINT ["/usr/local/bin/api-entrypoint.sh"]

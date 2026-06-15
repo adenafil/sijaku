@@ -1,0 +1,15 @@
+.git
+.gitignore
+.turbo
+node_modules
+**/node_modules
+**/dist
+**/.output
+**/coverage
+**/.DS_Store
+tmp
+tmp/**
+refrensi
+refrensi/**
+cookies.txt
+
