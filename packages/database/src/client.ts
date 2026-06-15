@@ -66,7 +66,7 @@ export async function disconnectPrisma(): Promise<void> {
   if (!prismaDisconnectPromise) {
     prismaDisconnectPromise = prismaClient
       .$disconnect()
-      .catch((error) => {
+      .catch((error: unknown) => {
         throw error;
       })
       .finally(() => {

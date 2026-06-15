@@ -17,6 +17,10 @@
       "dependsOn": ["db:generate"],
       "outputs": []
     },
+    "typecheck": {
+      "dependsOn": ["db:generate"],
+      "outputs": []
+    },
     "db:generate": {
       "env": ["DATABASE_URL"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example", "prisma/schema.prisma"],

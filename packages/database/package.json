@@ -22,7 +22,7 @@
     "lint": "eslint \"src/**/*.ts\" \"prisma/**/*.ts\"",
     "lint:fix": "eslint \"src/**/*.ts\" \"prisma/**/*.ts\" --fix",
     "format": "prettier --write \"src/**/*.ts\" \"prisma/**/*.ts\"",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bunx --bun prisma generate && tsc --noEmit",
     "test": "bunx --bun prisma generate && bun test test",
     "db:generate": "bunx --bun prisma generate",
     "db:push": "prisma db push",
