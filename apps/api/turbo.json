@@ -3,6 +3,7 @@
   "tags": ["app", "server"],
   "tasks": {
     "build": {
+      "dependsOn": ["^db:generate"],
       "env": [
         "DATABASE_URL",
         "PORT",
@@ -23,16 +24,23 @@
       "outputs": ["dist/**"]
     },
     "test": {
+      "dependsOn": ["^db:generate"],
       "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT", "REDIS_PASSWORD"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": []
     },
+    "typecheck": {
+      "dependsOn": ["^db:generate"],
+      "outputs": []
+    },
     "test:integration": {
+      "dependsOn": ["^db:generate"],
       "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT", "REDIS_PASSWORD"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": ["coverage/**"]
     },
     "test:e2e": {
+      "dependsOn": ["^db:generate"],
       "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT", "REDIS_PASSWORD"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": ["coverage/**"]

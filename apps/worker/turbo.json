@@ -3,6 +3,7 @@
   "tags": ["app", "worker"],
   "tasks": {
     "build": {
+      "dependsOn": ["^db:generate"],
       "env": [
         "DATABASE_URL",
         "REDIS_HOST",
@@ -18,6 +19,11 @@
       "outputs": ["dist/**"]
     },
     "test": {
+      "dependsOn": ["^db:generate"],
+      "outputs": []
+    },
+    "typecheck": {
+      "dependsOn": ["^db:generate"],
       "outputs": []
     }
   }
