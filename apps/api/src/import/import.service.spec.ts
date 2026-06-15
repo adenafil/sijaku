@@ -326,7 +326,7 @@ describe('ImportService', () => {
   describe('importLecturers', () => {
     beforeEach(() => {
       (prisma.programStudi.findMany as jest.Mock).mockResolvedValue([
-        { id: '1', name: 'Informatika', code: 'INF' },
+        { id: '1', name: 'Informatika', code: 'IF' },
       ]);
       (prisma.lecturer.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.lecturer.create as jest.Mock).mockImplementation((data: any) =>
@@ -467,7 +467,7 @@ describe('ImportService', () => {
   describe('importCourses', () => {
     beforeEach(() => {
       (prisma.programStudi.findMany as jest.Mock).mockResolvedValue([
-        { id: '1', name: 'Informatika', code: 'INF' },
+        { id: '1', name: 'Informatika', code: 'IF' },
       ]);
       (prisma.lecturer.findMany as jest.Mock).mockResolvedValue([
         { id: '1', code: 'NGT', name: 'Dr. Nama' },
@@ -531,7 +531,13 @@ describe('ImportService', () => {
 
       await service.importCourses(mockExcelBuffer);
 
-      expect(prisma.courseClass.createMany).toHaveBeenCalled();
+      expect(prisma.courseClass.createMany).toHaveBeenCalledWith({
+        data: [
+          { courseId: '1', prodiId: '1', className: 'IF-3A', sortOrder: 1 },
+          { courseId: '1', prodiId: '1', className: 'IF-3B', sortOrder: 2 },
+        ],
+        skipDuplicates: true,
+      });
     });
 
     it('should bulk reset course relations once per chunk', async () => {
@@ -656,6 +662,7 @@ describe('ImportService', () => {
 
       expect(result.failed).toBe(1);
       expect(result.imported).toBe(1);
+      expect(result.errors[0].message).toContain('Lecturer not found: UNKNOWN');
     });
 
     it('should preserve lecturer ordering from the Lecturers column', async () => {

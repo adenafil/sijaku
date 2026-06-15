@@ -15,8 +15,6 @@ describe('schedule worker mapper', () => {
     courses: [
       {
         id: 'course-1',
-        prodiId: 'prodi-1',
-        kelas: 'IF-1A',
         code: 'MK001',
         name: 'Algoritma',
         sks: 2,
@@ -28,7 +26,24 @@ describe('schedule worker mapper', () => {
         updatedAt: new Date('2026-01-01T00:00:00Z'),
         createdBy: null,
         updatedBy: null,
-        prodi: { name: 'Informatika' },
+        courseClasses: [
+          {
+            id: 'course-class-2',
+            courseId: 'course-1',
+            prodiId: 'prodi-2',
+            className: 'SI-2B',
+            sortOrder: 2,
+            prodi: { id: 'prodi-2', code: 'SI', name: 'Sistem Informasi' },
+          },
+          {
+            id: 'course-class-1',
+            courseId: 'course-1',
+            prodiId: 'prodi-1',
+            className: 'IF-1A',
+            sortOrder: 1,
+            prodi: { id: 'prodi-1', code: 'IF', name: 'Informatika' },
+          },
+        ],
         lecturers: [{ lecturer: { code: 'D001' } }],
       },
     ],
@@ -77,8 +92,8 @@ describe('schedule worker mapper', () => {
       {
         classId: 'MK001',
         className: 'Algoritma',
-        class: 'IF-1A',
-        prodi: 'Informatika',
+        class: ['IF-1A', 'SI-2B'],
+        prodi: ['Informatika', 'Sistem Informasi'],
         lecturers: ['D001'],
         room: 'LAB-1',
         timeSlot: {

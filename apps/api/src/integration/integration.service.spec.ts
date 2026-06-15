@@ -137,9 +137,22 @@ describe('IntegrationService', () => {
 
     await expect(service.getSchedules('opt-1')).resolves.toEqual([
       expect.objectContaining({
+        versionId: 'version-1',
+        courseId: 'course-1',
+        lecturerId: 'lecturer-1',
+        roomId: 'room-1',
+        semesterType: SemesterType.GENAP,
         optimizationId: 'opt-1',
+        day: 'MONDAY',
+        dayLabel: 'Senin',
+        startSlot: 1,
+        duration: 3,
+        isOptimized: true,
+        isManualEdit: false,
         roomName: 'Ruang 301',
         roomCapacity: 40,
+        roomLocation: 'A',
+        roomType: 'THEORY',
         timeRange: '07:30-10:00',
         startTime: '07:30',
         endTime: '10:00',
@@ -148,6 +161,7 @@ describe('IntegrationService', () => {
         lecturerName: 'Nugroho Triarso',
         participantCount: 35,
         courseCode: 'IF13AL13',
+        programStudiId: 'prodi-1',
         programStudiName: 'Informatika',
         roomCode: 'R301',
         lecturerCode: 'NGT',
@@ -265,11 +279,20 @@ function createScheduleEntry(overrides?: Partial<Record<string, unknown>>) {
       name: 'Algoritma',
       kelas: 'IF-1A',
       peserta: 35,
-      prodi: {
-        id: 'prodi-1',
-        code: 'IF',
-        name: 'Informatika',
-      },
+      courseClasses: [
+        {
+          id: 'course-class-1',
+          courseId: 'course-1',
+          prodiId: 'prodi-1',
+          className: 'IF-1A',
+          sortOrder: 1,
+          prodi: {
+            id: 'prodi-1',
+            code: 'IF',
+            name: 'Informatika',
+          },
+        },
+      ],
     },
     ...overrides,
   };
