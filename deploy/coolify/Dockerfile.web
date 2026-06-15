@@ -1,13 +1,14 @@
-FROM oven/bun:1 AS builder
+FROM oven/bun:canary AS builder
 
 WORKDIR /app
 
 COPY . .
 
+RUN bun --version
 RUN bun install --frozen-lockfile
 RUN bun run build --filter=@sijaku/web
 
-FROM oven/bun:1 AS runtime
+FROM oven/bun:canary AS runtime
 
 WORKDIR /app/apps/web
 
