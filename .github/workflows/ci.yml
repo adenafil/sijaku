@@ -22,6 +22,8 @@ jobs:
         with:
           bun-version-file: .bun-version
 
+      - run: bun --version
+
       - run: bun --revision
 
       - run: bun install --frozen-lockfile
@@ -57,7 +59,12 @@ jobs:
             git fetch origin main
             git checkout main
             git pull --ff-only origin main
-            bun upgrade --canary
+            if [ "$(bun --version)" != "1.4.0" ]; then
+              echo "Expected Bun 1.4.0 on deploy host" >&2
+              bun --version >&2
+              exit 1
+            fi
+            bun --version
             bun --revision
             bun install --frozen-lockfile
             bun run --cwd packages/database db:deploy

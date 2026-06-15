@@ -55,13 +55,13 @@ sijaku/
 
 ## 🛠️ Prerequisites
 
-- [Bun](https://bun.sh) canary channel
+- [Bun](https://bun.sh) 1.4.0
 - [Node.js](https://nodejs.org) (v20+) - untuk NestJS
 - MySQL 8.0
 
-This repository tracks Bun through `.bun-version`, which is currently set to
-`canary`. Use Bun canary locally so your environment matches CI and the VPS
-deploy target.
+This repository tracks Bun through `.bun-version`, which is pinned to `1.4.0`.
+Use Bun `1.4.0` locally so your environment matches CI, deployment, and the
+container builds.
 
 ## 📦 Installation
 

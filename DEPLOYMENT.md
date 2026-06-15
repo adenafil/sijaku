@@ -26,8 +26,9 @@ Prepare each host before you build or start the services.
 
 1. Clone the repository to `/skripsi/sijaku`.
 2. If the repository already exists elsewhere, move it to `/skripsi/sijaku`.
-3. Install Bun, then run `bun upgrade --canary`.
-4. Confirm `.bun-version` contains `canary`.
+3. Install Bun `1.4.0`.
+4. Confirm `bun --version` returns `1.4.0` and `.bun-version` contains
+   `1.4.0`.
 5. Run `bun install --frozen-lockfile` from the repository root.
 6. Copy the relevant `.env.example` file to `.env` for each service you run.
 7. Build the monorepo with `bun run build`.
@@ -92,14 +93,15 @@ The deploy job connects to the VPS over SSH and runs this sequence from
 1. `git fetch origin main`
 2. `git checkout main`
 3. `git pull --ff-only origin main`
-4. `bun upgrade --canary`
-5. `bun --revision`
-6. `bun install --frozen-lockfile`
-7. `bun run --cwd packages/database db:deploy`
-8. `bun run build`
-9. Restart `sijaku-api`, `sijaku-web`, and `sijaku-worker`
-10. Confirm all three services are active
-11. Run `curl -f http://127.0.0.1:3000/health`
+4. Verify `bun --version` is exactly `1.4.0`
+5. `bun --version`
+6. `bun --revision`
+7. `bun install --frozen-lockfile`
+8. `bun run --cwd packages/database db:deploy`
+9. `bun run build`
+10. Restart `sijaku-api`, `sijaku-web`, and `sijaku-worker`
+11. Confirm all three services are active
+12. Run `curl -f http://127.0.0.1:3000/health`
 
 The workflow does not manage `.env` files. Keep production `.env` files on the
 host and out of Git.
@@ -116,7 +118,7 @@ and worker services. They assume:
 The SSH user used by GitHub Actions must be able to:
 
 - `cd /skripsi/sijaku`
-- run `bun` and `bun upgrade --canary`
+- run `bun`, with `bun --version` returning `1.4.0`
 - run `sudo systemctl restart sijaku-api sijaku-web sijaku-worker` without a
   password prompt
 - access the GitHub repository from the VPS, typically through a deploy key
