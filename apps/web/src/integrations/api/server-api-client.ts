@@ -35,10 +35,26 @@ export function getAuthHeaders(
   headers?: HeadersInit,
 ): HeadersInit {
   const requestHeaders = getRequestHeaders()
+
+  const forwardedHeaders = [
+    'cf-connecting-ip',
+    'x-forwarded-for',
+    'x-real-ip',
+    'x-forwarded-proto',
+    'x-forwarded-host',
+  ].reduce<Record<string, string>>((acc, headerName) => {
+    const value = requestHeaders.get(headerName)
+    if (value) {
+      acc[headerName] = value
+    }
+    return acc
+  }, {})
+
   return {
     'Content-Type': 'application/json',
     Cookie: requestHeaders.get('cookie') || '',
     Origin: getWebOrigin(),
+    ...forwardedHeaders,
     ...headers,
   }
 }
