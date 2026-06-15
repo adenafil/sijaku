@@ -123,6 +123,11 @@ On June 15, 2026, the stable `oven/bun:1` image still resolved to Bun
 `bun install --frozen-lockfile` can run without rewriting dependencies during
 the build.
 
+The Prisma generate step uses `bun run --cwd packages/database db:generate`.
+The older `bun --cwd packages/database run db:generate` form prints Bun help
+instead of running `prisma generate` on Bun 1.4, which leaves Prisma Client
+missing in a clean container build.
+
 - `web` builds `@sijaku/web` and runs `bun .output/server/index.mjs`
 - `api` runs `prisma migrate deploy` before `node apps/api/dist/src/main`
 - `api` uses a Playwright Debian image so Chromium-based PDF export keeps
