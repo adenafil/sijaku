@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.0 AS builder
+FROM oven/bun:1 AS builder
 
 WORKDIR /app
 
@@ -9,7 +9,7 @@ RUN bun --cwd packages/database run db:generate
 RUN bun run build --filter=@sijaku/database
 RUN bun run build --filter=@sijaku/worker
 
-FROM oven/bun:1.4.0 AS runtime
+FROM oven/bun:1 AS runtime
 
 WORKDIR /app/apps/worker
 

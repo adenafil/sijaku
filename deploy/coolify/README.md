@@ -117,6 +117,10 @@ They build directly from the root workspace and avoid `turbo prune` so the
 runtime keeps the workspace layout Bun already builds successfully on June 15,
 2026.
 
+The builder images use the stable `oven/bun:1` tag. The exact
+`oven/bun:1.4.0` tag is not published in the official registry, so using the
+stable major tag avoids an immediate image resolution failure in Coolify.
+
 - `web` builds `@sijaku/web` and runs `bun .output/server/index.mjs`
 - `api` runs `prisma migrate deploy` before `node apps/api/dist/src/main`
 - `api` uses a Playwright Debian image so Chromium-based PDF export keeps
