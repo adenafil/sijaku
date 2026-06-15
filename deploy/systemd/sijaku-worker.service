@@ -7,14 +7,14 @@ Wants=network.target
 Type=simple
 User=ubuntu
 Group=ubuntu
-WorkingDirectory=/home/ubuntu/worker
-EnvironmentFile=/home/ubuntu/worker/apps/worker/.env
-ExecStart=/home/ubuntu/.bun/bin/bun run --cwd apps/worker start:prod
+WorkingDirectory=/skripsi/sijaku
+EnvironmentFile=/skripsi/sijaku/apps/worker/.env
+ExecStart=/root/.bun/bin/bun run --cwd apps/worker start:prod
 Restart=always
 RestartSec=5
 Nice=10
-CPUQuota=80%
-MemoryMax=1G
+CPUQuota=100%
+MemoryMax=2G
 
 [Install]
 WantedBy=multi-user.target
