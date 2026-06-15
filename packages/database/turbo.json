@@ -14,12 +14,13 @@
       "outputs": ["dist/**"]
     },
     "test": {
+      "dependsOn": ["db:generate"],
       "outputs": []
     },
     "db:generate": {
       "env": ["DATABASE_URL"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example", "prisma/schema.prisma"],
-      "outputs": ["src/generated/**"]
+      "cache": false
     },
     "db:migrate": {
       "env": ["DATABASE_URL"],
