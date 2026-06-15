@@ -14,7 +14,7 @@ All other services stay on the internal Compose network.
 - `web` serves the TanStack Start SSR app on port `3001`
 - `api` serves the NestJS API on port `3000`
 - `worker` runs the BullMQ queue consumer without public ingress
-- `mysql` stores application data in a persistent volume
+- `mysql` stores application data in a persistent volume and runs on a MariaDB image
 - `redis` backs BullMQ and transient app state in a persistent volume
 
 ## Prepare the VPS
@@ -38,8 +38,9 @@ lets `nginx` come up before you issue real Let's Encrypt certificates.
 docker compose -f deploy/docker/compose.yml --env-file deploy/docker/.env up -d --build
 ```
 
-The API container runs `prisma migrate deploy` during startup. Wait until `api`
-and `web` are healthy before you move on to certificate issuance.
+The API container runs `prisma migrate deploy` during startup with the Prisma
+CLI bundled from `packages/database/node_modules`. Wait until `api` and `web`
+are healthy before you move on to certificate issuance.
 
 ## Issue TLS certificates
 
@@ -72,6 +73,11 @@ code.
 - `web` uses `http://api:3000` for server-side API calls inside the Compose network
 - `api` trusts forwarded headers from `nginx` and keeps secure cookies enabled
 - `worker` uses the internal `mysql` and `redis` service names
+
+The Docker service is still named `mysql` for compatibility with the current
+`DATABASE_URL` values, but the image underneath it is MariaDB. That matches the
+application's use of `@prisma/adapter-mariadb` and avoids MySQL 8 RSA auth
+errors during worker startup.
 
 The Bun-based images use `oven/bun:canary`. On June 15, 2026, the stable
 `oven/bun:1` image still resolved to Bun `1.3.14`, which could not parse this
