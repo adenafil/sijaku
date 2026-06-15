@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -16,7 +20,9 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.0
+          bun-version-file: .bun-version
+
+      - run: bun --revision
 
       - run: bun install --frozen-lockfile
 
@@ -25,3 +31,41 @@ jobs:
       - run: bunx turbo run build --affected
 
       - run: bunx turbo boundaries
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: checks
+    runs-on: ubuntu-latest
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to VPS
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          port: ${{ secrets.VPS_PORT }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script_stop: true
+          script: |
+            set -euo pipefail
+            cd /skripsi/sijaku
+            git fetch origin main
+            git checkout main
+            git pull --ff-only origin main
+            bun upgrade --canary
+            bun --revision
+            bun install --frozen-lockfile
+            bun run --cwd packages/database db:deploy
+            bun run build
+            sudo systemctl restart sijaku-api
+            sudo systemctl restart sijaku-web
+            sudo systemctl restart sijaku-worker
+            sudo systemctl is-active sijaku-api
+            sudo systemctl is-active sijaku-web
+            sudo systemctl is-active sijaku-worker
+            curl -f http://127.0.0.1:3000/health

@@ -24,11 +24,13 @@ Use these defaults unless you have a reason to diverge:
 
 Prepare each host before you build or start the services.
 
-1. Clone the repository to `/srv/sijaku`.
-2. Install Bun `1.4.0`.
-3. Run `bun install --frozen-lockfile` from the repository root.
-4. Copy the relevant `.env.example` file to `.env` for each service you run.
-5. Build the monorepo with `bun run build`.
+1. Clone the repository to `/skripsi/sijaku`.
+2. If the repository already exists elsewhere, move it to `/skripsi/sijaku`.
+3. Install Bun, then run `bun upgrade --canary`.
+4. Confirm `.bun-version` contains `canary`.
+5. Run `bun install --frozen-lockfile` from the repository root.
+6. Copy the relevant `.env.example` file to `.env` for each service you run.
+7. Build the monorepo with `bun run build`.
 
 If the host runs the API, install Playwright's Chromium runtime dependencies.
 On Ubuntu, that usually means installing `chromium` or the libraries required
@@ -72,14 +74,52 @@ The web client falls back to `window.location.origin` when `VITE_WS_URL` is
 missing. In production, that fallback points Socket.IO at the app host, which
 does not proxy `/socket.io` in the default Nginx layout.
 
+## CI/CD workflow
+
+GitHub Actions runs CI on pull requests and on pushes to `main`. Production
+deploy runs only after the `checks` job succeeds for a push to `main`.
+
+The workflow expects these repository secrets:
+
+- `VPS_HOST`
+- `VPS_PORT`
+- `VPS_USER`
+- `VPS_SSH_KEY`
+
+The deploy job connects to the VPS over SSH and runs this sequence from
+`/skripsi/sijaku`:
+
+1. `git fetch origin main`
+2. `git checkout main`
+3. `git pull --ff-only origin main`
+4. `bun upgrade --canary`
+5. `bun --revision`
+6. `bun install --frozen-lockfile`
+7. `bun run --cwd packages/database db:deploy`
+8. `bun run build`
+9. Restart `sijaku-api`, `sijaku-web`, and `sijaku-worker`
+10. Confirm all three services are active
+11. Run `curl -f http://127.0.0.1:3000/health`
+
+The workflow does not manage `.env` files. Keep production `.env` files on the
+host and out of Git.
+
 ## Start services with systemd
 
 The `deploy/systemd/` directory contains baseline unit files for the API, web,
 and worker services. They assume:
 
-- a `sijaku` user and group
-- the repository lives at `/srv/sijaku`
+- the users and groups declared in each unit file
+- the repository lives at `/skripsi/sijaku`
 - each service has a local `.env` file
+
+The SSH user used by GitHub Actions must be able to:
+
+- `cd /skripsi/sijaku`
+- run `bun` and `bun upgrade --canary`
+- run `sudo systemctl restart sijaku-api sijaku-web sijaku-worker` without a
+  password prompt
+- access the GitHub repository from the VPS, typically through a deploy key
 
 Install a unit file by copying it into `/etc/systemd/system/`, then enable and
 start it.

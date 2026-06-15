@@ -55,9 +55,13 @@ sijaku/
 
 ## 🛠️ Prerequisites
 
-- [Bun](https://bun.sh) (v1.2.0+)
+- [Bun](https://bun.sh) canary channel
 - [Node.js](https://nodejs.org) (v20+) - untuk NestJS
 - MySQL 8.0
+
+This repository tracks Bun through `.bun-version`, which is currently set to
+`canary`. Use Bun canary locally so your environment matches CI and the VPS
+deploy target.
 
 ## 📦 Installation
 
@@ -137,8 +141,8 @@ bun run test --filter=@sijaku/api
 
 CI runs `bun install --frozen-lockfile`, `bunx turbo run lint typecheck test
 build --affected`, and `bunx turbo boundaries`. Keep Bun as the workspace
-package manager and don't install dependencies from package subdirectories with
-npm.
+manager, use the version from `.bun-version`, and don't install dependencies
+from package subdirectories with npm.
 
 ## 🎯 Features
 
