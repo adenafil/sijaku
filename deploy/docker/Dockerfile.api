@@ -1,0 +1,32 @@
+FROM oven/bun:canary AS builder
+
+ARG DATABASE_URL
+
+WORKDIR /app
+
+ENV DATABASE_URL=${DATABASE_URL}
+
+COPY . .
+
+RUN bun --version
+RUN bun install --frozen-lockfile
+RUN bun run --cwd packages/database db:generate
+RUN bun run build --filter=@sijaku/database
+RUN bun run build --filter=@sijaku/api
+RUN bun run build --filter=@sijaku/worker
+
+FROM mcr.microsoft.com/playwright:v1.59.1-jammy AS runtime
+
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    PORT=3000
+
+COPY --from=builder /app /app
+COPY deploy/docker/api-entrypoint.sh /usr/local/bin/api-entrypoint.sh
+
+RUN chmod +x /usr/local/bin/api-entrypoint.sh
+
+EXPOSE 3000
+
+ENTRYPOINT ["/usr/local/bin/api-entrypoint.sh"]
