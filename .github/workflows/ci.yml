@@ -90,6 +90,10 @@ jobs:
             sudo systemctl restart sijaku-api
             sudo systemctl restart sijaku-web
             sudo systemctl restart sijaku-worker
+
+            echo "Waiting for services to boot up in 5 seconds..."
+            sleep 5
+
             sudo systemctl is-active sijaku-api
             sudo systemctl is-active sijaku-web
             sudo systemctl is-active sijaku-worker
