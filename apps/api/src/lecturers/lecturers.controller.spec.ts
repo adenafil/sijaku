@@ -1,3 +1,19 @@
+jest.mock('@sijaku/database', () => ({
+  DayOfWeek: {
+    MONDAY: 'MONDAY',
+    TUESDAY: 'TUESDAY',
+    WEDNESDAY: 'WEDNESDAY',
+    THURSDAY: 'THURSDAY',
+    FRIDAY: 'FRIDAY',
+    SATURDAY: 'SATURDAY',
+    SUNDAY: 'SUNDAY',
+  },
+  SemesterType: {
+    GANJIL: 'GANJIL',
+    GENAP: 'GENAP',
+  },
+}));
+
 import { Test, TestingModule } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
 import { LecturersController } from './lecturers.controller';
@@ -14,6 +30,7 @@ describe('LecturersController', () => {
 
   const mockLecturersService = {
     findAll: jest.fn(),
+    findAllNoPagination: jest.fn(),
     findOne: jest.fn(),
     findByCode: jest.fn(),
     create: jest.fn(),
@@ -21,6 +38,10 @@ describe('LecturersController', () => {
     remove: jest.fn(),
     bulkDelete: jest.fn(),
     getCourses: jest.fn(),
+    exportToExcel: jest.fn(),
+    getUnavailabilities: jest.fn(),
+    addUnavailability: jest.fn(),
+    removeUnavailability: jest.fn(),
   };
 
   beforeEach(async () => {
