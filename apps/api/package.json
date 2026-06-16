@@ -91,11 +91,17 @@
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
+      "^.+\\.(t|j)s$": [
+        "ts-jest",
+        {
+          "tsconfig": "<rootDir>/../tsconfig.spec.json"
+        }
+      ]
     },
     "moduleNameMapper": {
       "^@sijaku/database$": "<rootDir>/../../../packages/database/src",
-      "^@sijaku/database/(.*)$": "<rootDir>/../../../packages/database/src/$1"
+      "^@sijaku/database/(.*)$": "<rootDir>/../../../packages/database/src/$1",
+      "^@sijaku/worker$": "<rootDir>/testing/worker-jest-shim"
     },
     "collectCoverageFrom": [
       "**/*.(t|j)s"
