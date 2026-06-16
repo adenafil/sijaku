@@ -2,6 +2,14 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import ts from 'typescript';
+import type {
+  ConstraintCheckResult,
+  Lecturer,
+  Room,
+  ScheduleEntry,
+  TimetableState,
+  TimeSlot,
+} from '@sijaku/worker';
 
 const workerRoot = path.resolve(__dirname, '../../../worker');
 const workerEntry = path.join(workerRoot, 'index.ts');
@@ -79,16 +87,8 @@ function loadWorkerModule(fileName: string): unknown {
   return moduleRecord.exports;
 }
 
-const workerModule = loadWorkerModule(workerEntry) as typeof import('../../../worker/index');
+const workerModule = loadWorkerModule(workerEntry) as typeof import('@sijaku/worker');
 
 export const { ConstraintChecker } = workerModule;
 
-export type {
-  Lecturer,
-  Room,
-  ScheduleEntry,
-  TimetableState,
-  TimeSlot,
-} from '../../../worker/src/types/index';
-
-export type { ConstraintCheckResult } from '../../../worker/src/utils/constraint-checker';
+export type { ConstraintCheckResult, Lecturer, Room, ScheduleEntry, TimetableState, TimeSlot };
