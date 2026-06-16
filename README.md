@@ -1,194 +1,202 @@
-# SIJAKU - Sistem Informasi Penjadwalan Kuliah UISI
+# SIJAKU monorepo
 
-Monorepo untuk sistem penjadwalan perkuliahan Universitas Internasional Semen Indonesia (UISI) menggunakan algoritma optimasi metaheuristik (Simulated Annealing + Tabu Search).
+This repository is the Bun + Turborepo monorepo for SIJAKU. If you are
+onboarding locally, start here: install the pinned Bun version, configure the
+workspace env files, make sure MySQL and Redis are running, run the database
+commands from `packages/database`, and start the apps from the repo root.
 
-## 🏗️ Arsitektur
+The main workspaces are `@sijaku/web`, `@sijaku/api`, `@sijaku/worker`, and
+`@sijaku/database`. The frontend talks to the API over HTTP and WebSocket. The
+worker is not a UI-facing service; it shares the MySQL database and the
+Redis-backed job infrastructure with the API.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                        Client Layer                          │
-│              TanStack Start + React + shadcn/ui             │
-│                        (@sijaku/web)                        │
-└───────────────────────────┬─────────────────────────────────┘
-                            │ HTTPS / WebSocket
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│                        API Layer                             │
-│                    NestJS + Prisma                          │
-│                        (@sijaku/api)                        │
-└───────────────────────────┬─────────────────────────────────┘
-                            │ REST API
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│                      Worker Layer                            │
-│       Bun + Simulated Annealing + Tabu Search               │
-│                       (@sijaku/worker)                      │
-└─────────────────────────────────────────────────────────────┘
-```
+## Workspace overview
 
-## 📁 Struktur Project
+This monorepo keeps application code under `apps/` and shared packages under
+`packages/`.
 
-```
+```text
 sijaku/
-├── apps/
-│   ├── api/           # NestJS REST API (Port 3000)
-│   ├── web/           # TanStack Start Frontend (Port 5173)
-│   └── worker/        # Optimization Worker (Bun)
-├── package.json       # Root workspace configuration
-├── turbo.json         # Turborepo task pipeline
-└── README.md         # This file
+|- apps/
+|  |- api/
+|  |- web/
+|  `- worker/
+|- packages/
+|  |- database/
+|  |- eslint-config/
+|  `- typescript-config/
+|- package.json
+|- turbo.json
+`- README.md
 ```
 
-## 🚀 Tech Stack
+- `apps/api` (`@sijaku/api`): NestJS HTTP and WebSocket API.
+- `apps/web` (`@sijaku/web`): TanStack Start frontend for the SIJAKU web app.
+- `apps/worker` (`@sijaku/worker`): Bun worker that runs background
+  optimization jobs.
+- `packages/database` (`@sijaku/database`): Prisma schema, generated client,
+  seed scripts, and shared database utilities.
+- `packages/eslint-config` (`@sijaku/eslint-config`): Shared ESLint presets for
+  the workspace.
+- `packages/typescript-config` (`@sijaku/typescript-config`): Shared
+  TypeScript config presets for the workspace.
 
-| Layer | Technology | Purpose |
-|-------|-----------|---------|
-| **Frontend** | TanStack Start + React | Full-stack React dengan SSR |
-| **UI** | shadcn/ui | Component library |
-| **State** | TanStack Query | Server state management |
-| **API** | NestJS | REST API framework |
-| **ORM** | Prisma | Database ORM |
-| **Database** | MySQL 8.0 | Primary database |
-| **Worker** | Bun | Optimization runtime |
-| **Algorithm** | SA + TS Hybrid | Metaheuristic optimization |
-| **Monorepo** | Turborepo + Bun | Build system & workspace |
+## Local requirements
 
-## 🛠️ Prerequisites
+You need a few local dependencies before you can run the monorepo.
 
-- [Bun](https://bun.sh) 1.4.0
-- [Node.js](https://nodejs.org) (v20+) - untuk NestJS
-- MySQL 8.0
+- Bun `1.4.0`. The root `package.json` pins `packageManager` to `bun@1.4.0`.
+- MySQL, reachable through the `DATABASE_URL` values in the env files.
+- Redis, reachable through the `REDIS_HOST`, `REDIS_PORT`, and optional
+  `REDIS_PASSWORD` values in the API and worker env files.
 
-This repository tracks Bun through `.bun-version`, which is pinned to `1.4.0`.
-Use Bun `1.4.0` locally so your environment matches CI, deployment, and the
-container builds.
+Redis is required for the optimization and monitoring flows. The worker uses
+MySQL and Redis directly, and it does not expose a standalone UI-facing
+service.
 
-## 📦 Installation
+## Bootstrap a local environment
 
-```bash
-# Clone repository
-git clone git@github.com:adenafil/sijaku.git
-cd sijaku
+Use this flow when you set up the repository for local development.
 
-# Install dependencies
-bun install --frozen-lockfile
+1. Install Bun and make sure you are using version `1.4.0`.
 
-# Setup environment
-cp apps/api/.env.example apps/api/.env
-cp apps/web/.env.example apps/web/.env
+   ```bash
+   curl -fsSL https://bun.sh/install | bash
+   bun --version
+   ```
 
-# Setup database (jika belum ada)
-bun run db:migrate
-```
+   If `bun --version` does not report `1.4.0`, switch to the version pinned by
+   the root workspace before you continue.
 
-## 🏃 Development
+2. Install dependencies from the repository root.
 
-### Run all apps (parallel)
+   ```bash
+   bun install
+   ```
+
+3. Copy the example env files.
+
+   ```bash
+   cp apps/api/.env.example apps/api/.env
+   cp apps/web/.env.example apps/web/.env
+   cp apps/worker/.env.example apps/worker/.env
+   cp packages/database/.env.example packages/database/.env
+   ```
+
+4. Update the copied env files with values for your machine.
+
+5. Start MySQL and Redis locally.
+
+6. Run the database commands from `packages/database`.
+
+   ```bash
+   cd packages/database
+   bun run db:generate
+   bun run db:migrate
+   ```
+
+7. Return to the repository root and start the apps with Turbo.
+
+   ```bash
+   cd ../..
+   bun run dev
+   ```
+
+The root workspace does not define `db:migrate` or other database scripts.
+Run Prisma-related commands from `packages/database`.
+
+## Runtime map
+
+These values come from the current scripts and env examples in the repo.
+
+- API default port: `3000` from `apps/api/.env.example`.
+- Swagger docs: `http://localhost:3000/api/docs` when the API is running.
+- Web dev server port: `5173` from the `apps/web` `dev` script.
+- Web production env example port: `3001` from `apps/web/.env.example`.
+- Web API origins in local development default to `http://localhost:3000`.
+- WebSocket traffic goes through the API host, not a separate worker service.
+
+## Run the monorepo
+
+Start from the repository root unless a command explicitly says otherwise.
+
+### Run all apps
+
+Use the root Turbo scripts when you want the normal developer workflow.
 
 ```bash
 bun run dev
 ```
 
-Services akan berjalan di:
-- Web: http://localhost:5173
-- API: http://localhost:3000
+### Run one workspace
 
-### Run individual app
+Use filtered Turbo commands when you only want one package.
 
 ```bash
-# Frontend only
-bun run dev --filter=@sijaku/web
-
-# API only
-bun run dev --filter=@sijaku/api
-
-# Worker only
-bun run dev --filter=@sijaku/worker
+bunx turbo run dev --filter=@sijaku/web
+bunx turbo run dev --filter=@sijaku/api
+bunx turbo run dev --filter=@sijaku/worker
 ```
 
-## 🔨 Build
+## Common commands
+
+These root scripts exist today in the workspace `package.json`.
 
 ```bash
-# Build all apps
+bun run dev
 bun run build
-
-# Build specific app
-bun run build --filter=@sijaku/web
+bun run lint
+bun run lint:fix
+bun run test
+bun run test:integration
+bun run test:e2e
+bun run typecheck
+bun run boundaries
+bun run check:monorepo
+bun run clean
+bun run format
 ```
 
-## 🧪 Testing
+Use filtered Turbo runs for workspace-specific tasks. For example:
 
 ```bash
-# Run all tests
-bun run test
-
-# Run tests for specific app
-bun run test --filter=@sijaku/api
+bunx turbo run build --filter=@sijaku/api
+bunx turbo run lint --filter=@sijaku/web
+bunx turbo run test --filter=@sijaku/worker
+bunx turbo run typecheck --filter=@sijaku/database
 ```
 
-## 📋 Available Scripts
+## Database commands
 
-| Command | Description |
-|---------|-------------|
-| `bun run dev` | Start all apps in development mode |
-| `bun run build` | Build all apps for production |
-| `bun run lint` | Run ESLint on all apps |
-| `bun run lint:fix` | Run ESLint fixes on all apps |
-| `bun run test` | Run tests on all apps |
-| `bun run typecheck` | Run TypeScript type checking |
-| `bun run boundaries` | Check Turborepo package boundaries |
-| `bun run clean` | Clean build outputs |
+Database lifecycle commands live in `packages/database`.
 
-CI runs `bun install --frozen-lockfile`, `bunx turbo run lint typecheck test
-build --affected`, and `bunx turbo boundaries`. Keep Bun as the workspace
-manager, use the version from `.bun-version`, and don't install dependencies
-from package subdirectories with npm.
+```bash
+cd packages/database
+```
 
-## 🎯 Features
+```bash
+bun run db:generate
+bun run db:push
+bun run db:migrate
+bun run db:deploy
+bun run db:status
+bun run db:studio
+bun run db:seed
+```
 
-### Core Features
-- [x] Dashboard Analytics
-- [x] Master Data Management (Dosen, MK, Ruang)
-- [x] Import/Export Excel
-- [x] Manual Schedule Editor (Drag-Drop)
-- [x] Real-time Optimization Monitor
-- [x] Schedule Visualization & Filter
-- [x] System Performance Monitor
+## Reference points
 
-### Algorithm Features
-- [x] Simulated Annealing v2.0
-- [x] Embedded Tabu Search
-- [x] Adaptive Reheating
-- [x] Targeted Fix Operators
-- [x] State Caching
-- [x] Progress Tracking
+This README is only the root onboarding entry point. For deeper context, use
+the workspace directories and current source code instead of the stale nested
+README files.
 
-## 📚 Documentation
+- Product context: [PRD.md](./PRD.md)
+- API workspace: [`apps/api/`](./apps/api)
+- Web workspace: [`apps/web/`](./apps/web)
+- Worker workspace: [`apps/worker/`](./apps/worker)
+- Database package: [`packages/database/`](./packages/database)
 
-- [PRD.md](./PRD.md) - Product Requirements Document
-- [API Documentation](./apps/api/README.md)
-- [Web Documentation](./apps/web/README.md)
-- [Worker Documentation](./apps/worker/README.md)
+## Next steps
 
-## 🤝 Contributing
-
-1. Fork repository
-2. Create feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit changes (`git commit -m 'feat: add amazing feature'`)
-4. Push to branch (`git push origin feature/amazing-feature`)
-5. Open Pull Request
-
-## 📝 License
-
-This project is licensed under the MIT License.
-
-## 👥 Team
-
-- **Developer**: [adenafil](https://github.com/adenafil)
-- **Institution**: Universitas Internasional Semen Indonesia (UISI)
-
----
-
-<div align="center">
-  <sub>Built with ❤️ using Turborepo + Bun</sub>
-</div>
+After the initial bootstrap works, run `bun run lint`, `bun run typecheck`, and
+`bun run test` from the root before you start a larger change.
