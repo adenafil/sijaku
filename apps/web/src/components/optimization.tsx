@@ -32,7 +32,8 @@ import { OptimizationListSection } from '@/components/optimization/optimization-
 import { OptimizationStartSheet } from '@/components/optimization/optimization-start-sheet'
 import type { OptimizationListItem } from '@/components/optimization/optimization-page.types'
 import {
-  selectNewestActiveOptimization,
+  isOptimizationTerminal,
+  selectReplacementActiveOptimization,
   transformToOptimizationListItems,
 } from '@/components/optimization/use-optimization-page-state'
 import { downloadBase64File } from '@/lib/download-file'
@@ -66,6 +67,7 @@ export default function OptimizationPage() {
 
   // Track which optimization IDs have already shown completion toast
   const shownToastsRef = useRef<Set<string>>(new Set())
+  const terminalOptimizationIdsRef = useRef<Set<string>>(new Set())
 
   // WebSocket hooks for real-time updates
   const { data: paginatedOptimizations, isLoading: isLoadingOptimizations } =
@@ -90,12 +92,13 @@ export default function OptimizationPage() {
     const optimizations = paginatedOptimizations?.data
     if (!optimizations || optimizations.length === 0) return
 
-    const runningOptimization = selectNewestActiveOptimization(optimizations)
+    const runningOptimization = selectReplacementActiveOptimization(
+      optimizations,
+      activeOptimizationId,
+      terminalOptimizationIdsRef.current,
+    )
 
-    if (
-      runningOptimization &&
-      runningOptimization.id !== activeOptimizationId
-    ) {
+    if (runningOptimization) {
       logger.debug(
         '[Optimization] Auto-detected active optimization:',
         runningOptimization.id,
@@ -107,28 +110,32 @@ export default function OptimizationPage() {
 
   // Stop polling when optimization reaches terminal state
   useEffect(() => {
-    if (activeOptimizationData && activeOptimizationId) {
-      const terminalStatuses = [
-        OptimizationStatus.COMPLETED,
-        OptimizationStatus.FAILED,
-        OptimizationStatus.CANCELLED,
-      ]
-      if (terminalStatuses.includes(activeOptimizationData.status)) {
-        logger.debug(
-          `[Optimization] Terminal status detected: ${activeOptimizationData.status}, clearing active ID`,
-        )
-        setActiveOptimizationId(null)
+    const activeOptimizationStatus =
+      activeOptimizationData?.status ?? progressData?.status
 
-        // Only show toast if we haven't shown it for this optimization ID yet
-        if (!shownToastsRef.current.has(activeOptimizationId)) {
-          shownToastsRef.current.add(activeOptimizationId)
-          toast.success(
-            `Optimization ${activeOptimizationData.status.toLowerCase()}`,
-          )
-        }
-      }
+    if (
+      !activeOptimizationId ||
+      !activeOptimizationStatus ||
+      !isOptimizationTerminal(activeOptimizationStatus)
+    ) {
+      return
     }
-  }, [activeOptimizationData, activeOptimizationId])
+
+    terminalOptimizationIdsRef.current.add(activeOptimizationId)
+
+    logger.debug(
+      `[Optimization] Terminal status detected: ${activeOptimizationStatus}, clearing active ID`,
+    )
+    setActiveOptimizationId((currentId) =>
+      currentId === activeOptimizationId ? null : currentId,
+    )
+
+    // Only show toast if we haven't shown it for this optimization ID yet
+    if (!shownToastsRef.current.has(activeOptimizationId)) {
+      shownToastsRef.current.add(activeOptimizationId)
+      toast.success(`Optimization ${activeOptimizationStatus.toLowerCase()}`)
+    }
+  }, [activeOptimizationData?.status, progressData?.status, activeOptimizationId])
 
   const isRunning = !!activeOptimizationId
 

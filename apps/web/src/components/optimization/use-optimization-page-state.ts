@@ -5,6 +5,16 @@ export function isOptimizationActive(status: OptimizationStatus): boolean {
   return status === OptimizationStatus.RUNNING || status === OptimizationStatus.PENDING
 }
 
+export function isOptimizationTerminal(
+  status?: OptimizationStatus | 'IDLE' | null,
+): boolean {
+  return (
+    status === OptimizationStatus.COMPLETED ||
+    status === OptimizationStatus.FAILED ||
+    status === OptimizationStatus.CANCELLED
+  )
+}
+
 /**
  * Chooses the newest running or pending optimization as the live item shown on
  * the list page.
@@ -18,6 +28,30 @@ export function selectNewestActiveOptimization<T extends { createdAt: string | D
       (a, b) =>
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     )[0]
+}
+
+export function selectReplacementActiveOptimization<
+  T extends {
+    id: string
+    createdAt: string | Date
+    status: OptimizationStatus
+  },
+>(
+  optimizations: T[],
+  activeOptimizationId: string | null,
+  terminalOptimizationIds: ReadonlySet<string>,
+): T | undefined {
+  const candidate = selectNewestActiveOptimization(
+    optimizations.filter(
+      (optimization) => !terminalOptimizationIds.has(optimization.id),
+    ),
+  )
+
+  if (!candidate || candidate.id === activeOptimizationId) {
+    return undefined
+  }
+
+  return candidate
 }
 
 export function toggleTargetedOperatorName(

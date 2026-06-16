@@ -14,6 +14,8 @@ import {
   type OptimizationResult,
 } from '@/integrations/api/optimization/optimization.types'
 import {
+  isOptimizationTerminal,
+  selectReplacementActiveOptimization,
   selectNewestActiveOptimization,
   toggleTargetedOperatorName,
   transformToOptimizationListItems,
@@ -53,6 +55,53 @@ describe('optimization page helpers', () => {
     ])
 
     expect(selected?.id).toBe('new-pending')
+  })
+
+  it('does not reselect a stale active optimization once it has been observed as terminal', () => {
+    const selected = selectReplacementActiveOptimization(
+      [
+        createOptimization('stale-running', OptimizationStatus.RUNNING, '2026-04-22T10:00:00.000Z'),
+      ],
+      null,
+      new Set(['stale-running']),
+    )
+
+    expect(selected).toBeUndefined()
+  })
+
+  it('skips a stale terminal-guarded optimization and selects the next newest active one', () => {
+    const selected = selectReplacementActiveOptimization(
+      [
+        createOptimization('stale-running', OptimizationStatus.RUNNING, '2026-04-23T10:00:00.000Z'),
+        createOptimization('valid-running', OptimizationStatus.RUNNING, '2026-04-22T10:00:00.000Z'),
+        createOptimization('completed', OptimizationStatus.COMPLETED, '2026-04-21T10:00:00.000Z'),
+      ],
+      null,
+      new Set(['stale-running']),
+    )
+
+    expect(selected?.id).toBe('valid-running')
+  })
+
+  it('returns no replacement when the list has no active optimizations', () => {
+    const selected = selectReplacementActiveOptimization(
+      [
+        createOptimization('completed', OptimizationStatus.COMPLETED, '2026-04-22T10:00:00.000Z'),
+        createOptimization('failed', OptimizationStatus.FAILED, '2026-04-21T10:00:00.000Z'),
+      ],
+      null,
+      new Set<string>(),
+    )
+
+    expect(selected).toBeUndefined()
+  })
+
+  it('recognizes terminal statuses used by the active optimization guard', () => {
+    expect(isOptimizationTerminal(OptimizationStatus.COMPLETED)).toBe(true)
+    expect(isOptimizationTerminal(OptimizationStatus.FAILED)).toBe(true)
+    expect(isOptimizationTerminal(OptimizationStatus.CANCELLED)).toBe(true)
+    expect(isOptimizationTerminal(OptimizationStatus.RUNNING)).toBe(false)
+    expect(isOptimizationTerminal('IDLE')).toBe(false)
   })
 
   it('transforms API results into optimization list items with progress fallback', () => {
