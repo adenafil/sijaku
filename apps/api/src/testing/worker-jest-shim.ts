@@ -1,10 +1,12 @@
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import ts from 'typescript';
 
 const workerRoot = path.resolve(__dirname, '../../../worker');
 const workerEntry = path.join(workerRoot, 'index.ts');
 const moduleCache = new Map<string, { exports: unknown }>();
+const nodeRequire = createRequire(__filename);
 
 function resolveWorkerModule(fromFile: string, request: string): string {
   const basePath = path.resolve(path.dirname(fromFile), request);
@@ -48,7 +50,7 @@ function loadWorkerModule(fileName: string): unknown {
       return loadWorkerModule(resolveWorkerModule(normalizedFileName, request));
     }
 
-    return require(request);
+    return nodeRequire(request);
   };
 
   const compiledModule = new Function(
