@@ -1,4 +1,4 @@
--- MySQL dump 10.13  Distrib 8.0.46, for Linux (x86_64)
+-- MySQL dump 10.13  Distrib 8.0.46, for Linux (x86_64) x
 --
 -- Host: localhost    Database: sijaku
 -- ------------------------------------------------------
