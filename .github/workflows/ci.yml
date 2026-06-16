@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true # 1. Ubah jadi true agar commit baru langsung membatalkan build lama
 
 jobs:
   checks:
@@ -24,17 +24,27 @@ jobs:
         with:
           bun-version-file: .bun-version
 
-      - run: bun --version
-
-      - run: bun --revision
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lockb', '**/package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - run: bun install --frozen-lockfile
 
-      - run: bunx turbo run lint typecheck test
+      - name: Run Lint & Typecheck
+        run: bunx turbo run lint typecheck
 
-      - run: bunx turbo run build
+      - name: Run Tests
+        run: bunx turbo run test -- --forceExit --maxWorkers=2
 
-      - run: bunx turbo boundaries
+      - name: Build Applications
+        run: bunx turbo run build
+
+      - name: Check Boundaries
+        run: bunx turbo boundaries
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
