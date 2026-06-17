@@ -1,9 +1,21 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { serverGetSession } from '@/integrations/auth/auth-server';
+import { isAuthCheckFailedError } from '@/lib/auth-state';
+import { logger } from '@/lib/logger';
 
 export const Route = createFileRoute('/')({
   beforeLoad: async () => {
-    const session = await serverGetSession();
+    let session = null;
+
+    try {
+      session = await serverGetSession();
+    } catch (error) {
+      if (isAuthCheckFailedError(error)) {
+        logger.error('[Auth] Root route session precheck failed');
+      } else {
+        throw error;
+      }
+    }
     
     if (session) {
       throw redirect({

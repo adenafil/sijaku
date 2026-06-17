@@ -1,6 +1,8 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import LoginPage from '@/components/login'
 import { serverGetSession } from '@/integrations/auth/auth-server'
+import { isAuthCheckFailedError } from '@/lib/auth-state'
+import { logger } from '@/lib/logger'
 
 function validateLoginSearch(search: Record<string, unknown>) {
   return {
@@ -15,7 +17,18 @@ function validateLoginSearch(search: Record<string, unknown>) {
 export const Route = createFileRoute('/login')({
   validateSearch: validateLoginSearch,
   beforeLoad: async ({ search }) => {
-    const session = await serverGetSession()
+    let session = null
+
+    try {
+      session = await serverGetSession()
+    } catch (error) {
+      if (isAuthCheckFailedError(error)) {
+        logger.error('[Auth] Login route session precheck failed')
+        return
+      }
+
+      throw error
+    }
 
     if (session) {
       throw redirect({ href: search.redirect || '/dashboard' })

@@ -2,7 +2,11 @@ import { redirect } from '@tanstack/react-router'
 
 import { serverGetSession } from '@/integrations/auth/auth-server'
 import type { AuthSession } from '@/integrations/auth/auth.types'
-import type { AuthRedirectReason } from '@/lib/auth-state'
+import {
+  isAuthCheckFailedError,
+  type AuthRedirectReason,
+} from '@/lib/auth-state'
+import { logger } from '@/lib/logger'
 
 interface RouteLocationLike {
   href?: string
@@ -68,10 +72,28 @@ export function buildLoginSearch(
 
 export async function requireAuthBeforeLoad(
   location: RouteLocationLike,
-): Promise<{ session: AuthSession }> {
-  const session = await serverGetSession()
+): Promise<{ session: AuthSession | null }> {
+  let session: AuthSession | null
+
+  try {
+    session = await serverGetSession()
+  } catch (error) {
+    if (isAuthCheckFailedError(error)) {
+      logger.error('[Auth] Route auth check failed', {
+        target: getAuthRedirectTarget(location),
+      })
+      return { session: null }
+    }
+
+    throw error
+  }
 
   if (!session) {
+    logger.debug('[Auth] Route redirect to login', {
+      target: getAuthRedirectTarget(location),
+      reason: 'expired',
+    })
+
     throw redirect({
       to: '/login',
       search: buildLoginSearch(getAuthRedirectTarget(location), 'expired'),

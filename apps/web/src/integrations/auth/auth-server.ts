@@ -1,5 +1,10 @@
 import { createServerFn } from '@tanstack/react-start';
-import { throwApiError } from '@/lib/auth-state';
+import {
+  AUTH_CHECK_FAILED_MESSAGE,
+  createAuthCheckFailedError,
+  throwApiError,
+} from '@/lib/auth-state';
+import { logger } from '@/lib/logger';
 import {
   apiFetchJson,
   forwardSetCookieHeaders,
@@ -71,8 +76,16 @@ export const serverGetSession = createServerFn({ method: 'GET' })
         headers: getAuthHeaders(),
       });
 
-      if (!response.ok) {
+      if (response.status === 401) {
         return null;
+      }
+
+      if (!response.ok) {
+        logger.error('[Auth] Session check failed with non-OK response', {
+          status: response.status,
+          statusText: response.statusText,
+        });
+        throw createAuthCheckFailedError();
       }
 
       // Check if response body is empty before parsing
@@ -87,9 +100,19 @@ export const serverGetSession = createServerFn({ method: 'GET' })
         return null;
       }
 
-      return JSON.parse(text) as AuthSession;
-    } catch {
-      return null;
+      try {
+        return JSON.parse(text) as AuthSession;
+      } catch (error) {
+        logger.error('[Auth] Session check returned invalid JSON', error);
+        throw createAuthCheckFailedError();
+      }
+    } catch (error) {
+      if (error instanceof Error && error.message === AUTH_CHECK_FAILED_MESSAGE) {
+        throw error;
+      }
+
+      logger.error('[Auth] Session check request failed', error);
+      throw createAuthCheckFailedError();
     }
   });
 

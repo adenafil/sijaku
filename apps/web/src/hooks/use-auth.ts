@@ -10,16 +10,24 @@ import {
 import { AUTH_SESSION_QUERY_KEY } from '@/lib/auth-state';
 import { DASHBOARD_RECENT_ACTIVITY_QUERY_KEY } from '@/integrations/api/dashboard/dashboard.hooks';
 import { invalidateMany } from '@/integrations/api/query-invalidation';
+import { logger } from '@/lib/logger';
 import type { SignUpDto, SignInDto, UpdateUserDto, ChangePasswordDto } from '@/integrations/auth/auth.types';
 
 export function useSession() {
   return useQuery({
     queryKey: AUTH_SESSION_QUERY_KEY,
-    queryFn: () => serverGetSession(),
+    queryFn: async () => {
+      try {
+        return await serverGetSession();
+      } catch (error) {
+        logger.error('[Auth] Client session query failed', error);
+        throw error;
+      }
+    },
     retry: false,
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
+    staleTime: 1000 * 60,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
   });
 }
 

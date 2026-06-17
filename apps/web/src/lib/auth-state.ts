@@ -1,6 +1,7 @@
 export const AUTH_KEY = 'auth'
 export const AUTH_SESSION_QUERY_KEY = [AUTH_KEY, 'session'] as const
 export const AUTH_EXPIRED_MESSAGE = 'AUTH_EXPIRED'
+export const AUTH_CHECK_FAILED_MESSAGE = 'AUTH_CHECK_FAILED'
 export const AUTH_LOGOUT_REDIRECT_KEY = 'auth.logout.redirect'
 
 export type AuthRedirectReason = 'expired'
@@ -9,8 +10,16 @@ export function createAuthExpiredError() {
   return new Error(AUTH_EXPIRED_MESSAGE)
 }
 
+export function createAuthCheckFailedError() {
+  return new Error(AUTH_CHECK_FAILED_MESSAGE)
+}
+
 export function isAuthExpiredError(error: unknown): error is Error {
   return error instanceof Error && error.message === AUTH_EXPIRED_MESSAGE
+}
+
+export function isAuthCheckFailedError(error: unknown): error is Error {
+  return error instanceof Error && error.message === AUTH_CHECK_FAILED_MESSAGE
 }
 
 export function markLogoutRedirectIntent() {
