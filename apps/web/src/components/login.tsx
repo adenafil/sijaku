@@ -193,6 +193,7 @@ export default function LoginPage() {
                   id="email"
                   type="email"
                   placeholder="admin@uisi.ac.id"
+                  autoFocus
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
