@@ -6,6 +6,7 @@ import { AlertTriangle, Calendar, Info, Maximize, Minimize, MoveHorizontal, Refr
 import { DashboardHeader } from '@/components/dashboard-header'
 import { VersionEmptyState } from '@/components/version-empty-state'
 import type { ScheduleEditSaveResult } from '@/components/schedule/schedule-edit.types'
+import { validateAndApplyScheduleChange } from '@/components/schedule/schedule-change-request'
 import {
   getScheduleDataPlacementSignature,
   shouldApplyIncomingScheduleData,
@@ -452,10 +453,6 @@ export default function SchedulePage({
       return { ok: false, error: 'Jadwal belum siap untuk diperbarui.' }
     }
 
-    if (!effectiveOptimizationId) {
-      return { ok: false, error: 'Optimization ID tidak ditemukan untuk memvalidasi perubahan.' }
-    }
-
     const currentIdentity = getScheduleEntryIdentity(currentEntry)
     const proposedScheduleState: ScheduleData = {
       ...scheduleState,
@@ -464,30 +461,39 @@ export default function SchedulePage({
       ),
     }
 
-    try {
-      const result = await validateMutation.mutateAsync({
-        optimizationId: effectiveOptimizationId,
-        changes: buildValidateScheduleChanges(baseScheduleState, proposedScheduleState, roomCodeToIdMap),
-      })
+    return validateAndApplyScheduleChange({
+      baseScheduleState,
+      proposedScheduleState,
+      effectiveOptimizationId,
+      roomCodeToIdMap,
+      validateScheduleChangeRequest: validateMutation.mutateAsync,
+      applyScheduleState: setScheduleState,
+      resetDraftValidationState: () => {
+        setValidationResult(null)
+        setLastCheckedSignature(null)
+      },
+    })
+  }
 
-      if (!result.canSave) {
-        return {
-          ok: false,
-          error: 'Perubahan ini menimbulkan hard constraint violation. Pilih slot lain lalu coba lagi.',
-        }
-      }
-
-      setScheduleState(proposedScheduleState)
-      setValidationResult(null)
-      setLastCheckedSignature(null)
-
-      return { ok: true }
-    } catch (error) {
-      return {
-        ok: false,
-        error: error instanceof Error ? error.message : 'Gagal memvalidasi perubahan jadwal.',
-      }
+  const handleScheduleChangeRequest = async (
+    proposedScheduleState: ScheduleData,
+  ): Promise<ScheduleEditSaveResult> => {
+    if (!scheduleState || !baseScheduleState) {
+      return { ok: false, error: 'Jadwal belum siap untuk diperbarui.' }
     }
+
+    return validateAndApplyScheduleChange({
+      baseScheduleState,
+      proposedScheduleState,
+      effectiveOptimizationId,
+      roomCodeToIdMap,
+      validateScheduleChangeRequest: validateMutation.mutateAsync,
+      applyScheduleState: setScheduleState,
+      resetDraftValidationState: () => {
+        setValidationResult(null)
+        setLastCheckedSignature(null)
+      },
+    })
   }
 
   return (
@@ -603,6 +609,7 @@ export default function SchedulePage({
                     interactionMode={interactionMode}
                     enableMobileDirectEditAssist={enableMobileDirectEditAssist}
                     onEntrySaveRequest={handleEntrySaveRequest}
+                    onScheduleChangeRequest={handleScheduleChangeRequest}
                   />
                 </CardContent>
               </Card>

@@ -101,6 +101,7 @@ export function ScheduleSimple({
     handleResetZoom,
     handleSave,
     handleSaveFromQuickActions,
+    handleScheduleChangeRequest,
     handleZoomIn,
     handleZoomOut,
     hardViolationCount,
@@ -239,6 +240,7 @@ export function ScheduleSimple({
                         dimNonHighlighted={!!selectedValue}
                         focusRequest={gridFocusRequest}
                         onEntrySaveRequest={handleGridEntrySaveRequest}
+                        onScheduleChangeRequest={handleScheduleChangeRequest}
                       />
                     ) : (
                     /* List View */

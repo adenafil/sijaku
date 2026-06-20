@@ -3,6 +3,7 @@ import { AlertTriangle, RefreshCw, Save } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { ScheduleEditSaveResult } from '@/components/schedule/schedule-edit.types'
+import { validateAndApplyScheduleChange } from '@/components/schedule/schedule-change-request'
 import type { ScheduleGridFocusRequest } from '@/components/schedule/schedule-grid'
 import {
   getTipDialogState as getSharedTipDialogState,
@@ -649,10 +650,6 @@ export function useScheduleSimpleState({
       return { ok: true }
     }
 
-    if (!effectiveOptimizationId) {
-      return { ok: false, error: 'Optimization ID tidak ditemukan untuk memvalidasi perubahan.' }
-    }
-
     const currentIdentity = getEntryIdentity(currentEntry)
 
     const proposedScheduleState: ScheduleData = {
@@ -662,30 +659,19 @@ export function useScheduleSimpleState({
       ),
     }
 
-    try {
-      const result = await validateMutation.mutateAsync({
-        optimizationId: effectiveOptimizationId,
-        changes: buildValidateScheduleChanges(baseScheduleState, proposedScheduleState, roomCodeToIdMap),
-      })
-
-      if (!result.canSave) {
-        return {
-          ok: false,
-          error: 'Perubahan ini menimbulkan hard constraint violation. Pilih slot lain lalu coba lagi.',
-        }
-      }
-
-      setScheduleState(proposedScheduleState)
-      setValidationResult(null)
-      setBaselineValidationResult(null)
-      setLastCheckedSignature(null)
-      return { ok: true }
-    } catch (error) {
-      return {
-        ok: false,
-        error: error instanceof Error ? error.message : 'Gagal memvalidasi perubahan jadwal.',
-      }
-    }
+    return validateAndApplyScheduleChange({
+      baseScheduleState,
+      proposedScheduleState,
+      effectiveOptimizationId,
+      roomCodeToIdMap,
+      validateScheduleChangeRequest: validateMutation.mutateAsync,
+      applyScheduleState: setScheduleState,
+      resetDraftValidationState: () => {
+        setValidationResult(null)
+        setBaselineValidationResult(null)
+        setLastCheckedSignature(null)
+      },
+    })
   }, [baseScheduleState, effectiveOptimizationId, roomCodeToIdMap, scheduleState, validateMutation])
 
   const handleGridEntrySaveRequest = useCallback(async (
@@ -695,6 +681,24 @@ export function useScheduleSimpleState({
     return saveDraftEntryChange(currentEntry, updatedEntry)
   }, [saveDraftEntryChange])
 
+  const handleScheduleChangeRequest = useCallback(async (
+    proposedScheduleState: ScheduleData,
+  ): Promise<ScheduleEditSaveResult> => {
+    return validateAndApplyScheduleChange({
+      baseScheduleState,
+      proposedScheduleState,
+      effectiveOptimizationId,
+      roomCodeToIdMap,
+      validateScheduleChangeRequest: validateMutation.mutateAsync,
+      applyScheduleState: setScheduleState,
+      resetDraftValidationState: () => {
+        setValidationResult(null)
+        setBaselineValidationResult(null)
+        setLastCheckedSignature(null)
+      },
+    })
+  }, [baseScheduleState, effectiveOptimizationId, roomCodeToIdMap, validateMutation])
+
   const handleSave = async (updatedEntry: ScheduleEntry): Promise<ScheduleEditSaveResult> => {
     if (!editingEntry) {
       return { ok: false, error: 'Jadwal yang sedang diedit tidak ditemukan.' }
@@ -702,10 +706,13 @@ export function useScheduleSimpleState({
 
     const result = await saveDraftEntryChange(editingEntry, updatedEntry)
     if (!result.ok) return result
+    if (result.warning) {
+      toast.warning(result.warning)
+    }
 
     setEditingEntry(null)
     focusSavedEntry(updatedEntry)
-    return { ok: true }
+    return result
   }
 
   const runBaselineCheck = async (silent = false) => {
@@ -866,6 +873,7 @@ export function useScheduleSimpleState({
     handleResetZoom,
     handleSave,
     handleSaveFromQuickActions,
+    handleScheduleChangeRequest,
     handleZoomIn,
     handleZoomOut,
     hardViolationCount,

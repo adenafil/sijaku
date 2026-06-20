@@ -2,7 +2,10 @@ import { ScheduleGrid } from './schedule-grid'
 import type { ScheduleEditSaveResult } from './schedule-edit.types'
 import type { ScheduleDensity } from './schedule-density'
 import type { ScheduleInteractionMode } from './schedule-interaction'
-import type { ScheduleGridFocusRequest } from './schedule-grid'
+import type {
+  ScheduleChangeRequestContext,
+  ScheduleGridFocusRequest,
+} from './schedule-grid'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
 import scheduleData from 'data-contoh.json'
 
@@ -20,6 +23,10 @@ interface ScheduleGridWrapperProps {
     currentEntry: ScheduleEntry,
     updatedEntry: ScheduleEntry,
   ) => Promise<ScheduleEditSaveResult> | ScheduleEditSaveResult
+  onScheduleChangeRequest?: (
+    proposedSchedule: ScheduleData,
+    context: ScheduleChangeRequestContext,
+  ) => Promise<ScheduleEditSaveResult> | ScheduleEditSaveResult
 }
 
 export function ScheduleGridWrapper({
@@ -33,6 +40,7 @@ export function ScheduleGridWrapper({
   dimNonHighlighted = false,
   focusRequest,
   onEntrySaveRequest,
+  onScheduleChangeRequest,
 }: ScheduleGridWrapperProps) {
   const fallbackData = scheduleData as unknown as ScheduleData
 
@@ -48,6 +56,7 @@ export function ScheduleGridWrapper({
       dimNonHighlighted={dimNonHighlighted}
       focusRequest={focusRequest}
       onEntrySaveRequest={onEntrySaveRequest}
+      onScheduleChangeRequest={onScheduleChangeRequest}
     />
   )
 }

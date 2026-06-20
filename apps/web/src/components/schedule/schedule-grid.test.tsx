@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { ScheduleGrid, buildScheduleGridSegments, isBreakDropTargetTime } from '@/components/schedule/schedule-grid'
+import {
+  ScheduleGrid,
+  buildProposedScheduleFromDrop,
+  buildScheduleGridSegments,
+  isBreakDropTargetTime,
+} from '@/components/schedule/schedule-grid'
+import { getScheduleEntryIdentity } from '@/lib/schedule-placement'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
 
 function createCrossBreakEntry(): ScheduleEntry {
@@ -49,6 +55,16 @@ function createTwoSlotEntry(): ScheduleEntry {
   }
 }
 
+function createSchedule(schedule: ScheduleEntry[]): ScheduleData {
+  return {
+    fitness: 0,
+    hardViolations: 0,
+    softViolations: 0,
+    iterations: 0,
+    schedule,
+  }
+}
+
 describe('ScheduleGrid helpers', () => {
   it('marks break start times as invalid drop targets', () => {
     expect(isBreakDropTargetTime('11:40')).toBe(true)
@@ -76,13 +92,7 @@ describe('ScheduleGrid helpers', () => {
 
   it('keeps continuation slots droppable for multi-slot cards', () => {
     const entry = createTwoSlotEntry()
-    const data: ScheduleData = {
-      fitness: 0,
-      hardViolations: 0,
-      softViolations: 0,
-      iterations: 0,
-      schedule: [entry],
-    }
+    const data = createSchedule([entry])
 
     const markup = renderToStaticMarkup(
       <ScheduleGrid data={data} onDataChange={() => {}} />,
@@ -93,13 +103,7 @@ describe('ScheduleGrid helpers', () => {
   })
 
   it('vertically centers time and room labels in the header row', () => {
-    const data: ScheduleData = {
-      fitness: 0,
-      hardViolations: 0,
-      softViolations: 0,
-      iterations: 0,
-      schedule: [createTwoSlotEntry()],
-    }
+    const data = createSchedule([createTwoSlotEntry()])
 
     const markup = renderToStaticMarkup(
       <ScheduleGrid data={data} onDataChange={() => {}} />,
@@ -110,13 +114,7 @@ describe('ScheduleGrid helpers', () => {
   })
 
   it('renders quick-edit CTA when mobile direct-edit assist is enabled', () => {
-    const data: ScheduleData = {
-      fitness: 0,
-      hardViolations: 0,
-      softViolations: 0,
-      iterations: 0,
-      schedule: [createTwoSlotEntry()],
-    }
+    const data = createSchedule([createTwoSlotEntry()])
 
     const markup = renderToStaticMarkup(
       <ScheduleGrid
@@ -128,5 +126,57 @@ describe('ScheduleGrid helpers', () => {
     )
 
     expect(markup).toContain('aria-label="Quick edit"')
+  })
+
+  it('builds a proposed schedule for a valid move into an empty slot', () => {
+    const entry = createTwoSlotEntry()
+    const data = createSchedule([entry])
+
+    const result = buildProposedScheduleFromDrop(
+      data,
+      getScheduleEntryIdentity(entry),
+      'R-101',
+      '12:30',
+    )
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+
+    expect(result.context.kind).toBe('move')
+    expect(result.proposedSchedule.schedule[0]?.timeSlot.startTime).toBe('12:30')
+    expect(result.proposedSchedule.schedule[0]?.timeSlot.endTime).toBe('14:10')
+  })
+
+  it('builds a full proposed schedule for swap validation', () => {
+    const first = createTwoSlotEntry()
+    const second = {
+      ...createTwoSlotEntry(),
+      classId: 'TK102',
+      class: 'TK-1B',
+      room: 'R-102',
+      timeSlot: {
+        period: 3,
+        day: 'Monday',
+        startTime: '09:10',
+        endTime: '10:50',
+      },
+    }
+    const data = createSchedule([first, second])
+
+    const result = buildProposedScheduleFromDrop(
+      data,
+      getScheduleEntryIdentity(first),
+      'R-102',
+      '09:10',
+    )
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+
+    expect(result.context.kind).toBe('swap')
+    expect(result.proposedSchedule.schedule[0]?.room).toBe('R-102')
+    expect(result.proposedSchedule.schedule[0]?.timeSlot.startTime).toBe('09:10')
+    expect(result.proposedSchedule.schedule[1]?.room).toBe('R-101')
+    expect(result.proposedSchedule.schedule[1]?.timeSlot.startTime).toBe('07:30')
   })
 })

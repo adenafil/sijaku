@@ -61,6 +61,10 @@ interface ScheduleGridProps {
     currentEntry: ScheduleEntry,
     updatedEntry: ScheduleEntry,
   ) => Promise<ScheduleEditSaveResult> | ScheduleEditSaveResult
+  onScheduleChangeRequest?: (
+    proposedSchedule: ScheduleData,
+    context: ScheduleChangeRequestContext,
+  ) => Promise<ScheduleEditSaveResult> | ScheduleEditSaveResult
 }
 
 export interface ScheduleGridFocusRequest {
@@ -70,6 +74,25 @@ export interface ScheduleGridFocusRequest {
   startTime: string
   room: string
 }
+
+export interface ScheduleChangeRequestContext {
+  kind: 'move' | 'swap'
+  activeEntry: ScheduleEntry
+  targetEntry?: ScheduleEntry
+  targetRoom: string
+  targetTime: string
+}
+
+type ProposedScheduleDropResult =
+  | {
+      ok: true
+      proposedSchedule: ScheduleData
+      context: ScheduleChangeRequestContext
+    }
+  | {
+      ok: false
+      error: string
+    }
 
 function startTimeToSlot(startTime: string): number {
   const slot = TIME_SLOTS.find((it) => it.start === startTime)
@@ -106,6 +129,135 @@ function isPlacementSafe(
   }).valid
 }
 
+function updatePlacement(scheduleEntry: ScheduleEntry, room: string, startTime: string): ScheduleEntry {
+  const { endTime } = calculateEndTimeWithBreaks(startTime, scheduleEntry.sks)
+  return {
+    ...scheduleEntry,
+    room,
+    timeSlot: {
+      ...scheduleEntry.timeSlot,
+      period: startTimeToSlot(startTime),
+      startTime,
+      endTime,
+    },
+  }
+}
+
+export function buildProposedScheduleFromDrop(
+  data: ScheduleData,
+  activeEntryIdentity: string,
+  targetRoom: string,
+  targetTime: string,
+): ProposedScheduleDropResult {
+  const entryIndex = data.schedule.findIndex(
+    (entry) => getScheduleEntryIdentity(entry) === activeEntryIdentity,
+  )
+  if (entryIndex === -1) {
+    return { ok: false, error: 'Jadwal yang dipindahkan tidak ditemukan.' }
+  }
+
+  const entry = data.schedule[entryIndex]
+  if (entry.room === targetRoom && entry.timeSlot.startTime === targetTime) {
+    return {
+      ok: true,
+      proposedSchedule: data,
+      context: {
+        kind: 'move',
+        activeEntry: entry,
+        targetRoom,
+        targetTime,
+      },
+    }
+  }
+
+  const sourceRoom = entry.room
+  const sourceStartTime = entry.timeSlot.startTime
+  const targetEntryIndex = data.schedule.findIndex((candidate, idx) => {
+    if (idx === entryIndex) return false
+    if (candidate.timeSlot.day !== entry.timeSlot.day) return false
+    if (candidate.room !== targetRoom) return false
+    return isTimeWithinEntry(candidate, targetTime)
+  })
+
+  const updatedSchedule = [...data.schedule]
+  const draggedIdentity = getScheduleEntryIdentity(entry)
+
+  if (targetEntryIndex !== -1) {
+    const targetEntry = data.schedule[targetEntryIndex]
+    const targetIdentity = getScheduleEntryIdentity(targetEntry)
+    const nextDragged = updatePlacement(entry, targetRoom, targetTime)
+    const nextTarget = updatePlacement(targetEntry, sourceRoom, sourceStartTime)
+
+    const ignored = new Set<string>([draggedIdentity, targetIdentity])
+    const canPlaceDragged = isPlacementSafe(data.schedule, ignored, nextDragged)
+    const canPlaceTarget = isPlacementSafe(data.schedule, ignored, nextTarget)
+    const hasPairConflict =
+      nextDragged.room === nextTarget.room &&
+      nextDragged.timeSlot.day === nextTarget.timeSlot.day &&
+      hasTimeOverlap(
+        nextDragged.timeSlot.startTime,
+        nextDragged.timeSlot.endTime,
+        nextTarget.timeSlot.startTime,
+        nextTarget.timeSlot.endTime,
+      )
+
+    if (!canPlaceDragged || !canPlaceTarget || hasPairConflict) {
+      return {
+        ok: false,
+        error: 'Swap is not possible because one class does not fit in the target slot',
+      }
+    }
+
+    updatedSchedule[entryIndex] = nextDragged
+    updatedSchedule[targetEntryIndex] = nextTarget
+
+    return {
+      ok: true,
+      proposedSchedule: {
+        ...data,
+        schedule: updatedSchedule,
+      },
+      context: {
+        kind: 'swap',
+        activeEntry: entry,
+        targetEntry,
+        targetRoom,
+        targetTime,
+      },
+    }
+  }
+
+  const nextDragged = updatePlacement(entry, targetRoom, targetTime)
+  const canPlaceDragged = isPlacementSafe(
+    data.schedule,
+    new Set<string>([draggedIdentity]),
+    nextDragged,
+  )
+
+  if (!canPlaceDragged) {
+    return {
+      ok: false,
+      error: 'Move is not possible because the class does not fit in the target slot',
+    }
+  }
+
+  updatedSchedule[entryIndex] = nextDragged
+
+  return {
+    ok: true,
+    proposedSchedule: {
+      ...data,
+      schedule: updatedSchedule,
+    },
+    context: {
+      kind: 'move',
+      activeEntry: entry,
+      targetRoom,
+      targetTime,
+    },
+  }
+}
+
 export function ScheduleGrid({
   data,
   onDataChange,
@@ -117,6 +269,7 @@ export function ScheduleGrid({
   dimNonHighlighted = false,
   focusRequest,
   onEntrySaveRequest,
+  onScheduleChangeRequest,
 }: ScheduleGridProps) {
   const [currentDayIndex, setCurrentDayIndex] = useState(0)
   const [editingEntry, setEditingEntry] = useState<ScheduleEntry | null>(null)
@@ -303,7 +456,7 @@ export function ScheduleGrid({
   }
 
   const handleDragEnd = useCallback(
-    (event: DragEndEvent) => {
+    async (event: DragEndEvent) => {
       const { active, over } = event
       setActiveEntry(null)
       lastDragEndedAt.current = Date.now()
@@ -322,89 +475,42 @@ export function ScheduleGrid({
         return
       }
 
-      const entryIndex = data.schedule.findIndex((entry) => getScheduleEntryIdentity(entry) === activeEntryIdentity)
-      if (entryIndex === -1) return
+      const result = buildProposedScheduleFromDrop(
+        data,
+        activeEntryIdentity,
+        targetRoom,
+        targetTime,
+      )
 
-      const entry = data.schedule[entryIndex]
-
-      if (entry.room === targetRoom && entry.timeSlot.startTime === targetTime) {
+      if (!result.ok) {
+        toast.error(result.error)
         return
       }
 
-      const sourceRoom = entry.room
-      const sourceStartTime = entry.timeSlot.startTime
-
-      const targetEntryIndex = data.schedule.findIndex((candidate, idx) => {
-        if (idx === entryIndex) return false
-        if (candidate.timeSlot.day !== entry.timeSlot.day) return false
-        if (candidate.room !== targetRoom) return false
-        return isTimeWithinEntry(candidate, targetTime)
-      })
-
-      const updatePlacement = (scheduleEntry: ScheduleEntry, room: string, startTime: string): ScheduleEntry => {
-        const { endTime } = calculateEndTimeWithBreaks(startTime, scheduleEntry.sks)
-        return {
-          ...scheduleEntry,
-          room,
-          timeSlot: {
-            ...scheduleEntry.timeSlot,
-            period: startTimeToSlot(startTime),
-            startTime,
-            endTime,
-          },
-        }
+      if (result.proposedSchedule === data) {
+        return
       }
 
-      const updatedSchedule = [...data.schedule]
-      const draggedIdentity = getScheduleEntryIdentity(entry)
+      if (onScheduleChangeRequest) {
+        const saveResult = await onScheduleChangeRequest(
+          result.proposedSchedule,
+          result.context,
+        )
 
-      if (targetEntryIndex !== -1) {
-        const targetEntry = data.schedule[targetEntryIndex]
-        const targetIdentity = getScheduleEntryIdentity(targetEntry)
-
-        const nextDragged = updatePlacement(entry, targetRoom, targetTime)
-        const nextTarget = updatePlacement(targetEntry, sourceRoom, sourceStartTime)
-
-        const ignored = new Set<string>([draggedIdentity, targetIdentity])
-        const canPlaceDragged = isPlacementSafe(data.schedule, ignored, nextDragged)
-
-        const canPlaceTarget = isPlacementSafe(data.schedule, ignored, nextTarget)
-
-        const hasPairConflict =
-          nextDragged.room === nextTarget.room &&
-          nextDragged.timeSlot.day === nextTarget.timeSlot.day &&
-          hasTimeOverlap(
-            nextDragged.timeSlot.startTime,
-            nextDragged.timeSlot.endTime,
-            nextTarget.timeSlot.startTime,
-            nextTarget.timeSlot.endTime,
-          )
-
-        if (!canPlaceDragged || !canPlaceTarget || hasPairConflict) {
-          toast.error('Swap is not possible because one class does not fit in the target slot')
+        if (!saveResult.ok) {
+          toast.error(saveResult.error)
           return
         }
 
-        updatedSchedule[entryIndex] = nextDragged
-        updatedSchedule[targetEntryIndex] = nextTarget
-      } else {
-        const nextDragged = updatePlacement(entry, targetRoom, targetTime)
-        const canPlaceDragged = isPlacementSafe(data.schedule, new Set<string>([draggedIdentity]), nextDragged)
-
-        if (!canPlaceDragged) {
-          toast.error('Move is not possible because the class does not fit in the target slot')
-          return
+        if (saveResult.warning) {
+          toast.warning(saveResult.warning)
         }
-
-        updatedSchedule[entryIndex] = nextDragged
+        return
       }
 
-      onDataChange({
-        ...data,
-        schedule: updatedSchedule,
-      })
+      onDataChange(result.proposedSchedule)
     },
-    [data, onDataChange],
+    [data, onDataChange, onScheduleChangeRequest],
   )
 
   const handleDragCancel = useCallback((_event: DragCancelEvent) => {
@@ -432,20 +538,6 @@ export function ScheduleGrid({
         if (candidate.room !== targetRoom) return false
         return isTimeWithinEntry(candidate, targetTime)
       })
-
-      const updatePlacement = (scheduleEntry: ScheduleEntry, room: string, startTime: string): ScheduleEntry => {
-        const { endTime } = calculateEndTimeWithBreaks(startTime, scheduleEntry.sks)
-        return {
-          ...scheduleEntry,
-          room,
-          timeSlot: {
-            ...scheduleEntry.timeSlot,
-            period: startTimeToSlot(startTime),
-            startTime,
-            endTime,
-          },
-        }
-      }
 
       if (targetEntry) {
         const targetIdentity = getScheduleEntryIdentity(targetEntry)
@@ -528,6 +620,9 @@ export function ScheduleGrid({
     if (onEntrySaveRequest) {
       const result = await onEntrySaveRequest(editingEntry, updatedEntry)
       if (result.ok) {
+        if (result.warning) {
+          toast.warning(result.warning)
+        }
         setEditingEntry(null)
         focusSavedEntry(updatedEntry)
       }
