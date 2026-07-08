@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { AlertTriangle, Calendar, Info, Maximize, Minimize, MoveHorizontal, RefreshCw, RotateCcw, Save } from 'lucide-react'
@@ -45,6 +45,7 @@ import { getActiveSemesterLabel } from '@/lib/academic-version'
 import type {
   WorkerConstraintValidationResult,
 } from '@/integrations/api/schedules'
+import type { OptimizationPlacementIssue } from '@/integrations/api/optimization'
 
 interface SchedulePageProps {
   data?: ScheduleData
@@ -52,6 +53,8 @@ interface SchedulePageProps {
   density?: ScheduleDensity
   interactionMode?: ScheduleInteractionMode
   enableMobileDirectEditAssist?: boolean
+  footer?: ReactNode
+  repairIssues?: OptimizationPlacementIssue[]
 }
 
 type DraftCheckStatus = 'idle' | 'checking' | 'stale' | 'checked-valid' | 'checked-invalid'
@@ -64,6 +67,8 @@ export default function SchedulePage({
   density = 'default',
   interactionMode = 'menu',
   enableMobileDirectEditAssist = false,
+  footer,
+  repairIssues = [],
 }: SchedulePageProps = {}) {
   const navigate = useNavigate()
   const { session } = useAuth()
@@ -80,6 +85,7 @@ export default function SchedulePage({
   const [isTipDialogOpen, setIsTipDialogOpen] = useState(false)
   const [isQuickActionsDialogOpen, setIsQuickActionsDialogOpen] = useState(false)
   const [returnToQuickActionsAfterConstraint, setReturnToQuickActionsAfterConstraint] = useState(false)
+  const [pendingResolvedPlacementIssueIds, setPendingResolvedPlacementIssueIds] = useState<string[]>([])
   const timetableRef = useRef<HTMLDivElement>(null)
   const lastAppliedIncomingSignatureRef = useRef<string | null>(null)
   const awaitingSavedIncomingSignatureRef = useRef<string | null>(null)
@@ -145,7 +151,7 @@ export default function SchedulePage({
   }, [baseScheduleState, roomCodeToIdMap, scheduleState])
   const hasScheduleEntries = (scheduleState?.schedule.length ?? 0) > 0
 
-  const hasPendingChanges = draftChanges.length > 0
+  const hasPendingChanges = draftChanges.length > 0 || pendingResolvedPlacementIssueIds.length > 0
   useUnsavedChangesGuard({ enabled: hasPendingChanges })
 
   useEffect(() => {
@@ -375,6 +381,7 @@ export default function SchedulePage({
     if (!baseScheduleState) return
 
     setScheduleState(baseScheduleState)
+    setPendingResolvedPlacementIssueIds([])
     setValidationResult(null)
     setLastCheckedSignature(null)
     toast.success('Draft changes discarded')
@@ -394,6 +401,7 @@ export default function SchedulePage({
       const result = await bulkSaveMutation.mutateAsync({
         optimizationId: effectiveOptimizationId,
         changes: draftChanges,
+        resolvedPlacementIssueIds: pendingResolvedPlacementIssueIds,
       })
 
       const refreshedState = transformSchedulesToScheduleData(result.schedules)
@@ -403,6 +411,7 @@ export default function SchedulePage({
       lastAppliedIncomingSignatureRef.current = refreshedSignature
       awaitingSavedIncomingSignatureRef.current = refreshedSignature
       setValidationResult(null)
+      setPendingResolvedPlacementIssueIds([])
       setBaselineValidationResult(null)
       setLastCheckedSignature(null)
       toast.success('Schedule changes saved successfully')
@@ -477,12 +486,13 @@ export default function SchedulePage({
 
   const handleScheduleChangeRequest = async (
     proposedScheduleState: ScheduleData,
+    context?: { repairIssueId?: string },
   ): Promise<ScheduleEditSaveResult> => {
     if (!scheduleState || !baseScheduleState) {
       return { ok: false, error: 'Jadwal belum siap untuk diperbarui.' }
     }
 
-    return validateAndApplyScheduleChange({
+    const result = await validateAndApplyScheduleChange({
       baseScheduleState,
       proposedScheduleState,
       effectiveOptimizationId,
@@ -494,6 +504,14 @@ export default function SchedulePage({
         setLastCheckedSignature(null)
       },
     })
+    if (result.ok && context?.repairIssueId) {
+      setPendingResolvedPlacementIssueIds((current) =>
+        current.includes(context.repairIssueId!)
+          ? current
+          : [...current, context.repairIssueId!],
+      )
+    }
+    return result
   }
 
   return (
@@ -610,11 +628,13 @@ export default function SchedulePage({
                     enableMobileDirectEditAssist={enableMobileDirectEditAssist}
                     onEntrySaveRequest={handleEntrySaveRequest}
                     onScheduleChangeRequest={handleScheduleChangeRequest}
+                    repairIssues={repairIssues}
                   />
                 </CardContent>
               </Card>
             </div>
           ) : null}
+          {footer}
         </div>
       </main>
 

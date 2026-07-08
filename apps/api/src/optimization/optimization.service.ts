@@ -73,6 +73,401 @@ const redisClient = new Redis({
   password: process.env.REDIS_PASSWORD || undefined,
 });
 
+type PlacementIssueLike = {
+  id: string;
+  optimizationId: string;
+  type: string;
+  severity: string;
+  courseCode: string;
+  courseName: string;
+  className?: string | null;
+  prodi?: string | null;
+  classType?: string | null;
+  lecturerCodes: unknown;
+  roomCode?: string | null;
+  day?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  reason: string;
+  details?: unknown;
+  createdAt: Date;
+  resolvedAt?: Date | null;
+  resolvedBy?: string | null;
+  resolvedScheduleEntryId?: string | null;
+  repair?: Record<string, unknown>;
+};
+
+type HardViolationLike = {
+  constraintType: string;
+  constraintName: string;
+  description: string | null;
+};
+
+type ScheduleEntryForPlacementIssue = {
+  id: string;
+  optimizationId: string | null;
+  courseId?: string;
+  lecturerId?: string;
+  roomId?: string;
+  courseCode: string | null;
+  lecturerCode: string | null;
+  roomCode: string | null;
+  day: unknown;
+  startTime: string | null;
+  endTime: string | null;
+  course: {
+    code: string;
+    name: string;
+    kelas: string;
+    sks?: number;
+    peserta?: number;
+    shouldOnTheLab?: boolean;
+    classType: unknown;
+    courseClasses: Array<{
+      className: string;
+      prodi: { name: string } | null;
+    }>;
+  } | null;
+};
+
+function includesToken(description: string, token?: string | null) {
+  if (!token) return false;
+  return description.toLowerCase().includes(token.toLowerCase());
+}
+
+function getScheduleClassNames(entry: ScheduleEntryForPlacementIssue) {
+  const courseClasses = entry.course?.courseClasses
+    ?.map((courseClass) => courseClass.className)
+    .filter(Boolean);
+  const classNames = courseClasses?.length
+    ? courseClasses
+    : entry.course?.kelas
+      ? [entry.course.kelas]
+      : [];
+  return classNames
+    .flatMap((className) => className.split(',').map((part) => part.trim()))
+    .filter(Boolean);
+}
+
+function getScheduleClassName(entry: ScheduleEntryForPlacementIssue) {
+  const classNames = getScheduleClassNames(entry);
+  return classNames.length > 0 ? classNames.join(', ') : null;
+}
+
+function getScheduleProdi(entry: ScheduleEntryForPlacementIssue) {
+  const prodiNames = Array.from(
+    new Set(
+      entry.course?.courseClasses
+        ?.map((courseClass) => courseClass.prodi?.name)
+        .filter(Boolean) ?? [],
+    ),
+  );
+  return prodiNames.length > 0 ? prodiNames.join(', ') : null;
+}
+
+function matchesViolation(
+  violation: HardViolationLike,
+  entry: ScheduleEntryForPlacementIssue,
+  hasClassMention: boolean,
+) {
+  const description = violation.description ?? '';
+  if (hasClassMention) {
+    return getScheduleClassNames(entry).some((className) =>
+      includesToken(description, className),
+    );
+  }
+  return (
+    includesToken(description, entry.courseCode) ||
+    includesToken(description, entry.course?.code)
+  );
+}
+
+function buildFallbackHardViolationIssues(
+  optimizationId: string,
+  violations: HardViolationLike[],
+  scheduleEntries: ScheduleEntryForPlacementIssue[],
+): PlacementIssueLike[] {
+  const grouped = new Map<
+    string,
+    {
+      entry: ScheduleEntryForPlacementIssue;
+      violations: string[];
+      constraints: Set<string>;
+    }
+  >();
+
+  for (const violation of violations) {
+    if (violation.constraintType !== 'hard') continue;
+    const description = violation.description ?? '';
+    const hasClassMention = scheduleEntries.some((entry) =>
+      getScheduleClassNames(entry).some((className) =>
+        includesToken(description, className),
+      ),
+    );
+
+    for (const entry of scheduleEntries) {
+      if (!matchesViolation(violation, entry, hasClassMention)) continue;
+
+      const className = getScheduleClassName(entry) ?? '';
+      const key = `${entry.courseCode ?? entry.course?.code ?? ''}::${className}::${entry.roomCode ?? ''}::${entry.day ?? ''}::${entry.startTime ?? ''}`;
+      const current =
+        grouped.get(key) ??
+        {
+          entry,
+          violations: [],
+          constraints: new Set<string>(),
+        };
+      const reason = violation.description
+        ? `${violation.constraintName}: ${violation.description}`
+        : violation.constraintName;
+      if (!current.violations.includes(reason)) {
+        current.violations.push(reason);
+      }
+      current.constraints.add(violation.constraintName);
+      grouped.set(key, current);
+    }
+  }
+
+  return Array.from(grouped.values()).map(({ entry, violations, constraints }) => {
+    const courseCode = entry.courseCode ?? entry.course?.code ?? '-';
+    const className = getScheduleClassName(entry);
+
+    return {
+      id: `hard-${optimizationId}-${entry.id}`,
+      optimizationId,
+      type: 'HARD_VIOLATION',
+      severity: 'BLOCKER',
+      courseCode,
+      courseName: entry.course?.name ?? courseCode,
+      className,
+      prodi: getScheduleProdi(entry),
+      classType: entry.course?.classType ? String(entry.course.classType) : null,
+      lecturerCodes: entry.lecturerCode ? [entry.lecturerCode] : [],
+      roomCode: entry.roomCode,
+      day: entry.day ? String(entry.day) : null,
+      startTime: entry.startTime,
+      endTime: entry.endTime,
+      reason:
+        violations.length === 1
+          ? violations[0]!
+          : `${violations.length} hard violations terdeteksi pada kelas ini.`,
+      details: {
+        source: 'optimization_violations_fallback',
+        constraints: Array.from(constraints),
+        violations,
+      },
+      createdAt: new Date(),
+    };
+  });
+}
+
+function sortPlacementIssues(left: PlacementIssueLike, right: PlacementIssueLike) {
+  return (
+    left.severity.localeCompare(right.severity) ||
+    left.type.localeCompare(right.type) ||
+    left.courseCode.localeCompare(right.courseCode) ||
+    (left.className ?? '').localeCompare(right.className ?? '') ||
+    left.createdAt.getTime() - right.createdAt.getTime()
+  );
+}
+
+function normalizeIssueLecturerCodes(value: unknown) {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+function normalizeClassType(value: unknown): 'pagi' | 'sore' {
+  return String(value ?? '').toLowerCase() === 'sore' ? 'sore' : 'pagi';
+}
+
+function matchScheduleEntryForIssue(
+  issue: PlacementIssueLike,
+  scheduleEntries: ScheduleEntryForPlacementIssue[],
+) {
+  if (issue.resolvedScheduleEntryId) {
+    const resolved = scheduleEntries.find(
+      (entry) => entry.id === issue.resolvedScheduleEntryId,
+    );
+    if (resolved) return resolved;
+  }
+
+  return scheduleEntries.find((entry) => {
+    const courseMatches =
+      entry.courseCode === issue.courseCode || entry.course?.code === issue.courseCode;
+    if (!courseMatches) return false;
+
+    const issueClassName = issue.className?.trim();
+    if (issueClassName) {
+      const entryClassNames = getScheduleClassNames(entry);
+      if (
+        entryClassNames.length > 0 &&
+        !entryClassNames.some((className) => issueClassName.includes(className))
+      ) {
+        return false;
+      }
+    }
+
+    if (issue.roomCode && entry.roomCode && issue.roomCode !== entry.roomCode) {
+      return false;
+    }
+    if (issue.day && entry.day && String(issue.day).toUpperCase() !== String(entry.day).toUpperCase()) {
+      return false;
+    }
+    if (issue.startTime && entry.startTime && issue.startTime !== entry.startTime) {
+      return false;
+    }
+    return true;
+  });
+}
+
+async function enrichPlacementIssuesWithRepair(
+  versionId: string,
+  issues: PlacementIssueLike[],
+) {
+  if (issues.length === 0) return issues;
+
+  const [scheduleEntries, courses, rooms] = await Promise.all([
+    prisma.scheduleEntry.findMany({
+      where: {
+        optimizationId: issues[0]?.optimizationId,
+      },
+      select: {
+        id: true,
+        optimizationId: true,
+        courseId: true,
+        lecturerId: true,
+        roomId: true,
+        courseCode: true,
+        lecturerCode: true,
+        roomCode: true,
+        day: true,
+        startTime: true,
+        endTime: true,
+        course: {
+          select: {
+            code: true,
+            name: true,
+            kelas: true,
+            sks: true,
+            peserta: true,
+            shouldOnTheLab: true,
+            classType: true,
+            courseClasses: {
+              orderBy: { sortOrder: 'asc' },
+              select: {
+                className: true,
+                prodi: { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
+    }),
+    prisma.course.findMany({
+      where: {
+        versionId,
+        code: { in: Array.from(new Set(issues.map((issue) => issue.courseCode))) },
+      },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        kelas: true,
+        sks: true,
+        peserta: true,
+        shouldOnTheLab: true,
+        classType: true,
+        lecturers: {
+          orderBy: { position: 'asc' },
+          select: {
+            lecturer: {
+              select: { id: true, code: true },
+            },
+          },
+        },
+      },
+    }),
+    prisma.room.findMany({
+      where: { versionId },
+      select: { id: true, code: true },
+    }),
+  ]);
+
+  const courseByCode = new Map(courses.map((course) => [course.code, course]));
+  const roomByCode = new Map(rooms.map((room) => [room.code, room]));
+
+  return issues.map((issue) => {
+    const matchedEntry = matchScheduleEntryForIssue(issue, scheduleEntries);
+    const course = courseByCode.get(issue.courseCode);
+    const lecturerCodes = normalizeIssueLecturerCodes(issue.lecturerCodes);
+    const lecturer =
+      course?.lecturers.find((assignment) =>
+        lecturerCodes.includes(assignment.lecturer.code),
+      )?.lecturer ?? course?.lecturers[0]?.lecturer;
+    const room = issue.roomCode ? roomByCode.get(issue.roomCode) : undefined;
+
+    if (issue.type === 'HARD_VIOLATION' && matchedEntry) {
+      return {
+        ...issue,
+        repair: {
+          mode: 'move-existing',
+          draggable: true,
+          scheduleEntryId: matchedEntry.id,
+          courseId: matchedEntry.courseId,
+          lecturerId: matchedEntry.lecturerId,
+          roomId: matchedEntry.roomId,
+          sks: matchedEntry.course?.sks ?? course?.sks ?? 3,
+          participants: matchedEntry.course?.peserta ?? course?.peserta ?? 0,
+          needsLab: matchedEntry.course?.shouldOnTheLab ?? course?.shouldOnTheLab ?? false,
+        },
+      };
+    }
+
+    if (issue.type === 'UNSCHEDULED' || issue.type === 'SAVE_REJECTED') {
+      const disabledReason = !course
+        ? 'Mata kuliah tidak ditemukan di master data.'
+        : !lecturer
+          ? 'Dosen belum tersedia di master data.'
+          : null;
+
+      return {
+        ...issue,
+        repair: {
+          mode: disabledReason ? 'view-only' : 'create-draft',
+          draggable: !disabledReason,
+          courseId: course?.id,
+          lecturerId: lecturer?.id,
+          roomId: room?.id,
+          sks: course?.sks ?? 3,
+          participants: course?.peserta ?? 0,
+          needsLab: course?.shouldOnTheLab ?? false,
+          classType: normalizeClassType(course?.classType ?? issue.classType),
+          disabledReason,
+        },
+      };
+    }
+
+    return {
+      ...issue,
+      repair: {
+        mode: 'view-only',
+        draggable: false,
+        disabledReason: 'Issue ini belum didukung untuk drag repair.',
+      },
+    };
+  });
+}
+
+function isMissingPlacementIssueTableError(error: unknown) {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'P2021'
+  );
+}
+
 @Injectable()
 export class OptimizationService {
   private readonly logger = new Logger(OptimizationService.name);
@@ -279,6 +674,107 @@ export class OptimizationService {
     }
 
     return result;
+  }
+
+  async getPlacementIssues(id: string) {
+    const result = await prisma.optimizationResult.findUnique({
+      where: { id },
+      select: { id: true, versionId: true },
+    });
+
+    if (!result) {
+      throw new NotFoundException(
+        `Optimization result with ID ${id} not found`,
+      );
+    }
+
+    let storedIssues: PlacementIssueLike[];
+    try {
+      storedIssues = await prisma.optimizationPlacementIssue.findMany({
+        where: { optimizationId: id, resolvedAt: null },
+        orderBy: [
+          { severity: 'asc' },
+          { type: 'asc' },
+          { courseCode: 'asc' },
+          { className: 'asc' },
+          { createdAt: 'asc' },
+        ],
+      });
+    } catch (error) {
+      if (!isMissingPlacementIssueTableError(error)) {
+        throw error;
+      }
+      this.logger.warn(
+        'optimization_placement_issues table is missing; using hard-violation fallback only.',
+      );
+      storedIssues = [];
+    }
+
+    if (storedIssues.some((issue) => issue.type === 'HARD_VIOLATION')) {
+      return enrichPlacementIssuesWithRepair(result.versionId, storedIssues);
+    }
+
+    const [hardViolations, scheduleEntries] = await Promise.all([
+      prisma.optimizationViolation.findMany({
+        where: { optimizationId: id, constraintType: 'hard' },
+        select: {
+          constraintType: true,
+          constraintName: true,
+          description: true,
+        },
+      }),
+      prisma.scheduleEntry.findMany({
+        where: { optimizationId: id },
+        select: {
+          id: true,
+          optimizationId: true,
+          courseId: true,
+          lecturerId: true,
+          roomId: true,
+          courseCode: true,
+          lecturerCode: true,
+          roomCode: true,
+          day: true,
+          startTime: true,
+          endTime: true,
+          course: {
+            select: {
+              code: true,
+              name: true,
+              kelas: true,
+              sks: true,
+              peserta: true,
+              shouldOnTheLab: true,
+              classType: true,
+              courseClasses: {
+                orderBy: { sortOrder: 'asc' },
+                select: {
+                  className: true,
+                  prodi: {
+                    select: { name: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+    const fallbackHardIssues = buildFallbackHardViolationIssues(
+      id,
+      hardViolations,
+      scheduleEntries,
+    );
+
+    if (fallbackHardIssues.length === 0) {
+      return enrichPlacementIssuesWithRepair(result.versionId, storedIssues);
+    }
+
+    return enrichPlacementIssuesWithRepair(
+      result.versionId,
+      [...storedIssues, ...fallbackHardIssues].sort(sortPlacementIssues),
+    );
   }
 
   /**

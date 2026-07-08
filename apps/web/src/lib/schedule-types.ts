@@ -20,11 +20,12 @@ export interface ScheduleEntry {
   prayerTimeAdded: number
   isOverflowToLab: boolean
   _meta?: {
-    scheduleId: string
+    scheduleId?: string
     courseId: string
     lecturerId: string
-    roomId: string
+    roomId?: string
     optimizationId: string | null
+    repairIssueId?: string
   }
 }
 

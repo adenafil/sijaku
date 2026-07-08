@@ -24,6 +24,7 @@ import type {
   PaginatedOptimizationResponse,
   OptimizationFilters,
   RunOptimizationDto,
+  OptimizationPlacementIssue,
 } from './optimization.types'
 
 const BASE_URL = '/optimization'
@@ -91,6 +92,15 @@ export const getOptimizationProgress = createServerFn({ method: 'GET' })
     return apiFetchJson<OptimizationProgress>(`${BASE_URL}/${data.id}/progress`, {
       errorMessage: 'Failed to fetch progress',
     })
+  })
+
+export const getOptimizationPlacementIssues = createServerFn({ method: 'GET' })
+  .validator(validateWith(idInputSchema))
+  .handler(async ({ data }): Promise<OptimizationPlacementIssue[]> => {
+    return apiFetchJson<OptimizationPlacementIssue[]>(
+      `${BASE_URL}/${data.id}/placement-issues`,
+      { errorMessage: 'Failed to fetch placement issues' },
+    )
   })
 
 export const getQueueStatus = createServerFn({ method: 'GET' }).handler(

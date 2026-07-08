@@ -7,6 +7,7 @@ import type {
   ScheduleGridFocusRequest,
 } from './schedule-grid'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
+import type { OptimizationPlacementIssue } from '@/integrations/api/optimization'
 import scheduleData from 'data-contoh.json'
 
 interface ScheduleGridWrapperProps {
@@ -27,6 +28,7 @@ interface ScheduleGridWrapperProps {
     proposedSchedule: ScheduleData,
     context: ScheduleChangeRequestContext,
   ) => Promise<ScheduleEditSaveResult> | ScheduleEditSaveResult
+  repairIssues?: OptimizationPlacementIssue[]
 }
 
 export function ScheduleGridWrapper({
@@ -41,6 +43,7 @@ export function ScheduleGridWrapper({
   focusRequest,
   onEntrySaveRequest,
   onScheduleChangeRequest,
+  repairIssues,
 }: ScheduleGridWrapperProps) {
   const fallbackData = scheduleData as unknown as ScheduleData
 
@@ -57,6 +60,7 @@ export function ScheduleGridWrapper({
       focusRequest={focusRequest}
       onEntrySaveRequest={onEntrySaveRequest}
       onScheduleChangeRequest={onScheduleChangeRequest}
+      repairIssues={repairIssues}
     />
   )
 }

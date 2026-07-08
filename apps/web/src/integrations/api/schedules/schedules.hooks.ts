@@ -6,7 +6,7 @@ import {
   DASHBOARD_WEEKLY_DISTRIBUTION_QUERY_KEY,
 } from '../dashboard/dashboard.hooks';
 import { invalidateMany } from '../query-invalidation';
-import { scheduleKeys } from '../query-keys';
+import { optimizationKeys, scheduleKeys } from '../query-keys';
 import {
   getSchedules,
   getScheduleById,
@@ -120,9 +120,10 @@ export function useBulkSaveWithWorker() {
   return useMutation({
     mutationFn: (dto: ValidateWithWorkerDto) =>
       bulkSaveWithWorker({ data: { data: dto } }),
-    onSuccess: async () => {
+    onSuccess: async (_, variables) => {
       await invalidateMany(queryClient, [
         scheduleKeys.all,
+        optimizationKeys.placementIssues(variables.optimizationId),
         ...SCHEDULE_DASHBOARD_QUERY_KEYS,
       ]);
     },

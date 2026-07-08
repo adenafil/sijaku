@@ -43,7 +43,7 @@ describe('validateSchedulePlacement', () => {
         room: 'B3-R3',
         timeSlot: { ...entry.timeSlot, day: 'Tuesday', startTime: '13:20', endTime: '16:40' },
       },
-      ignoredIdentities: new Set([entry._meta!.scheduleId]),
+      ignoredIdentities: new Set([entry._meta!.scheduleId!]),
     })
 
     expect(result.valid).toBe(true)
@@ -68,7 +68,7 @@ describe('validateSchedulePlacement', () => {
     const result = validateSchedulePlacement({
       schedule: [entry, conflict],
       candidate: entry,
-      ignoredIdentities: new Set([entry._meta!.scheduleId]),
+      ignoredIdentities: new Set([entry._meta!.scheduleId!]),
     })
 
     expect(result.valid).toBe(false)

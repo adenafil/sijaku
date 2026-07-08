@@ -3,7 +3,13 @@
  * VERSI DETERMINISTIC - dengan seed support
  */
 
-import type { TimetableState, ScheduleEntry, TimetableInput, TimeSlot } from '../types/index.js';
+import type {
+  TimetableState,
+  ScheduleEntry,
+  TimetableInput,
+  TimeSlot,
+  OptimizationPlacementIssueDraft,
+} from '../types/index.js';
 import {
   TIME_SLOTS_PAGI,
   TIME_SLOTS_SORE,
@@ -81,6 +87,29 @@ export interface GreedyConfig {
 
 function writeDebugSchedule(path: string, schedule: ScheduleEntry[]): void {
   fs.writeFileSync(path, JSON.stringify(schedule, null, 2));
+}
+
+function formatClassName(classReq: TimetableInput['classes'][number]): string {
+  return String(classReq.Kelas || 'A');
+}
+
+function formatProdi(prodi: string[] | string | undefined): string | null {
+  if (Array.isArray(prodi)) {
+    return prodi.length > 0 ? prodi.join(', ') : null;
+  }
+  return prodi || null;
+}
+
+function buildPlacementIssue(
+  classReq: TimetableInput['classes'][number],
+  issue: Omit<OptimizationPlacementIssueDraft, 'courseCode' | 'courseName' | 'className'>,
+): OptimizationPlacementIssueDraft {
+  return {
+    ...issue,
+    courseCode: classReq.Kode_Matakuliah,
+    courseName: classReq.Mata_Kuliah || 'Unknown',
+    className: formatClassName(classReq),
+  };
 }
 
 /**
@@ -739,6 +768,7 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
   initializeTimeSlots();
 
   const schedule: ScheduleEntry[] = [];
+  const placementIssues: OptimizationPlacementIssueDraft[] = [];
   const availableTimeSlots: TimeSlot[] = [...TIME_SLOTS_PAGI, ...TIME_SLOTS_SORE];
 
   console.log(`\nGenerating initial solution for ${classes.length} classes...`);
@@ -773,6 +803,18 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
 
     if (lecturerCodes.length === 0) {
       console.warn(`  ⚠️  Skipping ${classReq.Kode_Matakuliah}: No lecturers on class ${classReq.Mata_Kuliah}`);
+      placementIssues.push(buildPlacementIssue(classReq, {
+        type: 'UNSCHEDULED',
+        severity: 'BLOCKER',
+        prodi: formatProdi(classReq.Prodi),
+        classType: classReq.Class_Type?.toLowerCase() || null,
+        lecturerCodes: [],
+        reason: 'Kelas tidak dijadwalkan karena tidak memiliki dosen.',
+        details: {
+          source: 'initial_solution',
+          missingLecturers: true,
+        },
+      }));
       failCount++;
       continue;
     }
@@ -882,6 +924,28 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
           strictPlacementCount++;
         } else {
           fallbackPlacementCount++;
+          placementIssues.push(buildPlacementIssue(classReq, {
+            type: 'ROOM_FALLBACK',
+            severity: 'WARNING',
+            prodi: formatProdi(prodi),
+            classType,
+            lecturerCodes,
+            roomCode: fallback.room.Code,
+            day: slot.day,
+            startTime: slot.startTime,
+            endTime,
+            reason:
+              fallback.reason === 'fallback_non_whitelist'
+                ? 'Kelas ditempatkan di ruangan di luar whitelist.'
+                : 'Kelas ditempatkan di ruangan dengan kapasitas kurang.',
+            details: {
+              source: 'initial_solution',
+              placementMode: fallback.reason,
+              allowedRooms,
+              roomCapacity: fallback.room.Capacity,
+              participants,
+            },
+          }));
           const fallbackNotes = [
             fallback.reason === 'fallback_non_whitelist' ? 'non-whitelist room' : null,
             fallback.reason === 'fallback_capacity_overflow'
@@ -964,6 +1028,26 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
         placed = true;
         successCount++;
         forcePlacementCount++;
+        placementIssues.push(buildPlacementIssue(classReq, {
+          type: 'FORCED_PLACEMENT',
+          severity: 'WARNING',
+          prodi: formatProdi(prodi),
+          classType,
+          lecturerCodes,
+          roomCode: bestForcedCandidate.entry.room,
+          day: bestForcedCandidate.entry.timeSlot.day,
+          startTime: bestForcedCandidate.entry.timeSlot.startTime,
+          endTime: bestForcedCandidate.entry.timeSlot.endTime,
+          reason: 'Kelas dipaksa masuk ke jadwal dengan pelanggaran awal minimal.',
+          details: {
+            source: 'initial_solution',
+            totalHardViolations: bestForcedCandidate.evaluation.totalHardViolations,
+            violations: bestForcedCandidate.evaluation.violationSummary,
+            categories: bestForcedCandidate.evaluation.categorySummary,
+            roomCapacityViolation: bestForcedCandidate.evaluation.roomCapacityViolationFlag === 1,
+            nonWhitelistRoom: bestForcedCandidate.evaluation.nonWhitelistFlag === 1,
+          },
+        }));
 
         const dominantViolation = bestForcedCandidate.evaluation.violationSummary[0] ?? 'minimal_violation';
         const categories = bestForcedCandidate.evaluation.categorySummary.join(', ') || 'none';
@@ -981,6 +1065,29 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
         console.warn(
           `  ⚠️  Could not place ${classReq.Kode_Matakuliah} [${classReq.Kelas || 'A'} | ${prodi.join(', ')}]: ${classReq.Mata_Kuliah} (reason=${diagnostics.failureReason}, classType=${diagnostics.classType}, lecturers=${diagnostics.lecturerCodes.join(', ') || 'none'}, compatibleRooms=${diagnostics.compatibleRoomsIgnoringCapacityCount}, capacityFitRooms=${diagnostics.sufficientCapacityRoomsCount}, strictRooms=${diagnostics.strictCompatibleRoomCount}, validSlotsBeforeRoom=${diagnostics.validSlotsBeforeRoomAssignmentCount}${oversubscribedNotes})`,
         );
+        placementIssues.push(buildPlacementIssue(classReq, {
+          type: 'UNSCHEDULED',
+          severity: 'BLOCKER',
+          prodi: formatProdi(prodi),
+          classType,
+          lecturerCodes,
+          reason: `Kelas tidak berhasil ditempatkan oleh initial optimizer (${diagnostics.failureReason}).`,
+          details: {
+            source: 'initial_solution',
+            failureReason: diagnostics.failureReason,
+            compatibleRoomsIgnoringCapacityCount: diagnostics.compatibleRoomsIgnoringCapacityCount,
+            sufficientCapacityRoomsCount: diagnostics.sufficientCapacityRoomsCount,
+            strictCompatibleRoomCount: diagnostics.strictCompatibleRoomCount,
+            validSlotsBeforeRoomAssignmentCount: diagnostics.validSlotsBeforeRoomAssignmentCount,
+            oversubscribedGroups: diagnostics.oversubscribedGroups.map((warning) => ({
+              group: warning.group,
+              prodiLabel: warning.prodiLabel,
+              classType: warning.classType,
+              demandCount: warning.demandCount,
+              maximumPlacements: warning.maximumPlacements,
+            })),
+          },
+        }));
         failCount++;
       }
     }
@@ -1002,5 +1109,6 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
     availableTimeSlots,
     rooms,
     lecturers,
+    placementIssues,
   };
 }

@@ -1,9 +1,19 @@
 import { OptimizationStatus } from '@sijaku/database';
 import { getPrismaClient } from './client.js';
+import type { OptimizationPlacementIssueDraft } from '../types/index.js';
 import {
   summarizeOptimizationMasterData,
   type OptimizationMasterDataSummary,
 } from './optimization-master-data.js';
+
+function isMissingPlacementIssueTableError(error: unknown) {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'P2021'
+  );
+}
 
 /**
  * Save optimization iteration data
@@ -242,4 +252,53 @@ export async function saveViolations(
   });
 
   console.log(`💾 Saved ${violationsData.length} violations`);
+}
+
+export async function savePlacementIssues(
+  optimizationId: string,
+  issues: OptimizationPlacementIssueDraft[],
+) {
+  const prisma = await getPrismaClient();
+
+  try {
+    await prisma.optimizationPlacementIssue.deleteMany({
+      where: { optimizationId },
+    });
+  } catch (error) {
+    if (isMissingPlacementIssueTableError(error)) {
+      console.warn(
+        '⚠️  optimization_placement_issues table is missing; skipping placement issue audit persistence. Run Prisma migrations to enable this panel.',
+      );
+      return { count: 0 };
+    }
+    throw error;
+  }
+
+  if (issues.length === 0) {
+    console.log('💾 No optimization placement issues to save');
+    return { count: 0 };
+  }
+
+  const result = await prisma.optimizationPlacementIssue.createMany({
+    data: issues.map((issue) => ({
+      optimizationId,
+      type: issue.type,
+      severity: issue.severity,
+      courseCode: issue.courseCode,
+      courseName: issue.courseName,
+      className: issue.className ?? null,
+      prodi: issue.prodi ?? null,
+      classType: issue.classType ?? null,
+      lecturerCodes: issue.lecturerCodes,
+      roomCode: issue.roomCode ?? null,
+      day: issue.day ?? null,
+      startTime: issue.startTime ?? null,
+      endTime: issue.endTime ?? null,
+      reason: issue.reason,
+      details: (issue.details ?? undefined) as any,
+    })),
+  });
+
+  console.log(`💾 Saved ${result.count} placement issues`);
+  return result;
 }

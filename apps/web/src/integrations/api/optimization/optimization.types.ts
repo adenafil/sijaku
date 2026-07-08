@@ -185,6 +185,58 @@ export interface OptimizationStartedResponse {
   };
 }
 
+export type OptimizationPlacementIssueType =
+  | 'UNSCHEDULED'
+  | 'FORCED_PLACEMENT'
+  | 'ROOM_FALLBACK'
+  | 'SAVE_REJECTED'
+  | 'HARD_VIOLATION'
+
+export type OptimizationPlacementIssueSeverity = 'BLOCKER' | 'WARNING'
+
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue }
+
+export interface OptimizationPlacementIssue {
+  id: string
+  type: OptimizationPlacementIssueType
+  severity: OptimizationPlacementIssueSeverity
+  courseCode: string
+  courseName: string
+  className?: string | null
+  prodi?: string | null
+  classType?: string | null
+  lecturerCodes: string[]
+  roomCode?: string | null
+  day?: string | null
+  startTime?: string | null
+  endTime?: string | null
+  reason: string
+  details?: { [key: string]: JsonValue } | null
+  createdAt: string
+  resolvedAt?: string | null
+  resolvedBy?: string | null
+  resolvedScheduleEntryId?: string | null
+  repair?: {
+    mode: 'move-existing' | 'create-draft' | 'view-only'
+    draggable: boolean
+    scheduleEntryId?: string
+    courseId?: string
+    lecturerId?: string
+    roomId?: string
+    sks?: number
+    participants?: number
+    needsLab?: boolean
+    classType?: 'pagi' | 'sore'
+    disabledReason?: string | null
+  }
+}
+
 export interface PaginationMeta {
   page: number;
   pageSize: number;

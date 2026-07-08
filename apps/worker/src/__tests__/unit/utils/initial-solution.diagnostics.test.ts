@@ -216,6 +216,47 @@ describe('initial solution diagnostics', () => {
     expect((warning?.maximumPlacements ?? 0)).toBeLessThan(7);
   });
 
+  test('records unscheduled placement issue when a class has no lecturers', () => {
+    const data: TimetableInput = {
+      rooms: [{ Code: 'R101', Name: 'Room 101', Type: 'theory', Capacity: 40 }],
+      lecturers: [createLecturer('DSN01')],
+      classes: [
+        createBaseClass({
+          Kode_Matakuliah: 'IF999',
+          Mata_Kuliah: 'Tanpa Dosen',
+          Lecturers: '',
+          Prodi: 'INFORMATIKA',
+          Kelas: 'IF-1A',
+        }),
+      ],
+    };
+
+    const state = generateInitialSolution(data);
+
+    expect(state.schedule).toHaveLength(0);
+    expect(state.placementIssues).toHaveLength(1);
+    expect(state.placementIssues?.[0]).toMatchObject({
+      type: 'UNSCHEDULED',
+      severity: 'BLOCKER',
+      courseCode: 'IF999',
+      className: 'IF-1A',
+    });
+  });
+
+  test('records forced placement issue with violation summary', () => {
+    const data = createOversubscribedEveningInput();
+
+    const state = generateInitialSolution(data);
+    const forcedIssue = state.placementIssues?.find((issue) => issue.type === 'FORCED_PLACEMENT');
+
+    expect(forcedIssue).toBeDefined();
+    expect(forcedIssue).toMatchObject({
+      severity: 'WARNING',
+      reason: 'Kelas dipaksa masuk ke jadwal dengan pelanggaran awal minimal.',
+    });
+    expect((forcedIssue?.details?.violations as string[] | undefined)?.length).toBeGreaterThan(0);
+  });
+
   test('logs structural infeasibility for MR-6S-style evening oversubscription', () => {
     const data = createOversubscribedEveningInput();
     const warnings: string[] = [];

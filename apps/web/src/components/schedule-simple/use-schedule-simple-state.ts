@@ -440,6 +440,7 @@ export function useScheduleSimpleState({
     useState<WorkerConstraintValidationResult | null>(null)
   const [isCheckingBaseline, setIsCheckingBaseline] = useState(false)
   const [lastCheckedSignature, setLastCheckedSignature] = useState<string | null>(null)
+  const [pendingResolvedPlacementIssueIds, setPendingResolvedPlacementIssueIds] = useState<string[]>([])
   const validateMutation = useValidateWithWorker()
   const bulkSaveMutation = useBulkSaveWithWorker()
   const prodiLegendItems = useMemo(() => getProdiLegendItems(), [])
@@ -683,8 +684,9 @@ export function useScheduleSimpleState({
 
   const handleScheduleChangeRequest = useCallback(async (
     proposedScheduleState: ScheduleData,
+    context?: { repairIssueId?: string },
   ): Promise<ScheduleEditSaveResult> => {
-    return validateAndApplyScheduleChange({
+    const result = await validateAndApplyScheduleChange({
       baseScheduleState,
       proposedScheduleState,
       effectiveOptimizationId,
@@ -697,6 +699,14 @@ export function useScheduleSimpleState({
         setLastCheckedSignature(null)
       },
     })
+    if (result.ok && context?.repairIssueId) {
+      setPendingResolvedPlacementIssueIds((current) =>
+        current.includes(context.repairIssueId!)
+          ? current
+          : [...current, context.repairIssueId!],
+      )
+    }
+    return result
   }, [baseScheduleState, effectiveOptimizationId, roomCodeToIdMap, validateMutation])
 
   const handleSave = async (updatedEntry: ScheduleEntry): Promise<ScheduleEditSaveResult> => {
@@ -783,6 +793,7 @@ export function useScheduleSimpleState({
 
   const handleDiscardChanges = () => {
     setScheduleState(baseScheduleState)
+    setPendingResolvedPlacementIssueIds([])
     setValidationResult(null)
     setLastCheckedSignature(null)
     toast.success('Perubahan draft dibatalkan')
@@ -803,11 +814,13 @@ export function useScheduleSimpleState({
       await bulkSaveMutation.mutateAsync({
         optimizationId: effectiveOptimizationId,
         changes: draftChanges,
+        resolvedPlacementIssueIds: pendingResolvedPlacementIssueIds,
       })
 
       setBaseScheduleState(scheduleState)
       setValidationResult(null)
       setBaselineValidationResult(null)
+      setPendingResolvedPlacementIssueIds([])
       setLastCheckedSignature(null)
       toast.success('Perubahan jadwal berhasil disimpan')
       await runBaselineCheck(true)

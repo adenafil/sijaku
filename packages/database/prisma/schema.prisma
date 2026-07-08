@@ -400,6 +400,7 @@ model OptimizationResult {
   scheduleEntries ScheduleEntry[]
   operatorStats   OptimizationOperatorStat[] // Operator performance statistics
   violations      OptimizationViolation[]     // Constraint violations found
+  placementIssues OptimizationPlacementIssue[]
   job             OptimizationJob?        @relation(fields: [jobId], references: [id])
   jobId           String?                 @db.VarChar(36)
 
@@ -484,6 +485,38 @@ model OptimizationViolation {
   @@index([optimizationId])
   @@index([constraintType])
   @@map("optimization_violations")
+}
+
+model OptimizationPlacementIssue {
+  id             String                             @id @default(uuid()) @db.VarChar(36)
+  optimizationId String                             @db.VarChar(36)
+  type           OptimizationPlacementIssueType
+  severity       OptimizationPlacementIssueSeverity
+  courseCode     String                             @db.VarChar(50)
+  courseName     String                             @db.VarChar(255)
+  className      String?                            @db.VarChar(255)
+  prodi          String?                            @db.VarChar(255)
+  classType      String?                            @db.VarChar(20)
+  lecturerCodes  Json
+  roomCode       String?                            @db.VarChar(50)
+  day            String?                            @db.VarChar(20)
+  startTime      String?                            @db.VarChar(10)
+  endTime        String?                            @db.VarChar(10)
+  reason         String                             @db.Text
+  details        Json?
+  createdAt      DateTime                           @default(now()) @db.DateTime(0)
+  resolvedAt     DateTime?                          @db.DateTime(0)
+  resolvedBy     String?                            @db.VarChar(36)
+  resolvedScheduleEntryId String?                    @db.VarChar(36)
+
+  optimization OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
+
+  @@index([optimizationId])
+  @@index([type])
+  @@index([severity])
+  @@index([optimizationId, severity])
+  @@index([optimizationId, resolvedAt])
+  @@map("optimization_placement_issues")
 }
 
 // Job queue tracking and management
@@ -626,6 +659,19 @@ enum OptimizationStatus {
   COMPLETED
   FAILED
   CANCELLED
+}
+
+enum OptimizationPlacementIssueType {
+  UNSCHEDULED
+  FORCED_PLACEMENT
+  ROOM_FALLBACK
+  SAVE_REJECTED
+  HARD_VIOLATION
+}
+
+enum OptimizationPlacementIssueSeverity {
+  BLOCKER
+  WARNING
 }
 
 enum SemesterType {

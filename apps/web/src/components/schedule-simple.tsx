@@ -72,6 +72,8 @@ export function ScheduleSimple({
   optimizationId,
   initialBasis = 'class',
   onBasisChange,
+  footer,
+  repairIssues = [],
 }: ScheduleSimpleProps = {}) {
   const {
     baselineValidationResult,
@@ -241,6 +243,7 @@ export function ScheduleSimple({
                         focusRequest={gridFocusRequest}
                         onEntrySaveRequest={handleGridEntrySaveRequest}
                         onScheduleChangeRequest={handleScheduleChangeRequest}
+                        repairIssues={repairIssues}
                       />
                     ) : (
                     /* List View */
@@ -352,6 +355,7 @@ export function ScheduleSimple({
                 </CardContent>
               </Card>
               </div>
+              {footer}
             </div>
       </main>
 

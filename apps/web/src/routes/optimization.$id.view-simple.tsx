@@ -3,10 +3,12 @@ import { ArrowLeft, XCircle } from 'lucide-react'
 
 import { AuthenticatedLayout } from '@/components/authenticated-layout'
 import { DashboardHeader } from '@/components/dashboard-header'
+import { OptimizationPlacementIssuesPanel } from '@/components/optimization/optimization-placement-issues-panel'
 import { ScheduleSimple } from '@/components/schedule-simple'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useOptimizationPlacementIssues } from '@/integrations/api/optimization'
 import { useSchedules } from '@/integrations/api/schedules'
 import { requireAuthBeforeLoad } from '@/lib/route-auth'
 import { transformSchedulesToScheduleData } from '@/lib/schedule-transformer'
@@ -38,6 +40,7 @@ function ViewSimplePage() {
   const navigate = Route.useNavigate()
   const headerTitle = BASIS_TITLES[basis]
   const { data: schedules, isLoading, error } = useSchedules({ optimizationId: id })
+  const placementIssuesQuery = useOptimizationPlacementIssues(id)
 
   if (isLoading) {
     return <ViewSimpleSkeleton id={id} headerTitle={headerTitle} basis={basis} />
@@ -76,6 +79,7 @@ function ViewSimplePage() {
         data={scheduleData}
         optimizationId={id}
         initialBasis={basis}
+        repairIssues={placementIssuesQuery.data}
         onBasisChange={(nextBasis) => {
           navigate({
             search: (prev) => ({
@@ -84,6 +88,13 @@ function ViewSimplePage() {
             }),
           })
         }}
+        footer={
+          <OptimizationPlacementIssuesPanel
+            issues={placementIssuesQuery.data}
+            isLoading={placementIssuesQuery.isLoading}
+            isError={placementIssuesQuery.isError}
+          />
+        }
       />
     </AuthenticatedLayout>
   )

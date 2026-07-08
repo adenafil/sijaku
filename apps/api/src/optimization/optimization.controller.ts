@@ -24,6 +24,7 @@ import { OptimizationService } from './optimization.service';
 import {
   RunOptimizationDto,
   OptimizationFiltersDto,
+  OptimizationPlacementIssueDto,
   OptimizationProgressDto,
   OptimizationResultDetailDto,
   PaginatedOptimizationResponseDto,
@@ -58,6 +59,19 @@ export class OptimizationController {
   @ApiResponse({ status: 200, description: 'List of active jobs' })
   getActiveJobs() {
     return this.optimizationService.getActiveJobs();
+  }
+
+  @Get(':id/placement-issues')
+  @ApiOperation({ summary: 'Get initial optimization placement issues' })
+  @ApiParam({ name: 'id', description: 'Optimization result ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Placement audit issues for the optimization run',
+    type: [OptimizationPlacementIssueDto],
+  })
+  @ApiResponse({ status: 404, description: 'Optimization result not found' })
+  getPlacementIssues(@Param('id') id: string) {
+    return this.optimizationService.getPlacementIssues(id);
   }
 
   @Get(':id')

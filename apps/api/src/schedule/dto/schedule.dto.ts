@@ -335,6 +335,11 @@ export class ValidateScheduleChangeDataDto {
   @Min(1)
   @Max(4)
   duration?: number;
+
+  @ApiPropertyOptional({ description: 'Placement issue resolved by this draft create' })
+  @IsOptional()
+  @IsString()
+  repairIssueId?: string;
 }
 
 export class ValidateScheduleChangeDto {
@@ -365,4 +370,10 @@ export class ValidateScheduleWithWorkerDto {
   @ValidateNested({ each: true })
   @Type(() => ValidateScheduleChangeDto)
   changes: ValidateScheduleChangeDto[];
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  resolvedPlacementIssueIds?: string[];
 }

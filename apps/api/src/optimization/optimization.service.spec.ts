@@ -19,12 +19,14 @@ jest.mock('@sijaku/database', () => ({
   prisma: {
     course: {
       count: jest.fn(),
+      findMany: jest.fn(),
     },
     lecturer: {
       count: jest.fn(),
     },
     room: {
       count: jest.fn(),
+      findMany: jest.fn(),
     },
     courseLecturer: {
       count: jest.fn(),
@@ -41,6 +43,15 @@ jest.mock('@sijaku/database', () => ({
     optimizationIteration: {
       findFirst: jest.fn(),
       deleteMany: jest.fn(),
+    },
+    optimizationPlacementIssue: {
+      findMany: jest.fn(),
+    },
+    optimizationViolation: {
+      findMany: jest.fn(),
+    },
+    scheduleEntry: {
+      findMany: jest.fn(),
     },
   },
 }));
@@ -72,9 +83,16 @@ describe('OptimizationService', () => {
     .findFirst as jest.Mock;
   const mockOptimizationIterationDeleteMany = prisma.optimizationIteration
     .deleteMany as jest.Mock;
+  const mockOptimizationPlacementIssueFindMany = prisma.optimizationPlacementIssue
+    .findMany as jest.Mock;
+  const mockOptimizationViolationFindMany = prisma.optimizationViolation
+    .findMany as jest.Mock;
+  const mockScheduleEntryFindMany = prisma.scheduleEntry.findMany as jest.Mock;
   const mockCourseCount = prisma.course.count as jest.Mock;
+  const mockCourseFindMany = prisma.course.findMany as jest.Mock;
   const mockLecturerCount = prisma.lecturer.count as jest.Mock;
   const mockRoomCount = prisma.room.count as jest.Mock;
+  const mockRoomFindMany = prisma.room.findMany as jest.Mock;
   const mockCourseLecturerCount = prisma.courseLecturer.count as jest.Mock;
   const mockCourseRoomCount = prisma.courseRoom.count as jest.Mock;
   const mockSettingsService = {
@@ -106,8 +124,10 @@ describe('OptimizationService', () => {
       getState: jest.fn().mockResolvedValue('waiting'),
     });
     mockCourseCount.mockResolvedValue(10);
+    mockCourseFindMany.mockResolvedValue([]);
     mockLecturerCount.mockResolvedValue(12);
     mockRoomCount.mockResolvedValue(8);
+    mockRoomFindMany.mockResolvedValue([]);
     mockCourseLecturerCount.mockResolvedValue(14);
     mockCourseRoomCount.mockResolvedValue(9);
     mockSettingsService.getGeneralSettings.mockResolvedValue({
@@ -122,6 +142,9 @@ describe('OptimizationService', () => {
     });
     mockOptimizationIterationDeleteMany.mockResolvedValue({ count: 0 });
     mockOptimizationResultDelete.mockResolvedValue({ id: 'opt-1' });
+    mockOptimizationPlacementIssueFindMany.mockResolvedValue([]);
+    mockOptimizationViolationFindMany.mockResolvedValue([]);
+    mockScheduleEntryFindMany.mockResolvedValue([]);
     mockRedisDel.mockResolvedValue(1);
   });
 
@@ -565,5 +588,176 @@ describe('OptimizationService', () => {
         canceledBy: 'actor-1',
       },
     });
+  });
+
+  it('getPlacementIssues returns stored placement issues', async () => {
+    const storedIssue = {
+      id: 'issue-1',
+      optimizationId: 'opt-1',
+      type: 'UNSCHEDULED',
+      severity: 'BLOCKER',
+      courseCode: 'IF101',
+      courseName: 'Algoritma',
+      className: 'IF-1A',
+      lecturerCodes: [],
+      reason: 'Tidak terjadwal',
+      createdAt: new Date('2026-07-08T00:00:00.000Z'),
+    };
+    mockOptimizationResultFindUnique.mockResolvedValue({ id: 'opt-1' });
+    mockOptimizationPlacementIssueFindMany.mockResolvedValue([storedIssue]);
+
+    await expect(service.getPlacementIssues('opt-1')).resolves.toEqual([
+      expect.objectContaining({
+        ...storedIssue,
+        repair: expect.objectContaining({
+          mode: 'view-only',
+          draggable: false,
+        }),
+      }),
+    ]);
+  });
+
+  it('getPlacementIssues builds fallback hard violation rows for older runs', async () => {
+    mockOptimizationResultFindUnique.mockResolvedValue({ id: 'opt-1' });
+    mockOptimizationPlacementIssueFindMany.mockResolvedValue([]);
+    mockOptimizationViolationFindMany.mockResolvedValue([
+      {
+        constraintType: 'hard',
+        constraintName: 'No Lecturer Conflict',
+        description: 'IF101 IF-1A conflicts with IF102 IF-1B',
+      },
+    ]);
+    mockScheduleEntryFindMany.mockResolvedValue([
+      {
+        id: 'schedule-1',
+        optimizationId: 'opt-1',
+        courseCode: 'IF101',
+        lecturerCode: 'DSN01',
+        roomCode: 'R101',
+        day: 'MONDAY',
+        startTime: '07:30',
+        endTime: '10:00',
+        course: {
+          code: 'IF101',
+          name: 'Algoritma',
+          kelas: 'IF-1A',
+          classType: 'PAGI',
+          courseClasses: [
+            { className: 'IF-1A', prodi: { name: 'Informatika' } },
+          ],
+        },
+      },
+      {
+        id: 'schedule-2',
+        optimizationId: 'opt-1',
+        courseCode: 'IF102',
+        lecturerCode: 'DSN01',
+        roomCode: 'R102',
+        day: 'MONDAY',
+        startTime: '07:30',
+        endTime: '10:00',
+        course: {
+          code: 'IF102',
+          name: 'Struktur Data',
+          kelas: 'IF-1B',
+          classType: 'PAGI',
+          courseClasses: [
+            { className: 'IF-1B', prodi: { name: 'Informatika' } },
+          ],
+        },
+      },
+    ]);
+
+    const issues = await service.getPlacementIssues('opt-1');
+
+    expect(issues).toHaveLength(2);
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'hard-opt-1-schedule-1',
+          type: 'HARD_VIOLATION',
+          severity: 'BLOCKER',
+          courseCode: 'IF101',
+          className: 'IF-1A',
+          prodi: 'Informatika',
+        }),
+        expect.objectContaining({
+          id: 'hard-opt-1-schedule-2',
+          type: 'HARD_VIOLATION',
+          severity: 'BLOCKER',
+          courseCode: 'IF102',
+          className: 'IF-1B',
+        }),
+      ]),
+    );
+  });
+
+  it('getPlacementIssues falls back when placement issue table is missing', async () => {
+    mockOptimizationResultFindUnique.mockResolvedValue({ id: 'opt-1' });
+    mockOptimizationPlacementIssueFindMany.mockRejectedValue({ code: 'P2021' });
+    mockOptimizationViolationFindMany.mockResolvedValue([
+      {
+        constraintType: 'hard',
+        constraintName: 'No Room Conflict',
+        description: 'IF101 IF-1A overlaps in R101',
+      },
+    ]);
+    mockScheduleEntryFindMany.mockResolvedValue([
+      {
+        id: 'schedule-1',
+        optimizationId: 'opt-1',
+        courseCode: 'IF101',
+        lecturerCode: 'DSN01',
+        roomCode: 'R101',
+        day: 'MONDAY',
+        startTime: '07:30',
+        endTime: '10:00',
+        course: {
+          code: 'IF101',
+          name: 'Algoritma',
+          kelas: 'IF-1A',
+          classType: 'PAGI',
+          courseClasses: [
+            { className: 'IF-1A', prodi: { name: 'Informatika' } },
+          ],
+        },
+      },
+    ]);
+
+    await expect(service.getPlacementIssues('opt-1')).resolves.toEqual([
+      expect.objectContaining({
+        type: 'HARD_VIOLATION',
+        courseCode: 'IF101',
+        className: 'IF-1A',
+      }),
+    ]);
+  });
+
+  it('getPlacementIssues does not add fallback hard rows when stored hard issues exist', async () => {
+    const hardIssue = {
+      id: 'issue-hard',
+      optimizationId: 'opt-1',
+      type: 'HARD_VIOLATION',
+      severity: 'BLOCKER',
+      courseCode: 'IF101',
+      courseName: 'Algoritma',
+      className: 'IF-1A',
+      lecturerCodes: ['DSN01'],
+      reason: 'Stored hard violation',
+      createdAt: new Date('2026-07-08T00:00:00.000Z'),
+    };
+    mockOptimizationResultFindUnique.mockResolvedValue({ id: 'opt-1' });
+    mockOptimizationPlacementIssueFindMany.mockResolvedValue([hardIssue]);
+
+    await expect(service.getPlacementIssues('opt-1')).resolves.toEqual([
+      expect.objectContaining({
+        ...hardIssue,
+        repair: expect.objectContaining({
+          mode: 'view-only',
+          draggable: false,
+        }),
+      }),
+    ]);
+    expect(mockOptimizationViolationFindMany).not.toHaveBeenCalled();
   });
 });

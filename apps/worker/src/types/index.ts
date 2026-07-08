@@ -15,4 +15,7 @@ export type {
 export type {
   ScheduleEntry,
   TimetableState,
+  OptimizationPlacementIssueDraft,
+  OptimizationPlacementIssueSeverity,
+  OptimizationPlacementIssueType,
 } from './State.js';

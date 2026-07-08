@@ -191,6 +191,16 @@ export async function saveScheduleEntries(
         roomId: e.entry.roomId,
         reasons: e.reasons,
       })),
+      rejectedEntries: invalidEntries.map(e => ({
+        courseId: e.entry.courseId,
+        className: e.entry.className,
+        lecturerId: e.entry.lecturerId,
+        roomId: e.entry.roomId,
+        day: e.entry.day,
+        startTime: e.entry.startTime,
+        endTime: e.entry.endTime,
+        reasons: e.reasons,
+      })),
     },
   };
 }

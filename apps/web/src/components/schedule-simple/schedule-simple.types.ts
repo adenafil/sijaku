@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react'
 import type { ScheduleData, ScheduleEntry } from '@/lib/schedule-types'
+import type { OptimizationPlacementIssue } from '@/integrations/api/optimization'
 
 export type ViewMode = 'grid' | 'list'
 export type ScheduleViewBasis = 'class' | 'lecturer' | 'room'
@@ -8,6 +10,8 @@ export interface ScheduleSimpleProps {
   optimizationId?: string
   initialBasis?: ScheduleViewBasis
   onBasisChange?: (basis: ScheduleViewBasis) => void
+  footer?: ReactNode
+  repairIssues?: OptimizationPlacementIssue[]
 }
 
 export type DraftCheckStatus =

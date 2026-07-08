@@ -151,6 +151,7 @@ export interface ValidateScheduleChangeData {
   day?: DayOfWeek;
   startSlot?: number;
   duration?: number;
+  repairIssueId?: string;
 }
 
 export interface ValidateScheduleChange {
@@ -162,6 +163,7 @@ export interface ValidateScheduleChange {
 export interface ValidateWithWorkerDto {
   optimizationId: string;
   changes: ValidateScheduleChange[];
+  resolvedPlacementIssueIds?: string[];
 }
 
 export interface BulkSaveWithWorkerResult {

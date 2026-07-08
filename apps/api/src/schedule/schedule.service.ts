@@ -698,6 +698,8 @@ export class ScheduleService {
     });
 
     await prisma.$transaction(async (tx) => {
+      const resolvedIssueScheduleIds = new Set<string>();
+
       for (const change of dto.changes) {
         if (change.action === 'delete') {
           if (!change.scheduleId) {
@@ -770,7 +772,7 @@ export class ScheduleService {
 
         assertCreateScheduleChangeData(change.data);
 
-        await tx.scheduleEntry.create({
+        const created = await tx.scheduleEntry.create({
           data: {
             versionId: optimizationScope.versionId,
             courseId: change.data.courseId,
@@ -789,6 +791,50 @@ export class ScheduleService {
             isManualEdit: true,
           },
         });
+        if (change.data.repairIssueId) {
+          resolvedIssueScheduleIds.add(`${change.data.repairIssueId}:${created.id}`);
+        }
+      }
+
+      const explicitIssueIds = dto.resolvedPlacementIssueIds ?? [];
+      if (explicitIssueIds.length > 0 || resolvedIssueScheduleIds.size > 0) {
+        const resolvedAt = new Date();
+        for (const encoded of resolvedIssueScheduleIds) {
+          const [issueId, scheduleEntryId] = encoded.split(':');
+          if (!issueId || !scheduleEntryId) continue;
+          await tx.optimizationPlacementIssue.updateMany({
+            where: {
+              id: issueId,
+              optimizationId: dto.optimizationId,
+              resolvedAt: null,
+            },
+            data: {
+              resolvedAt,
+              resolvedBy: actor?.userId ?? null,
+              resolvedScheduleEntryId: scheduleEntryId,
+            },
+          });
+        }
+
+        const issueIdsWithoutCreatedSchedule = explicitIssueIds.filter(
+          (issueId) =>
+            !Array.from(resolvedIssueScheduleIds).some((encoded) =>
+              encoded.startsWith(`${issueId}:`),
+            ),
+        );
+        if (issueIdsWithoutCreatedSchedule.length > 0) {
+          await tx.optimizationPlacementIssue.updateMany({
+            where: {
+              id: { in: issueIdsWithoutCreatedSchedule },
+              optimizationId: dto.optimizationId,
+              resolvedAt: null,
+            },
+            data: {
+              resolvedAt,
+              resolvedBy: actor?.userId ?? null,
+            },
+          });
+        }
       }
     });
 

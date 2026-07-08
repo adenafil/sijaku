@@ -23,6 +23,11 @@ import { ScheduleEditSheet } from './schedule-edit-sheet'
 import { DroppableCell } from './droppable-cell'
 import { DraggableCard } from './draggable-card'
 import {
+  REPAIR_DRAG_PREFIX,
+  ScheduleRepairOverlay,
+  ScheduleRepairTray,
+} from './schedule-repair-tray'
+import {
   buildScheduleGridSegments,
   getEntryIdentityFromDragId,
   isBreakDropTargetTime,
@@ -36,6 +41,7 @@ import type { ScheduleDensity } from './schedule-density'
 import type { ScheduleInteractionMode } from './schedule-interaction'
 import type { ScheduleEntry, ScheduleData } from '@/lib/schedule-types'
 import { DAYS, TIME_SLOTS } from '@/lib/schedule-types'
+import type { OptimizationPlacementIssue } from '@/integrations/api/optimization'
 import {
   getScheduleEntryIdentity,
   hasTimeOverlap,
@@ -65,6 +71,7 @@ interface ScheduleGridProps {
     proposedSchedule: ScheduleData,
     context: ScheduleChangeRequestContext,
   ) => Promise<ScheduleEditSaveResult> | ScheduleEditSaveResult
+  repairIssues?: OptimizationPlacementIssue[]
 }
 
 export interface ScheduleGridFocusRequest {
@@ -76,11 +83,12 @@ export interface ScheduleGridFocusRequest {
 }
 
 export interface ScheduleChangeRequestContext {
-  kind: 'move' | 'swap'
+  kind: 'move' | 'swap' | 'create'
   activeEntry: ScheduleEntry
   targetEntry?: ScheduleEntry
   targetRoom: string
   targetTime: string
+  repairIssueId?: string
 }
 
 type ProposedScheduleDropResult =
@@ -139,6 +147,55 @@ function updatePlacement(scheduleEntry: ScheduleEntry, room: string, startTime: 
       period: startTimeToSlot(startTime),
       startTime,
       endTime,
+    },
+  }
+}
+
+function isRepairDragId(id: string) {
+  return id.startsWith(REPAIR_DRAG_PREFIX)
+}
+
+function getRepairIssueIdFromDragId(id: string) {
+  return id.slice(REPAIR_DRAG_PREFIX.length)
+}
+
+function buildDraftEntryFromIssue(
+  issue: OptimizationPlacementIssue,
+  room: string,
+  day: string,
+  startTime: string,
+): ScheduleEntry | null {
+  const repair = issue.repair
+  if (!repair?.courseId || !repair.lecturerId) return null
+
+  const sks = repair.sks ?? 3
+  const { endTime } = calculateEndTimeWithBreaks(startTime, sks)
+
+  return {
+    classId: issue.courseCode,
+    className: issue.courseName,
+    class: issue.className ?? '',
+    prodi: issue.prodi ?? '',
+    lecturers: issue.lecturerCodes,
+    room,
+    timeSlot: {
+      period: startTimeToSlot(startTime),
+      day,
+      startTime,
+      endTime,
+    },
+    sks,
+    needsLab: repair.needsLab ?? false,
+    participants: repair.participants ?? 0,
+    classType: repair.classType ?? 'pagi',
+    prayerTimeAdded: 0,
+    isOverflowToLab: false,
+    _meta: {
+      courseId: repair.courseId,
+      lecturerId: repair.lecturerId,
+      roomId: repair.roomId,
+      optimizationId: null,
+      repairIssueId: issue.id,
     },
   }
 }
@@ -270,11 +327,13 @@ export function ScheduleGrid({
   focusRequest,
   onEntrySaveRequest,
   onScheduleChangeRequest,
+  repairIssues = [],
 }: ScheduleGridProps) {
   const [currentDayIndex, setCurrentDayIndex] = useState(0)
   const [editingEntry, setEditingEntry] = useState<ScheduleEntry | null>(null)
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [activeEntry, setActiveEntry] = useState<ScheduleEntry | null>(null)
+  const [activeRepairIssue, setActiveRepairIssue] = useState<OptimizationPlacementIssue | null>(null)
   const [focusedEntryIdentity, setFocusedEntryIdentity] = useState<string | null>(null)
   const [pendingFocusTarget, setPendingFocusTarget] = useState<{
     entryIdentity: string
@@ -450,21 +509,28 @@ export function ScheduleGrid({
   const handleDragStart = (event: DragStartEvent) => {
     const { active } = event
     const activeId = String(active.id)
+    if (isRepairDragId(activeId)) {
+      const issueId = getRepairIssueIdFromDragId(activeId)
+      setActiveRepairIssue(repairIssues.find((issue) => issue.id === issueId) ?? null)
+      setActiveEntry(null)
+      return
+    }
     const entryIdentity = getEntryIdentityFromDragId(activeId)
     const entry = data.schedule.find((candidate) => getScheduleEntryIdentity(candidate) === entryIdentity)
     setActiveEntry(entry ?? null)
+    setActiveRepairIssue(null)
   }
 
   const handleDragEnd = useCallback(
     async (event: DragEndEvent) => {
       const { active, over } = event
       setActiveEntry(null)
+      setActiveRepairIssue(null)
       lastDragEndedAt.current = Date.now()
 
       if (!over) return
 
       const activeId = String(active.id)
-      const activeEntryIdentity = getEntryIdentityFromDragId(activeId)
       const overId = String(over.id)
 
       const [targetRoom, targetTime] = overId.split('|')
@@ -474,6 +540,92 @@ export function ScheduleGrid({
         toast.error('Tidak bisa memindahkan jadwal ke slot istirahat')
         return
       }
+
+      if (isRepairDragId(activeId)) {
+        const issueId = getRepairIssueIdFromDragId(activeId)
+        const issue = repairIssues.find((candidate) => candidate.id === issueId)
+        if (!issue?.repair?.draggable) {
+          toast.error(issue?.repair?.disabledReason ?? 'Issue ini belum bisa dipindahkan.')
+          return
+        }
+
+        if (issue.repair.mode === 'move-existing') {
+          const scheduleEntryId = issue.repair.scheduleEntryId
+          const entry = data.schedule.find((candidate) => candidate._meta?.scheduleId === scheduleEntryId)
+          if (!entry) {
+            toast.error('Jadwal dari issue ini tidak ditemukan di timetable.')
+            return
+          }
+          const result = buildProposedScheduleFromDrop(
+            data,
+            getScheduleEntryIdentity(entry),
+            targetRoom,
+            targetTime,
+          )
+
+          if (!result.ok) {
+            toast.error(result.error)
+            return
+          }
+          if (result.proposedSchedule === data) return
+
+          const context = {
+            ...result.context,
+            repairIssueId: issue.id,
+          }
+          if (onScheduleChangeRequest) {
+            const saveResult = await onScheduleChangeRequest(result.proposedSchedule, context)
+            if (!saveResult.ok) {
+              toast.error(saveResult.error)
+              return
+            }
+            if (saveResult.warning) toast.warning(saveResult.warning)
+            return
+          }
+          onDataChange(result.proposedSchedule)
+          return
+        }
+
+        if (issue.repair.mode === 'create-draft') {
+          const draftEntry = buildDraftEntryFromIssue(issue, targetRoom, currentDay, targetTime)
+          if (!draftEntry) {
+            toast.error('Data issue belum lengkap untuk dibuat menjadi jadwal.')
+            return
+          }
+          const placement = validateSchedulePlacement({
+            schedule: data.schedule,
+            candidate: draftEntry,
+          })
+          if (!placement.valid) {
+            toast.error(placement.message ?? 'Slot target tidak valid.')
+            return
+          }
+
+          const proposedSchedule = {
+            ...data,
+            schedule: [...data.schedule, draftEntry],
+          }
+          if (onScheduleChangeRequest) {
+            const saveResult = await onScheduleChangeRequest(proposedSchedule, {
+              kind: 'create',
+              activeEntry: draftEntry,
+              targetRoom,
+              targetTime,
+              repairIssueId: issue.id,
+            })
+            if (!saveResult.ok) {
+              toast.error(saveResult.error)
+              return
+            }
+            if (saveResult.warning) toast.warning(saveResult.warning)
+            return
+          }
+          onDataChange(proposedSchedule)
+          return
+        }
+      }
+
+      const activeEntryIdentity = getEntryIdentityFromDragId(activeId)
 
       const result = buildProposedScheduleFromDrop(
         data,
@@ -510,11 +662,12 @@ export function ScheduleGrid({
 
       onDataChange(result.proposedSchedule)
     },
-    [data, onDataChange, onScheduleChangeRequest],
+    [currentDay, data, onDataChange, onScheduleChangeRequest, repairIssues],
   )
 
   const handleDragCancel = useCallback((_event: DragCancelEvent) => {
     setActiveEntry(null)
+    setActiveRepairIssue(null)
     lastDragEndedAt.current = Date.now()
   }, [])
 
@@ -660,8 +813,10 @@ export function ScheduleGrid({
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
-      <div ref={gridRootRef} className="w-full max-w-full overflow-hidden rounded-lg">
-        <Card className="w-full bg-card" style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'top left' }}>
+      <div className="flex w-full max-w-full flex-col gap-4 lg:flex-row lg:items-start">
+        {repairIssues.length > 0 ? <ScheduleRepairTray issues={repairIssues} /> : null}
+        <div ref={gridRootRef} className="min-w-0 flex-1 overflow-hidden rounded-lg">
+          <Card className="w-full bg-card" style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'top left' }}>
           <CardHeader className="flex flex-row items-center justify-between ">
             <CardTitle className={isCompact ? 'text-lg' : 'text-xl'}>{currentDay}</CardTitle>
             <div className="flex items-center gap-2">
@@ -802,11 +957,14 @@ export function ScheduleGrid({
               })}
             </div>
           </CardContent>
-        </Card>
+          </Card>
+        </div>
       </div>
 
       <DragOverlay>
-        {activeEntry && (
+        {activeRepairIssue ? (
+          <ScheduleRepairOverlay issue={activeRepairIssue} />
+        ) : activeEntry ? (
           <div
             className="opacity-80"
             style={{
@@ -831,7 +989,7 @@ export function ScheduleGrid({
               }
             />
           </div>
-        )}
+        ) : null}
       </DragOverlay>
 
       <ScheduleEditSheet

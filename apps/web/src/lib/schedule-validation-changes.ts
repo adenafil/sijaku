@@ -72,5 +72,29 @@ export function buildValidateScheduleChanges(
     }
   }
 
+  for (const [id, currentEntry] of currentById.entries()) {
+    if (baseById.has(id) || currentEntry._meta?.scheduleId) continue;
+
+    const day = DAY_TO_API_ENUM[currentEntry.timeSlot.day]
+    const roomId = roomCodeToIdMap.get(currentEntry.room) ?? currentEntry._meta?.roomId
+    const courseId = currentEntry._meta?.courseId
+    const lecturerId = currentEntry._meta?.lecturerId
+
+    if (!day || !roomId || !courseId || !lecturerId) continue;
+
+    changes.push({
+      action: 'create',
+      data: {
+        courseId,
+        lecturerId,
+        roomId,
+        day,
+        startSlot: startTimeToSlot(currentEntry.timeSlot.startTime),
+        duration: computeDurationSlots(currentEntry),
+        repairIssueId: currentEntry._meta?.repairIssueId,
+      },
+    })
+  }
+
   return changes
 }

@@ -4,10 +4,12 @@ import { ArrowLeft, RefreshCw, XCircle } from 'lucide-react'
 
 import { AuthenticatedLayout } from '@/components/authenticated-layout'
 import { DashboardHeader } from '@/components/dashboard-header'
+import { OptimizationPlacementIssuesPanel } from '@/components/optimization/optimization-placement-issues-panel'
 import SchedulePage from '@/components/schedule'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useOptimizationPlacementIssues } from '@/integrations/api/optimization'
 import { useSchedules } from '@/integrations/api/schedules'
 import { requireAuthBeforeLoad } from '@/lib/route-auth'
 import { transformSchedulesToScheduleData } from '@/lib/schedule-transformer'
@@ -20,6 +22,7 @@ export const Route = createFileRoute('/optimization/$id/view-complex')({
 function ViewComplexPage() {
   const { id } = Route.useParams()
   const { data: schedules, isLoading, error, refetch, isRefetching } = useSchedules({ optimizationId: id })
+  const placementIssuesQuery = useOptimizationPlacementIssues(id)
   const scheduleData = useMemo(
     () => (schedules ? transformSchedulesToScheduleData(schedules) : undefined),
     [schedules],
@@ -68,6 +71,14 @@ function ViewComplexPage() {
         density="compact"
         interactionMode="direct-edit"
         enableMobileDirectEditAssist
+        repairIssues={placementIssuesQuery.data}
+        footer={
+          <OptimizationPlacementIssuesPanel
+            issues={placementIssuesQuery.data}
+            isLoading={placementIssuesQuery.isLoading}
+            isError={placementIssuesQuery.isError}
+          />
+        }
       />
     </AuthenticatedLayout>
   )

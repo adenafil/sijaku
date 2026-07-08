@@ -8,8 +8,13 @@ import {
 } from 'timetable-sa';
 import type { SAConfig, ProgressStats, SolverDiagnostics } from 'timetable-sa';
 import { ActivityType, OptimizationStatus } from '@sijaku/database';
-import type { TimetableState, ScheduleEntry } from '../types/index.js';
+import type {
+  TimetableState,
+  ScheduleEntry,
+  OptimizationPlacementIssueDraft,
+} from '../types/index.js';
 import { generateInitialSolution } from '../utils/initial-solution.js';
+import { buildHardViolationPlacementIssues } from '../utils/hard-violation-placement-issues.js';
 import { calculateEndTime } from '../utils/time.js';
 import {
   clearPreferredTimeCache,
@@ -25,6 +30,7 @@ import {
   getOptimizationResult,
   saveOperatorStats,
   saveViolations,
+  savePlacementIssues,
 } from '../database/index.js';
 import {
   buildOptimizationMasterDataUnavailableMessage,
@@ -267,6 +273,7 @@ export async function processOptimizationJob(job: Job) {
       randomize: true,
       seed: initialSolutionSeed,
     });
+    await savePlacementIssues(optimizationId, initialState.placementIssues ?? []);
 
     if (initialState.schedule.length === 0) {
       throw new Error(
@@ -647,6 +654,49 @@ export async function processOptimizationJob(job: Job) {
     }
 
     const saveResult = await saveScheduleEntries(optimizationId, versionId, entries);
+    const scheduledEntryLookup = new Map(
+      solution.state.schedule.map((entry) => [
+        `${entry.classId}:${typeof entry.class === 'string' ? entry.class : entry.class?.[0] || ''}:${entry.lecturers?.[0] || ''}:${entry.room}`,
+        entry,
+      ]),
+    );
+    const saveRejectedIssues: OptimizationPlacementIssueDraft[] =
+      saveResult.validationReport.rejectedEntries.map((entry) => {
+        const scheduleEntry = scheduledEntryLookup.get(
+          `${entry.courseId}:${entry.className || ''}:${entry.lecturerId || ''}:${entry.roomId}`,
+        );
+
+        return {
+          type: 'SAVE_REJECTED',
+          severity: 'BLOCKER',
+          courseCode: entry.courseId,
+          courseName: scheduleEntry?.className ?? entry.courseId,
+          className: entry.className ?? null,
+          prodi: Array.isArray(scheduleEntry?.prodi)
+            ? scheduleEntry.prodi.join(', ')
+            : scheduleEntry?.prodi ?? null,
+          classType: scheduleEntry?.classType ?? null,
+          lecturerCodes: entry.lecturerId ? [entry.lecturerId] : [],
+          roomCode: entry.roomId,
+          day: entry.day,
+          startTime: entry.startTime ?? null,
+          endTime: entry.endTime ?? null,
+          reason: `Hasil optimizer tidak disimpan karena ${entry.reasons.join(', ')}.`,
+          details: {
+            source: 'save_schedule_entries',
+            reasons: entry.reasons,
+          },
+        };
+      });
+    const hardViolationIssues = buildHardViolationPlacementIssues(
+      solution.state.schedule,
+      solution.violations,
+    );
+    await savePlacementIssues(optimizationId, [
+      ...(initialState.placementIssues ?? []),
+      ...hardViolationIssues,
+      ...saveRejectedIssues,
+    ]);
 
     console.log(`\n📊 =========================================`);
     console.log(`📊 SCHEDULE SAVING VALIDATION REPORT`);

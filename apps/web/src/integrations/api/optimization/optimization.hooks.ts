@@ -12,6 +12,7 @@ import {
   cancelOptimization,
   retryOptimization,
   getOptimizationProgress,
+  getOptimizationPlacementIssues,
   getQueueStatus,
   getActiveJobs,
   deleteOptimization,
@@ -124,6 +125,16 @@ export function useOptimizationProgress(id: string) {
       if (data.progress >= 1) return false
       return 1000
     },
+  })
+}
+
+export function useOptimizationPlacementIssues(id: string) {
+  return useQuery({
+    queryKey: optimizationKeys.placementIssues(id),
+    queryFn: () => getOptimizationPlacementIssues({ data: { id } }),
+    enabled: !!id,
+    staleTime: 30_000,
+    retry: 1,
   })
 }
 

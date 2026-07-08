@@ -316,6 +316,7 @@ const validateScheduleChangeDataSchema = z.strictObject({
   day: dayOfWeekSchema.optional(),
   startSlot: z.number().int().min(1).max(17).optional(),
   duration: z.number().int().min(1).max(4).optional(),
+  repairIssueId: z.string().optional(),
 })
 
 const validateScheduleChangeSchema = z.strictObject({
@@ -327,6 +328,7 @@ const validateScheduleChangeSchema = z.strictObject({
 const validateWithWorkerDtoSchema = z.strictObject({
   optimizationId: stringIdSchema,
   changes: z.array(validateScheduleChangeSchema),
+  resolvedPlacementIssueIds: z.array(z.string()).optional(),
 }) satisfies z.ZodType<ValidateWithWorkerDto>
 
 export const validateWithWorkerInputSchema = z.strictObject({

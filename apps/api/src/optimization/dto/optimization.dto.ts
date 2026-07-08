@@ -1,4 +1,9 @@
-import { AlgorithmType, OptimizationStatus } from '@sijaku/database';
+import {
+  AlgorithmType,
+  OptimizationPlacementIssueSeverity,
+  OptimizationPlacementIssueType,
+  OptimizationStatus,
+} from '@sijaku/database';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -286,6 +291,68 @@ export class OptimizationParamsDto {
   operatorSelectionMode?:
     | (typeof CANONICAL_OPERATOR_SELECTION_MODES)[number]
     | (typeof LEGACY_OPERATOR_SELECTION_MODES)[number];
+}
+
+export class OptimizationPlacementIssueDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: OptimizationPlacementIssueType })
+  type!: OptimizationPlacementIssueType;
+
+  @ApiProperty({ enum: OptimizationPlacementIssueSeverity })
+  severity!: OptimizationPlacementIssueSeverity;
+
+  @ApiProperty()
+  courseCode!: string;
+
+  @ApiProperty()
+  courseName!: string;
+
+  @ApiPropertyOptional()
+  className?: string | null;
+
+  @ApiPropertyOptional()
+  prodi?: string | null;
+
+  @ApiPropertyOptional()
+  classType?: string | null;
+
+  @ApiProperty({ type: [String] })
+  lecturerCodes!: string[];
+
+  @ApiPropertyOptional()
+  roomCode?: string | null;
+
+  @ApiPropertyOptional()
+  day?: string | null;
+
+  @ApiPropertyOptional()
+  startTime?: string | null;
+
+  @ApiPropertyOptional()
+  endTime?: string | null;
+
+  @ApiProperty()
+  reason!: string;
+
+  @ApiPropertyOptional()
+  details?: Record<string, unknown> | null;
+
+  @ApiProperty()
+  createdAt!: Date;
+
+  @ApiPropertyOptional()
+  resolvedAt?: Date | null;
+
+  @ApiPropertyOptional()
+  resolvedBy?: string | null;
+
+  @ApiPropertyOptional()
+  resolvedScheduleEntryId?: string | null;
+
+  @ApiPropertyOptional()
+  repair?: Record<string, unknown>;
 }
 
 export class RunOptimizationDto {

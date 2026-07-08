@@ -31,6 +31,40 @@ export interface ScheduleEntry {
   initialViolationSummary?: string[];
 }
 
+export type OptimizationPlacementIssueType =
+  | 'UNSCHEDULED'
+  | 'FORCED_PLACEMENT'
+  | 'ROOM_FALLBACK'
+  | 'SAVE_REJECTED'
+  | 'HARD_VIOLATION';
+
+export type OptimizationPlacementIssueSeverity = 'BLOCKER' | 'WARNING';
+
+export type PlacementIssueJsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | PlacementIssueJsonValue[]
+  | { [key: string]: PlacementIssueJsonValue };
+
+export interface OptimizationPlacementIssueDraft {
+  type: OptimizationPlacementIssueType;
+  severity: OptimizationPlacementIssueSeverity;
+  courseCode: string;
+  courseName: string;
+  className?: string | null;
+  prodi?: string | null;
+  classType?: string | null;
+  lecturerCodes: string[];
+  roomCode?: string | null;
+  day?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  reason: string;
+  details?: { [key: string]: PlacementIssueJsonValue } | null;
+}
+
 /**
  * Complete timetable state
  *
@@ -57,4 +91,6 @@ export interface TimetableState {
    * Available lecturers
    */
   lecturers: Lecturer[];
+
+  placementIssues?: OptimizationPlacementIssueDraft[];
 }

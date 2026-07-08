@@ -13,6 +13,8 @@ export const optimizationKeys = {
     [...optimizationKeys.all, 'list', filters] as const,
   detail: (id: string) => [...optimizationKeys.all, id] as const,
   progress: (id: string) => [...optimizationKeys.all, 'progress', id] as const,
+  placementIssues: (id: string) =>
+    [...optimizationKeys.all, id, 'placement-issues'] as const,
   queue: () => [...optimizationKeys.all, 'queue'] as const,
   activeJobs: () => [...optimizationKeys.all, 'active-jobs'] as const,
 }
