@@ -27,16 +27,14 @@ describe('ConstraintChecker', () => {
       maxDailyPeriods: 6,
       compactness: 7,
       prayerTimeOverlap: 8,
-      eveningClassPriority: 9,
-      overflowPenalty: 10,
-      classDailyCourseLoadPreference: 11,
+      overflowPenalty: 9,
+      classDailyCourseLoadPreference: 10,
     });
 
     expect(checker.getConstraintNames().soft).toEqual([
       'Lecturer Unavailability',
       'Daily Campus Consistency',
-      'Max Daily Periods',
-      'Evening Class Priority',
+      'Max Daily Periods'
     ]);
     expect(checker.getConstraintNames().soft).not.toContain('Compactness');
     expect(checker.getConstraintNames().soft).not.toContain('Prayer Time Overlap');

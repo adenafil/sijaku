@@ -27,7 +27,6 @@ describe('solver factory metadata', () => {
     expect(constraintNames).toContain('Lecturer Unavailability');
     expect(constraintNames).toContain('Daily Campus Consistency');
     expect(constraintNames).toContain('Max Daily Periods');
-    expect(constraintNames).toContain('Evening Class Priority');
   });
 
   test('registers max daily periods as a soft constraint', () => {
@@ -36,14 +35,6 @@ describe('solver factory metadata', () => {
     expect(softConstraints.map((constraint) => constraint.name)).toContain('Max Daily Periods');
   });
 
-  test('builds evening class priority with fixed weight 100', () => {
-    const eveningConstraint = buildSoftConstraints().find(
-      (constraint) => constraint.name === 'Evening Class Priority',
-    );
-
-    expect(eveningConstraint).toBeDefined();
-    expect(eveningConstraint?.weight).toBe(100);
-  });
 
   test('buildConstraints matches the combined active hard and soft builders', () => {
     const combinedNames = buildConstraints().map((constraint) => constraint.name);

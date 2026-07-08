@@ -59,7 +59,6 @@ export function buildSoftConstraints(
     new Unavailability(weights.unavailability ?? 35),
     new DailyCampusConsistency(weights.dailyCampusConsistency ?? 10),
     new MaxDailyPeriods(weights.maxDailyPeriods ?? 28),
-    // new EveningClassPriority(100),
   ];
 }
 
