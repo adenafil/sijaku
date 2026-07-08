@@ -192,7 +192,7 @@ describe('optimization page helpers', () => {
 
   it('exposes updated medium and slow preset baselines to the settings UI', () => {
     expect(buildOptimizationParamsPayload(getPresetConfig('FAST'))).toMatchObject({
-      tabuSearchEnabled: false,
+      tabuSearchEnabled: true,
     })
 
     expect(buildOptimizationParamsPayload(getPresetConfig('MEDIUM'))).toMatchObject({

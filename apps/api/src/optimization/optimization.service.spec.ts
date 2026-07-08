@@ -168,7 +168,7 @@ describe('OptimizationService', () => {
             reheatingFactor: 150,
             maxReheats: 10,
             logInterval: 500,
-            tabuSearchEnabled: false,
+            tabuSearchEnabled: true,
             tabuTenure: 50,
             maxTabuListSize: 1000,
             aspirationEnabled: true,

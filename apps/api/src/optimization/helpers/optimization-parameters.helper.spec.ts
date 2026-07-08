@@ -73,7 +73,7 @@ describe('optimization parameters helper', () => {
       reheatingThreshold: 500,
       reheatingFactor: 150,
       maxReheats: 10,
-      tabuSearchEnabled: false,
+      tabuSearchEnabled: true,
       tabuTenure: 50,
       maxTabuListSize: 1000,
       aspirationEnabled: true,

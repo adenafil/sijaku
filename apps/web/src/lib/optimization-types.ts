@@ -98,7 +98,9 @@ export const PRESET_SA_CONFIGS: Record<OptimizationPreset, SAConfig> = {
     reheatingThreshold: 500,
     reheatingFactor: 150,
     maxReheats: 10,
-    tabuSearchEnabled: false,
+    tabuSearchEnabled: true,
+    tabuTenure: 50,
+    maxTabuListSize: 1_000,
     enableIntensification: false,
     logging: {
       ...DEFAULT_SA_CONFIG.logging,

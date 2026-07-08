@@ -33,7 +33,10 @@ const SHARED_PRESET_PARAMETERS = {
   enableIntensification: false,
 } as const;
 
-const PRESET_PARAMETER_MATRIX: Record<OptimizationPreset, PresetOptimizationParameters> = {
+const PRESET_PARAMETER_MATRIX: Record<
+  OptimizationPreset,
+  PresetOptimizationParameters
+> = {
   [OptimizationPreset.FAST]: {
     ...SHARED_PRESET_PARAMETERS,
     maxIterations: 20_000,
@@ -41,6 +44,9 @@ const PRESET_PARAMETER_MATRIX: Record<OptimizationPreset, PresetOptimizationPara
     reheatingFactor: 150,
     maxReheats: 10,
     logInterval: 500,
+    tabuSearchEnabled: true,
+    tabuTenure: 50,
+    maxTabuListSize: 1_000,
   },
   [OptimizationPreset.MEDIUM]: {
     ...SHARED_PRESET_PARAMETERS,
