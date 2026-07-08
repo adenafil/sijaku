@@ -16,7 +16,7 @@ export const DEFAULT_PAGI_CONFIG: Required<TimeSlotGenerationConfig> = {
 
 export const DEFAULT_SORE_CONFIG: Required<TimeSlotGenerationConfig> = {
   startTime: "15:30",
-  endTime: "21:00",
+  endTime: "19:20",
   slotDuration: 50,
 };
 
