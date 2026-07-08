@@ -19,7 +19,11 @@ interface MyRouterContext {
 }
 
 const THEME_STORAGE_KEY = 'uctp-theme'
-const THEME_DEFAULT = 'system' as const
+/**
+ * The default theme for the application.
+ * because i see people love to complain about dark mode, we will default to light mode
+ */
+const THEME_DEFAULT = 'light' as const
 const THEME_INIT_SCRIPT = getThemeInitScript(THEME_STORAGE_KEY, THEME_DEFAULT)
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({

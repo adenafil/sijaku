@@ -11,7 +11,12 @@ export class MaxDailyPeriods implements Constraint<TimetableState> {
   type = 'soft' as const;
   weight: number;
 
-  private static readonly GLOBAL_MAX_DAILY_PERIODS = 9;
+  /**
+   * The maximum number of periods/SKS a lecturer should ideally teach in a single day.
+   * This is a soft constraint, so exceeding this limit will not invalidate the schedule,
+   * but it will reduce the score of the timetable.
+   */
+  private static readonly GLOBAL_MAX_DAILY_PERIODS = 6;
 
   constructor(weight: number = 25) {
     this.weight = weight;

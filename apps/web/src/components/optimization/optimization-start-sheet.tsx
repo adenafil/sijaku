@@ -871,7 +871,7 @@ export function OptimizationStartSheet({
                   </CardContent>
                 </Card>
 
-                {/* <Card className="mt-5 border-transparent bg-muted/10 shadow-sm shadow-black/5">
+                <Card className="hidden mt-5 border-transparent bg-muted/10 shadow-sm shadow-black/5">
                   <CardHeader>
                     <CardTitle className="text-base">Intensification</CardTitle>
                   </CardHeader>
@@ -1173,7 +1173,7 @@ export function OptimizationStartSheet({
                       </FieldShell>
                     </div>
                   </CardContent>
-                </Card> */}
+                </Card>
               </div>
             ) : null}
           </div>
