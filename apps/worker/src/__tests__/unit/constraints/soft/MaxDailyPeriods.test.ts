@@ -61,7 +61,7 @@ describe('MaxDailyPeriods', () => {
   });
 
   describe('evaluate', () => {
-    test('returns 1 when lecturer is within the global 9-period limit', () => {
+    test('returns 1 when lecturer is within the global 6-period limit', () => {
       const state = createMockState(
         [
           createMockScheduleEntry({
@@ -84,7 +84,7 @@ describe('MaxDailyPeriods', () => {
         [
           createMockScheduleEntry({
             lecturers: ['D001'],
-            sks: 9,
+            sks: 6,
             timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
           }),
         ],
@@ -97,7 +97,7 @@ describe('MaxDailyPeriods', () => {
       expect(result).toBe(1);
     });
 
-    test('returns 0 when a lecturer-day exceeds 9 periods', () => {
+    test('returns 0 when a lecturer-day exceeds 6 periods', () => {
       const state = createMockState(
         [
           createMockScheduleEntry({
@@ -194,13 +194,13 @@ describe('MaxDailyPeriods', () => {
         [
           createMockScheduleEntry({
             lecturers: ['D001'],
-            sks: 9,
+            sks: 6,
             timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
           }),
           createMockScheduleEntry({
             classId: 'CS102',
             lecturers: ['D001'],
-            sks: 9,
+            sks: 6,
             timeSlot: { day: 'Tuesday', startTime: '08:00', endTime: '09:30', period: 1 },
           }),
         ],
@@ -276,7 +276,7 @@ describe('MaxDailyPeriods', () => {
       expect(description).toContain('exceeds preferred max daily periods');
       expect(description).toContain('Monday');
       expect(description).toContain('10');
-      expect(description).toContain('9');
+      expect(description).toContain('6');
     });
   });
 
