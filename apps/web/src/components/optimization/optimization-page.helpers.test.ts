@@ -164,6 +164,20 @@ describe('optimization page helpers', () => {
     })
   })
 
+  it('resolves Tabu labels from effective preset config with advanced overrides', () => {
+    expect(
+      applyOptimizationAdvancedOverrides('FAST' satisfies OptimizationPreset, {
+        tabuSearchEnabled: true,
+      }).tabuSearchEnabled,
+    ).toBe(true)
+
+    expect(
+      applyOptimizationAdvancedOverrides('MEDIUM' satisfies OptimizationPreset, {
+        tabuSearchEnabled: false,
+      }).tabuSearchEnabled,
+    ).toBe(false)
+  })
+
   it('builds sparse overrides relative to the selected preset baseline', () => {
     const config = applyOptimizationAdvancedOverrides('MEDIUM' satisfies OptimizationPreset, {
       maxIterations: 88_000,
@@ -177,6 +191,10 @@ describe('optimization page helpers', () => {
   })
 
   it('exposes updated medium and slow preset baselines to the settings UI', () => {
+    expect(buildOptimizationParamsPayload(getPresetConfig('FAST'))).toMatchObject({
+      tabuSearchEnabled: false,
+    })
+
     expect(buildOptimizationParamsPayload(getPresetConfig('MEDIUM'))).toMatchObject({
       maxIterations: 60_000,
       reheatingThreshold: 50_000_000,
@@ -200,5 +218,13 @@ describe('optimization page helpers', () => {
       aspirationEnabled: true,
       logInterval: 2_000,
     })
+  })
+
+  it('shows read-only Tabu strategy labels in the preset picker', () => {
+    expect(optimizationDialogSource).toContain('Tanpa Tabu')
+    expect(optimizationDialogSource).toContain('Tabu aktif')
+    expect(optimizationDialogSource).toContain('applyOptimizationAdvancedOverrides(')
+    expect(optimizationDialogSource).toContain('option.value')
+    expect(optimizationDialogSource).toContain('activeOverrides')
   })
 })

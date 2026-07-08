@@ -4,21 +4,28 @@ import {
   apiFetchJson,
   buildQueryString,
 } from '../server-api-client';
+import {
+  bulkDeleteInputSchema,
+  createLecturerInputSchema,
+  idInputSchema,
+  lecturerFiltersSchema,
+  lecturerUnavailabilityInputSchema,
+  removeLecturerUnavailabilityInputSchema,
+  updateLecturerInputSchema,
+  validateWith,
+} from '../server-function-schemas';
 import type {
-  AddLecturerUnavailabilityDto,
   BulkDeleteResult,
-  CreateLecturerDto,
   Lecturer,
   LecturerFilters,
   PaginatedLecturers,
-  UpdateLecturerDto,
 } from './lecturers.types';
 
 const BASE_URL = '/lecturers';
 export const LECTURERS_EXPORT_ENDPOINT = '/import/lecturers/export';
 
 export const getLecturers = createServerFn({ method: 'GET' })
-  .inputValidator((filters?: LecturerFilters) => filters)
+  .validator(validateWith<LecturerFilters | undefined>(lecturerFiltersSchema))
   .handler(async ({ data: filters }): Promise<PaginatedLecturers> => {
     return apiFetchJson<PaginatedLecturers>(
       `${BASE_URL}${buildQueryString(filters)}`,
@@ -27,7 +34,7 @@ export const getLecturers = createServerFn({ method: 'GET' })
   });
 
 export const getLecturerById = createServerFn({ method: 'GET' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<Lecturer> => {
     return apiFetchJson<Lecturer>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to fetch lecturer',
@@ -43,7 +50,7 @@ export const getAllLecturers = createServerFn({ method: 'GET' })
   });
 
 export const createLecturer = createServerFn({ method: 'POST' })
-  .inputValidator((data: { data: CreateLecturerDto }) => data)
+  .validator(validateWith(createLecturerInputSchema))
   .handler(async ({ data }): Promise<Lecturer> => {
     return apiFetchJson<Lecturer>(BASE_URL, {
       errorMessage: 'Failed to create lecturer',
@@ -54,7 +61,7 @@ export const createLecturer = createServerFn({ method: 'POST' })
   });
 
 export const updateLecturer = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string; data: UpdateLecturerDto }) => data)
+  .validator(validateWith(updateLecturerInputSchema))
   .handler(async ({ data }): Promise<Lecturer> => {
     return apiFetchJson<Lecturer>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to update lecturer',
@@ -65,7 +72,7 @@ export const updateLecturer = createServerFn({ method: 'POST' })
   });
 
 export const deleteLecturer = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to delete lecturer',
@@ -75,7 +82,7 @@ export const deleteLecturer = createServerFn({ method: 'POST' })
   });
 
 export const bulkDeleteLecturers = createServerFn({ method: 'POST' })
-  .inputValidator((data: { ids: string[] }) => data)
+  .validator(validateWith(bulkDeleteInputSchema))
   .handler(async ({ data }): Promise<BulkDeleteResult> => {
     return apiFetchJson<BulkDeleteResult>(`${BASE_URL}/bulk-delete`, {
       errorMessage: 'Failed to delete lecturers',
@@ -86,7 +93,7 @@ export const bulkDeleteLecturers = createServerFn({ method: 'POST' })
   });
 
 export const addLecturerUnavailability = createServerFn({ method: 'POST' })
-  .inputValidator((data: { lecturerId: string; data: AddLecturerUnavailabilityDto }) => data)
+  .validator(validateWith(lecturerUnavailabilityInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.lecturerId}/unavailability`, {
       errorMessage: 'Failed to add unavailability',
@@ -97,7 +104,7 @@ export const addLecturerUnavailability = createServerFn({ method: 'POST' })
   });
 
 export const removeLecturerUnavailability = createServerFn({ method: 'POST' })
-  .inputValidator((data: { lecturerId: string; unavailabilityId: string }) => data)
+  .validator(validateWith(removeLecturerUnavailabilityInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.lecturerId}/unavailability/${data.unavailabilityId}`, {
       errorMessage: 'Failed to remove unavailability',

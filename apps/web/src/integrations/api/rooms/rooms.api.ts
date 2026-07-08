@@ -4,21 +4,27 @@ import {
   apiFetchJson,
   buildQueryString,
 } from '../server-api-client';
+import {
+  bulkDeleteInputSchema,
+  createRoomInputSchema,
+  idInputSchema,
+  roomAvailabilityInputSchema,
+  roomFiltersSchema,
+  updateRoomInputSchema,
+  validateWith,
+} from '../server-function-schemas';
 import type {
   BulkDeleteResult,
-  CreateRoomDto,
   PaginatedRooms,
   Room,
-  RoomAvailabilityQuery,
   RoomFilters,
-  UpdateRoomDto,
 } from './rooms.types';
 
 const BASE_URL = '/rooms';
 export const ROOMS_EXPORT_ENDPOINT = '/import/rooms/export';
 
 export const getRooms = createServerFn({ method: 'GET' })
-  .inputValidator((filters?: RoomFilters) => filters)
+  .validator(validateWith<RoomFilters | undefined>(roomFiltersSchema))
   .handler(async ({ data: filters }): Promise<PaginatedRooms> => {
     return apiFetchJson<PaginatedRooms>(`${BASE_URL}${buildQueryString(filters)}`, {
       errorMessage: 'Failed to fetch rooms',
@@ -26,7 +32,7 @@ export const getRooms = createServerFn({ method: 'GET' })
   });
 
 export const getRoomById = createServerFn({ method: 'GET' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<Room> => {
     return apiFetchJson<Room>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to fetch room',
@@ -34,7 +40,7 @@ export const getRoomById = createServerFn({ method: 'GET' })
   });
 
 export const createRoom = createServerFn({ method: 'POST' })
-  .inputValidator((data: { data: CreateRoomDto }) => data)
+  .validator(validateWith(createRoomInputSchema))
   .handler(async ({ data }): Promise<Room> => {
     return apiFetchJson<Room>(BASE_URL, {
       errorMessage: 'Failed to create room',
@@ -45,7 +51,7 @@ export const createRoom = createServerFn({ method: 'POST' })
   });
 
 export const updateRoom = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string; data: UpdateRoomDto }) => data)
+  .validator(validateWith(updateRoomInputSchema))
   .handler(async ({ data }): Promise<Room> => {
     return apiFetchJson<Room>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to update room',
@@ -56,7 +62,7 @@ export const updateRoom = createServerFn({ method: 'POST' })
   });
 
 export const deleteRoom = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to delete room',
@@ -66,7 +72,7 @@ export const deleteRoom = createServerFn({ method: 'POST' })
   });
 
 export const bulkDeleteRooms = createServerFn({ method: 'POST' })
-  .inputValidator((data: { ids: string[] }) => data)
+  .validator(validateWith(bulkDeleteInputSchema))
   .handler(async ({ data }): Promise<BulkDeleteResult> => {
     return apiFetchJson<BulkDeleteResult>(`${BASE_URL}/bulk-delete`, {
       errorMessage: 'Failed to delete rooms',
@@ -77,7 +83,7 @@ export const bulkDeleteRooms = createServerFn({ method: 'POST' })
   });
 
 export const getAvailableRooms = createServerFn({ method: 'GET' })
-  .inputValidator((data?: { query?: RoomAvailabilityQuery }) => data)
+  .validator(validateWith(roomAvailabilityInputSchema))
   .handler(async ({ data }): Promise<Room[]> => {
     return apiFetchJson<Room[]>(
       `${BASE_URL}/available${buildQueryString(data?.query)}`,
@@ -86,7 +92,7 @@ export const getAvailableRooms = createServerFn({ method: 'GET' })
   });
 
 export const toggleRoomActive = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<Room> => {
     return apiFetchJson<Room>(`${BASE_URL}/${data.id}/toggle-active`, {
       errorMessage: 'Failed to toggle room status',

@@ -3,8 +3,25 @@ import {
   buildRowsFromLecturer,
   expandRowsToUnavailabilities,
   groupUnavailabilitiesToRows,
+  validateLecturerFormData,
   validateUnavailabilityRows,
 } from './lecturer-form-dialog'
+
+describe('lecturer form validation', () => {
+  it('blocks an empty add form with required lecturer field messages', () => {
+    const validation = validateLecturerFormData({
+      code: '',
+      name: '   ',
+      prodiId: '',
+    })
+
+    expect(validation.issues).toEqual([
+      'Lecturer code is required.',
+      'Lecturer name is required.',
+      'Program Studi is required.',
+    ])
+  })
+})
 
 describe('lecturer unavailability helpers', () => {
   it('groups entries with the same slot range into one multi-day row', () => {

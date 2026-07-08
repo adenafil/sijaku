@@ -29,6 +29,11 @@ import {
 } from '@/components/ui/select'
 import type { Lecturer } from '@/integrations/api/lecturers/lecturers.types'
 import { cn } from '@/lib/utils'
+import {
+  formatFormErrorMessage,
+  validateRequiredFields,
+  type FormValidationResult,
+} from '@/lib/form-validation'
 import { Loader2, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -38,10 +43,24 @@ interface LecturerFormDialogProps {
   onClose: () => void
 }
 
-interface FormData {
+export interface LecturerFormData {
   code: string
   name: string
   prodiId: string
+}
+
+const LECTURER_FIELD_LABELS = {
+  code: 'Lecturer code',
+  name: 'Lecturer name',
+  prodiId: 'Program Studi',
+}
+
+export function validateLecturerFormData(formData: LecturerFormData): FormValidationResult {
+  return validateRequiredFields([
+    { value: formData.code, message: 'Lecturer code is required.' },
+    { value: formData.name, message: 'Lecturer name is required.' },
+    { value: formData.prodiId, message: 'Program Studi is required.' },
+  ])
 }
 
 export interface UnavailabilityFormItem {
@@ -273,7 +292,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
   const addUnavailability = useAddLecturerUnavailability()
   const removeUnavailability = useRemoveLecturerUnavailability()
 
-  const [formData, setFormData] = useState<FormData>({
+  const [formData, setFormData] = useState<LecturerFormData>({
     code: '',
     name: '',
     prodiId: '',
@@ -304,7 +323,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
     setUnavailabilityRowErrors({})
   }
 
-  const updateFormData = (patch: Partial<FormData>) => {
+  const updateFormData = (patch: Partial<LecturerFormData>) => {
     hasUserEditedFormRef.current = true
     setFormData((prev) => ({ ...prev, ...patch }))
   }
@@ -358,6 +377,12 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    const formValidation = validateLecturerFormData(formData)
+    if (formValidation.issues.length > 0) {
+      toast.error(formValidation.issues[0])
+      return
+    }
+
     const validation = validateUnavailabilityRows(unavailabilityRows)
     setUnavailabilityIssues(validation.issues)
     setUnavailabilityRowErrors(validation.rowErrors)
@@ -385,7 +410,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
       onClose()
       resetForm()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to save lecturer')
+      toast.error(formatFormErrorMessage(error, 'Failed to save lecturer', LECTURER_FIELD_LABELS))
     }
   }
 

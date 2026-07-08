@@ -1,5 +1,9 @@
 import { createServerFn } from '@tanstack/react-start';
 import { apiFetchJson, buildQueryString } from '../server-api-client';
+import {
+  recentActivityInputSchema,
+  validateWith,
+} from '../server-function-schemas';
 
 import type {
   DashboardOptimizationProgress,
@@ -36,7 +40,7 @@ export const getWeeklyDistribution = createServerFn({ method: 'GET' }).handler(
 );
 
 export const getRecentActivity = createServerFn({ method: 'GET' })
-  .inputValidator((data?: { page?: number; limit?: number }) => data)
+  .validator(validateWith(recentActivityInputSchema))
   .handler(async ({ data }): Promise<RecentActivity> => {
     return apiFetchJson<RecentActivity>(
       `${BASE_URL}/recent-activity${buildQueryString(data)}`,

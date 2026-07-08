@@ -17,6 +17,7 @@ import {
   MaxDailyPeriods,
   Unavailability,
   DailyCampusConsistency,
+  EveningClassPriority,
 } from '../constraints/soft/index.js';
 import {
   ChangeTimeSlot,
@@ -55,9 +56,10 @@ export function buildSoftConstraints(
   weights: ActiveSoftConstraintWeights = {},
 ): Constraint<TimetableState>[] {
   return [
-    new Unavailability(weights.unavailability ?? 10),
-    new DailyCampusConsistency(weights.dailyCampusConsistency ?? 15),
-    new MaxDailyPeriods(weights.maxDailyPeriods ?? 25),
+    new Unavailability(weights.unavailability ?? 35),
+    new DailyCampusConsistency(weights.dailyCampusConsistency ?? 10),
+    new MaxDailyPeriods(weights.maxDailyPeriods ?? 28),
+    // new EveningClassPriority(100),
   ];
 }
 

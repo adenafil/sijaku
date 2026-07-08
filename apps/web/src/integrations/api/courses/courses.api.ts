@@ -4,22 +4,31 @@ import {
   apiFetchJson,
   buildQueryString,
 } from '../server-api-client';
+import {
+  assignLecturerInputSchema,
+  assignRoomInputSchema,
+  bulkDeleteInputSchema,
+  courseFiltersSchema,
+  createCourseInputSchema,
+  getCourseByCodeInputSchema,
+  idInputSchema,
+  removeLecturerInputSchema,
+  removeRoomInputSchema,
+  replaceCourseLecturersInputSchema,
+  updateCourseInputSchema,
+  validateWith,
+} from '../server-function-schemas';
 import type {
-  AssignLecturerDto,
-  AssignRoomDto,
   BulkDeleteResult,
   Course,
   CourseFilters,
-  CreateCourseDto,
   PaginatedCourses,
-  ReplaceCourseLecturersDto,
-  UpdateCourseDto,
 } from './courses.types';
 
 const BASE_URL = '/courses';
 
 export const getCourses = createServerFn({ method: 'GET' })
-  .inputValidator((filters?: CourseFilters) => filters)
+  .validator(validateWith<CourseFilters | undefined>(courseFiltersSchema))
   .handler(async ({ data: filters }): Promise<PaginatedCourses> => {
     return apiFetchJson<PaginatedCourses>(`${BASE_URL}${buildQueryString(filters)}`, {
       errorMessage: 'Failed to fetch courses',
@@ -27,7 +36,7 @@ export const getCourses = createServerFn({ method: 'GET' })
   });
 
 export const getCourseById = createServerFn({ method: 'GET' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<Course> => {
     return apiFetchJson<Course>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to fetch course',
@@ -35,7 +44,7 @@ export const getCourseById = createServerFn({ method: 'GET' })
   });
 
 export const getCourseByCode = createServerFn({ method: 'GET' })
-  .inputValidator((data: { code: string; kelas?: string }) => data)
+  .validator(validateWith(getCourseByCodeInputSchema))
   .handler(async ({ data }): Promise<Course | Course[]> => {
     return apiFetchJson<Course | Course[]>(
       `${BASE_URL}/code/${data.code}${buildQueryString({ kelas: data.kelas })}`,
@@ -45,7 +54,7 @@ export const getCourseByCode = createServerFn({ method: 'GET' })
 
 /** Creates a course and forwards backend auth cookies when the API refreshes them. */
 export const createCourse = createServerFn({ method: 'POST' })
-  .inputValidator((data: { data: CreateCourseDto }) => data)
+  .validator(validateWith(createCourseInputSchema))
   .handler(async ({ data }): Promise<Course> => {
     return apiFetchJson<Course>(BASE_URL, {
       errorMessage: 'Failed to create course',
@@ -57,7 +66,7 @@ export const createCourse = createServerFn({ method: 'POST' })
 
 /** Updates course metadata without changing lecturer or room assignments. */
 export const updateCourse = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string; data: UpdateCourseDto }) => data)
+  .validator(validateWith(updateCourseInputSchema))
   .handler(async ({ data }): Promise<Course> => {
     return apiFetchJson<Course>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to update course',
@@ -68,7 +77,7 @@ export const updateCourse = createServerFn({ method: 'POST' })
   });
 
 export const deleteCourse = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to delete course',
@@ -78,7 +87,7 @@ export const deleteCourse = createServerFn({ method: 'POST' })
   });
 
 export const bulkDeleteCourses = createServerFn({ method: 'POST' })
-  .inputValidator((data: { ids: string[] }) => data)
+  .validator(validateWith(bulkDeleteInputSchema))
   .handler(async ({ data }): Promise<BulkDeleteResult> => {
     return apiFetchJson<BulkDeleteResult>(`${BASE_URL}/bulk-delete`, {
       errorMessage: 'Failed to delete courses',
@@ -89,7 +98,7 @@ export const bulkDeleteCourses = createServerFn({ method: 'POST' })
   });
 
 export const assignLecturer = createServerFn({ method: 'POST' })
-  .inputValidator((data: { courseId: string; data: AssignLecturerDto }) => data)
+  .validator(validateWith(assignLecturerInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.courseId}/lecturers`, {
       errorMessage: 'Failed to assign lecturer',
@@ -100,7 +109,7 @@ export const assignLecturer = createServerFn({ method: 'POST' })
   });
 
 export const replaceCourseLecturers = createServerFn({ method: 'POST' })
-  .inputValidator((data: { courseId: string; data: ReplaceCourseLecturersDto }) => data)
+  .validator(validateWith(replaceCourseLecturersInputSchema))
   .handler(async ({ data }): Promise<Course> => {
     return apiFetchJson<Course>(`${BASE_URL}/${data.courseId}/lecturers`, {
       errorMessage: 'Failed to replace lecturers',
@@ -111,7 +120,7 @@ export const replaceCourseLecturers = createServerFn({ method: 'POST' })
   });
 
 export const removeLecturer = createServerFn({ method: 'POST' })
-  .inputValidator((data: { courseId: string; lecturerId: string }) => data)
+  .validator(validateWith(removeLecturerInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.courseId}/lecturers/${data.lecturerId}`, {
       errorMessage: 'Failed to remove lecturer',
@@ -121,7 +130,7 @@ export const removeLecturer = createServerFn({ method: 'POST' })
   });
 
 export const assignRoom = createServerFn({ method: 'POST' })
-  .inputValidator((data: { courseId: string; data: AssignRoomDto }) => data)
+  .validator(validateWith(assignRoomInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.courseId}/rooms`, {
       errorMessage: 'Failed to assign room',
@@ -132,7 +141,7 @@ export const assignRoom = createServerFn({ method: 'POST' })
   });
 
 export const removeRoom = createServerFn({ method: 'POST' })
-  .inputValidator((data: { courseId: string; roomId: string }) => data)
+  .validator(validateWith(removeRoomInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.courseId}/rooms/${data.roomId}`, {
       errorMessage: 'Failed to remove room',

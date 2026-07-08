@@ -25,6 +25,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  formatFormErrorMessage,
+  isEnumValue,
+  validateRequiredFields,
+  type FormValidationResult,
+} from '@/lib/form-validation'
 import { Loader2, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -34,12 +40,41 @@ interface RoomFormDialogProps {
   onClose: () => void
 }
 
-interface FormData {
+export interface RoomFormData {
   code: string
   name: string
   location: RoomLocation
   type: RoomType
   capacity: number
+}
+
+const ROOM_FIELD_LABELS = {
+  code: 'Room code',
+  name: 'Room name',
+  location: 'Room location',
+  type: 'Room type',
+  capacity: 'Capacity',
+}
+
+export function validateRoomFormData(formData: RoomFormData): FormValidationResult {
+  const validation = validateRequiredFields([
+    { value: formData.code, message: 'Room code is required.' },
+    { value: formData.name, message: 'Room name is required.' },
+  ])
+
+  if (!isEnumValue(RoomLocation, formData.location)) {
+    validation.issues.push('Room location is required.')
+  }
+
+  if (!isEnumValue(RoomType, formData.type)) {
+    validation.issues.push('Room type is required.')
+  }
+
+  if (!Number.isInteger(formData.capacity) || formData.capacity < 1) {
+    validation.issues.push('Capacity must be at least 1.')
+  }
+
+  return validation
 }
 
 export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps) {
@@ -52,7 +87,7 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
   const createRoom = useCreateRoom()
   const updateRoom = useUpdateRoom()
   
-  const [formData, setFormData] = useState<FormData>({
+  const [formData, setFormData] = useState<RoomFormData>({
     code: '',
     name: '',
     location: RoomLocation.B,
@@ -86,6 +121,12 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    const validation = validateRoomFormData(formData)
+    if (validation.issues.length > 0) {
+      toast.error(validation.issues[0])
+      return
+    }
     
     try {
       if (isEditing && roomId) {
@@ -98,7 +139,7 @@ export function RoomFormDialog({ roomId, isOpen, onClose }: RoomFormDialogProps)
       onClose()
       resetForm()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to save room')
+      toast.error(formatFormErrorMessage(error, 'Failed to save room', ROOM_FIELD_LABELS))
     }
   }
 

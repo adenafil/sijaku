@@ -9,6 +9,7 @@ User=root
 Group=root
 WorkingDirectory=/skripsi/sijaku
 EnvironmentFile=/skripsi/sijaku/apps/web/.env
+Environment="PATH=/root/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 ExecStart=/root/.bun/bin/bun run --cwd apps/web start:prod
 Restart=always
 RestartSec=5

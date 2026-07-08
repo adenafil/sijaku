@@ -82,6 +82,10 @@ function getPresetMeta(preset: OptimizationPreset) {
   return PRESET_OPTIONS.find((option) => option.value === preset) ?? PRESET_OPTIONS[0]
 }
 
+function getTabuLabel(config: SAConfig) {
+  return config.tabuSearchEnabled ? 'Tabu aktif' : 'Tanpa Tabu'
+}
+
 function parseOperatorNames(value: string) {
   return value
     .split(/[\n,]/)
@@ -1208,6 +1212,11 @@ export function OptimizationStartSheet({
           <div className="grid gap-3 md:grid-cols-3">
             {PRESET_OPTIONS.map((option) => {
               const isSelected = selectedPreset === option.value;
+              const effectiveConfig = applyOptimizationAdvancedOverrides(
+                option.value,
+                activeOverrides,
+              );
+              const tabuLabel = getTabuLabel(effectiveConfig);
 
               return (
                 <button
@@ -1239,9 +1248,14 @@ export function OptimizationStartSheet({
                             {option.description}
                           </p>
                         </div>
-                        {option.value === defaultPresetMeta.value ? (
-                          <Badge variant="secondary">Default</Badge>
-                        ) : null}
+                        <div className="flex shrink-0 flex-col items-end gap-2">
+                          {option.value === defaultPresetMeta.value ? (
+                            <Badge variant="secondary">Default</Badge>
+                          ) : null}
+                          <Badge variant={tabuLabel === 'Tabu aktif' ? 'default' : 'outline'}>
+                            {tabuLabel}
+                          </Badge>
+                        </div>
                       </div>
 
                       <div className="rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-sm">

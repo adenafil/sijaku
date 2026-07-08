@@ -9,6 +9,14 @@ import {
   parseAttachmentFilename,
   throwApiError,
 } from '../server-api-client'
+import {
+  exportOptimizationInputSchema,
+  exportOptimizationTimetablePdfInputSchema,
+  idInputSchema,
+  optimizationFiltersInputSchema,
+  runOptimizationInputSchema,
+  validateWith,
+} from '../server-function-schemas'
 import type {
   OptimizationResult,
   OptimizationProgress,
@@ -21,7 +29,7 @@ import type {
 const BASE_URL = '/optimization'
 
 export const getOptimizations = createServerFn({ method: 'GET' })
-  .inputValidator((data?: { filters?: OptimizationFilters }) => data)
+  .validator(validateWith<{ filters?: OptimizationFilters } | undefined>(optimizationFiltersInputSchema))
   .handler(async ({ data }): Promise<PaginatedOptimizationResponse> => {
     const filters = data?.filters
     return apiFetchJson<PaginatedOptimizationResponse>(
@@ -31,7 +39,7 @@ export const getOptimizations = createServerFn({ method: 'GET' })
   })
 
 export const getOptimizationById = createServerFn({ method: 'GET' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<OptimizationResult> => {
     return apiFetchJson<OptimizationResult>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to fetch optimization',
@@ -43,7 +51,7 @@ export const getOptimizationById = createServerFn({ method: 'GET' })
  * backend response to the `{ id }` shape used by existing callers.
  */
 export const runOptimization = createServerFn({ method: 'POST' })
-  .inputValidator((data?: { data?: RunOptimizationDto }) => data)
+  .validator(validateWith<{ data?: RunOptimizationDto } | undefined>(runOptimizationInputSchema))
   .handler(async ({ data }): Promise<{ id: string }> => {
     const json = await apiFetchJson<{ optimization?: { id?: string }; id?: string }>(
       `${BASE_URL}/run`,
@@ -60,7 +68,7 @@ export const runOptimization = createServerFn({ method: 'POST' })
   })
 
 export const cancelOptimization = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.id}/cancel`, {
       errorMessage: 'Failed to cancel optimization',
@@ -69,7 +77,7 @@ export const cancelOptimization = createServerFn({ method: 'POST' })
   })
 
 export const retryOptimization = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.id}/retry`, {
       errorMessage: 'Failed to retry optimization',
@@ -78,7 +86,7 @@ export const retryOptimization = createServerFn({ method: 'POST' })
   })
 
 export const getOptimizationProgress = createServerFn({ method: 'GET' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<OptimizationProgress> => {
     return apiFetchJson<OptimizationProgress>(`${BASE_URL}/${data.id}/progress`, {
       errorMessage: 'Failed to fetch progress',
@@ -103,7 +111,7 @@ export const getActiveJobs = createServerFn({ method: 'GET' }).handler(
 
 /** Deletes an optimization result without changing any queue protocol. */
 export const deleteOptimization = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to delete optimization',
@@ -112,7 +120,7 @@ export const deleteOptimization = createServerFn({ method: 'POST' })
   })
 
 export const exportOptimization = createServerFn({ method: 'GET' })
-  .inputValidator((data: { id: string; format: 'csv' | 'json' }) => data)
+  .validator(validateWith(exportOptimizationInputSchema))
   .handler(async ({ data }): Promise<{ data: string; contentType: string }> => {
     return apiFetchBlobAsBase64(
       `${BASE_URL}/${data.id}/export${buildQueryString({ format: data.format })}`,
@@ -121,13 +129,7 @@ export const exportOptimization = createServerFn({ method: 'GET' })
   })
 
 export const exportOptimizationTimetablePdf = createServerFn({ method: 'GET' })
-  .inputValidator(
-    (data: {
-      id: string
-      variant?: 'color' | 'plain'
-      basis?: 'class' | 'lecturer'
-    }) => data,
-  )
+  .validator(validateWith(exportOptimizationTimetablePdfInputSchema))
   .handler(
     async ({
       data,

@@ -1,13 +1,17 @@
 import { createServerFn } from '@tanstack/react-start'
 import { apiFetchJson } from '../server-api-client'
+import {
+  createAcademicVersionSchema,
+  idInputSchema,
+  updateAcademicVersionInputSchema,
+  updateOptimizationPreferencesSchema,
+  validateWith,
+} from '../server-function-schemas'
 import type {
   AcademicVersion,
-  CreateAcademicVersionDto,
   GeneralSettings,
   IntegrationSettings,
   RegenerateIntegrationApiKeyResponse,
-  UpdateAcademicVersionDto,
-  UpdateOptimizationPreferencesDto,
 } from './settings.types'
 
 const BASE_URL = '/settings'
@@ -37,7 +41,7 @@ export const getIntegrationSettings = createServerFn({ method: 'GET' }).handler(
 )
 
 export const updateOptimizationPreferences = createServerFn({ method: 'POST' })
-  .inputValidator((data: UpdateOptimizationPreferencesDto) => data)
+  .validator(validateWith(updateOptimizationPreferencesSchema))
   .handler(async ({ data }): Promise<GeneralSettings> => {
     return apiFetchJson<GeneralSettings>(`${BASE_URL}/optimization-preferences`, {
       errorMessage: 'Failed to update optimization preferences',
@@ -48,7 +52,7 @@ export const updateOptimizationPreferences = createServerFn({ method: 'POST' })
   })
 
 export const createAcademicVersion = createServerFn({ method: 'POST' })
-  .inputValidator((data: CreateAcademicVersionDto) => data)
+  .validator(validateWith(createAcademicVersionSchema))
   .handler(async ({ data }): Promise<AcademicVersion> => {
     return apiFetchJson<AcademicVersion>(`${BASE_URL}/versions`, {
       errorMessage: 'Failed to create academic version',
@@ -59,7 +63,7 @@ export const createAcademicVersion = createServerFn({ method: 'POST' })
   })
 
 export const activateAcademicVersion = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<GeneralSettings> => {
     return apiFetchJson<GeneralSettings>(`${BASE_URL}/versions/${data.id}/activate`, {
       errorMessage: 'Failed to activate academic version',
@@ -69,7 +73,7 @@ export const activateAcademicVersion = createServerFn({ method: 'POST' })
   })
 
 export const updateAcademicVersion = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string; payload: UpdateAcademicVersionDto }) => data)
+  .validator(validateWith(updateAcademicVersionInputSchema))
   .handler(async ({ data }): Promise<AcademicVersion> => {
     return apiFetchJson<AcademicVersion>(`${BASE_URL}/versions/${data.id}`, {
       errorMessage: 'Failed to update academic version',
@@ -80,7 +84,7 @@ export const updateAcademicVersion = createServerFn({ method: 'POST' })
   })
 
 export const deleteAcademicVersion = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<AcademicVersion> => {
     return apiFetchJson<AcademicVersion>(`${BASE_URL}/versions/${data.id}`, {
       errorMessage: 'Failed to delete academic version',

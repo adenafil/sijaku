@@ -1,16 +1,14 @@
 import { createServerFn } from '@tanstack/react-start';
 import { apiFetchJson } from '../server-api-client';
-import type {
-  CreateProgramStudiDto,
-  ProgramStudi,
-  UpdateProgramStudiDto,
-} from './program-studi.types';
+import {
+  createProgramStudiInputSchema,
+  idInputSchema,
+  updateProgramStudiInputSchema,
+  validateWith,
+} from '../server-function-schemas';
+import type { ProgramStudi } from './program-studi.types';
 
 const BASE_URL = '/program-studi';
-
-type ProgramStudiIdInput = { id: string };
-type CreateProgramStudiInput = { data: CreateProgramStudiDto };
-type UpdateProgramStudiInput = { id: string; data: UpdateProgramStudiDto };
 
 export const getProgramStudi = createServerFn({ method: 'GET' })
   .handler(async (): Promise<ProgramStudi[]> => {
@@ -20,7 +18,7 @@ export const getProgramStudi = createServerFn({ method: 'GET' })
   });
 
 export const getProgramStudiById = createServerFn({ method: 'GET' })
-  .inputValidator((data: ProgramStudiIdInput) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<ProgramStudi> => {
     return apiFetchJson<ProgramStudi>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to fetch program studi',
@@ -28,7 +26,7 @@ export const getProgramStudiById = createServerFn({ method: 'GET' })
   });
 
 export const createProgramStudi = createServerFn({ method: 'POST' })
-  .inputValidator((data: CreateProgramStudiInput) => data)
+  .validator(validateWith(createProgramStudiInputSchema))
   .handler(async ({ data }): Promise<ProgramStudi> => {
     return apiFetchJson<ProgramStudi>(BASE_URL, {
       errorMessage: 'Failed to create program studi',
@@ -39,7 +37,7 @@ export const createProgramStudi = createServerFn({ method: 'POST' })
   });
 
 export const updateProgramStudi = createServerFn({ method: 'POST' })
-  .inputValidator((data: UpdateProgramStudiInput) => data)
+  .validator(validateWith(updateProgramStudiInputSchema))
   .handler(async ({ data }): Promise<ProgramStudi> => {
     return apiFetchJson<ProgramStudi>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to update program studi',
@@ -50,7 +48,7 @@ export const updateProgramStudi = createServerFn({ method: 'POST' })
   });
 
 export const deleteProgramStudi = createServerFn({ method: 'POST' })
-  .inputValidator((data: ProgramStudiIdInput) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to delete program studi',

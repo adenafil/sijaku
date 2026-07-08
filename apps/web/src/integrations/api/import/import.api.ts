@@ -4,6 +4,10 @@ import { apiClient } from '@/lib/api-client';
 import { AxiosError } from 'axios';
 import type { ImportResult } from './import.types';
 import { getApiBaseUrl, getAuthHeaders } from '../server-api-client';
+import {
+  downloadTemplateInputSchema,
+  validateWith,
+} from '../server-function-schemas';
 
 const BASE_URL = '/import';
 
@@ -75,7 +79,7 @@ export function importRooms(
 }
 
 export const downloadTemplate = createServerFn({ method: 'GET' })
-  .inputValidator((data: { type: 'courses' | 'lecturers' | 'rooms' }) => data)
+  .validator(validateWith(downloadTemplateInputSchema))
   .handler(async ({ data }): Promise<{ data: string; contentType: string; filename: string }> => {
     const response = await fetch(`${getApiBaseUrl()}${BASE_URL}/template/${data.type}`, {
       headers: getAuthHeaders(),

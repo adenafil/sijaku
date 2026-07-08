@@ -1,13 +1,17 @@
-/**
- * Unit Tests for EveningClassPriority Soft Constraint
- * 
- * SC6: Evening classes at optimal times (Weight: 7)
- * Tiered scoring: 18:30=1.0, 18:00-18:30=0.85, 15:30-18:00=0.8, >=19:30=0.1
- */
-
-import { describe, test, expect, beforeEach } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import { EveningClassPriority } from '../../../../constraints/soft/EveningClassPriority.js';
-import type { ScheduleEntry, TimetableState } from '../../../../types/index.js';
+import { initializeTimeSlots } from '../../../../utils/index.js';
+import type { Room, ScheduleEntry, TimetableState } from '../../../../types/index.js';
+
+function createRoom(overrides: Partial<Room> = {}): Room {
+  return {
+    Code: 'R101',
+    Name: 'Room 101',
+    Type: 'theory',
+    Capacity: 40,
+    ...overrides,
+  };
+}
 
 function createMockScheduleEntry(overrides: Partial<ScheduleEntry> = {}): ScheduleEntry {
   return {
@@ -16,29 +20,44 @@ function createMockScheduleEntry(overrides: Partial<ScheduleEntry> = {}): Schedu
     class: 'A',
     prodi: 'TI',
     lecturers: ['D001'],
+    allowedRooms: ['R101'],
     room: 'R101',
     timeSlot: {
       day: 'Monday',
-      startTime: '08:00',
-      endTime: '09:30',
+      startTime: '18:30',
+      endTime: '20:10',
       period: 1,
     },
-    sks: 3,
+    sks: 2,
     needsLab: false,
     participants: 35,
-    classType: 'pagi',
+    classType: 'sore',
     prayerTimeAdded: 0,
     isOverflowToLab: false,
     ...overrides,
   };
 }
 
-function createMockState(schedule: ScheduleEntry[]): TimetableState {
+function createMockState(
+  schedule: ScheduleEntry[],
+  rooms: Room[] = [createRoom(), createRoom({ Code: 'R102', Name: 'Room 102' })],
+): TimetableState {
   return {
     schedule,
     availableTimeSlots: [],
-    rooms: [],
-    lecturers: [],
+    rooms,
+    lecturers: [
+      {
+        'Prodi Code': 'TI',
+        Code: 'D001',
+        Name: 'Lecturer 1',
+      },
+      {
+        'Prodi Code': 'TI',
+        Code: 'D002',
+        Name: 'Lecturer 2',
+      },
+    ],
   };
 }
 
@@ -46,390 +65,206 @@ describe('EveningClassPriority', () => {
   let constraint: EveningClassPriority;
 
   beforeEach(() => {
+    initializeTimeSlots();
     constraint = new EveningClassPriority();
   });
 
-  describe('Constraint Properties', () => {
-    test('has correct name', () => {
-      expect(constraint.name).toBe('Evening Class Priority');
-    });
-
-    test('has correct type', () => {
-      expect(constraint.type).toBe('soft');
-    });
+  test('keeps stable metadata and fixed default weight', () => {
+    expect(constraint.name).toBe('Evening Class Priority');
+    expect(constraint.type).toBe('soft');
+    expect(constraint.weight).toBe(100);
   });
 
-  describe('evaluate - Morning Classes (Skipped)', () => {
-    test('skips morning classes entirely', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'pagi',
-          timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
-        }),
-      ]);
+  test('skips morning classes entirely', () => {
+    const state = createMockState([
+      createMockScheduleEntry({
+        classType: 'pagi',
+        timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:40', period: 1 },
+      }),
+    ]);
 
-      const result = constraint.evaluate(state);
-      expect(result).toBe(1); // No evening classes to evaluate
-    });
-
-    test('skips all morning classes even if many', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classId: 'CS101',
-          classType: 'pagi',
-          timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
-        }),
-        createMockScheduleEntry({
-          classId: 'CS102',
-          classType: 'pagi',
-          timeSlot: { day: 'Monday', startTime: '10:00', endTime: '11:30', period: 2 },
-        }),
-      ]);
-
-      const result = constraint.evaluate(state);
-      expect(result).toBe(1);
-    });
+    expect(constraint.evaluate(state)).toBe(1);
+    expect(constraint.getViolations(state)).toEqual([]);
   });
 
-  describe('evaluate - Optimal Time (18:30)', () => {
-    test('returns 1 for evening class at 18:30', () => {
+  test.each(['15:30', '16:20', '17:10', '18:30'])(
+    'does not penalize safe evening start %s',
+    (startTime) => {
       const state = createMockState([
         createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '18:30', endTime: '20:00', period: 1 },
+          timeSlot: { day: 'Monday', startTime, endTime: '21:00', period: 1 },
         }),
       ]);
 
-      const result = constraint.evaluate(state);
-      expect(result).toBe(1);
-    });
+      expect(constraint.evaluate(state)).toBe(1);
+      expect(constraint.getViolations(state)).toEqual([]);
+    },
+  );
 
-    test('multiple classes at optimal time', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classId: 'CS101',
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '18:30', endTime: '20:00', period: 1 },
-        }),
-        createMockScheduleEntry({
-          classId: 'CS102',
-          classType: 'sore',
-          timeSlot: { day: 'Tuesday', startTime: '18:30', endTime: '20:00', period: 1 },
-        }),
-      ]);
+  test('penalizes a 19:20 evening class when an earlier same-day slot and room are feasible', () => {
+    const state = createMockState([
+      createMockScheduleEntry({
+        classId: 'CS201',
+        timeSlot: { day: 'Monday', startTime: '19:20', endTime: '21:00', period: 1 },
+      }),
+    ]);
 
-      const result = constraint.evaluate(state);
-      expect(result).toBe(1);
-    });
+    expect(constraint.evaluate(state)).toBe(0);
+    expect(constraint.getViolations(state)).toEqual([
+      'Evening class CS201 starts late at 19:20 on Monday even though an earlier feasible start exists at 15:30 in room R101',
+    ]);
   });
 
-  describe('evaluate - Good Tier (18:00-18:30)', () => {
-    test('returns 0.85 for class at 18:00', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '18:00', endTime: '19:30', period: 1 },
-        }),
-      ]);
+  test('penalizes a 20:10 evening class when an earlier same-day slot and room are feasible', () => {
+    const state = createMockState([
+      createMockScheduleEntry({
+        classId: 'CS202',
+        timeSlot: { day: 'Monday', startTime: '20:10', endTime: '21:00', period: 1 },
+      }),
+    ]);
 
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.85);
-    });
-
-    test('returns 0.85 for class at 18:15', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '18:15', endTime: '19:45', period: 1 },
-        }),
-      ]);
-
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.85);
-    });
+    expect(constraint.evaluate(state)).toBe(0);
+    expect(constraint.getViolations(state)[0]).toContain('20:10');
+    expect(constraint.getViolations(state)[0]).toContain('15:30');
   });
 
-  describe('evaluate - Acceptable Early Tier (15:30-18:00)', () => {
-    test('returns 0.8 for class at 15:30', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '15:30', endTime: '17:00', period: 1 },
-        }),
-      ]);
-
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.8);
+  test('does not penalize late evening starts when every earlier safe slot on that day is infeasible', () => {
+    const target = createMockScheduleEntry({
+      classId: 'CS301',
+      timeSlot: { day: 'Monday', startTime: '19:20', endTime: '21:00', period: 1 },
     });
 
-    test('returns 0.8 for class at 16:00', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '16:00', endTime: '17:30', period: 1 },
-        }),
-      ]);
+    const blockers = [
+      createMockScheduleEntry({
+        classId: 'BLK-1530',
+        lecturers: ['D001'],
+        room: 'R102',
+        allowedRooms: ['R102'],
+        prodi: 'SI',
+        timeSlot: { day: 'Monday', startTime: '15:30', endTime: '17:10', period: 1 },
+      }),
+      createMockScheduleEntry({
+        classId: 'BLK-1620',
+        lecturers: ['D001'],
+        room: 'R102',
+        allowedRooms: ['R102'],
+        prodi: 'SI',
+        timeSlot: { day: 'Monday', startTime: '16:20', endTime: '18:00', period: 2 },
+      }),
+      createMockScheduleEntry({
+        classId: 'BLK-1710',
+        lecturers: ['D001'],
+        room: 'R102',
+        allowedRooms: ['R102'],
+        prodi: 'SI',
+        timeSlot: { day: 'Monday', startTime: '17:10', endTime: '19:20', period: 3 },
+      }),
+      createMockScheduleEntry({
+        classId: 'BLK-1830',
+        lecturers: ['D001'],
+        room: 'R102',
+        allowedRooms: ['R102'],
+        prodi: 'SI',
+        timeSlot: { day: 'Monday', startTime: '18:30', endTime: '20:10', period: 4 },
+      }),
+    ];
 
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.8);
-    });
+    const state = createMockState([target, ...blockers]);
 
-    test('returns 0.8 for class at 17:30', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '17:30', endTime: '19:00', period: 1 },
-        }),
-      ]);
-
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.8);
-    });
+    expect(constraint.evaluate(state)).toBe(1);
+    expect(constraint.getViolations(state)).toEqual([]);
   });
 
-  describe('evaluate - Too Late Tier (>=19:30)', () => {
-    test('returns 0.1 for class at 19:30', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '19:30', endTime: '21:00', period: 1 },
-        }),
-      ]);
-
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.1);
+  test('searches only the same day for earlier feasible alternatives', () => {
+    const target = createMockScheduleEntry({
+      classId: 'CS401',
+      timeSlot: { day: 'Monday', startTime: '19:20', endTime: '21:00', period: 1 },
     });
 
-    test('returns 0.1 for class at 20:00', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '20:00', endTime: '21:30', period: 1 },
-        }),
-      ]);
+    const mondayBlockers = [
+      createMockScheduleEntry({
+        classId: 'MON-1530',
+        lecturers: ['D001'],
+        room: 'R102',
+        allowedRooms: ['R102'],
+        prodi: 'SI',
+        timeSlot: { day: 'Monday', startTime: '15:30', endTime: '17:10', period: 1 },
+      }),
+      createMockScheduleEntry({
+        classId: 'MON-1620',
+        lecturers: ['D001'],
+        room: 'R102',
+        allowedRooms: ['R102'],
+        prodi: 'SI',
+        timeSlot: { day: 'Monday', startTime: '16:20', endTime: '18:00', period: 2 },
+      }),
+      createMockScheduleEntry({
+        classId: 'MON-1710',
+        lecturers: ['D001'],
+        room: 'R102',
+        allowedRooms: ['R102'],
+        prodi: 'SI',
+        timeSlot: { day: 'Monday', startTime: '17:10', endTime: '19:20', period: 3 },
+      }),
+      createMockScheduleEntry({
+        classId: 'MON-1830',
+        lecturers: ['D001'],
+        room: 'R102',
+        allowedRooms: ['R102'],
+        prodi: 'SI',
+        timeSlot: { day: 'Monday', startTime: '18:30', endTime: '20:10', period: 4 },
+      }),
+    ];
 
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.1);
-    });
+    const state = createMockState([target, ...mondayBlockers]);
 
-    test('returns 0.1 for class at 21:30', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '21:30', endTime: '23:00', period: 1 },
-        }),
-      ]);
-
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.1);
-    });
+    expect(constraint.evaluate(state)).toBe(1);
+    expect(constraint.getViolations(state)).toEqual([]);
   });
 
-  describe('evaluate - Other Times', () => {
-    test('returns 0.1 for early evening class', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '14:00', endTime: '15:30', period: 1 },
-        }),
-      ]);
+  test('averages local scores across evening classes', () => {
+    const state = createMockState([
+      createMockScheduleEntry({
+        classId: 'SAFE',
+        timeSlot: { day: 'Monday', startTime: '18:30', endTime: '20:10', period: 1 },
+      }),
+      createMockScheduleEntry({
+        classId: 'LATE',
+        room: 'R102',
+        allowedRooms: ['R102'],
+        timeSlot: { day: 'Tuesday', startTime: '19:20', endTime: '21:00', period: 2 },
+      }),
+    ]);
 
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.1);
-    });
-
-    test('returns 0.1 for very late evening class', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '23:00', endTime: '00:30', period: 1 },
-        }),
-      ]);
-
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.1);
-    });
+    expect(constraint.evaluate(state)).toBe(0.5);
   });
 
-  describe('evaluate - Mixed Scenarios', () => {
-    test('calculates average for multiple evening classes', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classId: 'CS101',
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '18:30', endTime: '20:00', period: 1 }, // 1.0
-        }),
-        createMockScheduleEntry({
-          classId: 'CS102',
-          classType: 'sore',
-          timeSlot: { day: 'Tuesday', startTime: '18:00', endTime: '19:30', period: 1 }, // 0.85
-        }),
-        createMockScheduleEntry({
-          classId: 'CS103',
-          classType: 'sore',
-          timeSlot: { day: 'Wednesday', startTime: '16:00', endTime: '17:30', period: 1 }, // 0.8
-        }),
-      ]);
+  test('reports the earliest feasible earlier start and room in violation details', () => {
+    const state = createMockState([
+      createMockScheduleEntry({
+        classId: 'CS501',
+        timeSlot: { day: 'Monday', startTime: '19:20', endTime: '21:00', period: 1 },
+      }),
+    ]);
 
-      const result = constraint.evaluate(state);
-      expect(result).toBeCloseTo(0.883, 2); // (1.0 + 0.85 + 0.8) / 3
-    });
-
-    test('handles mix of morning and evening classes', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classId: 'CS101',
-          classType: 'pagi',
-          timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 }, // Skipped
-        }),
-        createMockScheduleEntry({
-          classId: 'CS102',
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '18:30', endTime: '20:00', period: 1 }, // 1.0
-        }),
-        createMockScheduleEntry({
-          classId: 'CS103',
-          classType: 'sore',
-          timeSlot: { day: 'Tuesday', startTime: '19:30', endTime: '21:00', period: 1 }, // 0.1
-        }),
-      ]);
-
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.55); // (1.0 + 0.1) / 2
-    });
-
-    test('all evening classes with penalties', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classId: 'CS101',
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '16:00', endTime: '17:30', period: 1 }, // 0.8
-        }),
-        createMockScheduleEntry({
-          classId: 'CS102',
-          classType: 'sore',
-          timeSlot: { day: 'Tuesday', startTime: '19:30', endTime: '21:00', period: 1 }, // 0.1
-        }),
-      ]);
-
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.45); // (0.8 + 0.1) / 2
-    });
+    expect(constraint.getViolations(state)).toEqual([
+      'Evening class CS501 starts late at 19:20 on Monday even though an earlier feasible start exists at 15:30 in room R101',
+    ]);
   });
 
-  describe('evaluate - Edge Cases', () => {
-    test('handles empty schedule', () => {
-      const state = createMockState([]);
-      const result = constraint.evaluate(state);
-      expect(result).toBe(1);
-    });
-
-    test('handles schedule with only morning classes', () => {
-      const state = createMockState([
+  test('does not treat insufficient room capacity as a feasible earlier option', () => {
+    const state = createMockState(
+      [
         createMockScheduleEntry({
-          classType: 'pagi',
-          timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
+          classId: 'CS601',
+          participants: 45,
+          timeSlot: { day: 'Monday', startTime: '19:20', endTime: '21:00', period: 1 },
         }),
-        createMockScheduleEntry({
-          classId: 'CS102',
-          classType: 'pagi',
-          timeSlot: { day: 'Tuesday', startTime: '10:00', endTime: '11:30', period: 2 },
-        }),
-      ]);
+      ],
+      [createRoom({ Capacity: 40 }), createRoom({ Code: 'R102', Name: 'Room 102', Capacity: 44 })],
+    );
 
-      const result = constraint.evaluate(state);
-      expect(result).toBe(1);
-    });
-
-    test('handles boundary at 15:30 exactly', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '15:30', endTime: '17:00', period: 1 },
-        }),
-      ]);
-
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.8);
-    });
-
-    test('handles boundary at 19:30 exactly', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '19:30', endTime: '21:00', period: 1 },
-        }),
-      ]);
-
-      const result = constraint.evaluate(state);
-      expect(result).toBe(0.1);
-    });
-  });
-
-  describe('describe', () => {
-    test('returns description', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '18:30', endTime: '20:00', period: 1 },
-        }),
-      ]);
-
-      const description = constraint.describe(state);
-      expect(description).toContain('optimal time');
-    });
-  });
-
-  describe('getViolations', () => {
-    test('returns empty array when all at optimal times', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '18:30', endTime: '20:00', period: 1 },
-        }),
-      ]);
-
-      const violations = constraint.getViolations(state);
-      expect(violations).toEqual([]);
-    });
-
-    test('returns violations for suboptimal times', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classId: 'CS101',
-          classType: 'sore',
-          timeSlot: { day: 'Monday', startTime: '16:00', endTime: '17:30', period: 1 },
-        }),
-        createMockScheduleEntry({
-          classId: 'CS102',
-          classType: 'sore',
-          timeSlot: { day: 'Tuesday', startTime: '20:00', endTime: '21:30', period: 1 },
-        }),
-      ]);
-
-      const violations = constraint.getViolations(state);
-      expect(violations.length).toBe(2);
-      expect(violations[0]).toContain('CS101');
-      expect(violations[1]).toContain('CS102');
-    });
-
-    test('skips morning classes in violations', () => {
-      const state = createMockState([
-        createMockScheduleEntry({
-          classId: 'CS101',
-          classType: 'pagi',
-          timeSlot: { day: 'Monday', startTime: '08:00', endTime: '09:30', period: 1 },
-        }),
-        createMockScheduleEntry({
-          classId: 'CS102',
-          classType: 'sore',
-          timeSlot: { day: 'Tuesday', startTime: '16:00', endTime: '17:30', period: 1 },
-        }),
-      ]);
-
-      const violations = constraint.getViolations(state);
-      expect(violations.length).toBe(1);
-      expect(violations[0]).toContain('CS102');
-    });
+    expect(constraint.evaluate(state)).toBe(1);
+    expect(constraint.getViolations(state)).toEqual([]);
   });
 });

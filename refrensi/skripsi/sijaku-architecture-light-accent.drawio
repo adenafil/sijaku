@@ -1,0 +1,88 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="SIJAKU Architecture Flow" id="UCD2ULZOkxjV5vyDCL-b">
+    <mxGraphModel dx="1172" dy="622" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1220" pageHeight="780" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontStyle=1;fontSize=24;fontColor=#111827;" value="Arsitektur Sistem SIJAKU" vertex="1">
+          <mxGeometry height="40" width="1160" x="40" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="host" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FFFFFF;strokeColor=#CBD5E1;strokeWidth=1.5;verticalAlign=top;align=center;fontStyle=1;fontSize=15;fontColor=#334155;spacingTop=12;container=1;pointerEvents=0;" value="VPS / Runtime Services" vertex="1">
+          <mxGeometry height="495" width="940" x="250" y="105" as="geometry" />
+        </mxCell>
+        <mxCell id="user" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#F8FBFF;strokeColor=#3B82F6;fontColor=#1F2937;fontSize=13;fontStyle=1;strokeWidth=1.5;" value="Pengguna&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;Admin / operator akademik&lt;/font&gt;" vertex="1">
+          <mxGeometry height="145" width="125" x="70" y="255" as="geometry" />
+        </mxCell>
+        <mxCell id="web" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#F8FBFF;strokeColor=#3B82F6;fontColor=#1F2937;fontSize=14;spacing=10;strokeWidth=1.5;" value="&lt;b&gt;Web App&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;TanStack Start SSR&lt;br&gt;UI jadwal &amp;amp; ekspor&lt;/font&gt;" vertex="1">
+          <mxGeometry height="120" width="190" x="310" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="api" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#F6FEF9;strokeColor=#22A55A;fontColor=#1F2937;fontSize=14;spacing=10;strokeWidth=1.5;" value="&lt;b&gt;API Server&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;NestJS REST + WebSocket&lt;br&gt;Auth, CRUD, job control&lt;/font&gt;" vertex="1">
+          <mxGeometry height="135" width="230" x="600" y="215" as="geometry" />
+        </mxCell>
+        <mxCell id="database" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#F5FCFB;strokeColor=#0F8F83;fontColor=#1F2937;fontSize=14;spacing=8;strokeWidth=1.5;" value="&lt;b&gt;Database&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;Prisma + MySQL/MariaDB&lt;br&gt;data master &amp;amp; hasil jadwal&lt;/font&gt;" vertex="1">
+          <mxGeometry height="135" width="205" x="930" y="215" as="geometry" />
+        </mxCell>
+        <mxCell id="redis" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#FFF7F7;strokeColor=#E05252;fontColor=#1F2937;fontSize=14;spacing=8;strokeWidth=1.5;" value="&lt;b&gt;Redis / BullMQ Queue&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;antrian job optimasi&lt;br&gt;progress/cache ringkas&lt;/font&gt;" vertex="1">
+          <mxGeometry height="125" width="220" x="605" y="425" as="geometry" />
+        </mxCell>
+        <mxCell id="worker" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FFF9F2;strokeColor=#EA7A24;fontColor=#1F2937;fontSize=14;spacing=10;strokeWidth=1.5;" value="&lt;b&gt;Worker Optimasi&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;Bun + timetable-sa&lt;br&gt;SA + Tabu Search&lt;/font&gt;" vertex="1">
+          <mxGeometry height="125" width="205" x="930" y="425" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=#F8FAFC;strokeColor=#CBD5E1;fontColor=#334155;fontSize=12;spacing=8;" value="Alur ringkas: pengguna mengelola data di Web App, API menyimpan data dan mengirim job optimasi ke queue.&lt;br&gt;Worker memproses job lalu menyimpan hasil jadwal ke Database." vertex="1">
+          <mxGeometry height="42" width="825" x="310" y="630" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-box" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=#FFFFFF;strokeColor=#D6DEE8;container=1;pointerEvents=0;" value="" vertex="1">
+          <mxGeometry height="56" width="1145" x="40" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-user-web" edge="1" parent="1" source="user" target="web" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#3B82F6;strokeWidth=2.2;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontColor=#334155;fontSize=11;" value="akses aplikasi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-web-api" edge="1" parent="1" source="web" target="api" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#3B82F6;strokeWidth=2.2;startArrow=block;startFill=1;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontColor=#334155;fontSize=11;" value="REST API + progress">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-api-db" edge="1" parent="1" source="api" target="database" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0F8F83;strokeWidth=2.2;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontColor=#334155;fontSize=11;" value="CRUD data">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-api-redis" edge="1" parent="1" source="api" target="redis" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#EA7A24;strokeWidth=2.2;endArrow=block;endFill=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontColor=#334155;fontSize=11;" value="kirim job optimasi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-redis-worker" edge="1" parent="1" source="redis" target="worker" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#EA7A24;strokeWidth=2.2;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontColor=#334155;fontSize=11;" value="ambil job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-worker-db" edge="1" parent="1" source="worker" target="database" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0F8F83;strokeWidth=2.2;endArrow=block;endFill=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;fontColor=#334155;fontSize=11;" value="simpan hasil">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-edge-rest" edge="1" parent="1" style="endArrow=block;html=1;rounded=1;strokeColor=#3B82F6;strokeWidth=2.2;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="155" y="730" as="sourcePoint" />
+            <mxPoint x="192" y="730" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-edge-queue" edge="1" parent="1" style="endArrow=block;html=1;rounded=1;strokeColor=#EA7A24;strokeWidth=2.2;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="425" y="730" as="sourcePoint" />
+            <mxPoint x="462" y="730" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-edge-data" edge="1" parent="1" style="endArrow=block;html=1;rounded=1;strokeColor=#0F8F83;strokeWidth=2.2;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="655" y="730" as="sourcePoint" />
+            <mxPoint x="692" y="730" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontStyle=1;fontSize=12;fontColor=#334155;" value="Legend" vertex="1">
+          <mxGeometry height="20" width="78" x="62" y="718" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-rest" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=11;fontColor=#334155;" value="REST/API + WebSocket" vertex="1">
+          <mxGeometry height="18" width="155" x="200" y="721" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-queue" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=11;fontColor=#334155;" value="Queue async" vertex="1">
+          <mxGeometry height="18" width="105" x="470" y="721" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-data" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=11;fontColor=#334155;" value="Data/hasil jadwal" vertex="1">
+          <mxGeometry height="18" width="130" x="700" y="721" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

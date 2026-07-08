@@ -510,9 +510,11 @@ def update_docx() -> None:
         if body is None:
             raise RuntimeError("word/document.xml does not contain a body element")
 
-        bab34_index = find_paragraph_index(body, "3.4Pembuatan Database")
-        bab35_index = find_paragraph_index(body, "3.5Perancangan Sistem")
-        first_heading_index = find_first_paragraph_starting(body, "a. Tabel ", start=bab34_index)
+        database_index = find_paragraph_index(body, "3.5Pembuatan Database")
+        next_section_index = find_paragraph_index(
+            body, "3.6Karakteristik Dataset, pemodelan dan Preset Uji Penelitian"
+        )
+        first_heading_index = find_first_paragraph_starting(body, "a. Tabel ", start=database_index)
         first_caption_index = find_first_paragraph_starting(body, "Tabel 3.", start=first_heading_index)
 
         heading_template = deepcopy(body[first_heading_index])
@@ -551,7 +553,7 @@ def update_docx() -> None:
             if index != len(table_docs) + 1:
                 bab34_nodes.append(build_blank_paragraph(blank_template))
 
-        replace_body_range(body, first_heading_index, bab35_index - 1, bab34_nodes)
+        replace_body_range(body, first_heading_index, next_section_index - 1, bab34_nodes)
 
         daftar_table_nodes = [
             build_paragraph(list_entry_template, "Tabel 2.1 Ringkasan Penelitian Terdahulu"),

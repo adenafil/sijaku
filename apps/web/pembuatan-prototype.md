@@ -1,6 +1,6 @@
-## 3.3 Pembuatan Prototype
+## 3.3 Pembuatan Prototype Iterasi I
 
-Prototype merupakan rancangan antarmuka pengguna (User Interface/UI) yang menggambarkan secara visual bagaimana sistem UCTP (University Course Timetabling Problem) akan beroperasi dan berinteraksi dengan pengguna. Pada bagian ini dijelaskan secara detail mengenai setiap halaman atau route yang tersedia dalam sistem, mulai dari halaman autentikasi hingga halaman pengelolaan data dan optimasi jadwal.
+Prototype Iterasi I merupakan rancangan antarmuka pengguna (User Interface/UI) awal yang menggambarkan secara visual bagaimana sistem UCTP (University Course Timetabling Problem) akan beroperasi dan berinteraksi dengan pengguna. Pada bagian ini dijelaskan secara detail mengenai setiap halaman atau route yang tersedia dalam sistem, mulai dari halaman autentikasi hingga halaman pengelolaan data dan optimasi jadwal.
 
 ### 3.3.1 Halaman Login
 
@@ -61,3 +61,31 @@ Halaman monitor berfungsi untuk memantau performa sistem dan riwayat proses opti
 Halaman optimasi merupakan pusat kendali untuk menjalankan dan mengkonfigurasi algoritma Simulated Annealing (SA) yang dikombinasikan dengan Tabu Search. Halaman ini terbagi dalam beberapa panel yang saling terintegrasi. Panel Optimization Control berisi kontrol utama untuk memulai/menghentikan proses optimasi dengan progress bar iterasi, serta menampilkan statistik real-time seperti Best Cost, Current Cost, Temperature, Hard Violations, Soft Violations, dan Tabu Hits. Panel Algorithm Parameters menyediakan konfigurasi parameter SA yang terbagi dalam beberapa collapsible section: Core SA Parameters (initial temperature, min temperature, cooling rate, max iterations, hard constraint weight), Reheating Configuration (threshold, factor, max reheats), Tabu Search Configuration (enable/disable, tabu tenure, max tabu list size, aspiration), dan Intensification Configuration. Panel Charts menampilkan visualisasi grafik proses optimasi dengan tab Cost, Temperature, Violations, dan Tabu yang diupdate secara real-time. Bagian bawah terdapat Results Table yang menampilkan riwayat hasil optimasi dengan kemampuan untuk memilih, menghapus, menjalankan ulang, dan mengekspor hasil ke format CSV atau JSON. Setiap hasil optimasi menampilkan metrik lengkap seperti final cost, improvement percentage, hard/soft violations, total iterations, dan duration.
 
 **Gambar 3.17 Halaman Optimasi**
+
+**Evaluasi Prototype Iterasi I**
+
+Evaluasi terhadap prototype Iterasi I menghasilkan beberapa masukan yang menjadi dasar perbaikan pada Iterasi II. Masukan tersebut meliputi:
+
+- Label `research day` pada halaman lecturers kurang representatif sehingga perlu diganti menjadi waktu tidak bisa mengajar.
+- Input `preferred time` dosen perlu dihapus dan digantikan dengan default constraint berbasis kampus mengajar pertama.
+- Validasi pilihan rooms pada form courses perlu dilakukan secara langsung sebelum data disimpan.
+- Input dosen pada form courses perlu dibuat lebih fleksibel agar dapat memuat lebih dari empat dosen pengampu.
+- Sistem perlu menyediakan versioning academic untuk membedakan periode penjadwalan antar semester.
+- Sistem perlu menyediakan integrasi API key untuk mendukung kebutuhan integrasi eksternal.
+- Fitur drag-and-drop jadwal perlu dilengkapi validasi konflik secara langsung agar perubahan manual tidak menghasilkan jadwal yang bentrok.
+
+## 3.4 Pembuatan Prototype Iterasi II
+
+Prototype Iterasi II merupakan implementasi perbaikan terhadap prototype awal berdasarkan hasil evaluasi Iterasi I. Pada tahap ini, perbaikan difokuskan pada penyempurnaan istilah, validasi input, fleksibilitas pengelolaan data akademik, dukungan integrasi, dan validasi konflik jadwal manual.
+
+Rincian perbaikan yang dilakukan pada Iterasi II meliputi:
+
+- Mengganti label `research day` menjadi waktu tidak bisa mengajar pada form halaman lecturers.
+- Menghapus input `preferred time` dosen dan menggantinya dengan default constraint berbasis kampus mengajar pertama.
+- Menambahkan validasi langsung saat memilih rooms pada form courses.
+- Menyederhanakan input dosen pada form courses agar mendukung lebih dari empat dosen pengampu.
+- Menambahkan versioning control akademik untuk penjadwalan lintas semester.
+- Menambahkan fitur integrasi API key.
+- Menambahkan validasi langsung saat memindahkan timetabling card melalui fitur drag-and-drop, termasuk notifikasi error ketika terjadi konflik dan pengembalian kartu ke posisi semula.
+
+Hasil Iterasi II telah mengakomodasi masukan pada evaluasi Iterasi I dan menjadi dasar pengembangan sistem pada tahap berikutnya.

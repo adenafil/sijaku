@@ -11,15 +11,16 @@ import {
   getApiBaseUrl,
   getAuthHeaders,
 } from '../api/server-api-client';
-import type {
-  AuthSession,
-  ChangePasswordDto,
-  RequestPasswordResetDto,
-  ResetPasswordDto,
-  SignInDto,
-  SignUpDto,
-  UpdateUserDto,
-} from './auth.types';
+import {
+  changePasswordSchema,
+  requestPasswordResetSchema,
+  resetPasswordSchema,
+  signInSchema,
+  signUpSchema,
+  updateUserSchema,
+  validateWith,
+} from '../api/server-function-schemas';
+import type { AuthSession } from './auth.types';
 
 interface User {
   id: string;
@@ -32,7 +33,7 @@ interface User {
 }
 
 export const serverSignUp = createServerFn({ method: 'POST' })
-  .inputValidator((data: SignUpDto) => data)
+  .validator(validateWith(signUpSchema))
   .handler(async ({ data }): Promise<AuthSession> => {
     return apiFetchJson<AuthSession>('/api/auth/sign-up/email', {
       method: 'POST',
@@ -43,7 +44,7 @@ export const serverSignUp = createServerFn({ method: 'POST' })
   });
 
 export const serverSignIn = createServerFn({ method: 'POST' })
-  .inputValidator((data: SignInDto) => data)
+  .validator(validateWith(signInSchema))
   .handler(async ({ data }): Promise<AuthSession> => {
     return apiFetchJson<AuthSession>('/api/auth/sign-in/email', {
       method: 'POST',
@@ -117,7 +118,7 @@ export const serverGetSession = createServerFn({ method: 'GET' })
   });
 
 export const serverUpdateUser = createServerFn({ method: 'POST' })
-  .inputValidator((data: UpdateUserDto) => data)
+  .validator(validateWith(updateUserSchema))
   .handler(async ({ data }): Promise<User> => {
     const response = await fetch(`${getApiBaseUrl()}/api/auth/update-user`, {
       method: 'POST',
@@ -133,7 +134,7 @@ export const serverUpdateUser = createServerFn({ method: 'POST' })
   });
 
 export const serverChangePassword = createServerFn({ method: 'POST' })
-  .inputValidator((data: ChangePasswordDto) => data)
+  .validator(validateWith(changePasswordSchema))
   .handler(async ({ data }): Promise<{ success: boolean }> => {
     const response = await fetch(`${getApiBaseUrl()}/api/auth/change-password`, {
       method: 'POST',
@@ -149,7 +150,7 @@ export const serverChangePassword = createServerFn({ method: 'POST' })
   });
 
 export const serverRequestPasswordReset = createServerFn({ method: 'POST' })
-  .inputValidator((data: RequestPasswordResetDto) => data)
+  .validator(validateWith(requestPasswordResetSchema))
   .handler(async ({ data }): Promise<{ success: boolean }> => {
     const response = await fetch(`${getApiBaseUrl()}/api/auth/request-password-reset`, {
       method: 'POST',
@@ -165,7 +166,7 @@ export const serverRequestPasswordReset = createServerFn({ method: 'POST' })
   });
 
 export const serverResetPassword = createServerFn({ method: 'POST' })
-  .inputValidator((data: ResetPasswordDto) => data)
+  .validator(validateWith(resetPasswordSchema))
   .handler(async ({ data }): Promise<{ success: boolean }> => {
     const response = await fetch(`${getApiBaseUrl()}/api/auth/reset-password`, {
       method: 'POST',

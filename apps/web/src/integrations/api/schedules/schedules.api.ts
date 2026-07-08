@@ -4,12 +4,18 @@ import {
   apiFetchText,
   buildQueryString,
 } from '../server-api-client';
+import {
+  bulkCreateSchedulesInputSchema,
+  createScheduleInputSchema,
+  idInputSchema,
+  scheduleFiltersInputSchema,
+  updateScheduleInputSchema,
+  validateWith,
+  validateWithWorkerInputSchema,
+} from '../server-function-schemas';
 import type {
   Schedule,
   ScheduleFilters,
-  CreateScheduleDto,
-  UpdateScheduleDto,
-  ValidateWithWorkerDto,
   WorkerConstraintValidationResult,
   BulkSaveWithWorkerResult,
 } from './schedules.types';
@@ -17,7 +23,7 @@ import type {
 const BASE_URL = '/schedules';
 
 export const getSchedules = createServerFn({ method: 'GET' })
-  .inputValidator((data?: { filters?: ScheduleFilters }) => data)
+  .validator(validateWith<{ filters?: ScheduleFilters } | undefined>(scheduleFiltersInputSchema))
   .handler(async ({ data }): Promise<Schedule[]> => {
     return apiFetchJson<Schedule[]>(`${BASE_URL}${buildQueryString(data?.filters)}`, {
       errorMessage: 'Failed to fetch schedules',
@@ -25,7 +31,7 @@ export const getSchedules = createServerFn({ method: 'GET' })
   });
 
 export const getScheduleById = createServerFn({ method: 'GET' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<Schedule> => {
     return apiFetchJson<Schedule>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to fetch schedule',
@@ -34,7 +40,7 @@ export const getScheduleById = createServerFn({ method: 'GET' })
 
 /** Creates a schedule entry through the backend schedule API. */
 export const createSchedule = createServerFn({ method: 'POST' })
-  .inputValidator((data: { data: CreateScheduleDto }) => data)
+  .validator(validateWith(createScheduleInputSchema))
   .handler(async ({ data }): Promise<Schedule> => {
     return apiFetchJson<Schedule>(BASE_URL, {
       errorMessage: 'Failed to create schedule',
@@ -45,7 +51,7 @@ export const createSchedule = createServerFn({ method: 'POST' })
 
 /** Updates schedule placement fields used by manual timetable edits. */
 export const updateSchedule = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string; data: UpdateScheduleDto }) => data)
+  .validator(validateWith(updateScheduleInputSchema))
   .handler(async ({ data }): Promise<Schedule> => {
     return apiFetchJson<Schedule>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to update schedule',
@@ -55,7 +61,7 @@ export const updateSchedule = createServerFn({ method: 'POST' })
   });
 
 export const deleteSchedule = createServerFn({ method: 'POST' })
-  .inputValidator((data: { id: string }) => data)
+  .validator(validateWith(idInputSchema))
   .handler(async ({ data }): Promise<void> => {
     await apiFetchJson<void>(`${BASE_URL}/${data.id}`, {
       errorMessage: 'Failed to delete schedule',
@@ -64,7 +70,7 @@ export const deleteSchedule = createServerFn({ method: 'POST' })
   });
 
 export const bulkCreateSchedules = createServerFn({ method: 'POST' })
-  .inputValidator((data: { data: CreateScheduleDto[] }) => data)
+  .validator(validateWith(bulkCreateSchedulesInputSchema))
   .handler(async ({ data }): Promise<Schedule[]> => {
     return apiFetchJson<Schedule[]>(`${BASE_URL}/bulk-create`, {
       errorMessage: 'Failed to bulk create schedules',
@@ -78,7 +84,7 @@ export const bulkCreateSchedules = createServerFn({ method: 'POST' })
  * persisting them. This is the schedule editor's main validation boundary.
  */
 export const validateWithWorker = createServerFn({ method: 'POST' })
-  .inputValidator((data: { data: ValidateWithWorkerDto }) => data)
+  .validator(validateWith(validateWithWorkerInputSchema))
   .handler(async ({ data }): Promise<WorkerConstraintValidationResult> => {
     return apiFetchJson<WorkerConstraintValidationResult>(`${BASE_URL}/validate-with-worker`, {
       errorMessage: 'Failed to validate constraints',
@@ -88,7 +94,7 @@ export const validateWithWorker = createServerFn({ method: 'POST' })
   });
 
 export const bulkSaveWithWorker = createServerFn({ method: 'POST' })
-  .inputValidator((data: { data: ValidateWithWorkerDto }) => data)
+  .validator(validateWith(validateWithWorkerInputSchema))
   .handler(async ({ data }): Promise<BulkSaveWithWorkerResult> => {
     return apiFetchJson<BulkSaveWithWorkerResult>(`${BASE_URL}/bulk-save-with-worker`, {
       errorMessage: 'Failed to save schedule draft',
