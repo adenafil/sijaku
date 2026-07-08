@@ -16,7 +16,7 @@ jobs:
       DATABASE_URL: mysql://placeholder:placeholder@127.0.0.1:3306/placeholder
 
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@6
         with:
           fetch-depth: 0
 
