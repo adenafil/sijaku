@@ -9,6 +9,10 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { initAuth } from './auth/auth';
 import { getApiPublicUrl, getCorsOrigins } from './config/runtime-env';
+import {
+  createSwaggerDocsAuthMiddleware,
+  getSwaggerDocsAuthConfig,
+} from './config/swagger-docs-auth';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
@@ -57,6 +61,13 @@ async function bootstrap() {
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .use(
+      ['/api/docs', '/api/docs-json', '/api/docs-yaml'],
+      createSwaggerDocsAuthMiddleware(getSwaggerDocsAuthConfig()),
+    );
   SwaggerModule.setup('api/docs', app, document);
 
   const port = process.env.PORT ?? 3000;

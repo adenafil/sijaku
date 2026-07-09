@@ -18,6 +18,8 @@
         "TRUSTED_ORIGINS",
         "COOKIE_DOMAIN",
         "COOKIE_SECURE",
+        "SWAGGER_DOCS_USERNAME",
+        "SWAGGER_DOCS_PASSWORD",
         "ACTIVITY_LOG_MAX_ROWS"
       ],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
