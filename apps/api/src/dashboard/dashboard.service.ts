@@ -56,14 +56,12 @@ export class DashboardService {
       totalCourses,
       totalLecturers,
       totalRooms,
-      scheduledSessions,
       latestOptimization,
       generalSettings,
     ] = await Promise.all([
       prisma.course.count({ where: { versionId } }),
       prisma.lecturer.count({ where: { versionId } }),
       prisma.room.count({ where: { versionId } }),
-      prisma.scheduleEntry.count({ where: { versionId } }),
       prisma.optimizationResult.findFirst({
         where: { versionId, status: OptimizationStatus.COMPLETED },
         orderBy: { createdAt: 'desc' },
@@ -78,6 +76,12 @@ export class DashboardService {
       }),
       this.settingsService.getGeneralSettings(),
     ]);
+
+    const scheduledSessions = latestOptimization
+      ? await prisma.scheduleEntry.count({
+          where: { versionId, optimizationId: latestOptimization.id },
+        })
+      : 0;
 
     const latestBestCost = latestOptimization?.finalCost
       ? Number(latestOptimization.finalCost)

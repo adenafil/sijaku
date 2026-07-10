@@ -135,6 +135,12 @@ describe('DashboardService', () => {
         latestOptimizationCreatedAt: new Date('2026-04-21T03:02:27Z'),
         semester: 'Semester Genap 2025/2026',
       });
+      expect(prisma.scheduleEntry.count).toHaveBeenCalledWith({
+        where: {
+          versionId: 'version-default',
+          optimizationId: 'opt-1',
+        },
+      });
       expect(mockSettingsService.getGeneralSettings).toHaveBeenCalled();
     });
 
@@ -150,10 +156,12 @@ describe('DashboardService', () => {
 
       const result = await service.getStats();
 
+      expect(result.scheduledSessions).toBe(0);
       expect(result.latestBestCost).toBeUndefined();
       expect(result.latestHardViolations).toBeUndefined();
       expect(result.latestSoftViolations).toBeUndefined();
       expect(result.latestTotalViolations).toBeUndefined();
+      expect(prisma.scheduleEntry.count).not.toHaveBeenCalled();
     });
 
     it('should expose total violations when latest optimization has only hard violations', async () => {
