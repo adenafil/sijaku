@@ -80,8 +80,8 @@ describe('DashboardService', () => {
       pdfTitle: 'Jadwal Perkuliahan TA 2025-2026 Genap',
     });
 
-    (prisma.$transaction as jest.Mock).mockImplementation(async (callback: any) =>
-      callback(prisma),
+    (prisma.$transaction as jest.Mock).mockImplementation(
+      async (callback: any) => callback(prisma),
     );
   });
 
@@ -202,31 +202,67 @@ describe('DashboardService', () => {
   });
 
   describe('getRoomUtilization', () => {
-    it('should return room utilization data', async () => {
+    it('should return room utilization data from the latest completed optimization', async () => {
       const mockRooms = [
         {
           id: '1',
           code: 'R101',
           name: 'Room 101',
-          scheduleEntries: [
-            { startSlot: 1, duration: 2, startTime: '07:30', endTime: '09:10' },
-            { startSlot: 5, duration: 2, startTime: '10:50', endTime: '13:20' },
-          ],
         },
         {
           id: '2',
           code: 'R102',
           name: 'Room 102',
-          scheduleEntries: [
-            { startSlot: 15, duration: 3, startTime: '18:30', endTime: '21:00' },
-          ],
+        },
+      ];
+      const mockSchedules = [
+        {
+          roomId: '1',
+          startSlot: 1,
+          duration: 2,
+          startTime: '07:30',
+          endTime: '09:10',
+        },
+        {
+          roomId: '1',
+          startSlot: 5,
+          duration: 2,
+          startTime: '10:50',
+          endTime: '13:20',
+        },
+        {
+          roomId: '2',
+          startSlot: 15,
+          duration: 3,
+          startTime: '18:30',
+          endTime: '21:00',
         },
       ];
 
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue({
+        id: 'opt-latest',
+        versionId: 'version-default',
+      });
       (prisma.room.findMany as jest.Mock).mockResolvedValue(mockRooms);
+      (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue(
+        mockSchedules,
+      );
 
       const result = await service.getRoomUtilization();
 
+      expect(prisma.scheduleEntry.findMany).toHaveBeenCalledWith({
+        where: {
+          versionId: 'version-default',
+          optimizationId: 'opt-latest',
+        },
+        select: {
+          roomId: true,
+          startSlot: true,
+          duration: true,
+          startTime: true,
+          endTime: true,
+        },
+      });
       expect(result).toHaveProperty('averageUtilization');
       expect(result).toHaveProperty('rooms');
       expect(result.rooms).toHaveLength(2);
@@ -241,17 +277,50 @@ describe('DashboardService', () => {
     });
 
     it('should return zero utilization when no rooms exist', async () => {
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue({
+        id: 'opt-latest',
+        versionId: 'version-default',
+      });
       (prisma.room.findMany as jest.Mock).mockResolvedValue([]);
+      (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue([]);
 
       const result = await service.getRoomUtilization();
 
       expect(result.averageUtilization).toBe(0);
       expect(result.rooms).toEqual([]);
     });
+
+    it('should return zeroed room utilization when no completed optimization exists', async () => {
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue(
+        null,
+      );
+      (prisma.room.findMany as jest.Mock).mockResolvedValue([
+        {
+          id: '1',
+          code: 'R101',
+          name: 'Room 101',
+        },
+      ]);
+
+      const result = await service.getRoomUtilization();
+
+      expect(prisma.scheduleEntry.findMany).not.toHaveBeenCalled();
+      expect(result.averageUtilization).toBe(0);
+      expect(result.rooms).toEqual([
+        {
+          id: '1',
+          code: 'R101',
+          name: 'Room 101',
+          utilizationPercentage: 0,
+          scheduledHours: 0,
+          totalHours: 81,
+        },
+      ]);
+    });
   });
 
   describe('getWeeklyDistribution', () => {
-    it('should return weekly distribution of sessions', async () => {
+    it('should return weekly distribution of sessions from the latest completed optimization', async () => {
       const mockSchedules = [
         { day: 'MONDAY', duration: 2 },
         { day: 'MONDAY', duration: 3 },
@@ -259,12 +328,26 @@ describe('DashboardService', () => {
         { day: 'WEDNESDAY', duration: 4 },
       ];
 
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue({
+        id: 'opt-latest',
+        versionId: 'version-default',
+      });
       (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue(
         mockSchedules,
       );
 
       const result = await service.getWeeklyDistribution();
 
+      expect(prisma.scheduleEntry.findMany).toHaveBeenCalledWith({
+        where: {
+          versionId: 'version-default',
+          optimizationId: 'opt-latest',
+        },
+        select: {
+          day: true,
+          duration: true,
+        },
+      });
       expect(result).toHaveProperty('days');
       expect(result.days).toHaveLength(6); // Mon-Sat
 
@@ -272,6 +355,24 @@ describe('DashboardService', () => {
       expect(mondayData).toBeDefined();
       expect(mondayData?.sessionsCount).toBe(2);
       expect(mondayData?.totalHours).toBe(5);
+    });
+
+    it('should return zero weekly distribution when no completed optimization exists', async () => {
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue(
+        null,
+      );
+
+      const result = await service.getWeeklyDistribution();
+
+      expect(prisma.scheduleEntry.findMany).not.toHaveBeenCalled();
+      expect(result.days).toEqual([
+        { day: 'Senin', sessionsCount: 0, totalHours: 0 },
+        { day: 'Selasa', sessionsCount: 0, totalHours: 0 },
+        { day: 'Rabu', sessionsCount: 0, totalHours: 0 },
+        { day: 'Kamis', sessionsCount: 0, totalHours: 0 },
+        { day: 'Jumat', sessionsCount: 0, totalHours: 0 },
+        { day: 'Sabtu', sessionsCount: 0, totalHours: 0 },
+      ]);
     });
   });
 
@@ -321,7 +422,9 @@ describe('DashboardService', () => {
     it('should handle empty activity log', async () => {
       (prisma.activityLog.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.activityLog.count as jest.Mock).mockResolvedValue(0);
-      (prisma.notificationCursor.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.notificationCursor.findUnique as jest.Mock).mockResolvedValue(
+        null,
+      );
 
       const result = await service.getRecentActivity(null);
 
@@ -394,7 +497,9 @@ describe('DashboardService', () => {
     });
 
     it('should return empty history when no optimization is found', async () => {
-      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue(null);
+      (prisma.optimizationResult.findFirst as jest.Mock).mockResolvedValue(
+        null,
+      );
 
       const result = await service.getLatestOptimizationProgress();
 

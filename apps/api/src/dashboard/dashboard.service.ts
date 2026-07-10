@@ -34,6 +34,17 @@ export class DashboardService {
     return generalSettings.activeVersionId ?? 'version-default';
   }
 
+  private async getLatestCompletedOptimization(versionId: string) {
+    return prisma.optimizationResult.findFirst({
+      where: { versionId, status: OptimizationStatus.COMPLETED },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        versionId: true,
+      },
+    });
+  }
+
   /**
    * Get aggregated dashboard statistics
    */
@@ -71,13 +82,14 @@ export class DashboardService {
     const latestBestCost = latestOptimization?.finalCost
       ? Number(latestOptimization.finalCost)
       : undefined;
-    const latestHardViolations = latestOptimization?.hardViolations ?? undefined;
-    const latestSoftViolations = latestOptimization?.softViolations ?? undefined;
-    const latestTotalViolations =
-      latestOptimization
-        ? (latestOptimization.hardViolations ?? 0) +
-          (latestOptimization.softViolations ?? 0)
-        : undefined;
+    const latestHardViolations =
+      latestOptimization?.hardViolations ?? undefined;
+    const latestSoftViolations =
+      latestOptimization?.softViolations ?? undefined;
+    const latestTotalViolations = latestOptimization
+      ? (latestOptimization.hardViolations ?? 0) +
+        (latestOptimization.softViolations ?? 0)
+      : undefined;
 
     return {
       totalCourses,
@@ -99,28 +111,72 @@ export class DashboardService {
    */
   async getRoomUtilization(): Promise<RoomUtilizationDto> {
     const versionId = await this.resolveActiveVersionId();
-    const rooms = await prisma.room.findMany({
-      where: { versionId },
-      include: {
-        scheduleEntries: {
-          where: { versionId },
+    const [latestOptimization, rooms] = await Promise.all([
+      this.getLatestCompletedOptimization(versionId),
+      prisma.room.findMany({
+        where: { versionId },
+        select: {
+          id: true,
+          code: true,
+          name: true,
         },
-      },
+      }),
+    ]);
+
+    const schedules = latestOptimization
+      ? await prisma.scheduleEntry.findMany({
+          where: {
+            versionId,
+            optimizationId: latestOptimization.id,
+          },
+          select: {
+            roomId: true,
+            startSlot: true,
+            duration: true,
+            startTime: true,
+            endTime: true,
+          },
+        })
+      : [];
+
+    const scheduledMinutesByRoom = new Map<string, number>();
+
+    schedules.forEach((entry) => {
+      const startTime = entry.startTime || slotToTime(entry.startSlot);
+      const endTime =
+        entry.endTime || calculateEndTimeWithBreaks(startTime, entry.duration);
+      const scheduledMinutes = Math.max(
+        0,
+        timeToMinutes(endTime) - timeToMinutes(startTime),
+      );
+
+      scheduledMinutesByRoom.set(
+        entry.roomId,
+        (scheduledMinutesByRoom.get(entry.roomId) ?? 0) + scheduledMinutes,
+      );
     });
 
     const totalAvailableMinutes = this.getTotalAvailableMinutesPerWeek();
     const totalAvailableHours = this.roundHours(totalAvailableMinutes / 60);
 
+    if (!latestOptimization) {
+      return {
+        averageUtilization: 0,
+        rooms: rooms.map((room) => ({
+          id: room.id,
+          code: room.code,
+          name: room.name,
+          utilizationPercentage: 0,
+          scheduledHours: 0,
+          totalHours: totalAvailableHours,
+        })),
+      };
+    }
+
     const roomUtilizations = rooms.map((room) => {
-      // Calculate scheduled wall-clock hours using the effective start/end time.
-      const scheduledMinutes = room.scheduleEntries.reduce((total, entry) => {
-        const startTime = entry.startTime || slotToTime(entry.startSlot);
-        const endTime = entry.endTime || calculateEndTimeWithBreaks(startTime, entry.duration);
-
-        return total + Math.max(0, timeToMinutes(endTime) - timeToMinutes(startTime));
-      }, 0);
-
-      const scheduledHours = this.roundHours(scheduledMinutes / 60);
+      const scheduledHours = this.roundHours(
+        (scheduledMinutesByRoom.get(room.id) ?? 0) / 60,
+      );
       const utilizationPercentage = Math.round(
         (scheduledHours / totalAvailableHours) * 100,
       );
@@ -203,12 +259,20 @@ export class DashboardService {
    */
   async getWeeklyDistribution(): Promise<WeeklyDistributionDto> {
     const versionId = await this.resolveActiveVersionId();
-    const schedules = await prisma.scheduleEntry.findMany({
-      where: { versionId },
-      include: {
-        course: true,
-      },
-    });
+    const latestOptimization =
+      await this.getLatestCompletedOptimization(versionId);
+    const schedules = latestOptimization
+      ? await prisma.scheduleEntry.findMany({
+          where: {
+            versionId,
+            optimizationId: latestOptimization.id,
+          },
+          select: {
+            day: true,
+            duration: true,
+          },
+        })
+      : [];
 
     // Group by day
     const dayStats: Record<
@@ -394,6 +458,11 @@ export class DashboardService {
     description: string,
     metadata?: Record<string, unknown>,
   ) {
-    return this.activityLogService.logActivity(userId, type, description, metadata);
+    return this.activityLogService.logActivity(
+      userId,
+      type,
+      description,
+      metadata,
+    );
   }
 }
