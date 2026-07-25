@@ -1,3 +1,8 @@
+#referensi
+scripts
+refrensi
+refrensi/skripsi
+
 # Dependencies
 node_modules
 .pnp
@@ -54,6 +59,8 @@ lerna-debug.log*
 # Testing
 coverage
 .nyc_output
+__pycache__/
+*.py[cod]
 
 # Cache
 .cache

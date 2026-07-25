@@ -93,6 +93,7 @@ skor `1`. Jika terdapat pelanggaran, fungsi mengembalikan skor
 ### Control Flow Graph (CFG)
 
 ```mermaid
+%%{init: {"themeCSS": ".nodeLabel, .edgeLabel { font-weight: bold; }"}}%%
 flowchart TD
   N1([N1 Start]) --> N2[N2 Inisialisasi violationCount = 0]
   N2 --> N3[N3 Group schedule by day]
@@ -184,6 +185,7 @@ lebih kecil dari jumlah peserta, maka `violationCount` bertambah.
 ### Control Flow Graph (CFG)
 
 ```mermaid
+%%{init: {"themeCSS": ".nodeLabel, .edgeLabel { font-weight: bold; }"}}%%
 flowchart TD
   N1([N1 Start]) --> N2[N2 Ambil schedule dan rooms]
   N2 --> N3[N3 Buat roomMap dan set violationCount = 0]
@@ -259,6 +261,7 @@ rentang kelas overlap dengan rentang salat Jumat.
 ### Control Flow Graph (CFG)
 
 ```mermaid
+%%{init: {"themeCSS": ".nodeLabel, .edgeLabel { font-weight: bold; }"}}%%
 flowchart TD
   N1([N1 Start]) --> N2[N2 Inisialisasi violationCount = 0]
   N2 --> N3{N3 Ada entry jadwal berikutnya?}
@@ -336,6 +339,7 @@ rata-rata seluruh kelompok dosen-hari.
 ### Control Flow Graph (CFG)
 
 ```mermaid
+%%{init: {"themeCSS": ".nodeLabel, .edgeLabel { font-weight: bold; }"}}%%
 flowchart TD
   N1([N1 Start]) --> N2[N2 Bangun lecturerDayPeriods dari schedule]
   N2 --> N3[N3 Set totalScore = 0 dan totalGroups = 0]
