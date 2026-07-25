@@ -36,6 +36,15 @@ export interface SignInDto {
   rememberMe?: boolean;
 }
 
+export type SignInFailureCode =
+  | 'INVALID_CREDENTIALS'
+  | 'RATE_LIMITED'
+  | 'UNAVAILABLE';
+
+export type SignInResult =
+  | { success: true; session: AuthSession }
+  | { success: false; code: SignInFailureCode };
+
 export interface ChangePasswordDto {
   currentPassword: string;
   newPassword: string;

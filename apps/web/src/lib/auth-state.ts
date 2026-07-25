@@ -1,3 +1,5 @@
+import type { SignInFailureCode } from '@/integrations/auth/auth.types'
+
 export const AUTH_KEY = 'auth'
 export const AUTH_SESSION_QUERY_KEY = [AUTH_KEY, 'session'] as const
 export const AUTH_EXPIRED_MESSAGE = 'AUTH_EXPIRED'
@@ -5,6 +7,41 @@ export const AUTH_CHECK_FAILED_MESSAGE = 'AUTH_CHECK_FAILED'
 export const AUTH_LOGOUT_REDIRECT_KEY = 'auth.logout.redirect'
 
 export type AuthRedirectReason = 'expired'
+
+export class SignInError extends Error {
+  constructor(public readonly code: SignInFailureCode) {
+    super(code)
+    this.name = 'SignInError'
+  }
+}
+
+export function getSignInFailureCodeForStatus(
+  status: number,
+): SignInFailureCode | null {
+  if (status === 401) {
+    return 'INVALID_CREDENTIALS'
+  }
+
+  if (status === 429) {
+    return 'RATE_LIMITED'
+  }
+
+  return null
+}
+
+export function getSignInErrorMessage(error: unknown): string {
+  if (error instanceof SignInError) {
+    if (error.code === 'INVALID_CREDENTIALS') {
+      return 'Email atau kata sandi tidak sesuai.'
+    }
+
+    if (error.code === 'RATE_LIMITED') {
+      return 'Terlalu banyak percobaan login. Silakan coba lagi beberapa saat.'
+    }
+  }
+
+  return 'Login belum dapat diproses. Silakan coba kembali.'
+}
 
 export function createAuthExpiredError() {
   return new Error(AUTH_EXPIRED_MESSAGE)

@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import {
   AUTH_CHECK_FAILED_MESSAGE,
   createAuthCheckFailedError,
+  getSignInFailureCodeForStatus,
   throwApiError,
 } from '@/lib/auth-state';
 import { logger } from '@/lib/logger';
@@ -20,7 +21,7 @@ import {
   updateUserSchema,
   validateWith,
 } from '../api/server-function-schemas';
-import type { AuthSession } from './auth.types';
+import type { AuthSession, SignInResult } from './auth.types';
 
 interface User {
   id: string;
@@ -45,13 +46,48 @@ export const serverSignUp = createServerFn({ method: 'POST' })
 
 export const serverSignIn = createServerFn({ method: 'POST' })
   .validator(validateWith(signInSchema))
-  .handler(async ({ data }): Promise<AuthSession> => {
-    return apiFetchJson<AuthSession>('/api/auth/sign-in/email', {
-      method: 'POST',
-      body: JSON.stringify(data),
-      errorMessage: 'Invalid credentials',
-      forwardCookies: true,
-    });
+  .handler(async ({ data }): Promise<SignInResult> => {
+    try {
+      const response = await fetch(`${getApiBaseUrl()}/api/auth/sign-in/email`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(data),
+      });
+
+      forwardSetCookieHeaders(response);
+
+      const failureCode = getSignInFailureCodeForStatus(response.status);
+      if (failureCode) {
+        return { success: false, code: failureCode };
+      }
+
+      if (!response.ok) {
+        logger.error('[Auth] Sign-in failed with non-OK response', {
+          status: response.status,
+          statusText: response.statusText,
+        });
+        return { success: false, code: 'UNAVAILABLE' };
+      }
+
+      const text = await response.text();
+      if (!text.trim()) {
+        logger.error('[Auth] Sign-in succeeded with an empty response');
+        return { success: false, code: 'UNAVAILABLE' };
+      }
+
+      try {
+        return {
+          success: true,
+          session: JSON.parse(text) as AuthSession,
+        };
+      } catch (error) {
+        logger.error('[Auth] Sign-in returned invalid JSON', error);
+        return { success: false, code: 'UNAVAILABLE' };
+      }
+    } catch (error) {
+      logger.error('[Auth] Sign-in request failed', error);
+      return { success: false, code: 'UNAVAILABLE' };
+    }
   });
 
 export const serverSignOut = createServerFn({ method: 'POST' })

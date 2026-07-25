@@ -7,7 +7,7 @@ import {
   serverUpdateUser,
   serverChangePassword,
 } from '@/integrations/auth/auth-server';
-import { AUTH_SESSION_QUERY_KEY } from '@/lib/auth-state';
+import { AUTH_SESSION_QUERY_KEY, SignInError } from '@/lib/auth-state';
 import { DASHBOARD_RECENT_ACTIVITY_QUERY_KEY } from '@/integrations/api/dashboard/dashboard.hooks';
 import { invalidateMany } from '@/integrations/api/query-invalidation';
 import { logger } from '@/lib/logger';
@@ -35,7 +35,23 @@ export function useSignIn() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: SignInDto) => serverSignIn({ data }),
+    mutationFn: async (data: SignInDto) => {
+      try {
+        const result = await serverSignIn({ data });
+        if (!result.success) {
+          throw new SignInError(result.code);
+        }
+
+        return result.session;
+      } catch (error) {
+        if (error instanceof SignInError) {
+          throw error;
+        }
+
+        logger.error('[Auth] Sign-in server function failed', error);
+        throw new SignInError('UNAVAILABLE');
+      }
+    },
     onSuccess: async () => {
       await invalidateMany(queryClient, [
         AUTH_SESSION_QUERY_KEY,

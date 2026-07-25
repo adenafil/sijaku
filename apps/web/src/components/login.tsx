@@ -16,7 +16,10 @@ import { Label } from '@/components/ui/label'
 import { useAuth } from '@/hooks/use-auth'
 import { toast } from 'sonner'
 import { useSearch } from '@tanstack/react-router'
-import { clearLogoutRedirectIntent } from '@/lib/auth-state'
+import {
+  clearLogoutRedirectIntent,
+  getSignInErrorMessage,
+} from '@/lib/auth-state'
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
@@ -70,8 +73,13 @@ export default function LoginPage() {
       const redirectTo = search.redirect || '/dashboard'
       window.location.replace(redirectTo)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Invalid email or password')
-      toast.error('Login gagal')
+      setError(getSignInErrorMessage(err))
+    }
+  }
+
+  const clearError = () => {
+    if (error) {
+      setError('')
     }
   }
 
@@ -178,7 +186,12 @@ export default function LoginPage() {
             </div>
 
             {error && (
-              <div className="mb-6 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm flex items-center gap-2">
+              <div
+                id="login-error"
+                role="alert"
+                aria-live="polite"
+                className="mb-6 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm flex items-center gap-2"
+              >
                 <div className="w-1.5 h-1.5 rounded-full bg-destructive" />
                 {error}
               </div>
@@ -196,7 +209,12 @@ export default function LoginPage() {
                   autoFocus
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'login-error' : undefined}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    clearError()
+                  }}
                   className="h-11 bg-background border-input focus-visible:ring-primary"
                 />
               </div>
@@ -214,7 +232,12 @@ export default function LoginPage() {
                     placeholder="Enter your password"
                     required
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? 'login-error' : undefined}
+                    onChange={(e) => {
+                      setPassword(e.target.value)
+                      clearError()
+                    }}
                     className="h-11 bg-background border-input pr-10 focus-visible:ring-primary"
                   />
                   <button

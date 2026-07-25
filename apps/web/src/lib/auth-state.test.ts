@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   AUTH_EXPIRED_MESSAGE,
+  SignInError,
+  getSignInErrorMessage,
+  getSignInFailureCodeForStatus,
   isAuthExpiredError,
   throwApiError,
 } from './auth-state'
@@ -67,5 +70,42 @@ describe('auth-state helpers', () => {
     expect(isAuthExpiredError(new Error(AUTH_EXPIRED_MESSAGE))).toBe(true)
     expect(isAuthExpiredError(new Error('different'))).toBe(false)
     expect(isAuthExpiredError('AUTH_EXPIRED')).toBe(false)
+  })
+
+  it('maps sign-in failure codes to safe user-facing messages', () => {
+    expect(
+      getSignInErrorMessage(new SignInError('INVALID_CREDENTIALS')),
+    ).toBe('Email atau kata sandi tidak sesuai.')
+    expect(getSignInErrorMessage(new SignInError('RATE_LIMITED'))).toBe(
+      'Terlalu banyak percobaan login. Silakan coba lagi beberapa saat.',
+    )
+    expect(getSignInErrorMessage(new SignInError('UNAVAILABLE'))).toBe(
+      'Login belum dapat diproses. Silakan coba kembali.',
+    )
+  })
+
+  it('classifies login response statuses without treating them as expired sessions', () => {
+    expect(getSignInFailureCodeForStatus(401)).toBe('INVALID_CREDENTIALS')
+    expect(getSignInFailureCodeForStatus(429)).toBe('RATE_LIMITED')
+    expect(getSignInFailureCodeForStatus(500)).toBeNull()
+  })
+
+  it('does not expose unknown or serialized server-function errors', () => {
+    const serializedError = new Error(
+      '{"t":25,"c":"$TSR/Error","message":"AUTH_EXPIRED"}',
+    )
+
+    expect(getSignInErrorMessage(serializedError)).toBe(
+      'Login belum dapat diproses. Silakan coba kembali.',
+    )
+    expect(getSignInErrorMessage('AUTH_EXPIRED')).toBe(
+      'Login belum dapat diproses. Silakan coba kembali.',
+    )
+    expect(
+      getSignInErrorMessage({
+        t: 10,
+        p: { c: '$TSR/Error', message: 'AUTH_EXPIRED' },
+      }),
+    ).toBe('Login belum dapat diproses. Silakan coba kembali.')
   })
 })
