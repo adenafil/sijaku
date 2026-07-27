@@ -18,6 +18,8 @@
         "TRUSTED_ORIGINS",
         "COOKIE_DOMAIN",
         "COOKIE_SECURE",
+        "TIMETABLE_SHARE_SECRET",
+        "TIMETABLE_SHARE_ENCRYPTION_KEY",
         "SWAGGER_DOCS_USERNAME",
         "SWAGGER_DOCS_PASSWORD",
         "ACTIVITY_LOG_MAX_ROWS"
@@ -27,7 +29,14 @@
     },
     "test": {
       "dependsOn": ["^db:generate"],
-      "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT", "REDIS_PASSWORD"],
+      "env": [
+        "DATABASE_URL",
+        "REDIS_HOST",
+        "REDIS_PORT",
+        "REDIS_PASSWORD",
+        "TIMETABLE_SHARE_SECRET",
+        "TIMETABLE_SHARE_ENCRYPTION_KEY"
+      ],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": []
     },
@@ -37,13 +46,27 @@
     },
     "test:integration": {
       "dependsOn": ["^db:generate"],
-      "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT", "REDIS_PASSWORD"],
+      "env": [
+        "DATABASE_URL",
+        "REDIS_HOST",
+        "REDIS_PORT",
+        "REDIS_PASSWORD",
+        "TIMETABLE_SHARE_SECRET",
+        "TIMETABLE_SHARE_ENCRYPTION_KEY"
+      ],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": ["coverage/**"]
     },
     "test:e2e": {
       "dependsOn": ["^db:generate"],
-      "env": ["DATABASE_URL", "REDIS_HOST", "REDIS_PORT", "REDIS_PASSWORD"],
+      "env": [
+        "DATABASE_URL",
+        "REDIS_HOST",
+        "REDIS_PORT",
+        "REDIS_PASSWORD",
+        "TIMETABLE_SHARE_SECRET",
+        "TIMETABLE_SHARE_ENCRYPTION_KEY"
+      ],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.example"],
       "outputs": ["coverage/**"]
     }

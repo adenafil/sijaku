@@ -43,6 +43,8 @@ export interface RenderTimetablePdfInput {
   title?: string;
   subtitle?: string;
   cardMode?: 'color' | 'plain';
+  publicMode?: boolean;
+  showLecturerCodes?: boolean;
 }
 
 const A4_PAGE_WIDTH = '297mm';
@@ -55,14 +57,13 @@ const TIMETABLE_MIN_WIDTH = '274.2mm';
 function renderScheduleCell(
   entry: TimetableCard,
   cardMode: 'color' | 'plain',
+  showLecturerCodes: boolean,
 ): string {
   const isSingleBlock = entry.span <= 1;
   const roomCode = escapeHtml((entry.roomCodeDisplay || '').trim());
-  const lecturers = escapeHtml(
-    entry.lecturerCodesDisplay
-      .join(' / ')
-      .trim(),
-  );
+  const lecturers = showLecturerCodes
+    ? escapeHtml(entry.lecturerCodesDisplay.join(' / ').trim())
+    : '';
   const courseCode = escapeHtml((entry.courseCodeDisplay || '').trim());
   const classCodes = escapeHtml((entry.classCodesDisplay || '').trim());
   const courseNameRaw = (entry.courseNameDisplay || entry.courseName).trim();
@@ -96,7 +97,7 @@ function renderScheduleCell(
 
         <div class="card-meta" style="font-size:${metaFontPx}px;">
           <span class="card-room">${roomCode}</span>
-          <span class="card-teacher">${lecturers}</span>
+          ${showLecturerCodes ? `<span class="card-teacher">${lecturers}</span>` : ''}
         </div>
       </div>
     </td>`;
@@ -107,6 +108,7 @@ function renderDayRow(
   dayIndex: number,
   entries: TimetableCard[],
   cardMode: 'color' | 'plain',
+  showLecturerCodes: boolean,
 ): string {
   const entryStarts = new Map<number, TimetableCard>();
   const occupied = new Set<number>();
@@ -142,7 +144,7 @@ function renderDayRow(
     }
 
     if (entry) {
-      cells.push(renderScheduleCell(entry, cardMode));
+      cells.push(renderScheduleCell(entry, cardMode, showLecturerCodes));
       column += entry.span;
       continue;
     }
@@ -176,6 +178,7 @@ function renderClassPage(
     title: string;
     subtitle: string;
     cardMode: 'color' | 'plain';
+    showLecturerCodes: boolean;
   },
 ): string {
   const normalizedEntries = classPage.entries
@@ -239,7 +242,7 @@ function renderClassPage(
             </thead>
 
             <tbody>
-              ${DAY_LAYOUT.map((day, index) => renderDayRow(day, index, dayRows[index] || [], context.cardMode)).join('')}
+              ${DAY_LAYOUT.map((day, index) => renderDayRow(day, index, dayRows[index] || [], context.cardMode, context.showLecturerCodes)).join('')}
             </tbody>
           </table>
         </div>
@@ -260,6 +263,8 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
   const title = input.title ?? '';
   const subtitle = input.subtitle ?? 'UISI1';
   const cardMode = input.cardMode ?? 'color';
+  const publicMode = input.publicMode ?? false;
+  const showLecturerCodes = input.showLecturerCodes ?? !publicMode;
 
   const pages = input.classes.map((classPage) =>
     renderClassPage(classPage, {
@@ -270,6 +275,7 @@ export function renderTimetablePdfHtml(input: RenderTimetablePdfInput): string {
       title,
       subtitle,
       cardMode,
+      showLecturerCodes,
     }),
   );
 

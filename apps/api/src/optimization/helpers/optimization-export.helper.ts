@@ -42,7 +42,9 @@ type TimetableScheduleEntry = {
   } | null;
 };
 
-export function splitClassNames(className: string | null | undefined): string[] {
+export function splitClassNames(
+  className: string | null | undefined,
+): string[] {
   if (!className) return [];
 
   return className
@@ -181,9 +183,15 @@ export function groupTimetablePdfClasses(
   ]);
 
   return Array.from(pageMap.entries())
-    .sort(([left], [right]) => left.localeCompare(right, 'id-ID'))
+    .sort(([left], [right]) =>
+      left.localeCompare(right, 'id-ID', {
+        numeric: true,
+        sensitivity: 'base',
+      }),
+    )
     .map(([className, entries]) => ({
-      className: basis === 'lecturer' ? `Teacher ${className.trim()}` : className,
+      className:
+        basis === 'lecturer' ? `Teacher ${className.trim()}` : className,
       entries: entries.sort((left, right) => {
         const leftDay = dayOrder.get(left.day) ?? Number.MAX_SAFE_INTEGER;
         const rightDay = dayOrder.get(right.day) ?? Number.MAX_SAFE_INTEGER;
@@ -199,12 +207,20 @@ export function buildTimetablePdfFilename(input: {
   basis: TimetablePdfBasis;
   generatedAt?: Date;
 }) {
-  const datePart = (input.generatedAt ?? new Date()).toISOString().split('T')[0];
+  const datePart = (input.generatedAt ?? new Date())
+    .toISOString()
+    .split('T')[0];
 
   if (input.basis === 'lecturer') {
     return input.variant === 'plain'
       ? `timetable-${input.optimizationId}-${datePart}-lecturer-plain.pdf`
       : `timetable-${input.optimizationId}-${datePart}-lecturer.pdf`;
+  }
+
+  if (input.basis === 'summary') {
+    return input.variant === 'plain'
+      ? `timetable-${input.optimizationId}-${datePart}-summary-plain.pdf`
+      : `timetable-${input.optimizationId}-${datePart}-summary.pdf`;
   }
 
   return input.variant === 'plain'

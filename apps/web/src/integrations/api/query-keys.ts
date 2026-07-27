@@ -15,6 +15,7 @@ export const optimizationKeys = {
   progress: (id: string) => [...optimizationKeys.all, 'progress', id] as const,
   queue: () => [...optimizationKeys.all, 'queue'] as const,
   activeJobs: () => [...optimizationKeys.all, 'active-jobs'] as const,
+  shares: (id: string) => [...optimizationKeys.all, id, 'timetable-shares'] as const,
 }
 
 export const scheduleKeys = {

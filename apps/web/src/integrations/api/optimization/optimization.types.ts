@@ -12,7 +12,7 @@ export enum AlgorithmType {
   HYBRID = 'HYBRID',
 }
 
-export type OptimizationPreset = 'FAST' | 'MEDIUM' | 'SLOW'
+export type OptimizationPreset = 'FAST' | 'MEDIUM' | 'SLOW';
 
 export interface OptimizationParams {
   initialTemperature?: number;
@@ -109,7 +109,7 @@ export interface OptimizationResult {
   history?: OptimizationHistoryItem[];
   startTime?: Date;
   endTime?: Date;
-  duration?: number | string;  // v2.4.0: Formatted duration (e.g., "HH:MM:SS")
+  duration?: number | string; // v2.4.0: Formatted duration (e.g., "HH:MM:SS")
   finalCost?: number;
   bestCost?: number;
   totalIterations?: number;
@@ -204,4 +204,26 @@ export interface OptimizationFilters {
   pageSize?: number;
   algorithmType?: AlgorithmType;
   status?: OptimizationStatus;
+}
+
+export type TimetableShareBasis = 'class' | 'lecturer' | 'summary';
+export type TimetableShareVariant = 'color' | 'plain';
+
+export interface TimetableShare {
+  id: string;
+  basis: TimetableShareBasis;
+  variant: TimetableShareVariant;
+  filename: string;
+  createdAt: string;
+  snapshotUpdatedAt: string;
+  revokedAt: string | null;
+  accessCount: number;
+  lastAccessedAt: string | null;
+  path?: string;
+  linkAvailable: boolean;
+}
+
+export interface CreatedTimetableShare extends TimetableShare {
+  path: string;
+  linkAvailable: true;
 }

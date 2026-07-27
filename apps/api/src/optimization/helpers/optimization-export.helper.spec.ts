@@ -79,5 +79,28 @@ describe('optimization export helper', () => {
         generatedAt: new Date('2026-04-26T00:00:00Z'),
       }),
     ).toBe('timetable-opt-1-2026-04-26-lecturer-plain.pdf');
+
+    expect(
+      buildTimetablePdfFilename({
+        optimizationId: 'opt-1',
+        variant: 'color',
+        basis: 'summary',
+        generatedAt: new Date('2026-04-26T00:00:00Z'),
+      }),
+    ).toBe('timetable-opt-1-2026-04-26-summary.pdf');
+  });
+
+  it('sorts class pages using natural numeric order', () => {
+    const pageMap = new Map([
+      ['MG-10A', []],
+      ['MG-2A', []],
+      ['MG-1A', []],
+    ]);
+
+    expect(
+      groupTimetablePdfClasses(pageMap, 'summary').map(
+        (page) => page.className,
+      ),
+    ).toEqual(['MG-1A', 'MG-2A', 'MG-10A']);
   });
 });

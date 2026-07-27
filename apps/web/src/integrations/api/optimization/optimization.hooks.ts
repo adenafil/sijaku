@@ -1,10 +1,10 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
   DASHBOARD_STATS_QUERY_KEY,
-} from '../dashboard/dashboard.hooks'
-import { invalidateMany } from '../query-invalidation'
-import { optimizationKeys } from '../query-keys'
+} from '../dashboard/dashboard.hooks';
+import { invalidateMany } from '../query-invalidation';
+import { optimizationKeys } from '../query-keys';
 import {
   getOptimizations,
   getOptimizationById,
@@ -17,19 +17,24 @@ import {
   deleteOptimization,
   exportOptimization,
   exportOptimizationTimetablePdf,
-} from './optimization.api'
-import { OptimizationStatus } from './optimization.types'
+  getTimetableShares,
+  createTimetableShare,
+  deleteTimetableShare,
+  revokeTimetableShare,
+  updateTimetableSharePdf,
+} from './optimization.api';
+import { OptimizationStatus } from './optimization.types';
 import type {
   RunOptimizationDto,
   OptimizationProgress,
   OptimizationFilters,
-} from './optimization.types'
+} from './optimization.types';
 
 const terminalStatuses: OptimizationStatus[] = [
   OptimizationStatus.COMPLETED,
   OptimizationStatus.FAILED,
   OptimizationStatus.CANCELLED,
-]
+];
 
 export function useOptimizations(filters?: OptimizationFilters) {
   return useQuery({
@@ -38,16 +43,16 @@ export function useOptimizations(filters?: OptimizationFilters) {
     staleTime: 0,
     // Only poll when there are active (non-terminal) optimizations
     refetchInterval: (query) => {
-      const data = query.state.data?.data
-      if (!data || data.length === 0) return false
+      const data = query.state.data?.data;
+      if (!data || data.length === 0) return false;
 
       const hasActiveOptimizations = data.some(
         (opt) => !terminalStatuses.includes(opt.status),
-      )
+      );
 
-      return hasActiveOptimizations ? 5000 : false
+      return hasActiveOptimizations ? 5000 : false;
     },
-  })
+  });
 }
 
 export function useOptimization(id: string) {
@@ -58,15 +63,15 @@ export function useOptimization(id: string) {
     // Poll while optimization is in a non-terminal state so completion is
     // detected automatically without a manual page refresh.
     refetchInterval: (query) => {
-      const status = query.state.data?.status
-      if (!status || terminalStatuses.includes(status)) return false
-      return 2000
+      const status = query.state.data?.status;
+      if (!status || terminalStatuses.includes(status)) return false;
+      return 2000;
     },
-  })
+  });
 }
 
 export function useRunOptimization() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (data?: RunOptimizationDto) =>
@@ -76,13 +81,13 @@ export function useRunOptimization() {
         optimizationKeys.list(),
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
         DASHBOARD_STATS_QUERY_KEY,
-      ])
+      ]);
     },
-  })
+  });
 }
 
 export function useCancelOptimization() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (id: string) => cancelOptimization({ data: { id } }),
@@ -91,13 +96,13 @@ export function useCancelOptimization() {
         optimizationKeys.all,
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
         DASHBOARD_STATS_QUERY_KEY,
-      ])
+      ]);
     },
-  })
+  });
 }
 
 export function useRetryOptimization() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (id: string) => retryOptimization({ data: { id } }),
@@ -106,9 +111,9 @@ export function useRetryOptimization() {
         optimizationKeys.all,
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
         DASHBOARD_STATS_QUERY_KEY,
-      ])
+      ]);
     },
-  })
+  });
 }
 
 export function useOptimizationProgress(id: string) {
@@ -118,13 +123,13 @@ export function useOptimizationProgress(id: string) {
     enabled: !!id,
     // Poll every second, but stop when we have a terminal status
     refetchInterval: (query) => {
-      const data = query.state.data as OptimizationProgress | undefined
-      if (!data) return 1000
+      const data = query.state.data as OptimizationProgress | undefined;
+      if (!data) return 1000;
       // Check if this optimization has reached 100% progress or has terminal status indicators
-      if (data.progress >= 1) return false
-      return 1000
+      if (data.progress >= 1) return false;
+      return 1000;
     },
-  })
+  });
 }
 
 export function useQueueStatus() {
@@ -132,7 +137,7 @@ export function useQueueStatus() {
     queryKey: optimizationKeys.queue(),
     queryFn: () => getQueueStatus(),
     refetchInterval: 5000,
-  })
+  });
 }
 
 export function useActiveJobs() {
@@ -140,11 +145,11 @@ export function useActiveJobs() {
     queryKey: optimizationKeys.activeJobs(),
     queryFn: () => getActiveJobs(),
     refetchInterval: 2000,
-  })
+  });
 }
 
 export function useDeleteOptimization() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (id: string) => deleteOptimization({ data: { id } }),
@@ -153,16 +158,16 @@ export function useDeleteOptimization() {
         optimizationKeys.list(),
         DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
         DASHBOARD_STATS_QUERY_KEY,
-      ])
+      ]);
     },
-  })
+  });
 }
 
 export function useExportOptimization() {
   return useMutation({
     mutationFn: ({ id, format }: { id: string; format: 'csv' | 'json' }) =>
       exportOptimization({ data: { id, format } }),
-  })
+  });
 }
 
 export function useExportOptimizationTimetablePdf() {
@@ -172,9 +177,72 @@ export function useExportOptimizationTimetablePdf() {
       variant,
       basis,
     }: {
-      id: string
-      variant?: 'color' | 'plain'
-      basis?: 'class' | 'lecturer'
+      id: string;
+      variant?: 'color' | 'plain';
+      basis?: 'class' | 'lecturer' | 'summary';
     }) => exportOptimizationTimetablePdf({ data: { id, variant, basis } }),
-  })
+  });
+}
+
+export function useTimetableShares(id: string, enabled = true) {
+  return useQuery({
+    queryKey: optimizationKeys.shares(id),
+    queryFn: () => getTimetableShares({ data: { id } }),
+    enabled: enabled && !!id,
+  });
+}
+
+export function useCreateTimetableShare() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: {
+      id: string;
+      basis: 'class' | 'lecturer' | 'summary';
+      variant: 'color' | 'plain';
+    }) => createTimetableShare({ data }),
+    onSuccess: async (_share, variables) => {
+      await queryClient.invalidateQueries({
+        queryKey: optimizationKeys.shares(variables.id),
+      });
+    },
+  });
+}
+
+export function useRevokeTimetableShare() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { id: string; shareId: string }) =>
+      revokeTimetableShare({ data }),
+    onSuccess: async (_result, variables) => {
+      await queryClient.invalidateQueries({
+        queryKey: optimizationKeys.shares(variables.id),
+      });
+    },
+  });
+}
+
+export function useUpdateTimetableSharePdf() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { id: string; shareId: string }) =>
+      updateTimetableSharePdf({ data }),
+    onSuccess: async (_result, variables) => {
+      await queryClient.invalidateQueries({
+        queryKey: optimizationKeys.shares(variables.id),
+      });
+    },
+  });
+}
+
+export function useDeleteTimetableShare() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { id: string; shareId: string }) =>
+      deleteTimetableShare({ data }),
+    onSuccess: async (_result, variables) => {
+      await queryClient.invalidateQueries({
+        queryKey: optimizationKeys.shares(variables.id),
+      });
+    },
+  });
 }

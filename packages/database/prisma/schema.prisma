@@ -11,32 +11,33 @@ datasource db {
 // ============================================
 
 model User {
-  id            String    @id @default(uuid()) @db.VarChar(36)
-  name          String    @db.VarChar(255)
-  email         String    @unique @db.VarChar(255)
-  emailVerified Boolean   @default(false)
-  image         String?   @db.Text
-  createdAt     DateTime  @default(now()) @db.DateTime(0)
-  updatedAt     DateTime  @updatedAt @db.DateTime(0)
+  id            String   @id @default(uuid()) @db.VarChar(36)
+  name          String   @db.VarChar(255)
+  email         String   @unique @db.VarChar(255)
+  emailVerified Boolean  @default(false)
+  image         String?  @db.Text
+  createdAt     DateTime @default(now()) @db.DateTime(0)
+  updatedAt     DateTime @updatedAt @db.DateTime(0)
 
   // Better Auth Relations
-  sessions     Session[]
-  accounts     Account[]
-  
+  sessions Session[]
+  accounts Account[]
+
   // UCTP Relations - Audit Trail
-  programStudisCreated    ProgramStudi[] @relation("ProdiCreatedBy")
-  programStudisUpdated    ProgramStudi[] @relation("ProdiUpdatedBy")
-  coursesCreated          Course[]       @relation("CourseCreatedBy")
-  coursesUpdated          Course[]       @relation("CourseUpdatedBy")
-  lecturersCreated        Lecturer[]     @relation("LecturerCreatedBy")
-  lecturersUpdated        Lecturer[]     @relation("LecturerUpdatedBy")
-  roomsCreated            Room[]         @relation("RoomCreatedBy")
-  roomsUpdated            Room[]         @relation("RoomUpdatedBy")
-  scheduleEntriesCreated  ScheduleEntry[] @relation("ScheduleCreatedBy")
-  scheduleEntriesUpdated  ScheduleEntry[] @relation("ScheduleUpdatedBy")
-  optimizationResults     OptimizationResult[]
-  activityLogs            ActivityLog[]
-  notificationCursor      NotificationCursor?
+  programStudisCreated   ProgramStudi[]       @relation("ProdiCreatedBy")
+  programStudisUpdated   ProgramStudi[]       @relation("ProdiUpdatedBy")
+  coursesCreated         Course[]             @relation("CourseCreatedBy")
+  coursesUpdated         Course[]             @relation("CourseUpdatedBy")
+  lecturersCreated       Lecturer[]           @relation("LecturerCreatedBy")
+  lecturersUpdated       Lecturer[]           @relation("LecturerUpdatedBy")
+  roomsCreated           Room[]               @relation("RoomCreatedBy")
+  roomsUpdated           Room[]               @relation("RoomUpdatedBy")
+  scheduleEntriesCreated ScheduleEntry[]      @relation("ScheduleCreatedBy")
+  scheduleEntriesUpdated ScheduleEntry[]      @relation("ScheduleUpdatedBy")
+  optimizationResults    OptimizationResult[]
+  timetableShares        TimetableShare[]     @relation("TimetableShareCreatedBy")
+  activityLogs           ActivityLog[]
+  notificationCursor     NotificationCursor?
 
   @@map("users")
 }
@@ -91,18 +92,18 @@ model Verification {
 }
 
 model AppSetting {
-  id                               String   @id @db.VarChar(50)
-  activeVersionId                  String   @db.VarChar(36)
-  defaultOptimizationPreset        String   @default("FAST") @db.VarChar(10)
-  askOptimizationPresetBeforeStart Boolean  @default(true)
+  id                               String    @id @db.VarChar(50)
+  activeVersionId                  String    @db.VarChar(36)
+  defaultOptimizationPreset        String    @default("FAST") @db.VarChar(10)
+  askOptimizationPresetBeforeStart Boolean   @default(true)
   optimizationAdvancedOverrides    Json?
-  integrationApiKeyHash            String?  @db.VarChar(64)
-  integrationApiKeyPrefix          String?  @db.VarChar(24)
-  integrationApiKeyLastFour        String?  @db.VarChar(4)
+  integrationApiKeyHash            String?   @db.VarChar(64)
+  integrationApiKeyPrefix          String?   @db.VarChar(24)
+  integrationApiKeyLastFour        String?   @db.VarChar(4)
   integrationApiKeyCreatedAt       DateTime? @db.DateTime(0)
   integrationApiKeyLastUsedAt      DateTime? @db.DateTime(0)
-  createdAt                        DateTime @default(now()) @db.DateTime(0)
-  updatedAt                        DateTime @updatedAt @db.DateTime(0)
+  createdAt                        DateTime  @default(now()) @db.DateTime(0)
+  updatedAt                        DateTime  @updatedAt @db.DateTime(0)
 
   activeVersion AcademicVersion @relation(fields: [activeVersionId], references: [id])
 
@@ -110,18 +111,18 @@ model AppSetting {
 }
 
 model AcademicVersion {
-  id                 String               @id @default(uuid()) @db.VarChar(36)
-  academicYear       String               @db.VarChar(9)
-  semesterType       SemesterType
-  isActive           Boolean              @default(false)
-  createdAt          DateTime             @default(now()) @db.DateTime(0)
-  updatedAt          DateTime             @updatedAt @db.DateTime(0)
+  id           String       @id @default(uuid()) @db.VarChar(36)
+  academicYear String       @db.VarChar(9)
+  semesterType SemesterType
+  isActive     Boolean      @default(false)
+  createdAt    DateTime     @default(now()) @db.DateTime(0)
+  updatedAt    DateTime     @updatedAt @db.DateTime(0)
 
-  settings           AppSetting[]
-  courses            Course[]
-  lecturers          Lecturer[]
-  rooms              Room[]
-  scheduleEntries    ScheduleEntry[]
+  settings            AppSetting[]
+  courses             Course[]
+  lecturers           Lecturer[]
+  rooms               Room[]
+  scheduleEntries     ScheduleEntry[]
   optimizationResults OptimizationResult[]
 
   @@unique([academicYear, semesterType])
@@ -142,10 +143,10 @@ model ProgramStudi {
   createdBy String?  @db.VarChar(36)
   updatedBy String?  @db.VarChar(36)
 
-  creator   User?           @relation("ProdiCreatedBy", fields: [createdBy], references: [id])
-  updater   User?           @relation("ProdiUpdatedBy", fields: [updatedBy], references: [id])
+  creator       User?         @relation("ProdiCreatedBy", fields: [createdBy], references: [id])
+  updater       User?         @relation("ProdiUpdatedBy", fields: [updatedBy], references: [id])
   courseClasses CourseClass[]
-  lecturers Lecturer[]
+  lecturers     Lecturer[]
 
   @@unique([code])
   @@index([code])
@@ -153,25 +154,25 @@ model ProgramStudi {
 }
 
 model Course {
-  id             String      @id @default(uuid()) @db.VarChar(36)
-  versionId      String      @db.VarChar(36)
-  audienceSignature String   @db.VarChar(255)
-  kelas          String      @db.VarChar(255)
-  code           String      @db.VarChar(20)
-  name           String      @db.VarChar(255)
-  sks            Int
-  jenis          CourseJenis @default(WAJIB)
-  peserta        Int
-  classType      ClassType   @default(PAGI)
-  shouldOnTheLab Boolean     @default(false)
-  createdAt      DateTime    @default(now()) @db.DateTime(0)
-  updatedAt      DateTime    @updatedAt @db.DateTime(0)
-  createdBy      String?     @db.VarChar(36)
-  updatedBy      String?     @db.VarChar(36)
+  id                String      @id @default(uuid()) @db.VarChar(36)
+  versionId         String      @db.VarChar(36)
+  audienceSignature String      @db.VarChar(255)
+  kelas             String      @db.VarChar(255)
+  code              String      @db.VarChar(20)
+  name              String      @db.VarChar(255)
+  sks               Int
+  jenis             CourseJenis @default(WAJIB)
+  peserta           Int
+  classType         ClassType   @default(PAGI)
+  shouldOnTheLab    Boolean     @default(false)
+  createdAt         DateTime    @default(now()) @db.DateTime(0)
+  updatedAt         DateTime    @updatedAt @db.DateTime(0)
+  createdBy         String?     @db.VarChar(36)
+  updatedBy         String?     @db.VarChar(36)
 
-  version         AcademicVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  creator         User?           @relation("CourseCreatedBy", fields: [createdBy], references: [id])
-  updater         User?           @relation("CourseUpdatedBy", fields: [updatedBy], references: [id])
+  version         AcademicVersion  @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  creator         User?            @relation("CourseCreatedBy", fields: [createdBy], references: [id])
+  updater         User?            @relation("CourseUpdatedBy", fields: [updatedBy], references: [id])
   lecturers       CourseLecturer[]
   rooms           CourseRoom[]
   scheduleEntries ScheduleEntry[]
@@ -187,23 +188,23 @@ model Course {
 }
 
 model Lecturer {
-  id              String   @id @default(uuid()) @db.VarChar(36)
-  versionId       String   @db.VarChar(36)
-  code            String   @db.VarChar(20)
-  name            String   @db.VarChar(255)
-  prodiId         String   @db.VarChar(36)
-  createdAt       DateTime @default(now()) @db.DateTime(0)
-  updatedAt       DateTime @updatedAt @db.DateTime(0)
-  createdBy       String?  @db.VarChar(36)
-  updatedBy       String?  @db.VarChar(36)
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  versionId String   @db.VarChar(36)
+  code      String   @db.VarChar(20)
+  name      String   @db.VarChar(255)
+  prodiId   String   @db.VarChar(36)
+  createdAt DateTime @default(now()) @db.DateTime(0)
+  updatedAt DateTime @updatedAt @db.DateTime(0)
+  createdBy String?  @db.VarChar(36)
+  updatedBy String?  @db.VarChar(36)
 
-  version         AcademicVersion        @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  prodi           ProgramStudi           @relation(fields: [prodiId], references: [id], onDelete: Cascade)
-  creator         User?                  @relation("LecturerCreatedBy", fields: [createdBy], references: [id])
-  updater         User?                  @relation("LecturerUpdatedBy", fields: [updatedBy], references: [id])
+  version          AcademicVersion          @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  prodi            ProgramStudi             @relation(fields: [prodiId], references: [id], onDelete: Cascade)
+  creator          User?                    @relation("LecturerCreatedBy", fields: [createdBy], references: [id])
+  updater          User?                    @relation("LecturerUpdatedBy", fields: [updatedBy], references: [id])
   unavailabilities LecturerUnavailability[]
-  courses         CourseLecturer[]
-  scheduleEntries ScheduleEntry[]
+  courses          CourseLecturer[]
+  scheduleEntries  ScheduleEntry[]
 
   @@unique([versionId, code])
   @@index([versionId])
@@ -213,23 +214,23 @@ model Lecturer {
 }
 
 model Room {
-  id        String   @id @default(uuid()) @db.VarChar(36)
-  versionId String   @db.VarChar(36)
-  code      String   @db.VarChar(20)
-  name      String   @db.VarChar(255)
+  id        String       @id @default(uuid()) @db.VarChar(36)
+  versionId String       @db.VarChar(36)
+  code      String       @db.VarChar(20)
+  name      String       @db.VarChar(255)
   location  RoomLocation
-  type      RoomType @default(THEORY)
+  type      RoomType     @default(THEORY)
   capacity  Int
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now()) @db.DateTime(0)
-  updatedAt DateTime @updatedAt @db.DateTime(0)
-  createdBy String?  @db.VarChar(36)
-  updatedBy String?  @db.VarChar(36)
+  isActive  Boolean      @default(true)
+  createdAt DateTime     @default(now()) @db.DateTime(0)
+  updatedAt DateTime     @updatedAt @db.DateTime(0)
+  createdBy String?      @db.VarChar(36)
+  updatedBy String?      @db.VarChar(36)
 
   version         AcademicVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
   creator         User?           @relation("RoomCreatedBy", fields: [createdBy], references: [id])
   updater         User?           @relation("RoomUpdatedBy", fields: [updatedBy], references: [id])
-  courses         CourseRoom[]    // [SC-02]
+  courses         CourseRoom[] // [SC-02]
   scheduleEntries ScheduleEntry[]
 
   @@unique([versionId, code])
@@ -297,14 +298,14 @@ model CourseRoom {
 }
 
 model CourseClass {
-  id          String   @id @default(uuid()) @db.VarChar(36)
-  courseId    String   @db.VarChar(36)
-  prodiId     String   @db.VarChar(36)
-  className   String   @db.VarChar(20)
-  sortOrder   Int
-  createdAt   DateTime @default(now()) @db.DateTime(0)
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  courseId  String   @db.VarChar(36)
+  prodiId   String   @db.VarChar(36)
+  className String   @db.VarChar(20)
+  sortOrder Int
+  createdAt DateTime @default(now()) @db.DateTime(0)
 
-  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
   prodi  ProgramStudi @relation(fields: [prodiId], references: [id], onDelete: Cascade)
 
   @@unique([courseId, className])
@@ -320,35 +321,35 @@ model CourseClass {
 // ============================================
 
 model ScheduleEntry {
-  id             String   @id @default(uuid()) @db.VarChar(36)
-  versionId       String   @db.VarChar(36)
-  courseId       String   @db.VarChar(36)  // Database UUID for relations
-  courseCode     String?  @db.VarChar(50)  // Original course code from Excel (e.g., "GS13RG02")
-  lecturerId     String   @db.VarChar(36)
-  lecturerCode   String?  @db.VarChar(50)  // Original lecturer code from Excel (e.g., "NGT")
-  roomId         String   @db.VarChar(36)
-  roomCode       String?  @db.VarChar(50)  // Original room code from Excel (e.g., "G4-R3")
+  id             String    @id @default(uuid()) @db.VarChar(36)
+  versionId      String    @db.VarChar(36)
+  courseId       String    @db.VarChar(36) // Database UUID for relations
+  courseCode     String?   @db.VarChar(50) // Original course code from Excel (e.g., "GS13RG02")
+  lecturerId     String    @db.VarChar(36)
+  lecturerCode   String?   @db.VarChar(50) // Original lecturer code from Excel (e.g., "NGT")
+  roomId         String    @db.VarChar(36)
+  roomCode       String?   @db.VarChar(50) // Original room code from Excel (e.g., "G4-R3")
   day            DayOfWeek
-  startSlot      Int      // 1-11 (slot 50 menit)
-  duration       Int      // 1-4 slot (50-200 menit)
-  startTime      String?  @db.VarChar(10)  // Format: "07:30"
-  endTime        String?  @db.VarChar(10)  // Format: "09:10"
-  isOptimized    Boolean  @default(true)   // [KF-08]
-  isManualEdit   Boolean  @default(false)  // [KF-08]
-  optimizationId String?  @db.VarChar(36)
-  conflictInfo   Json?    // [KF-09] Store conflict details
-  createdAt      DateTime @default(now()) @db.DateTime(0)
-  updatedAt      DateTime @updatedAt @db.DateTime(0)
-  createdBy      String?  @db.VarChar(36)
-  updatedBy      String?  @db.VarChar(36)
+  startSlot      Int // 1-11 (slot 50 menit)
+  duration       Int // 1-4 slot (50-200 menit)
+  startTime      String?   @db.VarChar(10) // Format: "07:30"
+  endTime        String?   @db.VarChar(10) // Format: "09:10"
+  isOptimized    Boolean   @default(true) // [KF-08]
+  isManualEdit   Boolean   @default(false) // [KF-08]
+  optimizationId String?   @db.VarChar(36)
+  conflictInfo   Json? // [KF-09] Store conflict details
+  createdAt      DateTime  @default(now()) @db.DateTime(0)
+  updatedAt      DateTime  @updatedAt @db.DateTime(0)
+  createdBy      String?   @db.VarChar(36)
+  updatedBy      String?   @db.VarChar(36)
 
-  version      AcademicVersion    @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  course       Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  lecturer     Lecturer           @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
-  room         Room               @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  version      AcademicVersion     @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  course       Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lecturer     Lecturer            @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
+  room         Room                @relation(fields: [roomId], references: [id], onDelete: Cascade)
   optimization OptimizationResult? @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
-  creator      User?              @relation("ScheduleCreatedBy", fields: [createdBy], references: [id])
-  updater      User?              @relation("ScheduleUpdatedBy", fields: [updatedBy], references: [id])
+  creator      User?               @relation("ScheduleCreatedBy", fields: [createdBy], references: [id])
+  updater      User?               @relation("ScheduleUpdatedBy", fields: [updatedBy], references: [id])
 
   @@index([versionId])
   @@index([courseId])
@@ -365,43 +366,44 @@ model ScheduleEntry {
 }
 
 model OptimizationResult {
-  id                String              @id @default(uuid()) @db.VarChar(36)
-  versionId         String              @db.VarChar(36)
-  userId            String              @db.VarChar(36)
-  name              String              @db.VarChar(255)
-  algorithmType     AlgorithmType       @default(HYBRID)  // [KF-10]
-  parameters        Json                // Store SA+TS params
-  initialCost       Decimal?            @db.Decimal(10, 4)
-  finalCost         Decimal?            @db.Decimal(10, 4)
-  improvement       Decimal?            @db.Decimal(5, 2)
-  hardViolations    Int                 @default(0)
-  softViolations    Int                 @default(0)
-  executionTime     Int?                // milliseconds
-  iterations        Int?
-  status            OptimizationStatus  @default(RUNNING)
-  errorMessage      String?             @db.Text
-  createdAt         DateTime            @default(now()) @db.DateTime(0)
-  updatedAt         DateTime            @updatedAt @db.DateTime(0)
+  id             String             @id @default(uuid()) @db.VarChar(36)
+  versionId      String             @db.VarChar(36)
+  userId         String             @db.VarChar(36)
+  name           String             @db.VarChar(255)
+  algorithmType  AlgorithmType      @default(HYBRID) // [KF-10]
+  parameters     Json // Store SA+TS params
+  initialCost    Decimal?           @db.Decimal(10, 4)
+  finalCost      Decimal?           @db.Decimal(10, 4)
+  improvement    Decimal?           @db.Decimal(5, 2)
+  hardViolations Int                @default(0)
+  softViolations Int                @default(0)
+  executionTime  Int? // milliseconds
+  iterations     Int?
+  status         OptimizationStatus @default(RUNNING)
+  errorMessage   String?            @db.Text
+  createdAt      DateTime           @default(now()) @db.DateTime(0)
+  updatedAt      DateTime           @updatedAt @db.DateTime(0)
 
   // Enhanced metrics for Phase 5
-  convergenceIteration Int?               // Iteration where solution stabilized
-  totalReheats         Int?               @default(0)
-  acceptedMoves        Int?               @default(0)
-  rejectedMoves        Int?               @default(0)
-  avgIterationTime     Decimal?           @db.Decimal(10, 2) // Average ms per iteration
-  peakMemoryUsage      Decimal?           @db.Decimal(10, 2) // Peak memory in MB
-  finalTemperature     Decimal?           @db.Decimal(10, 4)
-  canceledAt           DateTime?          @db.DateTime(0)
-  canceledBy           String?            @db.VarChar(36)
+  convergenceIteration Int? // Iteration where solution stabilized
+  totalReheats         Int?      @default(0)
+  acceptedMoves        Int?      @default(0)
+  rejectedMoves        Int?      @default(0)
+  avgIterationTime     Decimal?  @db.Decimal(10, 2) // Average ms per iteration
+  peakMemoryUsage      Decimal?  @db.Decimal(10, 2) // Peak memory in MB
+  finalTemperature     Decimal?  @db.Decimal(10, 4)
+  canceledAt           DateTime? @db.DateTime(0)
+  canceledBy           String?   @db.VarChar(36)
 
-  version         AcademicVersion         @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  user            User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version         AcademicVersion            @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  user            User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
   iterationsData  OptimizationIteration[] // [KF-12] Real-time tracking
   scheduleEntries ScheduleEntry[]
   operatorStats   OptimizationOperatorStat[] // Operator performance statistics
-  violations      OptimizationViolation[]     // Constraint violations found
-  job             OptimizationJob?        @relation(fields: [jobId], references: [id])
-  jobId           String?                 @db.VarChar(36)
+  violations      OptimizationViolation[] // Constraint violations found
+  job             OptimizationJob?           @relation(fields: [jobId], references: [id])
+  jobId           String?                    @db.VarChar(36)
+  timetableShares TimetableShare[]
 
   @@index([versionId])
   @@index([userId])
@@ -413,33 +415,67 @@ model OptimizationResult {
   @@map("optimization_results")
 }
 
+model TimetableShare {
+  id                String                @id @default(uuid()) @db.VarChar(36)
+  optimizationId    String                @db.VarChar(36)
+  tokenHash         String                @unique @db.VarChar(64)
+  encryptedToken    String?               @db.Text
+  pdf               Bytes                 @db.LongBlob
+  filename          String                @db.VarChar(255)
+  basis             TimetableShareBasis
+  variant           TimetableShareVariant
+  createdAt         DateTime              @default(now()) @db.DateTime(0)
+  snapshotUpdatedAt DateTime              @default(now()) @db.DateTime(0)
+  createdBy         String                @db.VarChar(36)
+  revokedAt         DateTime?             @db.DateTime(0)
+  accessCount       Int                   @default(0)
+  lastAccessedAt    DateTime?             @db.DateTime(0)
+
+  optimization OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
+  creator      User               @relation("TimetableShareCreatedBy", fields: [createdBy], references: [id], onDelete: Cascade)
+
+  @@index([optimizationId, basis, variant, revokedAt])
+  @@map("timetable_shares")
+}
+
+enum TimetableShareBasis {
+  class
+  lecturer
+  summary
+}
+
+enum TimetableShareVariant {
+  color
+  plain
+}
+
 model OptimizationIteration {
   id             String   @id @default(uuid()) @db.VarChar(36)
   optimizationId String   @db.VarChar(36)
   iteration      Int
   cost           Decimal  @db.Decimal(10, 4)
-  bestCost       Decimal? @db.Decimal(10, 4)  // Track best cost for convergence chart
-  temperature    Decimal? @db.Decimal(10, 4)  // For SA
+  bestCost       Decimal? @db.Decimal(10, 4) // Track best cost for convergence chart
+  temperature    Decimal? @db.Decimal(10, 4) // For SA
   hardViolations Int      @default(0)
   softViolations Int      @default(0)
-  tabuHits       Int      @default(0)         // v2.4.0: Count of tabu rejections
-  tabuSize       Int      @default(0)         // v2.4.0: Current tabu list size
-  tabuListSize   Int      @default(0)         // Legacy: Track tabu list size for chart (deprecated, use tabuSize)
+  tabuHits       Int      @default(0) // v2.4.0: Count of tabu rejections
+  tabuSize       Int      @default(0) // v2.4.0: Current tabu list size
+  tabuListSize   Int      @default(0) // Legacy: Track tabu list size for chart (deprecated, use tabuSize)
   createdAt      DateTime @default(now()) @db.DateTime(0)
 
   // Enhanced fields for Phase 5
-  isReheating    Boolean  @default(false)     // Was reheating triggered at this iteration
-  deltaCost      Decimal? @db.Decimal(10, 4)   // Cost change from previous iteration
-  improvement    Decimal? @db.Decimal(5, 2)    // Percentage improvement
-  coolingRate    Decimal? @db.Decimal(10, 6)   // Current cooling rate
-  acceptanceProb Decimal? @db.Decimal(5, 4)   // Probability of accepting worse solution
+  isReheating    Boolean  @default(false) // Was reheating triggered at this iteration
+  deltaCost      Decimal? @db.Decimal(10, 4) // Cost change from previous iteration
+  improvement    Decimal? @db.Decimal(5, 2) // Percentage improvement
+  coolingRate    Decimal? @db.Decimal(10, 6) // Current cooling rate
+  acceptanceProb Decimal? @db.Decimal(5, 4) // Probability of accepting worse solution
 
   // v2.4.0: Additional real-time metrics for complete history
-  acceptedMoves  Int?     @default(0)         // Cumulative accepted moves up to this iteration
-  rejectedMoves  Int?     @default(0)         // Cumulative rejected moves up to this iteration
-  totalReheats   Int?     @default(0)         // Total reheats at this iteration
-  stagnationCount Int?    @default(0)         // Current stagnation count
-  phase          String?  @db.VarChar(20)     // Current phase (e.g., 'phase1', 'phase2')
+  acceptedMoves   Int?    @default(0) // Cumulative accepted moves up to this iteration
+  rejectedMoves   Int?    @default(0) // Cumulative rejected moves up to this iteration
+  totalReheats    Int?    @default(0) // Total reheats at this iteration
+  stagnationCount Int?    @default(0) // Current stagnation count
+  phase           String? @db.VarChar(20) // Current phase (e.g., 'phase1', 'phase2')
 
   optimization OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
 
@@ -452,15 +488,15 @@ model OptimizationIteration {
 
 // Operator statistics for each optimization run
 model OptimizationOperatorStat {
-  id                String   @id @default(uuid()) @db.VarChar(36)
-  optimizationId    String   @db.VarChar(36)
-  operatorName      String   @db.VarChar(100)
-  attempts          Int      @default(0)
-  improvements      Int      @default(0)
-  accepted          Int      @default(0)
-  successRate       Decimal  @db.Decimal(5, 2)
-  createdAt         DateTime @default(now()) @db.DateTime(0)
-  updatedAt         DateTime @updatedAt @db.DateTime(0)
+  id             String   @id @default(uuid()) @db.VarChar(36)
+  optimizationId String   @db.VarChar(36)
+  operatorName   String   @db.VarChar(100)
+  attempts       Int      @default(0)
+  improvements   Int      @default(0)
+  accepted       Int      @default(0)
+  successRate    Decimal  @db.Decimal(5, 2)
+  createdAt      DateTime @default(now()) @db.DateTime(0)
+  updatedAt      DateTime @updatedAt @db.DateTime(0)
 
   optimization OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
 
@@ -471,13 +507,13 @@ model OptimizationOperatorStat {
 
 // Constraint violations found in optimization
 model OptimizationViolation {
-  id                String   @id @default(uuid()) @db.VarChar(36)
-  optimizationId    String   @db.VarChar(36)
-  constraintType    String   @db.VarChar(10)  // 'hard' or 'soft'
-  constraintName    String   @db.VarChar(100)
-  description       String?  @db.Text
-  penalty           Decimal  @db.Decimal(10, 4) @default(0)
-  createdAt         DateTime @default(now()) @db.DateTime(0)
+  id             String   @id @default(uuid()) @db.VarChar(36)
+  optimizationId String   @db.VarChar(36)
+  constraintType String   @db.VarChar(10) // 'hard' or 'soft'
+  constraintName String   @db.VarChar(100)
+  description    String?  @db.Text
+  penalty        Decimal  @default(0) @db.Decimal(10, 4)
+  createdAt      DateTime @default(now()) @db.DateTime(0)
 
   optimization OptimizationResult @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
 
@@ -488,30 +524,30 @@ model OptimizationViolation {
 
 // Job queue tracking and management
 model OptimizationJob {
-  id               String            @id @default(uuid()) @db.VarChar(36)
-  jobName          String            @db.VarChar(255)
-  status           JobStatus         @default(PENDING)
-  priority         Int               @default(5)  // 1-10, 1 is highest
-  data             Json              // Job configuration data
-  progress         Int               @default(0)  // 0-100
-  progressData     Json?             // Detailed progress info
-  errorMessage     String?           @db.Text
-  errorStack       String?           @db.Text
-  startedAt        DateTime?         @db.DateTime(0)
-  completedAt      DateTime?         @db.DateTime(0)
-  failedAt         DateTime?         @db.DateTime(0)
-  attempts         Int               @default(0)
-  maxAttempts      Int               @default(3)
-  createdAt        DateTime          @default(now()) @db.DateTime(0)
-  updatedAt        DateTime          @updatedAt @db.DateTime(0)
-  
+  id           String    @id @default(uuid()) @db.VarChar(36)
+  jobName      String    @db.VarChar(255)
+  status       JobStatus @default(PENDING)
+  priority     Int       @default(5) // 1-10, 1 is highest
+  data         Json // Job configuration data
+  progress     Int       @default(0) // 0-100
+  progressData Json? // Detailed progress info
+  errorMessage String?   @db.Text
+  errorStack   String?   @db.Text
+  startedAt    DateTime? @db.DateTime(0)
+  completedAt  DateTime? @db.DateTime(0)
+  failedAt     DateTime? @db.DateTime(0)
+  attempts     Int       @default(0)
+  maxAttempts  Int       @default(3)
+  createdAt    DateTime  @default(now()) @db.DateTime(0)
+  updatedAt    DateTime  @updatedAt @db.DateTime(0)
+
   // Relations
-  results          OptimizationResult[]
-  
+  results OptimizationResult[]
+
   @@index([status])
   @@index([priority])
   @@index([createdAt])
-  @@index([status, priority, createdAt])  // For job queue queries
+  @@index([status, priority, createdAt]) // For job queue queries
   @@map("optimization_jobs")
 }
 
@@ -529,7 +565,7 @@ model ActivityLog {
   userId      String?      @db.VarChar(36)
   type        ActivityType
   description String       @db.Text
-  metadata    Json?        // Store additional data as JSON
+  metadata    Json? // Store additional data as JSON
   createdAt   DateTime     @default(now()) @db.DateTime(0)
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)

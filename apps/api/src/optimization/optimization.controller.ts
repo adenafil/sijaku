@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Delete,
   Body,
   Param,
@@ -18,6 +19,7 @@ import {
   ApiParam,
   ApiBearerAuth,
   ApiQuery,
+  ApiExcludeController,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { OptimizationService } from './optimization.service';
@@ -28,6 +30,8 @@ import {
   OptimizationResultDetailDto,
   PaginatedOptimizationResponseDto,
 } from './dto/optimization.dto';
+import { CreateTimetableShareDto } from './dto/timetable-share.dto';
+import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('Optimization')
 @ApiBearerAuth()
@@ -73,6 +77,50 @@ export class OptimizationController {
     return this.optimizationService.getResultWithHistory(id);
   }
 
+  @Post(':id/timetable/shares')
+  async createTimetableShare(
+    @Param('id') id: string,
+    @Body() body: CreateTimetableShareDto,
+    @Req() req: Request,
+  ) {
+    return this.optimizationService.createTimetableShare(
+      id,
+      req.user!.id,
+      body,
+    );
+  }
+
+  @Get(':id/timetable/shares')
+  listTimetableShares(@Param('id') id: string) {
+    return this.optimizationService.listTimetableShares(id);
+  }
+
+  @Put(':id/timetable/shares/:shareId/pdf')
+  updateTimetableSharePdf(
+    @Param('id') id: string,
+    @Param('shareId') shareId: string,
+  ) {
+    return this.optimizationService.updateTimetableSharePdf(id, shareId);
+  }
+
+  @Post(':id/timetable/shares/:shareId/revoke')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async revokeTimetableShare(
+    @Param('id') id: string,
+    @Param('shareId') shareId: string,
+  ) {
+    await this.optimizationService.revokeTimetableShare(id, shareId);
+  }
+
+  @Delete(':id/timetable/shares/:shareId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteTimetableShare(
+    @Param('id') id: string,
+    @Param('shareId') shareId: string,
+  ) {
+    await this.optimizationService.deleteTimetableShare(id, shareId);
+  }
+
   @Get(':id/timetable/pdf')
   @ApiOperation({
     summary: 'Export timetable PDF for all classes in an optimization',
@@ -95,17 +143,18 @@ export class OptimizationController {
   })
   @ApiQuery({
     name: 'basis',
-    enum: ['class', 'lecturer'],
+    enum: ['class', 'lecturer', 'summary'],
     required: false,
     description: 'Timetable grouping basis',
   })
   async exportTimetablePdf(
     @Param('id') id: string,
     @Query('variant') variant: 'color' | 'plain' = 'color',
-    @Query('basis') basis: 'class' | 'lecturer' = 'class',
+    @Query('basis') basis: 'class' | 'lecturer' | 'summary' = 'class',
     @Res() res: Response,
   ) {
-    const normalizedBasis = basis === 'lecturer' ? 'lecturer' : 'class';
+    const normalizedBasis =
+      basis === 'lecturer' || basis === 'summary' ? basis : 'class';
     const exportData = await this.optimizationService.exportTimetablePdf(id, {
       variant,
       basis: normalizedBasis,
@@ -249,5 +298,28 @@ export class OptimizationController {
       userId: req.session?.user?.id ?? null,
       actorName: req.session?.user?.name ?? null,
     });
+  }
+}
+
+@ApiExcludeController()
+@Controller('public/timetable')
+export class PublicTimetableController {
+  constructor(private readonly optimizationService: OptimizationService) {}
+
+  @Public()
+  @Get(':token')
+  async view(@Param('token') token: string, @Res() res: Response) {
+    const snapshot = await this.optimizationService.getPublicTimetable(token);
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${snapshot.filename}"`,
+    );
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(snapshot.buffer);
   }
 }

@@ -40,6 +40,10 @@ const config = defineConfig(({ mode }) => {
           changeOrigin: false,
           cookieDomainRewrite: '',
         },
+        '/public/timetable': {
+          target: apiProxyTarget,
+          changeOrigin: false,
+        },
       },
     },
     plugins,

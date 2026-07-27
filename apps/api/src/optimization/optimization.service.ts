@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -16,14 +17,15 @@ import {
   OptimizationFiltersDto,
   OptimizationProgressDto,
 } from './dto/optimization.dto';
+import { renderTimetablePdfHtml } from './pdf/timetable-pdf.renderer';
 import {
-  renderTimetablePdfHtml,
-} from './pdf/timetable-pdf.renderer';
+  paginateTimetableSummaryClasses,
+  renderTimetableSummaryMeasurementHtml,
+  renderTimetableSummaryPdfHtml,
+} from './pdf/timetable-summary-pdf.renderer';
 import { SettingsService } from '../settings/settings.service';
 import { ActivityLogService } from '../common/activity-log.service';
-import {
-  normalizeOptimizationParameters,
-} from './helpers/optimization-parameters.helper';
+import { normalizeOptimizationParameters } from './helpers/optimization-parameters.helper';
 import {
   applyOptimizationAdvancedOverrides,
   resolveOptimizationPreset,
@@ -65,6 +67,15 @@ import {
   getOptimizationQueueStatus,
   mapActiveOptimizationJob,
 } from './helpers/optimization-queue.helper';
+import {
+  createTimetableShareToken,
+  decryptTimetableShareToken,
+  encryptTimetableShareToken,
+  hashTimetableShareToken,
+  publicTimetableFilename,
+} from './helpers/timetable-share.helper';
+
+const MAX_PUBLIC_TIMETABLE_PDF_BYTES = 20 * 1024 * 1024;
 
 // Redis client for real-time progress access
 const redisClient = new Redis({
@@ -334,9 +345,7 @@ export class OptimizationService {
       },
     );
 
-    const activity = buildOptimizationStartedActivity(
-      optimizationResult,
-    );
+    const activity = buildOptimizationStartedActivity(optimizationResult);
     await this.activityLogService.logActivity(
       userId,
       activity.type,
@@ -406,7 +415,10 @@ export class OptimizationService {
   /**
    * Cancel running optimization
    */
-  async cancelOptimization(id: string, actor?: { userId?: string | null; actorName?: string | null }) {
+  async cancelOptimization(
+    id: string,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ) {
     const result = await this.findOne(id);
 
     if (result.status !== OptimizationStatus.RUNNING) {
@@ -459,7 +471,10 @@ export class OptimizationService {
   /**
    * Delete optimization result
    */
-  async remove(id: string, actor?: { userId?: string | null; actorName?: string | null }) {
+  async remove(
+    id: string,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ) {
     // Verify optimization exists (will throw NotFoundException if not)
     const existing = await this.findOne(id);
 
@@ -605,7 +620,10 @@ export class OptimizationService {
   /**
    * Retry failed job
    */
-  async retryFailed(id: string, actor?: { userId?: string | null; actorName?: string | null }) {
+  async retryFailed(
+    id: string,
+    actor?: { userId?: string | null; actorName?: string | null },
+  ) {
     const job = await this.optimizationQueue.getJob(id);
     const existing = await this.findOne(id);
 
@@ -676,7 +694,12 @@ export class OptimizationService {
    */
   async exportTimetablePdf(
     optimizationId: string,
-    options: { variant?: TimetablePdfVariant; basis?: TimetablePdfBasis } = {},
+    options: {
+      variant?: TimetablePdfVariant;
+      basis?: TimetablePdfBasis;
+      publicMode?: boolean;
+      showLecturerCodes?: boolean;
+    } = {},
   ): Promise<{
     buffer: Buffer;
     filename: string;
@@ -698,7 +721,10 @@ export class OptimizationService {
       );
     }
 
-    const basis = options.basis === 'lecturer' ? 'lecturer' : 'class';
+    const basis =
+      options.basis === 'lecturer' || options.basis === 'summary'
+        ? options.basis
+        : 'class';
     const pageMap = buildTimetablePdfEntries(
       optimization.scheduleEntries,
       basis,
@@ -718,29 +744,87 @@ export class OptimizationService {
       ? this.settingsService.buildPdfTitle(optimization.version)
       : (await this.settingsService.getGeneralSettings()).pdfTitle;
 
-    const html = renderTimetablePdfHtml({
-      optimizationId: optimization.id,
-      optimizationName: optimization.name,
-      generatedAt: new Date(),
+    const generatedAt = new Date();
+    const summaryInput = {
+      generatedAt,
       classes: classPages,
       logoDataUri,
       title: pdfTitle,
       subtitle: 'UISI1',
       cardMode: variant,
-    });
+    } as const;
 
     const browser = await chromium.launch({
-      headless: true, 
+      headless: true,
       executablePath: process.env.CHROMIUM_EXECUTABLE_PATH || undefined,
     });
     let pdfBuffer: Buffer;
 
     try {
       const page = await browser.newPage();
-      await page.setContent(html, { waitUntil: 'networkidle' });
+      if (basis === 'summary') {
+        await page.setContent(
+          renderTimetableSummaryMeasurementHtml(summaryInput),
+          { waitUntil: 'networkidle' },
+        );
+        const measurements = await page.evaluate(async () => {
+          await document.fonts.ready;
+          const printable = document.querySelector<HTMLElement>(
+            '[data-summary-printable]',
+          );
+          const heading = document.querySelector<HTMLElement>(
+            '[data-summary-heading]',
+          );
+          const tableHeader = document.querySelector<HTMLElement>(
+            '[data-summary-table-header]',
+          );
+          const footer = document.querySelector<HTMLElement>(
+            '[data-summary-footer]',
+          );
+          if (!printable || !heading || !tableHeader || !footer) {
+            throw new Error('Missing summary timetable measurement element');
+          }
+          const rows = document.querySelectorAll<HTMLElement>(
+            '[data-summary-row]',
+          );
+          const rowHeights: number[] = [];
+          for (let index = 0; index < rows.length; index++) {
+            rowHeights.push(rows[index]!.getBoundingClientRect().height);
+          }
+          return {
+            printableHeight: printable.getBoundingClientRect().height,
+            headingHeight: heading.getBoundingClientRect().height,
+            tableHeaderHeight: tableHeader.getBoundingClientRect().height,
+            footerHeight: footer.getBoundingClientRect().height,
+            rowHeights,
+          };
+        });
+        const summaryPages = paginateTimetableSummaryClasses(
+          classPages,
+          measurements,
+        );
+        await page.setContent(
+          renderTimetableSummaryPdfHtml(summaryInput, summaryPages),
+          { waitUntil: 'networkidle' },
+        );
+      } else {
+        const html = renderTimetablePdfHtml({
+          optimizationId: optimization.id,
+          optimizationName: optimization.name,
+          generatedAt,
+          classes: classPages,
+          logoDataUri,
+          title: pdfTitle,
+          subtitle: 'UISI1',
+          cardMode: variant,
+          publicMode: options.publicMode,
+          showLecturerCodes: options.showLecturerCodes,
+        });
+        await page.setContent(html, { waitUntil: 'networkidle' });
+      }
       pdfBuffer = Buffer.from(
         await page.pdf({
-          format: 'A4',
+          format: basis === 'summary' ? 'A3' : 'A4',
           landscape: true,
           printBackground: true,
         }),
@@ -756,6 +840,197 @@ export class OptimizationService {
     });
 
     return { buffer: pdfBuffer, filename };
+  }
+
+  async createTimetableShare(
+    optimizationId: string,
+    createdBy: string,
+    options: { basis: TimetablePdfBasis; variant: TimetablePdfVariant },
+  ) {
+    const existingShare = await prisma.timetableShare.findFirst({
+      where: {
+        optimizationId,
+        basis: options.basis,
+        variant: options.variant,
+        revokedAt: null,
+      },
+      select: { id: true },
+    });
+    if (existingShare) {
+      throw new ConflictException(
+        'An active public link already exists for this PDF combination',
+      );
+    }
+
+    const generatedAt = new Date();
+    const pdf = await this.exportTimetablePdf(optimizationId, {
+      ...options,
+      publicMode: true,
+      showLecturerCodes: options.basis === 'class',
+    });
+
+    if (pdf.buffer.byteLength > MAX_PUBLIC_TIMETABLE_PDF_BYTES) {
+      throw new BadRequestException('PDF snapshot exceeds the 20 MB limit');
+    }
+
+    const token = createTimetableShareToken();
+    const hash = hashTimetableShareToken(token);
+    const encryptedToken = encryptTimetableShareToken(token);
+    const filename = publicTimetableFilename(options.basis, generatedAt);
+
+    const share = await prisma.timetableShare.create({
+      data: {
+        optimizationId,
+        createdBy,
+        tokenHash: hash,
+        encryptedToken,
+        pdf: Uint8Array.from(pdf.buffer),
+        filename,
+        basis: options.basis,
+        variant: options.variant,
+        snapshotUpdatedAt: generatedAt,
+      },
+      select: {
+        id: true,
+        basis: true,
+        variant: true,
+        filename: true,
+        createdAt: true,
+        snapshotUpdatedAt: true,
+        revokedAt: true,
+        accessCount: true,
+        lastAccessedAt: true,
+      },
+    });
+
+    return {
+      ...share,
+      path: `/public/timetable/${token}`,
+      linkAvailable: true,
+    };
+  }
+
+  async listTimetableShares(optimizationId: string) {
+    await this.findOne(optimizationId);
+    const shares = await prisma.timetableShare.findMany({
+      where: { optimizationId },
+      select: {
+        id: true,
+        basis: true,
+        variant: true,
+        filename: true,
+        encryptedToken: true,
+        createdAt: true,
+        snapshotUpdatedAt: true,
+        revokedAt: true,
+        accessCount: true,
+        lastAccessedAt: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return shares.map(({ encryptedToken, ...share }) => {
+      if (share.revokedAt || !encryptedToken) {
+        return { ...share, linkAvailable: false };
+      }
+
+      try {
+        const token = decryptTimetableShareToken(encryptedToken);
+        if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+          return { ...share, linkAvailable: false };
+        }
+        return {
+          ...share,
+          path: `/public/timetable/${token}`,
+          linkAvailable: true,
+        };
+      } catch {
+        return { ...share, linkAvailable: false };
+      }
+    });
+  }
+
+  async updateTimetableSharePdf(optimizationId: string, shareId: string) {
+    const share = await prisma.timetableShare.findFirst({
+      where: { id: shareId, optimizationId, revokedAt: null },
+      select: { basis: true, variant: true },
+    });
+    if (!share) {
+      throw new NotFoundException('Active timetable share not found');
+    }
+
+    const pdf = await this.exportTimetablePdf(optimizationId, {
+      basis: share.basis,
+      variant: share.variant,
+      publicMode: true,
+      showLecturerCodes: share.basis === 'class',
+    });
+    if (pdf.buffer.byteLength > MAX_PUBLIC_TIMETABLE_PDF_BYTES) {
+      throw new BadRequestException('PDF snapshot exceeds the 20 MB limit');
+    }
+
+    const snapshotUpdatedAt = new Date();
+    const filename = publicTimetableFilename(share.basis, snapshotUpdatedAt);
+    const result = await prisma.timetableShare.updateMany({
+      where: { id: shareId, optimizationId, revokedAt: null },
+      data: {
+        pdf: Uint8Array.from(pdf.buffer),
+        filename,
+        snapshotUpdatedAt,
+      },
+    });
+    if (result.count === 0) {
+      throw new NotFoundException('Active timetable share not found');
+    }
+
+    return { filename, snapshotUpdatedAt };
+  }
+
+  async revokeTimetableShare(optimizationId: string, shareId: string) {
+    const result = await prisma.timetableShare.updateMany({
+      where: { id: shareId, optimizationId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+
+    if (result.count === 0) {
+      throw new NotFoundException('Timetable share not found');
+    }
+  }
+
+  async deleteTimetableShare(optimizationId: string, shareId: string) {
+    const result = await prisma.timetableShare.deleteMany({
+      where: { id: shareId, optimizationId },
+    });
+
+    if (result.count === 0) {
+      throw new NotFoundException('Timetable share not found');
+    }
+  }
+
+  async getPublicTimetable(token: string) {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      throw new NotFoundException('Timetable not found');
+    }
+
+    const share = await prisma.timetableShare.findUnique({
+      where: { tokenHash: hashTimetableShareToken(token) },
+      select: { id: true, pdf: true, filename: true, revokedAt: true },
+    });
+
+    if (!share || share.revokedAt) {
+      throw new NotFoundException('Timetable not found');
+    }
+
+    const accessed = await prisma.timetableShare.updateMany({
+      where: { id: share.id, revokedAt: null },
+      data: { accessCount: { increment: 1 }, lastAccessedAt: new Date() },
+    });
+
+    if (accessed.count === 0) {
+      throw new NotFoundException('Timetable not found');
+    }
+
+    return { buffer: Buffer.from(share.pdf), filename: share.filename };
   }
 
   /**

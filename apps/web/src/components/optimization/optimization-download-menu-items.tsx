@@ -1,27 +1,25 @@
-'use client'
+'use client';
 
-import { Download, Loader2, Users } from 'lucide-react'
-import {
-  DropdownMenuItem,
-} from '@/components/ui/dropdown-menu'
-import { OptimizationStatus } from '@/integrations/api/optimization/optimization.types'
+import { Download, Loader2, TableProperties, Users } from 'lucide-react';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { OptimizationStatus } from '@/integrations/api/optimization/optimization.types';
 
 export type TimetablePdfDownloadState = {
-  optimizationId: string
-  variant: 'color' | 'plain'
-  basis: 'class' | 'lecturer'
-} | null
+  optimizationId: string;
+  variant: 'color' | 'plain';
+  basis: 'class' | 'lecturer' | 'summary';
+} | null;
 
 interface OptimizationDownloadMenuItemsProps {
   item: {
-    id: string
-    status: OptimizationStatus
-  }
-  downloadState: TimetablePdfDownloadState
+    id: string;
+    status: OptimizationStatus;
+  };
+  downloadState: TimetablePdfDownloadState;
   onDownload: (
     variant: 'color' | 'plain',
-    basis: 'class' | 'lecturer',
-  ) => void | Promise<void>
+    basis: 'class' | 'lecturer' | 'summary',
+  ) => void | Promise<void>;
 }
 
 const DOWNLOAD_OPTIONS = [
@@ -53,15 +51,29 @@ const DOWNLOAD_OPTIONS = [
     loadingLabel: 'Downloading PDF by Lecturer...',
     Icon: Users,
   },
-]
+  {
+    variant: 'color' as const,
+    basis: 'summary' as const,
+    idleLabel: 'Download Summary Timetable (Color)',
+    loadingLabel: 'Downloading Summary Timetable...',
+    Icon: TableProperties,
+  },
+  {
+    variant: 'plain' as const,
+    basis: 'summary' as const,
+    idleLabel: 'Download Summary Timetable (White)',
+    loadingLabel: 'Downloading Summary Timetable...',
+    Icon: TableProperties,
+  },
+];
 
 export function OptimizationDownloadMenuItems({
   item,
   downloadState,
   onDownload,
 }: OptimizationDownloadMenuItemsProps) {
-  const isCompleted = item.status === OptimizationStatus.COMPLETED
-  const isRowDownloading = downloadState?.optimizationId === item.id
+  const isCompleted = item.status === OptimizationStatus.COMPLETED;
+  const isRowDownloading = downloadState?.optimizationId === item.id;
 
   return (
     <>
@@ -70,16 +82,16 @@ export function OptimizationDownloadMenuItems({
           const isSelectedDownload =
             downloadState?.optimizationId === item.id &&
             downloadState.variant === variant &&
-            downloadState.basis === basis
+            downloadState.basis === basis;
 
           return (
             <DropdownMenuItem
               key={`${basis}-${variant}`}
               disabled={!isCompleted || isRowDownloading}
               onSelect={(event) => {
-                event.preventDefault()
-                if (!isCompleted || isRowDownloading) return
-                void onDownload(variant, basis)
+                event.preventDefault();
+                if (!isCompleted || isRowDownloading) return;
+                void onDownload(variant, basis);
               }}
             >
               {isSelectedDownload ? (
@@ -89,9 +101,9 @@ export function OptimizationDownloadMenuItems({
               )}
               {isSelectedDownload ? loadingLabel : idleLabel}
             </DropdownMenuItem>
-          )
+          );
         },
       )}
     </>
-  )
+  );
 }

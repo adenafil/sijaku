@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { OptimizationService } from './optimization.service';
-import { OptimizationController } from './optimization.controller';
+import {
+  OptimizationController,
+  PublicTimetableController,
+} from './optimization.controller';
 import { OptimizationGateway } from './gateway/optimization.gateway';
 import { SettingsModule } from '../settings/settings.module';
 
@@ -12,7 +15,7 @@ import { SettingsModule } from '../settings/settings.module';
       name: 'optimization',
     }),
   ],
-  controllers: [OptimizationController],
+  controllers: [OptimizationController, PublicTimetableController],
   providers: [OptimizationService, OptimizationGateway],
   exports: [OptimizationService, OptimizationGateway],
 })

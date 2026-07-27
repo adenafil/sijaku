@@ -1,7 +1,7 @@
 import { OptimizationStatus } from '@sijaku/database';
 
 export type TimetablePdfVariant = 'color' | 'plain';
-export type TimetablePdfBasis = 'class' | 'lecturer';
+export type TimetablePdfBasis = 'class' | 'lecturer' | 'summary';
 
 export interface RedisOptimizationProgress {
   iteration?: number;
