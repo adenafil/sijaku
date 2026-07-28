@@ -737,7 +737,7 @@ describe('OptimizationService', () => {
     expect(createData.encryptedToken).not.toContain(plaintextToken);
   });
 
-  it('hides lecturer codes for lecturer-based public snapshots', async () => {
+  it('shows lecturer codes for lecturer-based public snapshots', async () => {
     jest.spyOn(service, 'exportTimetablePdf').mockResolvedValue({
       buffer: Buffer.from('pdf'),
       filename: 'private.pdf',
@@ -762,6 +762,36 @@ describe('OptimizationService', () => {
     expect(service.exportTimetablePdf).toHaveBeenCalledWith('opt-1', {
       basis: 'lecturer',
       variant: 'plain',
+      publicMode: true,
+      showLecturerCodes: true,
+    });
+  });
+
+  it('keeps summary public snapshots on their own lecturer-code behavior', async () => {
+    jest.spyOn(service, 'exportTimetablePdf').mockResolvedValue({
+      buffer: Buffer.from('pdf'),
+      filename: 'private.pdf',
+    });
+    mockTimetableShareCreate.mockImplementation(async ({ data }: any) => ({
+      id: 'share-1',
+      basis: data.basis,
+      variant: data.variant,
+      filename: data.filename,
+      createdAt: new Date(),
+      snapshotUpdatedAt: data.snapshotUpdatedAt,
+      revokedAt: null,
+      accessCount: 0,
+      lastAccessedAt: null,
+    }));
+
+    await service.createTimetableShare('opt-1', 'user-1', {
+      basis: 'summary',
+      variant: 'color',
+    });
+
+    expect(service.exportTimetablePdf).toHaveBeenCalledWith('opt-1', {
+      basis: 'summary',
+      variant: 'color',
       publicMode: true,
       showLecturerCodes: false,
     });
@@ -874,7 +904,7 @@ describe('OptimizationService', () => {
       basis: 'lecturer',
       variant: 'plain',
       publicMode: true,
-      showLecturerCodes: false,
+      showLecturerCodes: true,
     });
     const updateData = mockTimetableShareUpdateMany.mock.calls[0][0].data;
     expect(Buffer.from(updateData.pdf)).toEqual(Buffer.from('new-pdf'));

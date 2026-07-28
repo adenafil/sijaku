@@ -86,7 +86,6 @@ describe('summary timetable PDF renderer', () => {
     ).toHaveLength(18);
     expect(html.match(/summary-break-text">Istirahat/g)).toHaveLength(18);
     expect(html).toContain('border-top: 0 !important;');
-    expect(html).toContain('border-bottom: 0 !important;');
   });
 
   it('paginates from measured heights and reserves the final footer', () => {

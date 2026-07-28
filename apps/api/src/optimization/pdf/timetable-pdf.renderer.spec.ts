@@ -14,7 +14,7 @@ const input = {
           courseCode: 'IF101',
           courseName: 'Algoritma',
           roomCode: 'R1',
-          lecturerCodes: ['DSN001'],
+          lecturerCodes: ['RNU', 'DAP'],
           day: 'Monday',
           startTime: '07:30',
           endTime: '09:10',
@@ -32,7 +32,7 @@ describe('timetable PDF renderer public mode', () => {
       showLecturerCodes: true,
     });
 
-    expect(html).toContain('DSN001');
+    expect(html).toContain('RNU / DAP');
     expect(html).not.toContain('secret-optimization-id');
     expect(html).not.toContain('Internal optimization name');
   });
@@ -41,13 +41,13 @@ describe('timetable PDF renderer public mode', () => {
     const html = renderTimetablePdfHtml({ ...input, publicMode: true });
 
     expect(html).toContain('Teacher Siti Aminah');
-    expect(html).not.toContain('DSN001');
+    expect(html).not.toContain('RNU / DAP');
     expect(html).not.toContain('secret-optimization-id');
     expect(html).not.toContain('Internal optimization name');
   });
 
   it('preserves lecturer codes for private downloads', () => {
     const html = renderTimetablePdfHtml(input);
-    expect(html).toContain('DSN001');
+    expect(html).toContain('RNU / DAP');
   });
 });

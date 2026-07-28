@@ -338,7 +338,7 @@ function summaryStyles(): string {
     .summary-card-title { position: relative; display: block; margin: auto 0; width: 100%; font-size: 6.5px; font-weight: 600; line-height: 1.05; overflow-wrap: anywhere; }
     .summary-empty { background: #fff; }
     .summary-break { background: #f0f0f0; }
-    .summary-break-merged { vertical-align: middle; border-top: 0 !important; border-bottom: 0 !important; }
+    .summary-break-merged { vertical-align: middle; border-top: 0 !important; }
     .summary-break-content { display: flex; width: 100%; align-items: center; justify-content: center; }
     .summary-break-text { font-size: 7px; line-height: 1; writing-mode: vertical-rl; text-orientation: mixed; transform: rotate(180deg); }
     .summary-footer { padding-top: 1mm; display: flex; justify-content: space-between; font-size: 8px; }

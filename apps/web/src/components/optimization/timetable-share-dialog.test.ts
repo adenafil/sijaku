@@ -41,4 +41,10 @@ describe('TimetableShareDialog interaction contract', () => {
     expect(source).toContain('Ringkasan Kelas');
     expect(source).toContain('PDF A3 landscape');
   });
+
+  it('explains that lecturer shares display lecturer codes', () => {
+    expect(source).toContain('Kode dosen');
+    expect(source).toContain('ditampilkan pada setiap kartu PDF publik');
+    expect(source).not.toContain('disembunyikan dari kartu PDF publik');
+  });
 });

@@ -308,7 +308,7 @@ export function TimetableShareDialog({
               <AlertTitle>Memuat seluruh dosen</AlertTitle>
               <AlertDescription>
                 Satu link berisi nama dan jadwal semua dosen. Kode dosen
-                disembunyikan dari kartu PDF publik.
+                ditampilkan pada setiap kartu PDF publik.
               </AlertDescription>
             </Alert>
           ) : (

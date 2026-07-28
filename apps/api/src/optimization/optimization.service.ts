@@ -866,7 +866,7 @@ export class OptimizationService {
     const pdf = await this.exportTimetablePdf(optimizationId, {
       ...options,
       publicMode: true,
-      showLecturerCodes: options.basis === 'class',
+      showLecturerCodes: options.basis !== 'summary',
     });
 
     if (pdf.buffer.byteLength > MAX_PUBLIC_TIMETABLE_PDF_BYTES) {
@@ -963,7 +963,7 @@ export class OptimizationService {
       basis: share.basis,
       variant: share.variant,
       publicMode: true,
-      showLecturerCodes: share.basis === 'class',
+      showLecturerCodes: share.basis !== 'summary',
     });
     if (pdf.buffer.byteLength > MAX_PUBLIC_TIMETABLE_PDF_BYTES) {
       throw new BadRequestException('PDF snapshot exceeds the 20 MB limit');
