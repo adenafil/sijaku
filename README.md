@@ -127,6 +127,11 @@ is available the next time you start the stack. The API is available at
 `http://localhost:3000/health`, and the web application is available at
 `http://localhost:3001`.
 
+For the production migration from systemd to Docker Compose, follow the
+[production deployment runbook](deploy/docker/production-deployment.md). The
+production stack keeps Nginx on the host and binds the API and web containers
+to loopback addresses only.
+
 ## Bootstrap a local environment
 
 Use this flow when you set up the repository for local development.

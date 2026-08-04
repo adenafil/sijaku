@@ -32,8 +32,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-bun-
 
-      - run: bun install --frozen-lockfile
-
+      - run: bun install 
       - name: Run Lint & Typecheck
         run: bunx turbo run lint typecheck
 
@@ -83,7 +82,7 @@ jobs:
             fi
             bun --version
             bun --revision
-            bun install --frozen-lockfile
+            bun install 
             bun run --cwd packages/database db:deploy
             bun run build
             

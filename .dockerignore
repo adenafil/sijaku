@@ -12,7 +12,12 @@ node_modules
 **/.DS_Store
 **/.env
 **/.env.*
+deploy/docker/*.env
 *.log
+backup.sql
+backup.sql.gz
+scripts/*.sql
+scripts/*.sql.gz
 tmp
 tmp/**
 refrensi

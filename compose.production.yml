@@ -1,0 +1,206 @@
+name: sijaku-prod
+
+x-database-url: &database-url mysql://${SIJAKU_MYSQL_USER:-sijaku}:${SIJAKU_MYSQL_PASSWORD:?Set SIJAKU_MYSQL_PASSWORD}@mysql:3306/${SIJAKU_MYSQL_DATABASE:-sijaku}
+
+x-build-args: &build-args
+  BUN_IMAGE_TAG: canary
+  VITE_API_URL: ${SIJAKU_API_PUBLIC_URL:?Set SIJAKU_API_PUBLIC_URL}
+  VITE_WS_URL: ${SIJAKU_API_PUBLIC_URL:?Set SIJAKU_API_PUBLIC_URL}
+  WEB_PUBLIC_URL: ${SIJAKU_WEB_PUBLIC_URL:?Set SIJAKU_WEB_PUBLIC_URL}
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${SIJAKU_MYSQL_DATABASE:-sijaku}
+      MYSQL_USER: ${SIJAKU_MYSQL_USER:-sijaku}
+      MYSQL_PASSWORD: ${SIJAKU_MYSQL_PASSWORD:?Set SIJAKU_MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${SIJAKU_MYSQL_ROOT_PASSWORD:?Set SIJAKU_MYSQL_ROOT_PASSWORD}
+      TZ: Asia/Jakarta
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - backend
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--requirepass',
+        '${SIJAKU_REDIS_PASSWORD:?Set SIJAKU_REDIS_PASSWORD}',
+      ]
+    environment:
+      REDIS_PASSWORD: ${SIJAKU_REDIS_PASSWORD:?Set SIJAKU_REDIS_PASSWORD}
+      TZ: Asia/Jakarta
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" ping | grep PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+    volumes:
+      - redis_data:/data
+    networks:
+      - backend
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+      args: *build-args
+    environment:
+      DATABASE_URL: *database-url
+      NODE_ENV: production
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - backend
+    restart: 'no'
+
+  api:
+    build:
+      context: .
+      target: api
+      args: *build-args
+    init: true
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: *database-url
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${SIJAKU_REDIS_PASSWORD:?Set SIJAKU_REDIS_PASSWORD}
+      BETTER_AUTH_SECRET: ${SIJAKU_BETTER_AUTH_SECRET:?Set SIJAKU_BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${SIJAKU_API_PUBLIC_URL:?Set SIJAKU_API_PUBLIC_URL}
+      API_PUBLIC_URL: ${SIJAKU_API_PUBLIC_URL:?Set SIJAKU_API_PUBLIC_URL}
+      WEB_PUBLIC_URL: ${SIJAKU_WEB_PUBLIC_URL:?Set SIJAKU_WEB_PUBLIC_URL}
+      CORS_ORIGINS: ${SIJAKU_CORS_ORIGINS:-https://app.sijaku.web.id}
+      TRUSTED_ORIGINS: ${SIJAKU_TRUSTED_ORIGINS:-https://api.sijaku.web.id,https://app.sijaku.web.id}
+      COOKIE_DOMAIN: ${SIJAKU_COOKIE_DOMAIN:-.sijaku.web.id}
+      COOKIE_SECURE: 'true'
+      TIMETABLE_SHARE_SECRET: ${SIJAKU_TIMETABLE_SHARE_SECRET:?Set SIJAKU_TIMETABLE_SHARE_SECRET}
+      TIMETABLE_SHARE_ENCRYPTION_KEY: ${SIJAKU_TIMETABLE_SHARE_ENCRYPTION_KEY:?Set SIJAKU_TIMETABLE_SHARE_ENCRYPTION_KEY}
+      SWAGGER_DOCS_USERNAME: ${SIJAKU_SWAGGER_USERNAME:-admin}
+      SWAGGER_DOCS_PASSWORD: ${SIJAKU_SWAGGER_PASSWORD:?Set SIJAKU_SWAGGER_PASSWORD}
+      ACTIVITY_LOG_MAX_ROWS: ${SIJAKU_ACTIVITY_LOG_MAX_ROWS:-1000}
+      TZ: Asia/Jakarta
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health').then((response) => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    ports:
+      - '${SIJAKU_API_BIND_ADDRESS:-127.0.0.1}:${SIJAKU_API_PORT:-3000}:3000'
+    networks:
+      - frontend
+      - backend
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+  worker:
+    build:
+      context: .
+      target: worker
+      args: *build-args
+    init: true
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: *database-url
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${SIJAKU_REDIS_PASSWORD:?Set SIJAKU_REDIS_PASSWORD}
+      WORKER_HEARTBEAT_URL: ${SIJAKU_WORKER_HEARTBEAT_URL:-}
+      WORKER_HEARTBEAT_INTERVAL_MS: ${SIJAKU_WORKER_HEARTBEAT_INTERVAL_MS:-30000}
+      SA_LOG_OUTPUT: ${SIJAKU_SA_LOG_OUTPUT:-console}
+      SA_LOG_LEVEL: ${SIJAKU_SA_LOG_LEVEL:-info}
+      SA_LOG_RETENTION_DAYS: ${SIJAKU_SA_LOG_RETENTION_DAYS:-14}
+      TZ: Asia/Jakarta
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks:
+      - backend
+    restart: unless-stopped
+    stop_grace_period: 2m
+    cpus: 1.0
+    mem_limit: 2g
+
+  web:
+    build:
+      context: .
+      target: web
+      args: *build-args
+    init: true
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3001
+      API_INTERNAL_URL: http://api:3000
+      API_URL: http://api:3000
+      VITE_API_URL: ${SIJAKU_API_PUBLIC_URL:?Set SIJAKU_API_PUBLIC_URL}
+      VITE_WS_URL: ${SIJAKU_API_PUBLIC_URL:?Set SIJAKU_API_PUBLIC_URL}
+      WEB_PUBLIC_URL: ${SIJAKU_WEB_PUBLIC_URL:?Set SIJAKU_WEB_PUBLIC_URL}
+      TZ: Asia/Jakarta
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'bun',
+          '-e',
+          "fetch('http://127.0.0.1:3001').then((response) => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    ports:
+      - '${SIJAKU_WEB_BIND_ADDRESS:-127.0.0.1}:${SIJAKU_WEB_PORT:-3001}:3001'
+    networks:
+      - frontend
+      - backend
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+networks:
+  frontend:
+    driver: bridge
+  backend:
+    driver: bridge
+    internal: true
+
+volumes:
+  mysql_data:
+  redis_data:
