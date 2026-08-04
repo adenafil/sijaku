@@ -25,6 +25,7 @@ build
 .env.development
 .env.test
 .env.production
+deploy/docker/local.env
 
 
 # IDE
@@ -104,3 +105,4 @@ prisma/migrations/*/migrate.lock
 
 # Worker local examples
 apps/worker/examples/output/
+backup.sql

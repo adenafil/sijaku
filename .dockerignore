@@ -1,5 +1,8 @@
 .git
 .gitignore
+.github
+.vscode
+.idea
 .turbo
 node_modules
 **/node_modules
@@ -7,9 +10,11 @@ node_modules
 **/.output
 **/coverage
 **/.DS_Store
+**/.env
+**/.env.*
+*.log
 tmp
 tmp/**
 refrensi
 refrensi/**
 cookies.txt
-

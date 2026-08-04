@@ -54,6 +54,79 @@ Redis is required for the optimization and monitoring flows. The worker uses
 MySQL and Redis directly, and it does not expose a standalone UI-facing
 service.
 
+## Run the production-style stack locally with Docker
+
+Use Docker Compose when you want to test the built applications together with
+MySQL and Redis before deploying them to a server. The Docker build uses the
+`oven/bun:canary-debian` image tag.
+
+1. Make sure Docker Desktop is running and available from your WSL shell.
+
+   ```bash
+   docker info
+   docker compose version
+   ```
+
+2. Optional: Copy the local override file if you need to change ports,
+   passwords, or public URLs.
+
+   ```bash
+   cp deploy/docker/local.env.example deploy/docker/local.env
+   ```
+
+3. Build and start the stack from the repository root.
+
+   ```bash
+   docker compose -f compose.local.yml up -d --build
+   ```
+
+   If you created `deploy/docker/local.env`, load it explicitly:
+
+   ```bash
+   docker compose --env-file deploy/docker/local.env \
+     -f compose.local.yml up -d --build
+   ```
+
+   Compose waits for MySQL and Redis, applies pending Prisma migrations, starts
+   the API and worker, and then starts the web application.
+
+4. Seed the local database with the bundled academic data.
+
+   ```bash
+   docker compose -f compose.local.yml --profile seed run --rm seed
+   ```
+
+5. Create the local administrator account once the API is healthy.
+
+   ```bash
+   curl -fsS -X POST http://localhost:3000/api/auth/sign-up/email \
+     -H 'Content-Type: application/json' \
+     -H 'Origin: http://localhost:3001' \
+     --data '{"name":"Administrator Akademik","email":"admin@uisi.ac.id","password":"admin123"}'
+   ```
+
+6. Open `http://localhost:3001` and sign in with
+   `admin@uisi.ac.id` / `admin123`.
+
+7. Check container status or follow application logs when troubleshooting.
+
+   ```bash
+   docker compose -f compose.local.yml ps -a
+   docker compose -f compose.local.yml logs -f api worker web
+   ```
+
+8. Stop the stack when you finish testing.
+
+   ```bash
+   docker compose -f compose.local.yml down
+   ```
+
+The `down` command keeps the named MySQL and Redis volumes, so your local data
+is available the next time you start the stack. The API is available at
+`http://localhost:3000`, the health endpoint is available at
+`http://localhost:3000/health`, and the web application is available at
+`http://localhost:3001`.
+
 ## Bootstrap a local environment
 
 Use this flow when you set up the repository for local development.
@@ -190,7 +263,6 @@ This README is only the root onboarding entry point. For deeper context, use
 the workspace directories and current source code instead of the stale nested
 README files.
 
-- Product context: [PRD.md](./PRD.md)
 - API workspace: [`apps/api/`](./apps/api)
 - Web workspace: [`apps/web/`](./apps/web)
 - Worker workspace: [`apps/worker/`](./apps/worker)
