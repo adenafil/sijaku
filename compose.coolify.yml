@@ -1,13 +1,6 @@
 # Coolify owns proxy routing and the default application network.
 x-database-url: &database-url mysql://${SIJAKU_MYSQL_USER:-sijaku}:${SIJAKU_MYSQL_PASSWORD}@mysql:3306/${SIJAKU_MYSQL_DATABASE:-sijaku}
 
-# Bun 1.4 is currently canary-only; pin its manifest to prevent drift.
-x-build-args: &build-args
-  BUN_IMAGE_TAG: 'canary@sha256:c5a71eb0366bcc940e0542afe613e63badab21d000c31dda58f5ce52aeddf0ad'
-  VITE_API_URL: ${SIJAKU_API_PUBLIC_URL}
-  VITE_WS_URL: ${SIJAKU_API_PUBLIC_URL}
-  WEB_PUBLIC_URL: ${SIJAKU_WEB_PUBLIC_URL}
-
 services:
   mysql:
     image: mysql:8.4
@@ -55,10 +48,8 @@ services:
     restart: unless-stopped
 
   migrate:
-    build:
-      context: .
-      target: migrate
-      args: *build-args
+    image: ghcr.io/adenafil/sijaku-migrate:${SIJAKU_IMAGE_TAG:-main}
+    pull_policy: always
     environment:
       DATABASE_URL: *database-url
       NODE_ENV: production
@@ -68,10 +59,8 @@ services:
     restart: 'no'
 
   api:
-    build:
-      context: .
-      target: api
-      args: *build-args
+    image: ghcr.io/adenafil/sijaku-api:${SIJAKU_IMAGE_TAG:-main}
+    pull_policy: always
     init: true
     environment:
       NODE_ENV: production
@@ -117,10 +106,8 @@ services:
     stop_grace_period: 30s
 
   worker:
-    build:
-      context: .
-      target: worker
-      args: *build-args
+    image: ghcr.io/adenafil/sijaku-worker:${SIJAKU_IMAGE_TAG:-main}
+    pull_policy: always
     init: true
     environment:
       NODE_ENV: production
@@ -145,10 +132,8 @@ services:
     mem_limit: 2g
 
   web:
-    build:
-      context: .
-      target: web
-      args: *build-args
+    image: ghcr.io/adenafil/sijaku-web:${SIJAKU_IMAGE_TAG:-main}
+    pull_policy: always
     init: true
     environment:
       NODE_ENV: production

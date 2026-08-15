@@ -1,22 +1,62 @@
 # Deploy SIJAKU with Coolify
 
-This runbook deploys a new SIJAKU installation with the Docker Compose build
-pack in Coolify. Coolify manages TLS, proxy routing, container networking, and
-environment variables. MySQL and Redis remain private services in the same
-Compose application.
+This runbook deploys SIJAKU from private GHCR images. GitHub Actions builds and
+publishes the application images, then calls the Coolify deploy webhook.
+Coolify only pulls the images and starts the Compose services, which keeps the
+memory-intensive build workload off the VPS.
+
+## Deployment flow
+
+Every push to `main` runs the production image workflow. The workflow publishes
+the `api`, `web`, `worker`, and `migrate` images with two tags:
+
+- `main` tracks the latest successful build from the default branch.
+- The full Git commit SHA provides an immutable rollback reference.
+
+After all four images are available, the workflow calls Coolify. MySQL and
+Redis remain private services with persistent named volumes in the same Compose
+application.
 
 ## Prerequisites
 
-Confirm that the server and repository are ready before creating the Coolify
-application.
+Confirm that GitHub, Coolify, and the server are ready before enabling the
+workflow.
 
 - Use Coolify v4 with a working proxy and GitHub repository integration.
-- Allocate at least 4 GB of RAM, enable swap, and reserve sufficient disk space
-  for the Playwright image, build cache, MySQL data, and backups.
+- Reserve enough disk space for the four application images, MySQL data, Redis
+  data, and backups.
 - Allow inbound TCP traffic on ports `80` and `443`.
 - Keep ports `3000`, `3001`, `3306`, and `6379` closed to the public internet.
-- Confirm that Coolify can read the `adenafil/sijaku` repository and its
+- Confirm that Coolify can read the private `adenafil/sijaku` repository and its
   `main` branch.
+- Create a GitHub personal access token with `read:packages` permission for the
+  VPS to pull private GHCR images.
+
+## Configure private GHCR access
+
+Authenticate Docker on the deployment server before the first image-based
+deployment. Coolify mounts the root Docker credential file into its deployment
+helper when it pulls private images.
+
+1. Create a classic GitHub personal access token with the `read:packages`
+   permission. If the account uses an organization with SSO, authorize the
+   token for that organization.
+2. Run the following command from a trusted workstation, then enter the token
+   when prompted:
+
+   ```bash
+   read -rsp "GHCR PAT: " GHCR_PAT
+   printf '%s' "$GHCR_PAT" | \
+     ssh vpsku 'docker login ghcr.io -u adenafil --password-stdin'
+   unset GHCR_PAT
+   ```
+
+3. Confirm that `/root/.docker/config.json` exists on the VPS and contains an
+   authentication entry for `ghcr.io`. Don't print the encoded credential in
+   logs or issue trackers.
+4. After the first workflow run, confirm that all four GHCR packages are
+   private and grant the `adenafil/sijaku` repository access if GitHub did not
+   inherit it automatically.
 
 ## Configure DNS
 
@@ -34,16 +74,20 @@ certificates.
 
 ## Create the Coolify application
 
-Create one Docker Compose application for all six SIJAKU services.
+Create one Docker Compose application for all six SIJAKU services. Disable
+Coolify repository auto-deploy because GitHub Actions must publish every image
+before Coolify starts a deployment.
 
 1. In Coolify, create or select the production project and environment.
 2. Add a new resource from the GitHub repository.
 3. Select the `main` branch and the Docker Compose build pack.
 4. Set the Compose file location to `compose.coolify.yml` at the repository
    root.
-5. Leave MySQL, Redis, worker, and migrate without public domains or host port
+5. Disable **Auto Deploy** for repository pushes.
+6. Leave MySQL, Redis, worker, and migrate without public domains or host port
    mappings.
-6. Do not deploy until every required environment variable is configured.
+7. Do not deploy until every required environment variable is configured and
+   the GHCR images have been published.
 
 ## Configure environment variables
 
@@ -51,6 +95,8 @@ Add the following values in the Coolify environment variable editor. Mark all
 passwords, authentication secrets, and encryption keys as secrets.
 
 ```dotenv
+SIJAKU_IMAGE_TAG=main
+
 SIJAKU_API_PUBLIC_URL=https://api.sijaku.web.id
 SIJAKU_WEB_PUBLIC_URL=https://app.sijaku.web.id
 SIJAKU_CORS_ORIGINS=https://app.sijaku.web.id
@@ -103,17 +149,44 @@ connect over standard HTTPS port `443`.
    `worker`.
 4. Confirm that Coolify's proxy is enabled for the application.
 
-## Deploy the application
+## Configure the deployment webhook
 
-Start the first deployment after DNS, environment variables, and domains are
-ready.
+Store the Coolify webhook and API token as GitHub Actions secrets. The workflow
+uses them only after every image has been pushed successfully.
 
-1. Deploy the application from Coolify.
-2. Watch the build logs for the `api`, `worker`, `web`, and `migrate` targets.
-3. Confirm that MySQL becomes healthy before `migrate` starts.
-4. Confirm that `migrate` finishes with exit code `0`. An `Exited (0)` state is
+1. In Coolify, copy the application's deploy webhook URL.
+2. In Coolify, create an API token that can deploy the application.
+3. In the GitHub repository, open **Settings**, **Secrets and variables**,
+   **Actions**, then add these repository secrets:
+
+   - `COOLIFY_WEBHOOK`: the complete deploy webhook URL.
+   - `COOLIFY_TOKEN`: the Coolify API token.
+
+4. Confirm that repository Actions have permission to read contents and write
+   packages. The workflow declares only these required permissions.
+
+## Publish and deploy
+
+Publish the workflow files only after Coolify auto-deploy is disabled. This
+prevents Coolify from racing the image build for the same commit.
+
+1. Push the deployment changes to `main`, or manually run the **Publish
+   production images** workflow from GitHub Actions.
+2. Confirm that the workflow publishes these private packages:
+
+   - `ghcr.io/adenafil/sijaku-api`
+   - `ghcr.io/adenafil/sijaku-web`
+   - `ghcr.io/adenafil/sijaku-worker`
+   - `ghcr.io/adenafil/sijaku-migrate`
+
+3. Confirm that every package has both `main` and full commit SHA tags.
+4. Confirm that the final workflow step calls the Coolify webhook.
+5. In Coolify, confirm that the deployment pulls images instead of running a
+   Docker build.
+6. Confirm that MySQL becomes healthy before `migrate` starts.
+7. Confirm that `migrate` finishes with exit code `0`. An `Exited (0)` state is
    expected for this one-shot service.
-5. Confirm that API and web health checks pass and that the worker remains
+8. Confirm that API and web health checks pass and that the worker remains
    running.
 
 Do not run the development seed in this installation. Prisma migrations create
@@ -168,6 +241,21 @@ Complete all checks before treating the installation as production-ready.
 9. Confirm from an external host that ports `3000`, `3001`, `3306`, and `6379`
    are not directly reachable.
 
+## Roll back an application release
+
+Use the full commit SHA tag to roll back all four application images as one
+release. Database migrations remain forward-only unless a separate, tested
+database recovery procedure exists.
+
+1. Identify the last known-good commit SHA from the GitHub Actions run or GHCR
+   package tags.
+2. Change `SIJAKU_IMAGE_TAG` in Coolify from `main` to the full commit SHA.
+3. Deploy the application manually in Coolify.
+4. Confirm that all four application services use the same SHA tag.
+5. Run the deployment verification checks.
+6. After a corrected release is published, change `SIJAKU_IMAGE_TAG` back to
+   `main` and deploy again.
+
 ## Operate and recover the deployment
 
 Protect the named volumes and keep database backups outside the Compose
@@ -178,6 +266,12 @@ application lifecycle.
 - Create scheduled MySQL dumps to durable storage outside the Docker volume.
 - Retain multiple backup generations and test a restore regularly.
 - Review the migrate service logs whenever a deployment does not start the API.
-- Roll back to the previous Git revision when an application deployment fails;
-  do not roll back or delete database migrations without a tested recovery
-  procedure.
+- Rotate the GHCR personal access token and Coolify API token before they
+  expire, then update the Docker login or GitHub secret.
+- Check `/proc/user_beancounters` after deployment. The `physpages` failure
+  count must not increase during an image-only deployment.
+
+## Next steps
+
+After the first successful release, configure off-server MySQL backups and
+record one tested SHA rollback in the operations log.
