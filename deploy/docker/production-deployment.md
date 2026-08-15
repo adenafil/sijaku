@@ -5,6 +5,12 @@ on the Hetzner server. Nginx and TLS remain on the host, while MySQL, Redis, the
 API, the worker, and the web application run in the `sijaku-prod` Compose
 project.
 
+<!-- prettier-ignore -->
+> [!IMPORTANT]
+> This runbook applies only when Nginx and TLS remain on the host. For a
+> deployment managed by Coolify, use
+> [Deploy SIJAKU with Coolify](./coolify-deployment.md).
+
 ## Prepare the local release
 
 Prepare and validate the release in the local repository before changing the
