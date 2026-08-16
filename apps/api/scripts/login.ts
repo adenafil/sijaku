@@ -3,8 +3,7 @@
  * Login script to get auth token/cookie for API testing
  *
  * Usage:
- *   bun run scripts/login.ts
- *   bun run scripts/login.ts --email=admin@uisi.ac.id --password=admin123
+ *   bun run scripts/login.ts --email=admin@example.edu --password='your-password'
  *
  * This script saves the cookie to ../../cookies.txt for use by other scripts
  */
@@ -18,14 +17,17 @@ const API_BASE_URL = process.env.API_URL || 'http://localhost:3000';
 const { values } = parseArgs({
   args: Bun.argv,
   options: {
-    email: { type: 'string', default: 'admin@uisi.ac.id' },
-    password: { type: 'string', default: 'admin123' },
+    email: { type: 'string' },
+    password: { type: 'string' },
   },
   strict: true,
   allowPositionals: true,
 });
 
 async function login() {
+  if (!values.email || !values.password) {
+    throw new Error('Provide both --email and --password.');
+  }
   console.log('🔐 Logging in...');
   console.log(`   Email: ${values.email}`);
 

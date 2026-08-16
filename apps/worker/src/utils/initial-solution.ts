@@ -3,7 +3,12 @@
  * VERSI DETERMINISTIC - dengan seed support
  */
 
-import type { TimetableState, ScheduleEntry, TimetableInput, TimeSlot } from '../types/index.js';
+import type {
+  TimetableState,
+  ScheduleEntry,
+  TimetableInput,
+  TimeSlot,
+} from '../types/index.js';
 import {
   TIME_SLOTS_PAGI,
   TIME_SLOTS_SORE,
@@ -27,10 +32,40 @@ import {
 import {
   auditAudienceGroupFeasibility,
   diagnoseInitialPlacementFailure,
+  type InitialPlacementDiagnostics,
+  type InitialPlacementFailureReason,
 } from './initial-solution-diagnostics.js';
 import fs from 'fs';
 
-type PlacementReason = 'strict' | 'fallback_non_whitelist' | 'fallback_capacity_overflow' | 'forced_min_violation';
+type PlacementReason =
+  | 'strict'
+  | 'fallback_non_whitelist'
+  | 'fallback_capacity_overflow'
+  | 'forced_min_violation';
+
+export interface InitialUnplacedClass {
+  courseCode: string;
+  courseName: string;
+  className: string;
+  prodi: string[];
+  participants: number;
+  lecturerCodes: string[];
+  reason: InitialPlacementFailureReason | 'no_lecturer';
+  diagnostics: InitialPlacementDiagnostics | null;
+}
+
+export interface InitialPlacementReport {
+  totalClasses: number;
+  placedCount: number;
+  strictPlacementCount: number;
+  fallbackPlacementCount: number;
+  forcePlacementCount: number;
+  unplacedClasses: InitialUnplacedClass[];
+}
+
+export interface InitialSolutionState extends TimetableState {
+  initialPlacementReport: InitialPlacementReport;
+}
 
 type RoomCandidate = {
   Code: string;
@@ -52,7 +87,15 @@ type ForcePlacementEvaluation = {
   slotOrder: number;
   roomCode: string;
   violationSummary: string[];
-  categorySummary: Array<'timing' | 'audience' | 'lecturer' | 'room' | 'capacity' | 'lab' | 'whitelist'>;
+  categorySummary: Array<
+    | 'timing'
+    | 'audience'
+    | 'lecturer'
+    | 'room'
+    | 'capacity'
+    | 'lab'
+    | 'whitelist'
+  >;
 };
 
 type CandidateSlot = {
@@ -119,8 +162,8 @@ function writeDebugSchedule(path: string, schedule: ScheduleEntry[]): void {
  * // order reproducible across runs
  */
 function createSeededRandom(seed: number): () => number {
-  return function() {
-    let t = seed += 0x6D2B79F5;
+  return function () {
+    let t = (seed += 0x6d2b79f5);
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -164,7 +207,7 @@ function createSeededRandom(seed: number): () => number {
 function shuffleArray<T>(array: T[], seed?: number): T[] {
   const shuffled = [...array];
   const random = seed !== undefined ? createSeededRandom(seed) : Math.random;
-  
+
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
@@ -200,7 +243,10 @@ function hasConflict(entry: ScheduleEntry, schedule: ScheduleEntry[]): boolean {
     }
 
     // 3. Prodi/Class conflict
-    if (hasProdiOverlap(entry.prodi, existing.prodi) && hasClassOverlap(entry.class, existing.class)) {
+    if (
+      hasProdiOverlap(entry.prodi, existing.prodi) &&
+      hasClassOverlap(entry.class, existing.class)
+    ) {
       return true;
     }
   }
@@ -208,7 +254,10 @@ function hasConflict(entry: ScheduleEntry, schedule: ScheduleEntry[]): boolean {
   return false;
 }
 
-function overlapsFridayPrayerWindow(startTime: string, endTime: string): boolean {
+function overlapsFridayPrayerWindow(
+  startTime: string,
+  endTime: string,
+): boolean {
   const prayerStart = 11 * 60 + 40;
   const prayerEnd = 13 * 60 + 10;
   const startMinutes = timeToMinutes(startTime);
@@ -217,11 +266,19 @@ function overlapsFridayPrayerWindow(startTime: string, endTime: string): boolean
   return startMinutes < prayerEnd && endMinutes >= prayerStart;
 }
 
-function supportsLabRequirement(room: RoomCandidate, needsLab: boolean): boolean {
+function supportsLabRequirement(
+  room: RoomCandidate,
+  needsLab: boolean,
+): boolean {
   return !needsLab || room.Type.toLowerCase().includes('lab');
 }
 
-function hasTimeOverlap(startA: number, endA: number, startB: number, endB: number): boolean {
+function hasTimeOverlap(
+  startA: number,
+  endA: number,
+  startB: number,
+  endB: number,
+): boolean {
   return startA < endB && startB < endA;
 }
 
@@ -229,7 +286,10 @@ function isValidClassTypeTime(startTime: string, classType: string): boolean {
   return isValidGenericClassTypeWindow(startTime, classType);
 }
 
-function getForcePlacementRoomPool(rooms: RoomCandidate[], needsLab: boolean): RoomCandidate[] {
+function getForcePlacementRoomPool(
+  rooms: RoomCandidate[],
+  needsLab: boolean,
+): RoomCandidate[] {
   if (!needsLab) {
     return rooms;
   }
@@ -328,7 +388,9 @@ function compareMagisterManagementCandidateSlots(
   needsLab: boolean,
   allowedRooms: string[],
 ): number {
-  const rankSlot = (candidate: CandidateSlot): [number, number, number, number] => {
+  const rankSlot = (
+    candidate: CandidateSlot,
+  ): [number, number, number, number] => {
     const candidateEntry = buildMagisterManagementCandidateEntry(
       classReq,
       lecturerCodes,
@@ -342,20 +404,28 @@ function compareMagisterManagementCandidateSlots(
       candidate.endTime,
       candidate.prayerTimeAdded,
     );
-    const relatedEntries = schedule.filter((existing) =>
-      existing.timeSlot.day === candidate.slot.day
-      && hasProdiOverlap(existing.prodi, prodi)
-      && hasClassOverlap(existing.class, classReq.Kelas || 'A'),
+    const relatedEntries = schedule.filter(
+      (existing) =>
+        existing.timeSlot.day === candidate.slot.day &&
+        hasProdiOverlap(existing.prodi, prodi) &&
+        hasClassOverlap(existing.class, classReq.Kelas || 'A'),
     );
 
-    const bucket = relatedEntries.length === 0
-      ? 1
-      : (wouldViolateMagisterManagementSequence(schedule, candidateEntry) ? 2 : 0);
+    const bucket =
+      relatedEntries.length === 0
+        ? 1
+        : wouldViolateMagisterManagementSequence(schedule, candidateEntry)
+          ? 2
+          : 0;
 
     return [
       bucket,
-      bucket === 1 ? timeToMinutes(candidate.slot.startTime) : (MAGISTER_MANAGEMENT_DAY_ORDER.get(candidate.slot.day) ?? 99),
-      bucket === 1 ? (MAGISTER_MANAGEMENT_DAY_ORDER.get(candidate.slot.day) ?? 99) : timeToMinutes(candidate.slot.startTime),
+      bucket === 1
+        ? timeToMinutes(candidate.slot.startTime)
+        : (MAGISTER_MANAGEMENT_DAY_ORDER.get(candidate.slot.day) ?? 99),
+      bucket === 1
+        ? (MAGISTER_MANAGEMENT_DAY_ORDER.get(candidate.slot.day) ?? 99)
+        : timeToMinutes(candidate.slot.startTime),
       candidate.slot.period,
     ];
   };
@@ -391,7 +461,15 @@ function evaluateForcePlacement(
   const startMinutes = timeToMinutes(slot.startTime);
   const endMinutes = timeToMinutes(endTime);
   const violationSummary: string[] = [];
-  const categorySummary = new Set<'timing' | 'audience' | 'lecturer' | 'room' | 'capacity' | 'lab' | 'whitelist'>();
+  const categorySummary = new Set<
+    | 'timing'
+    | 'audience'
+    | 'lecturer'
+    | 'room'
+    | 'capacity'
+    | 'lab'
+    | 'whitelist'
+  >();
   const isMagisterManagementClass = isMagisterManagementRestrictedClass(prodi);
   const candidateEntry = buildMagisterManagementCandidateEntry(
     {
@@ -419,12 +497,18 @@ function evaluateForcePlacement(
     0,
   );
 
-  if (isMagisterManagementClass && !isValidMagisterManagementScheduleWindow(slot.day, slot.startTime)) {
+  if (
+    isMagisterManagementClass &&
+    !isValidMagisterManagementScheduleWindow(slot.day, slot.startTime)
+  ) {
     violationSummary.push('magister_management_window');
     categorySummary.add('timing');
   }
 
-  if (!isMagisterManagementClass && !isValidClassTypeTime(slot.startTime, classType)) {
+  if (
+    !isMagisterManagementClass &&
+    !isValidClassTypeTime(slot.startTime, classType)
+  ) {
     violationSummary.push('class_type');
     categorySummary.add('timing');
   }
@@ -434,7 +518,10 @@ function evaluateForcePlacement(
     categorySummary.add('timing');
   }
 
-  if (slot.day === 'Friday' && overlapsFridayPrayerWindow(slot.startTime, endTime)) {
+  if (
+    slot.day === 'Friday' &&
+    overlapsFridayPrayerWindow(slot.startTime, endTime)
+  ) {
     violationSummary.push('friday_prayer_overlap');
     categorySummary.add('timing');
   }
@@ -444,8 +531,9 @@ function evaluateForcePlacement(
     categorySummary.add('timing');
   }
 
-  const sequenceGapViolationFlag: 0 | 1 = isMagisterManagementClass
-    && wouldViolateMagisterManagementSequence(schedule, candidateEntry)
+  const sequenceGapViolationFlag: 0 | 1 =
+    isMagisterManagementClass &&
+    wouldViolateMagisterManagementSequence(schedule, candidateEntry)
       ? 1
       : 0;
   if (sequenceGapViolationFlag) {
@@ -473,11 +561,16 @@ function evaluateForcePlacement(
       continue;
     }
 
-    if (hasProdiOverlap(prodi, existing.prodi) && hasClassOverlap(classGroups, existing.class)) {
+    if (
+      hasProdiOverlap(prodi, existing.prodi) &&
+      hasClassOverlap(classGroups, existing.class)
+    ) {
       audienceConflictCount += 1;
     }
 
-    if (lecturerCodes.some((lecturer) => existing.lecturers.includes(lecturer))) {
+    if (
+      lecturerCodes.some((lecturer) => existing.lecturers.includes(lecturer))
+    ) {
       lecturerConflictCount += 1;
     }
 
@@ -507,29 +600,39 @@ function evaluateForcePlacement(
     categorySummary.add('capacity');
   }
 
-  const labMismatchFlag: 0 | 1 = needsLab && !supportsLabRequirement(room, true) ? 1 : 0;
+  const labMismatchFlag: 0 | 1 =
+    needsLab && !supportsLabRequirement(room, true) ? 1 : 0;
   if (labMismatchFlag) {
     violationSummary.push('lab_mismatch');
     categorySummary.add('lab');
   }
 
-  const nonWhitelistFlag: 0 | 1 = allowedRooms.length > 0 && !allowedRooms.includes(room.Code) ? 1 : 0;
+  const nonWhitelistFlag: 0 | 1 =
+    allowedRooms.length > 0 && !allowedRooms.includes(room.Code) ? 1 : 0;
   if (nonWhitelistFlag) {
     violationSummary.push('non_whitelist_room');
     categorySummary.add('whitelist');
   }
 
   const timingViolationCount = violationSummary.filter((label) =>
-    ['class_type', 'magister_management_window', 'magister_management_sequence_gap', 'friday_start', 'friday_prayer_overlap', 'prayer_time_start', 'saturday_restriction'].includes(label),
+    [
+      'class_type',
+      'magister_management_window',
+      'magister_management_sequence_gap',
+      'friday_start',
+      'friday_prayer_overlap',
+      'prayer_time_start',
+      'saturday_restriction',
+    ].includes(label),
   ).length;
 
   return {
     totalHardViolations:
-      timingViolationCount
-      + audienceConflictCount
-      + lecturerConflictCount
-      + roomConflictCount
-      + roomCapacityViolationFlag,
+      timingViolationCount +
+      audienceConflictCount +
+      lecturerConflictCount +
+      roomConflictCount +
+      roomCapacityViolationFlag,
     timingViolationCount,
     sequenceGapViolationFlag,
     audienceConflictCount,
@@ -596,7 +699,8 @@ function buildScheduleEntry(
   room: RoomCandidate,
   placementReason: PlacementReason,
 ): ScheduleEntry {
-  const nonWhitelistFallback = allowedRooms.length > 0 && !allowedRooms.includes(room.Code);
+  const nonWhitelistFallback =
+    allowedRooms.length > 0 && !allowedRooms.includes(room.Code);
   const roomCapacityOverflow = room.Capacity < participants;
 
   return {
@@ -620,11 +724,11 @@ function buildScheduleEntry(
     prayerTimeAdded,
     isOverflowToLab: false,
     usedRoomWhitelistFallback:
-      placementReason === 'fallback_non_whitelist'
-      || (placementReason === 'forced_min_violation' && nonWhitelistFallback),
+      placementReason === 'fallback_non_whitelist' ||
+      (placementReason === 'forced_min_violation' && nonWhitelistFallback),
     hasRoomCapacityOverflow:
-      placementReason === 'fallback_capacity_overflow'
-      || (placementReason === 'forced_min_violation' && roomCapacityOverflow),
+      placementReason === 'fallback_capacity_overflow' ||
+      (placementReason === 'forced_min_violation' && roomCapacityOverflow),
     initialPlacementMode: placementReason,
   };
 }
@@ -659,7 +763,9 @@ function selectFallbackRooms(
   needsLab: boolean,
   allowedRooms: string[],
 ): Array<{ room: RoomCandidate; reason: PlacementReason }> {
-  const compatibleRooms = rooms.filter((room) => supportsLabRequirement(room, needsLab));
+  const compatibleRooms = rooms.filter((room) =>
+    supportsLabRequirement(room, needsLab),
+  );
 
   if (compatibleRooms.length === 0) {
     return [];
@@ -672,7 +778,9 @@ function selectFallbackRooms(
   if (sufficientRooms.length > 0) {
     return sufficientRooms.map((room) => ({
       room,
-      reason: allowedRooms.includes(room.Code) ? 'strict' : 'fallback_non_whitelist',
+      reason: allowedRooms.includes(room.Code)
+        ? 'strict'
+        : 'fallback_non_whitelist',
     }));
   }
 
@@ -731,7 +839,10 @@ function buildGreedyCandidateSlots(
  * `debugOutputPath` only from local scripts that intentionally persist the
  * generated schedule for inspection.
  */
-export function generateInitialSolution(data: TimetableInput, config: GreedyConfig = {}): TimetableState {
+export function generateInitialSolution(
+  data: TimetableInput,
+  config: GreedyConfig = {},
+): InitialSolutionState {
   const { rooms, lecturers, classes } = data;
   const seed = config.seed ?? Date.now();
 
@@ -739,11 +850,16 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
   initializeTimeSlots();
 
   const schedule: ScheduleEntry[] = [];
-  const availableTimeSlots: TimeSlot[] = [...TIME_SLOTS_PAGI, ...TIME_SLOTS_SORE];
+  const availableTimeSlots: TimeSlot[] = [
+    ...TIME_SLOTS_PAGI,
+    ...TIME_SLOTS_SORE,
+  ];
 
   console.log(`\nGenerating initial solution for ${classes.length} classes...`);
   if (config.randomize) {
-    console.log(`   🔀 Randomization enabled (seed: ${seed}) - shuffling class order`);
+    console.log(
+      `   🔀 Randomization enabled (seed: ${seed}) - shuffling class order`,
+    );
   }
 
   const feasibilityAudit = auditAudienceGroupFeasibility(data);
@@ -758,13 +874,14 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
   let strictPlacementCount = 0;
   let fallbackPlacementCount = 0;
   let forcePlacementCount = 0;
+  const unplacedClasses: InitialUnplacedClass[] = [];
 
   // Shuffle classes if randomization is enabled for diverse starting points
-  const classesToPlace = config.randomize ? shuffleArray(classes, seed) : classes;
+  const classesToPlace = config.randomize
+    ? shuffleArray(classes, seed)
+    : classes;
 
-  for (const classReq of classesToPlace) {    
-    
-
+  for (const classReq of classesToPlace) {
     // Extract lecturer codes
     const lecturerCodes = (classReq.Lecturers || '')
       .split(',')
@@ -772,7 +889,21 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
       .filter(Boolean);
 
     if (lecturerCodes.length === 0) {
-      console.warn(`  ⚠️  Skipping ${classReq.Kode_Matakuliah}: No lecturers on class ${classReq.Mata_Kuliah}`);
+      console.warn(
+        `  ⚠️  Skipping ${classReq.Kode_Matakuliah}: No lecturers on class ${classReq.Mata_Kuliah}`,
+      );
+      unplacedClasses.push({
+        courseCode: classReq.Kode_Matakuliah,
+        courseName: classReq.Mata_Kuliah || 'Unknown',
+        className: Array.isArray(classReq.Kelas)
+          ? classReq.Kelas.join(', ')
+          : classReq.Kelas || 'A',
+        prodi: normalizeProdiValues(classReq.Prodi || 'Unknown'),
+        participants: classReq.Peserta || 30,
+        lecturerCodes: [],
+        reason: 'no_lecturer',
+        diagnostics: null,
+      });
       failCount++;
       continue;
     }
@@ -786,7 +917,10 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
     const allowedRooms = normalizeAllowedRooms(classReq.rooms);
     const classGroups = Array.isArray(classReq.Kelas)
       ? classReq.Kelas.map((value) => String(value).trim()).filter(Boolean)
-      : String(classReq.Kelas || 'A').split(',').map((value) => value.trim()).filter(Boolean);
+      : String(classReq.Kelas || 'A')
+          .split(',')
+          .map((value) => value.trim())
+          .filter(Boolean);
 
     const slots = buildGreedyCandidateSlots(classType, prodi, sks);
     if (isMagisterManagementRestrictedClass(prodi)) {
@@ -806,8 +940,18 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
         ),
       );
     }
-    const strictRooms = selectStrictRooms(rooms, participants, needsLab, allowedRooms);
-    const fallbackRooms = selectFallbackRooms(rooms, participants, needsLab, allowedRooms);
+    const strictRooms = selectStrictRooms(
+      rooms,
+      participants,
+      needsLab,
+      allowedRooms,
+    );
+    const fallbackRooms = selectFallbackRooms(
+      rooms,
+      participants,
+      needsLab,
+      allowedRooms,
+    );
 
     // Try to find a valid slot and room
     let placed = false;
@@ -832,7 +976,10 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
           'strict',
         );
 
-        if (isMagisterManagementRestrictedClass(prodi) && wouldViolateMagisterManagementSequence(schedule, strictEntry)) {
+        if (
+          isMagisterManagementRestrictedClass(prodi) &&
+          wouldViolateMagisterManagementSequence(schedule, strictEntry)
+        ) {
           continue;
         }
 
@@ -866,7 +1013,10 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
           fallback.reason,
         );
 
-        if (isMagisterManagementRestrictedClass(prodi) && wouldViolateMagisterManagementSequence(schedule, fallbackEntry)) {
+        if (
+          isMagisterManagementRestrictedClass(prodi) &&
+          wouldViolateMagisterManagementSequence(schedule, fallbackEntry)
+        ) {
           continue;
         }
 
@@ -883,11 +1033,15 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
         } else {
           fallbackPlacementCount++;
           const fallbackNotes = [
-            fallback.reason === 'fallback_non_whitelist' ? 'non-whitelist room' : null,
+            fallback.reason === 'fallback_non_whitelist'
+              ? 'non-whitelist room'
+              : null,
             fallback.reason === 'fallback_capacity_overflow'
               ? `undersized room ${fallback.room.Code} (${fallback.room.Capacity}/${participants})`
               : null,
-          ].filter(Boolean).join(', ');
+          ]
+            .filter(Boolean)
+            .join(', ');
 
           console.warn(
             `  ↪️  Fallback placed ${classReq.Kode_Matakuliah} [${classReq.Kelas || 'A'} | ${prodi.join(', ')}] in ${fallback.room.Code}${fallbackNotes ? ` (${fallbackNotes})` : ''}`,
@@ -905,12 +1059,10 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
     if (!placed) {
       const forcedSlots: TimeSlot[] = [...TIME_SLOTS_PAGI, ...TIME_SLOTS_SORE];
       const candidateRooms = getForcePlacementRoomPool(rooms, needsLab);
-      let bestForcedCandidate:
-        | {
-          entry: ScheduleEntry;
-          evaluation: ForcePlacementEvaluation;
-        }
-        | null = null;
+      let bestForcedCandidate: {
+        entry: ScheduleEntry;
+        evaluation: ForcePlacementEvaluation;
+      } | null = null;
 
       for (let slotIndex = 0; slotIndex < forcedSlots.length; slotIndex += 1) {
         const slot = forcedSlots[slotIndex]!;
@@ -950,7 +1102,13 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
 
           forcedEntry.initialViolationSummary = evaluation.violationSummary;
 
-          if (!bestForcedCandidate || compareForcePlacementEvaluations(evaluation, bestForcedCandidate.evaluation) < 0) {
+          if (
+            !bestForcedCandidate ||
+            compareForcePlacementEvaluations(
+              evaluation,
+              bestForcedCandidate.evaluation,
+            ) < 0
+          ) {
             bestForcedCandidate = {
               entry: forcedEntry,
               evaluation,
@@ -965,22 +1123,44 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
         successCount++;
         forcePlacementCount++;
 
-        const dominantViolation = bestForcedCandidate.evaluation.violationSummary[0] ?? 'minimal_violation';
-        const categories = bestForcedCandidate.evaluation.categorySummary.join(', ') || 'none';
+        const dominantViolation =
+          bestForcedCandidate.evaluation.violationSummary[0] ??
+          'minimal_violation';
+        const categories =
+          bestForcedCandidate.evaluation.categorySummary.join(', ') || 'none';
         console.warn(
           `  ↪️  Force placed ${classReq.Kode_Matakuliah} [${classReq.Kelas || 'A'} | ${prodi.join(', ')}] in ${bestForcedCandidate.entry.room} at ${bestForcedCandidate.entry.timeSlot.day} ${bestForcedCandidate.entry.timeSlot.startTime} (dominant=${dominantViolation}, categories=${categories}, violations=${bestForcedCandidate.evaluation.violationSummary.join(', ') || 'none'})`,
         );
       } else {
-        const diagnostics = diagnoseInitialPlacementFailure(data, schedule, classReq, feasibilityAudit);
-        const oversubscribedNotes = diagnostics.oversubscribedGroups.length > 0
-          ? `, oversubscribed=${diagnostics.oversubscribedGroups
-            .map((warning) => `${warning.group}:${warning.demandCount}/${warning.maximumPlacements}`)
-            .join(';')}`
-          : '';
+        const diagnostics = diagnoseInitialPlacementFailure(
+          data,
+          schedule,
+          classReq,
+          feasibilityAudit,
+        );
+        const oversubscribedNotes =
+          diagnostics.oversubscribedGroups.length > 0
+            ? `, oversubscribed=${diagnostics.oversubscribedGroups
+                .map(
+                  (warning) =>
+                    `${warning.group}:${warning.demandCount}/${warning.maximumPlacements}`,
+                )
+                .join(';')}`
+            : '';
 
         console.warn(
           `  ⚠️  Could not place ${classReq.Kode_Matakuliah} [${classReq.Kelas || 'A'} | ${prodi.join(', ')}]: ${classReq.Mata_Kuliah} (reason=${diagnostics.failureReason}, classType=${diagnostics.classType}, lecturers=${diagnostics.lecturerCodes.join(', ') || 'none'}, compatibleRooms=${diagnostics.compatibleRoomsIgnoringCapacityCount}, capacityFitRooms=${diagnostics.sufficientCapacityRoomsCount}, strictRooms=${diagnostics.strictCompatibleRoomCount}, validSlotsBeforeRoom=${diagnostics.validSlotsBeforeRoomAssignmentCount}${oversubscribedNotes})`,
         );
+        unplacedClasses.push({
+          courseCode: classReq.Kode_Matakuliah,
+          courseName: classReq.Mata_Kuliah || 'Unknown',
+          className: classGroups.join(', ') || 'A',
+          prodi,
+          participants,
+          lecturerCodes,
+          reason: diagnostics.failureReason,
+          diagnostics,
+        });
         failCount++;
       }
     }
@@ -1002,5 +1182,13 @@ export function generateInitialSolution(data: TimetableInput, config: GreedyConf
     availableTimeSlots,
     rooms,
     lecturers,
+    initialPlacementReport: {
+      totalClasses: classes.length,
+      placedCount: successCount,
+      strictPlacementCount,
+      fallbackPlacementCount,
+      forcePlacementCount,
+      unplacedClasses,
+    },
   };
 }

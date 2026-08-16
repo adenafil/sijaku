@@ -1,7 +1,7 @@
-'use client'
+'use client';
 
-import * as React from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import * as React from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import {
   LayoutDashboard,
   BookOpen,
@@ -11,7 +11,7 @@ import {
   Activity,
   Sparkles,
   FileSearch,
-} from 'lucide-react'
+} from 'lucide-react';
 
 import {
   CommandDialog,
@@ -21,17 +21,18 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
-} from '@/components/ui/command'
+} from '@/components/ui/command';
+import { useAuth } from '@/hooks/use-auth';
 
 interface NavItem {
-  title: string
-  href: string
-  icon: React.ComponentType<{ className?: string }>
+  title: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
 }
 
 interface NavGroup {
-  heading: string
-  items: NavItem[]
+  heading: string;
+  items: NavItem[];
 }
 
 const navigationGroups: NavGroup[] = [
@@ -55,22 +56,25 @@ const navigationGroups: NavGroup[] = [
     items: [
       { title: 'Monitor', href: '/monitor', icon: Activity },
       { title: 'Settings', href: '/settings', icon: Settings },
+      { title: 'Users', href: '/users', icon: Users },
     ],
   },
-]
+];
 
 interface CommandPaletteProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
 
   const handleSelect = (href: string) => {
-    onOpenChange(false)
-    navigate({ to: href })
-  }
+    onOpenChange(false);
+    navigate({ to: href });
+  };
 
   return (
     <>
@@ -78,44 +82,54 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         <CommandInput placeholder="Type to search navigation..." />
         <CommandList>
           <CommandEmpty>No results found.</CommandEmpty>
-          {navigationGroups.map((group, index) => (
-            <React.Fragment key={group.heading}>
-              {index > 0 && <CommandSeparator />}
-              <CommandGroup heading={group.heading}>
-                {group.items.map((item) => (
-                  <CommandItem
-                    key={item.href}
-                    onSelect={() => handleSelect(item.href)}
-                  >
-                    <item.icon className="mr-2 h-4 w-4" />
-                    <span>{item.title}</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </React.Fragment>
-          ))}
+          {navigationGroups.map((group, index) => {
+            const items = group.items.filter(
+              (item) =>
+                isAdmin ||
+                (item.href !== '/settings' && item.href !== '/users'),
+            );
+
+            if (items.length === 0) return null;
+
+            return (
+              <React.Fragment key={group.heading}>
+                {index > 0 && <CommandSeparator />}
+                <CommandGroup heading={group.heading}>
+                  {items.map((item) => (
+                    <CommandItem
+                      key={item.href}
+                      onSelect={() => handleSelect(item.href)}
+                    >
+                      <item.icon className="mr-2 h-4 w-4" />
+                      <span>{item.title}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              </React.Fragment>
+            );
+          })}
         </CommandList>
       </CommandDialog>
     </>
-  )
+  );
 }
 
 export function useCommandPalette() {
-  const [open, setOpen] = React.useState(false)
+  const [open, setOpen] = React.useState(false);
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        setOpen((open) => !open)
+        e.preventDefault();
+        setOpen((open) => !open);
       }
-    }
+    };
 
-    document.addEventListener('keydown', down)
-    return () => document.removeEventListener('keydown', down)
-  }, [])
+    document.addEventListener('keydown', down);
+    return () => document.removeEventListener('keydown', down);
+  }, []);
 
-  return { open, setOpen }
+  return { open, setOpen };
 }
 
 export function CommandPaletteTrigger({ onClick }: { onClick?: () => void }) {
@@ -133,5 +147,5 @@ export function CommandPaletteTrigger({ onClick }: { onClick?: () => void }) {
         <span className="text-xs">⌘</span>K
       </kbd>
     </button>
-  )
+  );
 }

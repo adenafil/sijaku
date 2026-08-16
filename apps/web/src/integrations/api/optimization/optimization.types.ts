@@ -97,6 +97,52 @@ export interface ViolationsData {
   soft: ViolationItem[];
 }
 
+export type InitialPlacementFailureReason =
+  | 'no_lecturer'
+  | 'no_compatible_room'
+  | 'no_conflict_free_room_for_any_valid_slot'
+  | 'no_valid_timeslot_due_to_audience_conflict'
+  | 'no_valid_timeslot_due_to_lecturer_conflict'
+  | 'mixed_constraints'
+  | 'greedy_order_miss';
+
+export interface InitialPlacementDiagnostics {
+  failureReason: Exclude<InitialPlacementFailureReason, 'no_lecturer'>;
+  classGroupLabel: string;
+  classType: string;
+  lecturerCodes: string[];
+  compatibleRoomsIgnoringCapacityCount: number;
+  sufficientCapacityRoomsCount: number;
+  strictCompatibleRoomCount: number;
+  structurallyValidSlotCount: number;
+  validSlotsIgnoringAudienceCount: number;
+  validSlotsIgnoringLecturerCount: number;
+  validSlotsBeforeRoomAssignmentCount: number;
+  strictValidSlotRoomCombinationCount: number;
+  fallbackValidSlotRoomCombinationCount: number;
+}
+
+export interface InitialUnplacedClass {
+  courseCode: string;
+  courseName: string;
+  className: string;
+  prodi: string[];
+  participants: number;
+  lecturerCodes: string[];
+  reason: InitialPlacementFailureReason;
+  diagnostics: InitialPlacementDiagnostics | null;
+}
+
+export interface OptimizationFailureDetails {
+  stage: 'INITIAL_SOLUTION';
+  totalClasses: number;
+  placedCount: number;
+  strictPlacementCount: number;
+  fallbackPlacementCount: number;
+  forcePlacementCount: number;
+  unplacedClasses: InitialUnplacedClass[];
+}
+
 export interface OptimizationResult {
   id: string;
   name?: string;
@@ -115,6 +161,9 @@ export interface OptimizationResult {
   totalIterations?: number;
   schedulesCreated?: number;
   errorMessage?: string;
+  failureCode?: string | null;
+  failureDetails?: OptimizationFailureDetails | null;
+  unplacedCount?: number;
   operatorStats?: OperatorStat[];
   violations?: ViolationsData;
   createdAt: Date;
@@ -160,6 +209,16 @@ export interface OptimizationCompletionEvent {
   totalIterations?: number | null;
   configuredMaxIterations?: number | null;
   completedEarly?: boolean | null;
+  timestamp: number;
+}
+
+export interface OptimizationErrorEvent {
+  optimizationId: string;
+  error: string;
+  message?: string;
+  name?: string;
+  failureCode?: string | null;
+  unplacedCount?: number;
   timestamp: number;
 }
 

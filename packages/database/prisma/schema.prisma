@@ -11,13 +11,17 @@ datasource db {
 // ============================================
 
 model User {
-  id            String   @id @default(uuid()) @db.VarChar(36)
-  name          String   @db.VarChar(255)
-  email         String   @unique @db.VarChar(255)
-  emailVerified Boolean  @default(false)
-  image         String?  @db.Text
-  createdAt     DateTime @default(now()) @db.DateTime(0)
-  updatedAt     DateTime @updatedAt @db.DateTime(0)
+  id            String    @id @default(uuid()) @db.VarChar(36)
+  name          String    @db.VarChar(255)
+  email         String    @unique @db.VarChar(255)
+  emailVerified Boolean   @default(false)
+  image         String?   @db.Text
+  role          String    @default("user") @db.VarChar(32)
+  banned        Boolean   @default(false)
+  banReason     String?   @db.Text
+  banExpires    DateTime? @db.DateTime(0)
+  createdAt     DateTime  @default(now()) @db.DateTime(0)
+  updatedAt     DateTime  @updatedAt @db.DateTime(0)
 
   // Better Auth Relations
   sessions Session[]
@@ -43,14 +47,15 @@ model User {
 }
 
 model Session {
-  id        String   @id @default(uuid()) @db.VarChar(36)
-  userId    String   @db.VarChar(36)
-  token     String   @unique @db.VarChar(255)
-  expiresAt DateTime @db.DateTime(0)
-  ipAddress String?  @db.VarChar(255)
-  userAgent String?  @db.Text
-  createdAt DateTime @default(now()) @db.DateTime(0)
-  updatedAt DateTime @updatedAt @db.DateTime(0)
+  id             String   @id @default(uuid()) @db.VarChar(36)
+  userId         String   @db.VarChar(36)
+  token          String   @unique @db.VarChar(255)
+  expiresAt      DateTime @db.DateTime(0)
+  ipAddress      String?  @db.VarChar(255)
+  userAgent      String?  @db.Text
+  impersonatedBy String?  @db.VarChar(36)
+  createdAt      DateTime @default(now()) @db.DateTime(0)
+  updatedAt      DateTime @updatedAt @db.DateTime(0)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -97,6 +102,7 @@ model AppSetting {
   defaultOptimizationPreset        String    @default("FAST") @db.VarChar(10)
   askOptimizationPresetBeforeStart Boolean   @default(true)
   optimizationAdvancedOverrides    Json?
+  publicRegistrationEnabled        Boolean   @default(false)
   integrationApiKeyHash            String?   @db.VarChar(64)
   integrationApiKeyPrefix          String?   @db.VarChar(24)
   integrationApiKeyLastFour        String?   @db.VarChar(4)
@@ -381,6 +387,9 @@ model OptimizationResult {
   iterations     Int?
   status         OptimizationStatus @default(RUNNING)
   errorMessage   String?            @db.Text
+  failureCode    String?            @db.VarChar(64)
+  failureDetails Json?
+  unplacedCount  Int                @default(0)
   createdAt      DateTime           @default(now()) @db.DateTime(0)
   updatedAt      DateTime           @updatedAt @db.DateTime(0)
 
@@ -654,6 +663,11 @@ enum ActivityType {
   EXPORT_COMPLETED
   AUTH_LOGIN
   AUTH_LOGOUT
+  USER_CREATED
+  USER_ROLE_UPDATED
+  USER_DEACTIVATED
+  USER_REACTIVATED
+  USER_PASSWORD_RESET
   SYSTEM_ERROR
 }
 

@@ -22,10 +22,11 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:integration": "jest --config ./test/jest-e2e.json",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "create-admin": "bun src/cli/create-admin.ts"
   },
   "dependencies": {
-    "@better-auth/prisma-adapter": "1.5.3",
+    "@better-auth/prisma-adapter": "1.6.18",
     "@nestjs/bullmq": "^11.0.4",
     "@nestjs/common": "^11.1.17",
     "@nestjs/core": "^11.1.17",
@@ -35,7 +36,7 @@
     "@nestjs/websockets": "^11.1.17",
     "@sijaku/database": "workspace:*",
     "@sijaku/worker": "workspace:*",
-    "better-auth": "^1.5.6",
+    "better-auth": "1.6.18",
     "body-parser": "^2.2.2",
     "bullmq": "^5.71.0",
     "class-transformer": "^0.5.1",

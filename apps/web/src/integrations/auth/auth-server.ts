@@ -7,7 +7,6 @@ import {
 } from '@/lib/auth-state';
 import { logger } from '@/lib/logger';
 import {
-  apiFetchJson,
   forwardSetCookieHeaders,
   getApiBaseUrl,
   getAuthHeaders,
@@ -21,7 +20,7 @@ import {
   updateUserSchema,
   validateWith,
 } from '../api/server-function-schemas';
-import type { AuthSession, SignInResult } from './auth.types';
+import type { AuthSession, SignInResult, SignUpResult } from './auth.types';
 
 interface User {
   id: string;
@@ -29,30 +28,77 @@ interface User {
   name: string | null;
   image: string | null;
   emailVerified: boolean;
+  role?: 'admin' | 'user' | null;
+  banned?: boolean | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
 export const serverSignUp = createServerFn({ method: 'POST' })
   .validator(validateWith(signUpSchema))
-  .handler(async ({ data }): Promise<AuthSession> => {
-    return apiFetchJson<AuthSession>('/api/auth/sign-up/email', {
-      method: 'POST',
-      body: JSON.stringify(data),
-      errorMessage: 'Sign up failed',
-      forwardCookies: true,
-    });
+  .handler(async ({ data }): Promise<SignUpResult> => {
+    try {
+      const response = await fetch(
+        `${getApiBaseUrl()}/api/auth/sign-up/email`,
+        {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify(data),
+        },
+      );
+
+      forwardSetCookieHeaders(response);
+
+      if (!response.ok) {
+        if (response.status === 403) {
+          return { success: false, code: 'REGISTRATION_DISABLED' };
+        }
+        if (response.status === 409 || response.status === 422) {
+          return { success: false, code: 'EMAIL_ALREADY_USED' };
+        }
+        if (response.status === 429) {
+          return { success: false, code: 'RATE_LIMITED' };
+        }
+        if (response.status === 400) {
+          return { success: false, code: 'VALIDATION_FAILED' };
+        }
+
+        logger.error('[Auth] Sign-up failed with non-OK response', {
+          status: response.status,
+          statusText: response.statusText,
+        });
+        return { success: false, code: 'UNAVAILABLE' };
+      }
+
+      const payload = (await response.json()) as {
+        token?: string | null;
+        user?: User;
+      };
+
+      if (!payload.token || !payload.user) {
+        logger.error('[Auth] Sign-up succeeded without an authenticated user');
+        return { success: false, code: 'UNAVAILABLE' };
+      }
+
+      return { success: true, token: payload.token, user: payload.user };
+    } catch (error) {
+      logger.error('[Auth] Sign-up request failed', error);
+      return { success: false, code: 'UNAVAILABLE' };
+    }
   });
 
 export const serverSignIn = createServerFn({ method: 'POST' })
   .validator(validateWith(signInSchema))
   .handler(async ({ data }): Promise<SignInResult> => {
     try {
-      const response = await fetch(`${getApiBaseUrl()}/api/auth/sign-in/email`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(data),
-      });
+      const response = await fetch(
+        `${getApiBaseUrl()}/api/auth/sign-in/email`,
+        {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify(data),
+        },
+      );
 
       forwardSetCookieHeaders(response);
 
@@ -90,24 +136,25 @@ export const serverSignIn = createServerFn({ method: 'POST' })
     }
   });
 
-export const serverSignOut = createServerFn({ method: 'POST' })
-  .handler(async (): Promise<{ success: boolean }> => {
+export const serverSignOut = createServerFn({ method: 'POST' }).handler(
+  async (): Promise<{ success: boolean }> => {
     const response = await fetch(`${getApiBaseUrl()}/api/auth/sign-out`, {
       method: 'POST',
       headers: getAuthHeaders(),
     });
 
-    forwardSetCookieHeaders(response)
+    forwardSetCookieHeaders(response);
 
     if (!response.ok && response.status !== 401) {
       throw new Error('Sign out failed');
     }
 
     return { success: true };
-  });
+  },
+);
 
-export const serverGetSession = createServerFn({ method: 'GET' })
-  .handler(async (): Promise<AuthSession | null> => {
+export const serverGetSession = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<AuthSession | null> => {
     try {
       const response = await fetch(`${getApiBaseUrl()}/api/auth/get-session`, {
         headers: getAuthHeaders(),
@@ -144,14 +191,18 @@ export const serverGetSession = createServerFn({ method: 'GET' })
         throw createAuthCheckFailedError();
       }
     } catch (error) {
-      if (error instanceof Error && error.message === AUTH_CHECK_FAILED_MESSAGE) {
+      if (
+        error instanceof Error &&
+        error.message === AUTH_CHECK_FAILED_MESSAGE
+      ) {
         throw error;
       }
 
       logger.error('[Auth] Session check request failed', error);
       throw createAuthCheckFailedError();
     }
-  });
+  },
+);
 
 export const serverUpdateUser = createServerFn({ method: 'POST' })
   .validator(validateWith(updateUserSchema))
@@ -172,11 +223,14 @@ export const serverUpdateUser = createServerFn({ method: 'POST' })
 export const serverChangePassword = createServerFn({ method: 'POST' })
   .validator(validateWith(changePasswordSchema))
   .handler(async ({ data }): Promise<{ success: boolean }> => {
-    const response = await fetch(`${getApiBaseUrl()}/api/auth/change-password`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(data),
-    });
+    const response = await fetch(
+      `${getApiBaseUrl()}/api/auth/change-password`,
+      {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(data),
+      },
+    );
 
     if (!response.ok) {
       await throwApiError(response, 'Change password failed');
@@ -188,11 +242,14 @@ export const serverChangePassword = createServerFn({ method: 'POST' })
 export const serverRequestPasswordReset = createServerFn({ method: 'POST' })
   .validator(validateWith(requestPasswordResetSchema))
   .handler(async ({ data }): Promise<{ success: boolean }> => {
-    const response = await fetch(`${getApiBaseUrl()}/api/auth/request-password-reset`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(data),
-    });
+    const response = await fetch(
+      `${getApiBaseUrl()}/api/auth/request-password-reset`,
+      {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(data),
+      },
+    );
 
     if (!response.ok) {
       throw new Error('Request password reset failed');

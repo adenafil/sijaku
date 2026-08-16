@@ -73,6 +73,22 @@ export class GeneralSettingsDto {
   optimizationAdvancedOverrides: OptimizationAdvancedOverridesDto;
 }
 
+export class SecuritySettingsDto {
+  @ApiProperty({ example: false })
+  publicRegistrationEnabled: boolean;
+}
+
+export class PublicRegistrationStatusDto {
+  @ApiProperty({ example: false })
+  publicRegistrationEnabled: boolean;
+}
+
+export class UpdateSecuritySettingsDto {
+  @ApiProperty({ example: false })
+  @IsBoolean()
+  publicRegistrationEnabled: boolean;
+}
+
 export class CreateAcademicVersionDto {
   @ApiProperty({ example: '2025/2026' })
   @IsString()

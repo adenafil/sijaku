@@ -47,6 +47,7 @@ import type {
   CreateAcademicVersionDto,
   UpdateAcademicVersionDto,
   UpdateOptimizationPreferencesDto,
+  UpdateSecuritySettingsDto,
 } from './settings/settings.types';
 import type {
   ChangePasswordDto,
@@ -56,6 +57,13 @@ import type {
   SignUpDto,
   UpdateUserDto,
 } from '../auth/auth.types';
+import type {
+  CreateManagedUserDto,
+  ManagedUserFilters,
+  ResetManagedUserPasswordDto,
+  UpdateManagedUserRoleDto,
+  UpdateManagedUserStatusDto,
+} from './users/users.types';
 
 export function validateWith<T>(schema: z.ZodType<T>) {
   return (data: T) => schema.parse(data);
@@ -501,8 +509,8 @@ const emailSchema = z.string().email();
 
 export const signUpSchema = z.strictObject({
   email: emailSchema,
-  password: z.string().min(1),
-  name: z.string().min(1),
+  password: z.string().min(12).max(128),
+  name: z.string().trim().min(2).max(255),
 }) satisfies z.ZodType<SignUpDto>;
 
 export const signInSchema = z.strictObject({
@@ -518,7 +526,7 @@ export const updateUserSchema = z.strictObject({
 
 export const changePasswordSchema = z.strictObject({
   currentPassword: z.string().min(1),
-  newPassword: z.string().min(1),
+  newPassword: z.string().min(12).max(128),
 }) satisfies z.ZodType<ChangePasswordDto>;
 
 export const requestPasswordResetSchema = z.strictObject({
@@ -527,5 +535,42 @@ export const requestPasswordResetSchema = z.strictObject({
 
 export const resetPasswordSchema = z.strictObject({
   token: z.string().min(1),
-  newPassword: z.string().min(1),
+  newPassword: z.string().min(12).max(128),
 }) satisfies z.ZodType<ResetPasswordDto>;
+
+export const updateSecuritySettingsSchema = z.strictObject({
+  publicRegistrationEnabled: z.boolean(),
+}) satisfies z.ZodType<UpdateSecuritySettingsDto>;
+
+const managedUserRoleSchema = z.enum(['admin', 'user']);
+
+export const listManagedUsersSchema = z.strictObject({
+  page: z.number().int().min(1).optional(),
+  pageSize: z.number().int().min(1).max(100).optional(),
+  search: z.string().max(255).optional(),
+  role: managedUserRoleSchema.optional(),
+  status: z.enum(['active', 'inactive']).optional(),
+}) satisfies z.ZodType<ManagedUserFilters>;
+
+export const createManagedUserSchema = z.strictObject({
+  name: z.string().trim().min(2).max(255),
+  email: emailSchema,
+  password: z.string().min(12).max(128),
+  role: managedUserRoleSchema,
+}) satisfies z.ZodType<CreateManagedUserDto>;
+
+export const updateManagedUserRoleSchema = z.strictObject({
+  id: stringIdSchema,
+  role: managedUserRoleSchema,
+}) satisfies z.ZodType<UpdateManagedUserRoleDto>;
+
+export const updateManagedUserStatusSchema = z.strictObject({
+  id: stringIdSchema,
+  active: z.boolean(),
+  reason: z.string().max(500).optional(),
+}) satisfies z.ZodType<UpdateManagedUserStatusDto>;
+
+export const resetManagedUserPasswordSchema = z.strictObject({
+  id: stringIdSchema,
+  newPassword: z.string().min(12).max(128),
+}) satisfies z.ZodType<ResetManagedUserPasswordDto>;

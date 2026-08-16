@@ -12,6 +12,7 @@ import { Public } from './decorators/public.decorator';
 import { initAuth, auth } from './auth';
 import { ActivityLogService } from '../common/activity-log.service';
 import getRawBody from 'raw-body';
+import { SettingsService } from '../settings/settings.service';
 
 @Controller('api/auth')
 @Public()
@@ -19,7 +20,10 @@ export class AuthController implements OnModuleInit {
   private isInitialized = false;
   private readonly logger = new Logger(AuthController.name);
 
-  constructor(private readonly activityLogService: ActivityLogService) {}
+  constructor(
+    private readonly activityLogService: ActivityLogService,
+    private readonly settingsService: SettingsService,
+  ) {}
 
   async onModuleInit() {
     await initAuth();
@@ -34,6 +38,20 @@ export class AuthController implements OnModuleInit {
         error: 'Service Unavailable',
         message: 'Authentication service is initializing',
       });
+    }
+
+    if (this.isEmailSignUp(req)) {
+      const registrationEnabled =
+        await this.settingsService.isPublicRegistrationEnabled();
+      if (!registrationEnabled) {
+        this.logger.warn(
+          `Blocked public registration attempt from ${req.ip || 'unknown IP'}`,
+        );
+        return res.status(403).json({
+          code: 'PUBLIC_REGISTRATION_DISABLED',
+          message: 'Public account registration is disabled',
+        });
+      }
     }
 
     // Construct full URL
@@ -178,6 +196,13 @@ export class AuthController implements OnModuleInit {
       req.originalUrl.includes('/sign-in/email') &&
       responseStatus >= 200 &&
       responseStatus < 300
+    );
+  }
+
+  private isEmailSignUp(req: Request) {
+    return (
+      req.method.toUpperCase() === 'POST' &&
+      req.originalUrl.includes('/sign-up/email')
     );
   }
 

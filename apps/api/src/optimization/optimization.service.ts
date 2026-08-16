@@ -642,6 +642,9 @@ export class OptimizationService {
       data: {
         status: OptimizationStatus.RUNNING,
         errorMessage: null,
+        failureCode: null,
+        failureDetails: Prisma.DbNull,
+        unplacedCount: 0,
       },
     });
 
@@ -684,6 +687,10 @@ export class OptimizationService {
       history,
       duration,
       scheduleEntries: mapOptimizationScheduleEntries(result.scheduleEntries),
+      errorMessage: result.errorMessage,
+      failureCode: result.failureCode,
+      failureDetails: result.failureDetails,
+      unplacedCount: result.unplacedCount,
       createdAt: result.createdAt,
     };
   }
@@ -784,9 +791,8 @@ export class OptimizationService {
           if (!printable || !heading || !tableHeader || !footer) {
             throw new Error('Missing summary timetable measurement element');
           }
-          const rows = document.querySelectorAll<HTMLElement>(
-            '[data-summary-row]',
-          );
+          const rows =
+            document.querySelectorAll<HTMLElement>('[data-summary-row]');
           const rowHeights: number[] = [];
           for (let index = 0; index < rows.length; index++) {
             rowHeights.push(rows[index]!.getBoundingClientRect().height);

@@ -4,6 +4,8 @@ export interface User {
   name: string | null;
   image: string | null;
   emailVerified: boolean;
+  role?: 'admin' | 'user' | null;
+  banned?: boolean | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -29,6 +31,17 @@ export interface SignUpDto {
   password: string;
   name: string;
 }
+
+export type SignUpFailureCode =
+  | 'REGISTRATION_DISABLED'
+  | 'EMAIL_ALREADY_USED'
+  | 'RATE_LIMITED'
+  | 'VALIDATION_FAILED'
+  | 'UNAVAILABLE';
+
+export type SignUpResult =
+  | { success: true; token: string; user: User }
+  | { success: false; code: SignUpFailureCode };
 
 export interface SignInDto {
   email: string;

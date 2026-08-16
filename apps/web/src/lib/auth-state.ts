@@ -1,4 +1,7 @@
-import type { SignInFailureCode } from '@/integrations/auth/auth.types'
+import type {
+  SignInFailureCode,
+  SignUpFailureCode,
+} from '@/integrations/auth/auth.types'
 
 export const AUTH_KEY = 'auth'
 export const AUTH_SESSION_QUERY_KEY = [AUTH_KEY, 'session'] as const
@@ -12,6 +15,13 @@ export class SignInError extends Error {
   constructor(public readonly code: SignInFailureCode) {
     super(code)
     this.name = 'SignInError'
+  }
+}
+
+export class SignUpError extends Error {
+  constructor(public readonly code: SignUpFailureCode) {
+    super(code)
+    this.name = 'SignUpError'
   }
 }
 
@@ -41,6 +51,25 @@ export function getSignInErrorMessage(error: unknown): string {
   }
 
   return 'Login belum dapat diproses. Silakan coba kembali.'
+}
+
+export function getSignUpErrorMessage(error: unknown): string {
+  if (error instanceof SignUpError) {
+    switch (error.code) {
+      case 'REGISTRATION_DISABLED':
+        return 'Registrasi publik telah ditutup oleh administrator.'
+      case 'EMAIL_ALREADY_USED':
+        return 'Email tersebut sudah terdaftar. Silakan masuk dengan akun yang ada.'
+      case 'RATE_LIMITED':
+        return 'Terlalu banyak percobaan registrasi. Silakan coba lagi beberapa saat.'
+      case 'VALIDATION_FAILED':
+        return 'Data registrasi belum memenuhi persyaratan.'
+      case 'UNAVAILABLE':
+        break
+    }
+  }
+
+  return 'Registrasi belum dapat diproses. Silakan coba kembali.'
 }
 
 export function createAuthExpiredError() {

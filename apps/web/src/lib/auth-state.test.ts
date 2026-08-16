@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import {
   AUTH_EXPIRED_MESSAGE,
   SignInError,
+  SignUpError,
   getSignInErrorMessage,
+  getSignUpErrorMessage,
   getSignInFailureCodeForStatus,
   isAuthExpiredError,
   throwApiError,
@@ -81,6 +83,21 @@ describe('auth-state helpers', () => {
     )
     expect(getSignInErrorMessage(new SignInError('UNAVAILABLE'))).toBe(
       'Login belum dapat diproses. Silakan coba kembali.',
+    )
+  })
+
+  it('maps sign-up failure codes to safe user-facing messages', () => {
+    expect(
+      getSignUpErrorMessage(new SignUpError('REGISTRATION_DISABLED')),
+    ).toBe('Registrasi publik telah ditutup oleh administrator.')
+    expect(getSignUpErrorMessage(new SignUpError('EMAIL_ALREADY_USED'))).toBe(
+      'Email tersebut sudah terdaftar. Silakan masuk dengan akun yang ada.',
+    )
+    expect(getSignUpErrorMessage(new SignUpError('RATE_LIMITED'))).toBe(
+      'Terlalu banyak percobaan registrasi. Silakan coba lagi beberapa saat.',
+    )
+    expect(getSignUpErrorMessage(new Error('serialized backend error'))).toBe(
+      'Registrasi belum dapat diproses. Silakan coba kembali.',
     )
   })
 

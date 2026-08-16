@@ -96,17 +96,19 @@ MySQL and Redis before deploying them to a server. The Docker build uses the
    docker compose -f compose.local.yml --profile seed run --rm seed
    ```
 
-5. Create the local administrator account once the API is healthy.
+5. Create the local administrator account once the API is healthy. Choose a
+   unique password with at least 12 characters and do not commit it to the
+   repository.
 
    ```bash
-   curl -fsS -X POST http://localhost:3000/api/auth/sign-up/email \
-     -H 'Content-Type: application/json' \
-     -H 'Origin: http://localhost:3001' \
-     --data '{"name":"Administrator Akademik","email":"admin@uisi.ac.id","password":"admin123"}'
+   docker compose -f compose.local.yml exec \
+     -e SIJAKU_ADMIN_NAME="Administrator Akademik" \
+     -e SIJAKU_ADMIN_EMAIL="admin@example.edu" \
+     -e SIJAKU_ADMIN_PASSWORD="a-strong-password-at-least-12-chars" \
+     api node apps/api/dist/src/cli/create-admin.js
    ```
 
-6. Open `http://localhost:3001` and sign in with
-   `admin@uisi.ac.id` / `admin123`.
+6. Open `http://localhost:3001` and sign in with the account you created.
 
 7. Check container status or follow application logs when troubleshooting.
 

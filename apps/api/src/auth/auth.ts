@@ -1,6 +1,8 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from '@better-auth/prisma-adapter';
+import { admin, createAccessControl } from 'better-auth/plugins';
 import { getPrisma } from '@sijaku/database';
+import { authRedisStorage } from './auth-redis.storage';
 import {
   getApiPublicUrl,
   getCookieDomain,
@@ -8,15 +10,54 @@ import {
   getTrustedOrigins,
 } from '../config/runtime-env';
 
-type AuthInstance = Awaited<ReturnType<typeof createAuthInstance>>;
+interface AuthInstance {
+  handler(request: Request): Promise<Response>;
+  api: {
+    getSession(input: { headers: Headers }): Promise<any>;
+    createUser(input: {
+      headers: Headers;
+      body: { name: string; email: string; password: string };
+    }): Promise<{ user: { id: string } }>;
+    setUserPassword(input: {
+      headers: Headers;
+      body: { userId: string; newPassword: string };
+    }): Promise<{ status: boolean }>;
+    signUpEmail(input: {
+      body: { name: string; email: string; password: string };
+    }): Promise<{ user: { id: string } }>;
+  };
+}
 
 let authInstance: AuthInstance | null = null;
 
 let initPromise: Promise<AuthInstance> | null = null;
 
-async function createAuthInstance() {
+async function createAuthInstance(): Promise<AuthInstance> {
   const prisma = await getPrisma();
   const cookieDomain = getCookieDomain();
+
+  const adminStatements = {
+    user: [
+      'create',
+      'list',
+      'set-role',
+      'ban',
+      'impersonate',
+      'impersonate-admins',
+      'delete',
+      'set-password',
+      'set-email',
+      'get',
+      'update',
+    ],
+    session: ['list', 'revoke', 'delete'],
+  } as const;
+  const accessControl = createAccessControl(adminStatements);
+  const adminRole = accessControl.newRole({
+    user: ['create', 'list', 'set-password', 'get', 'update'],
+    session: ['list', 'revoke', 'delete'],
+  });
+  const operatorRole = accessControl.newRole({ user: [], session: [] });
 
   return betterAuth({
     database: prismaAdapter(prisma, {
@@ -26,9 +67,29 @@ async function createAuthInstance() {
     baseURL: getApiPublicUrl(),
     emailAndPassword: {
       enabled: true,
-      minPasswordLength: 8,
+      minPasswordLength: 12,
       maxPasswordLength: 128,
       requireEmailVerification: false,
+    },
+    plugins: [
+      admin({
+        ac: accessControl,
+        roles: {
+          admin: adminRole,
+          user: operatorRole,
+        },
+        defaultRole: 'user',
+        adminRoles: ['admin'],
+      }),
+    ],
+    secondaryStorage: authRedisStorage,
+    rateLimit: {
+      enabled: true,
+      storage: 'secondary-storage',
+      customRules: {
+        '/sign-in/email': { window: 60, max: 10 },
+        '/sign-up/email': { window: 60, max: 3 },
+      },
     },
     session: {
       expiresIn: 60 * 60 * 24 * 7,
@@ -51,7 +112,7 @@ async function createAuthInstance() {
       },
     },
     trustedOrigins: getTrustedOrigins(),
-  });
+  }) as unknown as AuthInstance;
 }
 
 /**

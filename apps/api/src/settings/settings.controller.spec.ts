@@ -7,7 +7,10 @@ import { OptimizationPreset } from '../optimization/helpers/optimization-preset.
 describe('SettingsController', () => {
   let controller: SettingsController;
   const mockSettingsService = {
+    isPublicRegistrationEnabled: jest.fn(),
     getGeneralSettings: jest.fn(),
+    getSecuritySettings: jest.fn(),
+    updateSecuritySettings: jest.fn(),
     updateOptimizationPreferences: jest.fn(),
     listAcademicVersions: jest.fn(),
     createAcademicVersion: jest.fn(),
@@ -29,6 +32,14 @@ describe('SettingsController', () => {
 
     controller = module.get<SettingsController>(SettingsController);
     jest.clearAllMocks();
+  });
+
+  it('should expose public registration availability without other settings', async () => {
+    mockSettingsService.isPublicRegistrationEnabled.mockResolvedValue(true);
+
+    await expect(controller.getPublicRegistrationStatus()).resolves.toEqual({
+      publicRegistrationEnabled: true,
+    });
   });
 
   it('should return general settings', async () => {

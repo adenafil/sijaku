@@ -138,7 +138,11 @@ export default function OptimizationPage() {
     // Only show toast if we haven't shown it for this optimization ID yet
     if (!shownToastsRef.current.has(activeOptimizationId)) {
       shownToastsRef.current.add(activeOptimizationId);
-      toast.success(`Optimization ${activeOptimizationStatus.toLowerCase()}`);
+      if (activeOptimizationStatus === OptimizationStatus.COMPLETED) {
+        toast.success('Optimization completed');
+      } else if (activeOptimizationStatus === OptimizationStatus.CANCELLED) {
+        toast.info('Optimization cancelled');
+      }
     }
   }, [
     activeOptimizationData?.status,

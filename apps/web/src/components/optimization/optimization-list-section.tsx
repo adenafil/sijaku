@@ -219,6 +219,12 @@ export function OptimizationListSection({
                               {item.maxIterations}
                             </div>
                           )}
+                        {item.failureCode === 'INITIAL_SOLUTION_INFEASIBLE' ? (
+                          <div className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+                            {item.unplacedCount ?? 0} kelas tidak dapat
+                            ditempatkan
+                          </div>
+                        ) : null}
                       </TableCell>
                       <TableCell>{getStatusBadge(item.status)}</TableCell>
                       <TableCell className="text-center">

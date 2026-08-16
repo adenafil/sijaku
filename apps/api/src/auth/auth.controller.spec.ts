@@ -14,14 +14,50 @@ import { AuthController } from './auth.controller';
 
 describe('AuthController', () => {
   const logActivity = jest.fn();
+  const isPublicRegistrationEnabled = jest.fn();
   let controller: AuthController;
 
   beforeEach(() => {
-    controller = new AuthController({ logActivity } as any);
+    controller = new AuthController(
+      { logActivity } as any,
+      { isPublicRegistrationEnabled } as any,
+    );
     (controller as any).isInitialized = true;
     jest.clearAllMocks();
     logActivity.mockResolvedValue(undefined);
+    isPublicRegistrationEnabled.mockResolvedValue(false);
     (getRawBody as jest.Mock).mockResolvedValue(Buffer.from('{}'));
+  });
+
+  it('blocks public email registration when the security setting is disabled', async () => {
+    const req = createRequest('/api/auth/sign-up/email');
+    const res = createResponse();
+
+    await controller.handleAuth(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith({
+      code: 'PUBLIC_REGISTRATION_DISABLED',
+      message: 'Public account registration is disabled',
+    });
+    expect(auth.handler).not.toHaveBeenCalled();
+  });
+
+  it('forwards public email registration when temporarily enabled', async () => {
+    isPublicRegistrationEnabled.mockResolvedValue(true);
+    (auth.handler as jest.Mock).mockResolvedValue(
+      new Response(JSON.stringify({ user: { id: 'user-2' } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    const req = createRequest('/api/auth/sign-up/email');
+    const res = createResponse();
+
+    await controller.handleAuth(req, res);
+
+    expect(auth.handler).toHaveBeenCalledTimes(1);
+    expect(res.status).toHaveBeenCalledWith(200);
   });
 
   function createResponse() {

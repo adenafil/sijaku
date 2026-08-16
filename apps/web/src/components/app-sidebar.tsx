@@ -13,7 +13,7 @@ import {
   ChevronsUpDown,
   Loader2,
   Settings2,
-} from 'lucide-react'
+} from 'lucide-react';
 import {
   Sidebar,
   SidebarContent,
@@ -27,8 +27,8 @@ import {
   SidebarMenuItem,
   SidebarRail,
   useSidebar,
-} from '@/components/ui/sidebar'
-import { Link, useLocation, useNavigate } from '@tanstack/react-router'
+} from '@/components/ui/sidebar';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,25 +36,25 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@/components/ui/dropdown-menu';
 import {
   clearLogoutRedirectIntent,
   markLogoutRedirectIntent,
-} from '@/lib/auth-state'
-import { buildLoginSearch } from '@/lib/route-auth'
+} from '@/lib/auth-state';
+import { buildLoginSearch } from '@/lib/route-auth';
 import { useAuth } from '@/hooks/use-auth';
 import {
   useAcademicVersions,
   useActivateAcademicVersion,
   useGeneralSettings,
-} from '@/integrations/api/settings'
+} from '@/integrations/api/settings';
 import {
   formatSemesterTypeLabel,
   getActiveSemesterLabel,
   getActiveSemesterSummary,
-} from '@/lib/academic-version'
-import { Badge } from '@/components/ui/badge'
-import { cn } from '@/lib/utils'
+} from '@/lib/academic-version';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import type { User } from '@/integrations/auth/auth.types';
 
@@ -69,7 +69,7 @@ const mainNavItems = [
     icon: Sparkles,
     href: '/optimization',
   },
-]
+];
 
 const masterDataItems = [
   {
@@ -87,7 +87,7 @@ const masterDataItems = [
     icon: Building2,
     href: '/rooms',
   },
-]
+];
 
 const systemItems = [
   {
@@ -100,45 +100,53 @@ const systemItems = [
     icon: Settings,
     href: '/settings',
   },
-]
+  {
+    title: 'Users',
+    icon: Users,
+    href: '/users',
+  },
+];
 
 interface AppSidebarProps {
   user?: User | null;
 }
 
 export function AppSidebar({ user }: AppSidebarProps) {
-  const location = useLocation()
-  const pathname = location.pathname
-  const navigate = useNavigate()
-  const { signOut, isSigningOut } = useAuth()
-  const { data: generalSettings } = useGeneralSettings()
-  const { data: versions = [], isLoading: isLoadingVersions } = useAcademicVersions()
-  const activateAcademicVersion = useActivateAcademicVersion()
-  const { isMobile, setOpenMobile } = useSidebar()
-  const activeVersionId = generalSettings?.activeVersionId
-  const isSwitchingVersion = activateAcademicVersion.isPending
-  const activeSemesterLabel = getActiveSemesterLabel(generalSettings)
-  const activeSemesterSummary = getActiveSemesterSummary(generalSettings)
+  const location = useLocation();
+  const pathname = location.pathname;
+  const navigate = useNavigate();
+  const { signOut, isSigningOut } = useAuth();
+  const { data: generalSettings } = useGeneralSettings();
+  const { data: versions = [], isLoading: isLoadingVersions } =
+    useAcademicVersions();
+  const activateAcademicVersion = useActivateAcademicVersion();
+  const { isMobile, setOpenMobile } = useSidebar();
+  const activeVersionId = generalSettings?.activeVersionId;
+  const isAdmin = user?.role === 'admin';
+  const isSwitchingVersion = activateAcademicVersion.isPending;
+  const activeSemesterLabel = getActiveSemesterLabel(generalSettings);
+  const activeSemesterSummary = getActiveSemesterSummary(generalSettings);
 
   const handleActivateVersion = async (versionId: string) => {
-    if (!versionId || versionId === activeVersionId || isSwitchingVersion) return
-    await activateAcademicVersion.mutateAsync(versionId)
-  }
+    if (!versionId || versionId === activeVersionId || isSwitchingVersion)
+      return;
+    await activateAcademicVersion.mutateAsync(versionId);
+  };
 
   const handleLogout = async () => {
     try {
       if (isMobile) {
-        setOpenMobile(false)
+        setOpenMobile(false);
       }
-      markLogoutRedirectIntent()
+      markLogoutRedirectIntent();
       await signOut();
       toast.success('Berhasil logout');
       navigate({ to: '/login', search: buildLoginSearch(), replace: true });
     } catch {
-      clearLogoutRedirectIntent()
+      clearLogoutRedirectIntent();
       toast.error('Gagal logout');
     }
-  }
+  };
 
   // Get user initials
   const getInitials = (name: string) => {
@@ -160,7 +168,10 @@ export function AppSidebar({ user }: AppSidebarProps) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild tooltip="SIJAKU">
-              <Link to="/dashboard" className="group-data-[collapsible=icon]:justify-center">
+              <Link
+                to="/dashboard"
+                className="group-data-[collapsible=icon]:justify-center"
+              >
                 <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <GraduationCap className="size-5" />
                 </div>
@@ -222,23 +233,27 @@ export function AppSidebar({ user }: AppSidebarProps) {
           <SidebarGroupLabel>System</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {systemItems.map((item) => (
-                <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={pathname === item.href}
-                    tooltip={item.title}
-                  >
-                    <Link to={item.href}>
-                      <item.icon className="size-4" />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {systemItems
+                .filter((item) => isAdmin || item.href === '/monitor')
+                .map((item) => (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname === item.href}
+                      tooltip={item.title}
+                    >
+                      <Link to={item.href}>
+                        <item.icon className="size-4" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  onClick={() => { void handleLogout() }}
+                  onClick={() => {
+                    void handleLogout();
+                  }}
                   disabled={isSigningOut}
                   tooltip="Logout"
                 >
@@ -260,19 +275,35 @@ export function AppSidebar({ user }: AppSidebarProps) {
                 tooltip={activeSemesterLabel}
                 className="group-data-[collapsible=icon]:justify-center"
               >
-                <Link to="/settings">
-                  <div className="flex size-8 items-center justify-center rounded-lg border border-sidebar-border/80 bg-sidebar-accent/30 text-sidebar-foreground">
-                    <CalendarRange className="size-4" />
+                {isAdmin ? (
+                  <Link to="/settings">
+                    <div className="flex size-8 items-center justify-center rounded-lg border border-sidebar-border/80 bg-sidebar-accent/30 text-sidebar-foreground">
+                      <CalendarRange className="size-4" />
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-0.5 leading-none group-data-[collapsible=icon]:hidden">
+                      <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-sidebar-foreground/60">
+                        Active Version
+                      </span>
+                      <span className="truncate text-sm font-semibold text-sidebar-foreground">
+                        {activeSemesterSummary}
+                      </span>
+                    </div>
+                  </Link>
+                ) : (
+                  <div className="flex w-full items-center gap-2">
+                    <div className="flex size-8 items-center justify-center rounded-lg border border-sidebar-border/80 bg-sidebar-accent/30 text-sidebar-foreground">
+                      <CalendarRange className="size-4" />
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-0.5 leading-none group-data-[collapsible=icon]:hidden">
+                      <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-sidebar-foreground/60">
+                        Active Version
+                      </span>
+                      <span className="truncate text-sm font-semibold text-sidebar-foreground">
+                        {activeSemesterSummary}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex min-w-0 flex-col gap-0.5 leading-none group-data-[collapsible=icon]:hidden">
-                    <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-sidebar-foreground/60">
-                      Active Version
-                    </span>
-                    <span className="truncate text-sm font-semibold text-sidebar-foreground">
-                      {activeSemesterSummary}
-                    </span>
-                  </div>
-                </Link>
+                )}
               </SidebarMenuButton>
             ) : (
               <DropdownMenu>
@@ -308,43 +339,61 @@ export function AppSidebar({ user }: AppSidebarProps) {
                     <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
                       Academic Version
                     </div>
-                    <div className="text-sm font-semibold text-foreground">{activeSemesterLabel}</div>
+                    <div className="text-sm font-semibold text-foreground">
+                      {activeSemesterLabel}
+                    </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   {versions.map((version) => {
-                    const isActive = version.id === activeVersionId
+                    const isActive = version.id === activeVersionId;
 
                     return (
                       <DropdownMenuItem
                         key={version.id}
                         className="flex items-start justify-between gap-3 py-3"
-                        disabled={isSwitchingVersion}
+                        disabled={isSwitchingVersion || !isAdmin}
                         onClick={() => {
-                          void handleActivateVersion(version.id)
+                          void handleActivateVersion(version.id);
                         }}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-medium text-foreground">{version.academicYear}</span>
-                            <Badge variant="outline" className="bg-background capitalize">
+                            <span className="font-medium text-foreground">
+                              {version.academicYear}
+                            </span>
+                            <Badge
+                              variant="outline"
+                              className="bg-background capitalize"
+                            >
                               {formatSemesterTypeLabel(version.semesterType)}
                             </Badge>
                           </div>
-                          <p className="truncate text-xs text-muted-foreground">{version.pdfTitle}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {version.pdfTitle}
+                          </p>
                         </div>
                         <span className="flex size-5 shrink-0 items-center justify-center">
-                          {isActive ? <Check className="size-4 text-primary" /> : null}
+                          {isActive ? (
+                            <Check className="size-4 text-primary" />
+                          ) : null}
                         </span>
                       </DropdownMenuItem>
-                    )
+                    );
                   })}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link to="/settings" className={cn('flex items-center gap-2')}>
-                      <Settings2 className="size-4" />
-                      Manage versions
-                    </Link>
-                  </DropdownMenuItem>
+                  {isAdmin ? (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem asChild>
+                        <Link
+                          to="/settings"
+                          className={cn('flex items-center gap-2')}
+                        >
+                          <Settings2 className="size-4" />
+                          Manage versions
+                        </Link>
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -368,8 +417,16 @@ export function AppSidebar({ user }: AppSidebarProps) {
                   </div>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-[--radix-dropdown-menu-trigger-width] min-w-44">
-                <DropdownMenuItem onClick={() => { void handleLogout() }} disabled={isSigningOut}>
+              <DropdownMenuContent
+                align="start"
+                className="w-[--radix-dropdown-menu-trigger-width] min-w-44"
+              >
+                <DropdownMenuItem
+                  onClick={() => {
+                    void handleLogout();
+                  }}
+                  disabled={isSigningOut}
+                >
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>{isSigningOut ? 'Logging out...' : 'Logout'}</span>
                 </DropdownMenuItem>
@@ -380,5 +437,5 @@ export function AppSidebar({ user }: AppSidebarProps) {
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
-  )
+  );
 }

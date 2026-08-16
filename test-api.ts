@@ -2,7 +2,7 @@
 /**
  * SIJAKU API Test Script
  * Automated: Login → Run Optimization → Poll Progress → Results
- * 
+ *
  * Usage: bun test-api.ts
  * Note: Make sure API (port 3000) and Worker are running!
  */
@@ -25,8 +25,20 @@ const c = {
 };
 
 function log(type: 'success' | 'error' | 'warning' | 'info', message: string) {
-  const colors = { success: c.green, error: c.red, warning: c.yellow, info: c.blue };
-  const prefix = type === 'success' ? '✅' : type === 'error' ? '❌' : type === 'warning' ? '⚠️' : 'ℹ️';
+  const colors = {
+    success: c.green,
+    error: c.red,
+    warning: c.yellow,
+    info: c.blue,
+  };
+  const prefix =
+    type === 'success'
+      ? '✅'
+      : type === 'error'
+        ? '❌'
+        : type === 'warning'
+          ? '⚠️'
+          : 'ℹ️';
   console.log(`${colors[type]}${prefix}${c.reset} ${message}`);
 }
 
@@ -53,18 +65,28 @@ async function checkServer(): Promise<boolean> {
 
 async function login(): Promise<boolean> {
   section('STEP 1: LOGIN');
-  
-  log('info', 'Signing in as admin@uisi.ac.id...');
-  
+
+  const email = process.env.SIJAKU_TEST_EMAIL;
+  const password = process.env.SIJAKU_TEST_PASSWORD;
+  if (!email || !password) {
+    log(
+      'error',
+      'Set SIJAKU_TEST_EMAIL and SIJAKU_TEST_PASSWORD before running this test.',
+    );
+    return false;
+  }
+
+  log('info', `Signing in as ${email}...`);
+
   const res = await fetch(`${API_BASE}/api/auth/sign-in/email`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Origin': 'http://localhost:3000',
+      Origin: 'http://localhost:3000',
     },
     body: JSON.stringify({
-      email: 'admin@uisi.ac.id',
-      password: 'admin123',
+      email,
+      password,
     }),
   });
 
@@ -74,9 +96,12 @@ async function login(): Promise<boolean> {
   } catch (e) {
     data = null;
   }
-  
+
   if (!res.ok) {
-    log('error', `Login failed: ${data?.message || `HTTP ${res.status} ${res.statusText}`}`);
+    log(
+      'error',
+      `Login failed: ${data?.message || `HTTP ${res.status} ${res.statusText}`}`,
+    );
     return false;
   }
 
@@ -88,28 +113,28 @@ async function login(): Promise<boolean> {
     log('info', `User ID: ${data.user.id}`);
     return true;
   }
-  
+
   log('warning', 'Login ok but no cookies');
   return false;
 }
 
 async function runOptimization(): Promise<string | null> {
   section('STEP 2: RUN OPTIMIZATION');
-  
+
   if (!existsSync(COOKIE_FILE)) {
     log('error', 'No cookies found. Please login first.');
     return null;
   }
-  
+
   const cookies = readFileSync(COOKIE_FILE, 'utf-8');
-  
+
   log('info', 'Submitting optimization job...');
-  
+
   const res = await fetch(`${API_BASE}/optimization/run`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Cookie': cookies,
+      Cookie: cookies,
     },
     body: JSON.stringify({
       name: `Test Run ${new Date().toISOString()}`,
@@ -124,9 +149,12 @@ async function runOptimization(): Promise<string | null> {
   } catch (e) {
     data = null;
   }
-  
+
   if (!res.ok) {
-    log('error', `Failed: ${data?.message || `HTTP ${res.status} ${res.statusText}`}`);
+    log(
+      'error',
+      `Failed: ${data?.message || `HTTP ${res.status} ${res.statusText}`}`,
+    );
     return null;
   }
 
@@ -139,21 +167,23 @@ async function runOptimization(): Promise<string | null> {
   log('success', 'Optimization job created!');
   log('info', `Job ID: ${c.cyan}${data.optimization.id}${c.reset}`);
   log('info', `Status: ${data.job?.state || 'unknown'}`);
-  
+
   return data.optimization.id;
 }
 
 async function waitForCompletion(jobId: string): Promise<any> {
   section('STEP 3: WAITING FOR COMPLETION');
-  
-  const cookies = existsSync(COOKIE_FILE) ? readFileSync(COOKIE_FILE, 'utf-8') : '';
+
+  const cookies = existsSync(COOKIE_FILE)
+    ? readFileSync(COOKIE_FILE, 'utf-8')
+    : '';
   const maxAttempts = 60; // 5 minutes
-  
+
   log('info', 'Polling progress every 5 seconds...\n');
-  
+
   for (let i = 1; i <= maxAttempts; i++) {
     const res = await fetch(`${API_BASE}/optimization/${jobId}/progress`, {
-      headers: { 'Cookie': cookies },
+      headers: { Cookie: cookies },
     });
 
     if (!res.ok) {
@@ -170,37 +200,37 @@ async function waitForCompletion(jobId: string): Promise<any> {
     const hardVio = progress.hardViolations ?? 0;
     const softVio = progress.softViolations ?? 0;
     const cost = progress.cost ? Math.round(progress.cost) : 0;
-    
+
     // Progress bar
     const barWidth = 30;
     const filled = Math.round((percent / 100) * barWidth);
     const bar = '█'.repeat(filled) + '░'.repeat(barWidth - filled);
-    
+
     process.stdout.write(
       `\r${c.cyan}[${bar}]${c.reset} ${percent}% | ` +
-      `${c.yellow}${status}${c.reset} | ` +
-      `Iter: ${iter}/${total} | ` +
-      `Temp: ${temp} | ` +
-      `Cost: ${cost} | ` +
-      `Hard: ${c.red}${hardVio}${c.reset} | ` +
-      `Soft: ${c.yellow}${softVio}${c.reset}`
+        `${c.yellow}${status}${c.reset} | ` +
+        `Iter: ${iter}/${total} | ` +
+        `Temp: ${temp} | ` +
+        `Cost: ${cost} | ` +
+        `Hard: ${c.red}${hardVio}${c.reset} | ` +
+        `Soft: ${c.yellow}${softVio}${c.reset}`,
     );
-    
+
     if (status === 'COMPLETED') {
       console.log('\n');
       log('success', 'Optimization completed!');
       return progress;
     }
-    
+
     if (status === 'FAILED') {
       console.log('\n');
       log('error', 'Optimization failed!');
       return progress;
     }
-    
-    await new Promise(r => setTimeout(r, 5000));
+
+    await new Promise((r) => setTimeout(r, 5000));
   }
-  
+
   console.log('\n');
   log('warning', 'Timeout! Check manually.');
   return null;
@@ -208,11 +238,13 @@ async function waitForCompletion(jobId: string): Promise<any> {
 
 async function getFinalResult(jobId: string) {
   section('STEP 4: FINAL RESULTS');
-  
-  const cookies = existsSync(COOKIE_FILE) ? readFileSync(COOKIE_FILE, 'utf-8') : '';
-  
+
+  const cookies = existsSync(COOKIE_FILE)
+    ? readFileSync(COOKIE_FILE, 'utf-8')
+    : '';
+
   const res = await fetch(`${API_BASE}/optimization/${jobId}`, {
-    headers: { 'Cookie': cookies },
+    headers: { Cookie: cookies },
   });
 
   if (!res.ok) {
@@ -221,46 +253,88 @@ async function getFinalResult(jobId: string) {
   }
 
   const result = await res.json();
-  
+
   // Data structure from getResultWithHistory endpoint
   const metrics = result.metrics || {};
   const totalIterations = metrics.totalIterations || result.iterations || 0;
-  
-  console.log(`${c.cyan}┌────────────────────────────────────────────┐${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  OPTIMIZATION SUMMARY                      ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}├────────────────────────────────────────────┤${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  ID:          ${result.id}              ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Name:        ${result.name}              ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Status:      ${result.status}                    ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Algorithm:   ${result.algorithmType}                    ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}├────────────────────────────────────────────┤${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Final Cost:        ${metrics.finalCost ?? 'N/A'}        ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Hard Violations:   ${metrics.hardViolations ?? 'N/A'}                    ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Soft Violations:   ${metrics.softViolations ?? 'N/A'}                    ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Iterations:        ${totalIterations}                    ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Duration:          ${metrics.duration ?? 'N/A'}                    ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}├────────────────────────────────────────────┤${c.reset}`);
-  console.log(`${c.cyan}│${c.reset}  Applied to Schedule: ${result.appliedToSchedule ? 'Yes ✓' : 'No ✗'}              ${c.cyan}│${c.reset}`);
-  console.log(`${c.cyan}└────────────────────────────────────────────┘${c.reset}`);
-  
+
+  console.log(
+    `${c.cyan}┌────────────────────────────────────────────┐${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}│${c.reset}  OPTIMIZATION SUMMARY                      ${c.cyan}│${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}├────────────────────────────────────────────┤${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}│${c.reset}  ID:          ${result.id}              ${c.cyan}│${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}│${c.reset}  Name:        ${result.name}              ${c.cyan}│${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}│${c.reset}  Status:      ${result.status}                    ${c.cyan}│${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}│${c.reset}  Algorithm:   ${result.algorithmType}                    ${c.cyan}│${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}├────────────────────────────────────────────┤${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}│${c.reset}  Final Cost:        ${metrics.finalCost ?? 'N/A'}        ${c.cyan}│${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}│${c.reset}  Hard Violations:   ${metrics.hardViolations ?? 'N/A'}                    ${c.cyan}│${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}│${c.reset}  Soft Violations:   ${metrics.softViolations ?? 'N/A'}                    ${c.cyan}│${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}│${c.reset}  Iterations:        ${totalIterations}                    ${c.cyan}│${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}│${c.reset}  Duration:          ${metrics.duration ?? 'N/A'}                    ${c.cyan}│${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}├────────────────────────────────────────────┤${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}│${c.reset}  Applied to Schedule: ${result.appliedToSchedule ? 'Yes ✓' : 'No ✗'}              ${c.cyan}│${c.reset}`,
+  );
+  console.log(
+    `${c.cyan}└────────────────────────────────────────────┘${c.reset}`,
+  );
+
   if (totalIterations === 0) {
-    console.log(`\n${c.yellow}⚠️  NOTE: 0 iterations means worker might not be running!${c.reset}`);
-    console.log(`${c.yellow}   Make sure worker is running: bun run dev:worker${c.reset}`);
+    console.log(
+      `\n${c.yellow}⚠️  NOTE: 0 iterations means worker might not be running!${c.reset}`,
+    );
+    console.log(
+      `${c.yellow}   Make sure worker is running: bun run dev:worker${c.reset}`,
+    );
   }
-  
+
   // Show history summary if available
   if (result.history && result.history.length > 0) {
-    console.log(`\n${c.blue}ℹ️  History data available: ${result.history.length} iterations${c.reset}`);
+    console.log(
+      `\n${c.blue}ℹ️  History data available: ${result.history.length} iterations${c.reset}`,
+    );
     const first = result.history[0];
     const last = result.history[result.history.length - 1];
-    console.log(`${c.blue}   Initial cost: ${first?.currentCost ?? 'N/A'} → Final cost: ${last?.currentCost ?? 'N/A'}${c.reset}`);
+    console.log(
+      `${c.blue}   Initial cost: ${first?.currentCost ?? 'N/A'} → Final cost: ${last?.currentCost ?? 'N/A'}${c.reset}`,
+    );
   }
 }
 
 async function main() {
   console.log(`\n${c.magenta}${'█'.repeat(60)}${c.reset}`);
   console.log(`${c.magenta}█${' '.repeat(58)}█${c.reset}`);
-  console.log(`${c.magenta}█${' '.repeat(15)}SIJAKU API TEST${' '.repeat(28)}█${c.reset}`);
+  console.log(
+    `${c.magenta}█${' '.repeat(15)}SIJAKU API TEST${' '.repeat(28)}█${c.reset}`,
+  );
   console.log(`${c.magenta}█${' '.repeat(58)}█${c.reset}`);
   console.log(`${c.magenta}${'█'.repeat(60)}${c.reset}\n`);
 
@@ -294,15 +368,17 @@ async function main() {
   // Cleanup
   section('TEST COMPLETE');
   log('success', 'All tests completed! 🎉');
-  
+
   if (existsSync(COOKIE_FILE)) {
     log('info', `Cookies saved: ${COOKIE_FILE}`);
     log('info', 'You can use these cookies for manual testing:');
-    console.log(`\n  ${c.cyan}curl http://localhost:3000/optimization -b ${COOKIE_FILE}${c.reset}\n`);
+    console.log(
+      `\n  ${c.cyan}curl http://localhost:3000/optimization -b ${COOKIE_FILE}${c.reset}\n`,
+    );
   }
 }
 
-main().catch(error => {
+main().catch((error) => {
   log('error', `Unexpected error: ${error.message}`);
   process.exit(1);
 });

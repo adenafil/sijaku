@@ -64,10 +64,7 @@ export class OptimizationGateway
 
       // Listen for progress events
       this.queueEvents.on('progress', ({ jobId, data }) => {
-        this.broadcastProgress(
-          jobId,
-          data as OptimizationProgressEventPayload,
-        );
+        this.broadcastProgress(jobId, data as OptimizationProgressEventPayload);
       });
 
       // Listen for completed events
@@ -80,7 +77,7 @@ export class OptimizationGateway
 
       // Listen for failed events
       this.queueEvents.on('failed', ({ jobId, failedReason }) => {
-        this.broadcastFailure(jobId, failedReason);
+        void this.broadcastFailure(jobId, failedReason);
       });
 
       this.logger.log('Queue events initialized successfully');
@@ -97,6 +94,7 @@ export class OptimizationGateway
       const user = await this.getAuthenticatedUserFromSocket(client);
       if (user) {
         this.authenticatedUsers.set(client.id, user);
+        await client.join('authenticated-users');
         this.logger.log(`Client ${client.id} authenticated as ${user.email}`);
       }
     } catch (error) {
@@ -180,7 +178,11 @@ export class OptimizationGateway
       .to(this.optimizationRoom(optimizationId))
       .emit(
         'optimization-status-changed',
-        buildOptimizationStatusChangedPayload(optimizationId, status, timestamp),
+        buildOptimizationStatusChangedPayload(
+          optimizationId,
+          status,
+          timestamp,
+        ),
       );
   }
 
@@ -251,13 +253,17 @@ export class OptimizationGateway
     @ConnectedSocket() client: Socket,
   ) {
     try {
-      const result = await this.optimizationService.findAll(data as OptimizationFiltersDto);
+      const result = await this.optimizationService.findAll(
+        data as OptimizationFiltersDto,
+      );
       client.emit('optimizations-list', result);
     } catch (error) {
       this.emitError(
         client,
         'optimizations-list',
-        error instanceof Error ? error.message : 'Failed to fetch optimizations',
+        error instanceof Error
+          ? error.message
+          : 'Failed to fetch optimizations',
       );
     }
   }
@@ -272,7 +278,9 @@ export class OptimizationGateway
         this.emitError(client, 'optimization-detail', 'id is required');
         return;
       }
-      const result = await this.optimizationService.getResultWithHistory(data.id);
+      const result = await this.optimizationService.getResultWithHistory(
+        data.id,
+      );
       client.emit('optimization-detail', result);
     } catch (error) {
       this.emitError(
@@ -309,7 +317,10 @@ export class OptimizationGateway
         return;
       }
 
-      const result = await this.optimizationService.runOptimization(user.id, validated.data);
+      const result = await this.optimizationService.runOptimization(
+        user.id,
+        validated.data,
+      );
       client.emit('optimization-started', result);
 
       this.emitListUpdated();
@@ -352,7 +363,9 @@ export class OptimizationGateway
       this.emitError(
         client,
         'optimization-cancelled',
-        error instanceof Error ? error.message : 'Failed to cancel optimization',
+        error instanceof Error
+          ? error.message
+          : 'Failed to cancel optimization',
       );
     }
   }
@@ -385,7 +398,9 @@ export class OptimizationGateway
       this.emitError(
         client,
         'optimization-deleted',
-        error instanceof Error ? error.message : 'Failed to delete optimization',
+        error instanceof Error
+          ? error.message
+          : 'Failed to delete optimization',
       );
     }
   }
@@ -432,7 +447,11 @@ export class OptimizationGateway
     result: OptimizationCompletionEventPayload,
   ) {
     const room = this.optimizationRoom(jobId);
-    const payload = buildOptimizationCompletedPayload(jobId, result, Date.now());
+    const payload = buildOptimizationCompletedPayload(
+      jobId,
+      result,
+      Date.now(),
+    );
 
     if (payload.statusPayload.status === 'CANCELLED') {
       this.server
@@ -443,7 +462,9 @@ export class OptimizationGateway
       return;
     }
 
-    this.server.to(room).emit('optimization-completed', payload.completedPayload);
+    this.server
+      .to(room)
+      .emit('optimization-completed', payload.completedPayload);
 
     // Notify status change
     this.server
@@ -461,13 +482,42 @@ export class OptimizationGateway
   /**
    * Broadcast failure to subscribed clients
    */
-  private broadcastFailure(jobId: string, error: string) {
+  private async broadcastFailure(jobId: string, error: string) {
     const room = this.optimizationRoom(jobId);
     const timestamp = Date.now();
+    let details:
+      | { name?: string; failureCode?: string | null; unplacedCount?: number }
+      | undefined;
 
+    try {
+      const optimization =
+        await this.optimizationService.getResultWithHistory(jobId);
+      details = {
+        name: optimization.name,
+        failureCode: optimization.failureCode,
+        unplacedCount: optimization.unplacedCount,
+      };
+    } catch (lookupError) {
+      this.logger.warn(
+        `Could not load structured failure details for ${jobId}: ${
+          lookupError instanceof Error
+            ? lookupError.message
+            : String(lookupError)
+        }`,
+      );
+    }
+
+    const payload = buildOptimizationErrorPayload(
+      jobId,
+      error,
+      timestamp,
+      details,
+    );
+
+    this.server.to(room).emit('optimization-error', payload);
     this.server
-      .to(room)
-      .emit('optimization-error', buildOptimizationErrorPayload(jobId, error, timestamp));
+      .to('authenticated-users')
+      .emit('optimization-notification', payload);
 
     // Notify status change
     this.server

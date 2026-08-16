@@ -6,6 +6,8 @@ export interface CurrentUserType {
   email: string;
   name: string;
   emailVerified: boolean;
+  role?: string | null;
+  banned?: boolean | null;
 }
 
 /**

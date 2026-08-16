@@ -9,6 +9,7 @@ import {
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import {
   IntegrationScheduleItemDto,
   IntegrationSchedulesQueryDto,
@@ -21,6 +22,7 @@ import { IntegrationService } from './integration.service';
 @ApiTags('Integration Settings')
 @ApiBearerAuth()
 @Controller('integration/settings')
+@Roles('admin')
 export class IntegrationSettingsController {
   constructor(private readonly integrationService: IntegrationService) {}
 

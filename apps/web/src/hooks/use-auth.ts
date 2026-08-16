@@ -7,7 +7,11 @@ import {
   serverUpdateUser,
   serverChangePassword,
 } from '@/integrations/auth/auth-server';
-import { AUTH_SESSION_QUERY_KEY, SignInError } from '@/lib/auth-state';
+import {
+  AUTH_SESSION_QUERY_KEY,
+  SignInError,
+  SignUpError,
+} from '@/lib/auth-state';
 import { DASHBOARD_RECENT_ACTIVITY_QUERY_KEY } from '@/integrations/api/dashboard/dashboard.hooks';
 import { invalidateMany } from '@/integrations/api/query-invalidation';
 import { logger } from '@/lib/logger';
@@ -65,7 +69,14 @@ export function useSignUp() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: SignUpDto) => serverSignUp({ data }),
+    mutationFn: async (data: SignUpDto) => {
+      const result = await serverSignUp({ data });
+      if (!result.success) {
+        throw new SignUpError(result.code);
+      }
+
+      return result;
+    },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: AUTH_SESSION_QUERY_KEY });
     },

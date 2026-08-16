@@ -28,8 +28,18 @@ const ACADEMIC_YEAR_REGEX = /^\d{4}\/\d{4}$/;
 
 type VersionSource = Pick<
   AcademicVersion,
-  'id' | 'academicYear' | 'semesterType' | 'isActive' | 'createdAt' | 'updatedAt'
+  | 'id'
+  | 'academicYear'
+  | 'semesterType'
+  | 'isActive'
+  | 'createdAt'
+  | 'updatedAt'
 >;
+
+type SettingsActor = {
+  userId?: string | null;
+  actorName?: string | null;
+};
 
 function normalizeOptimizationAdvancedOverrides(
   value: unknown,
@@ -82,6 +92,51 @@ export class SettingsService {
     };
   }
 
+  async getSecuritySettings() {
+    const settings = await this.ensureGeneralSettings();
+    return {
+      publicRegistrationEnabled: settings.publicRegistrationEnabled,
+    };
+  }
+
+  async isPublicRegistrationEnabled(): Promise<boolean> {
+    try {
+      const settings = await this.ensureGeneralSettings();
+      return settings.publicRegistrationEnabled;
+    } catch {
+      return false;
+    }
+  }
+
+  async updateSecuritySettings(
+    publicRegistrationEnabled: boolean,
+    actor: SettingsActor,
+  ) {
+    await this.ensureGeneralSettings();
+    const updated = await prisma.appSetting.update({
+      where: { id: GENERAL_SETTINGS_ID },
+      data: { publicRegistrationEnabled },
+    });
+
+    await this.activityLogService.logActivity(
+      actor.userId ?? null,
+      ActivityType.SETTINGS_UPDATED,
+      publicRegistrationEnabled
+        ? 'Public account registration enabled'
+        : 'Public account registration disabled',
+      {
+        entityType: 'settings',
+        action: 'update-security',
+        actorName: actor.actorName ?? null,
+        details: { publicRegistrationEnabled },
+      },
+    );
+
+    return {
+      publicRegistrationEnabled: updated.publicRegistrationEnabled,
+    };
+  }
+
   async updateOptimizationPreferences(
     dto: UpdateOptimizationPreferencesDto,
     actor?: { userId?: string | null; actorName?: string | null },
@@ -94,7 +149,7 @@ export class SettingsService {
     const previousOverrides = normalizeOptimizationAdvancedOverrides(
       settings.optimizationAdvancedOverrides,
     );
-    
+
     const nextOverrides =
       dto.optimizationAdvancedOverrides === undefined
         ? previousOverrides
@@ -415,11 +470,15 @@ export class SettingsService {
     return this.toAcademicVersionDto(deletedVersion);
   }
 
-  buildSemesterLabel(settings: Pick<AcademicVersion, 'academicYear' | 'semesterType'>): string {
+  buildSemesterLabel(
+    settings: Pick<AcademicVersion, 'academicYear' | 'semesterType'>,
+  ): string {
     return `Semester ${this.toSemesterTitleCase(settings.semesterType)} ${settings.academicYear}`;
   }
 
-  buildPdfTitle(settings: Pick<AcademicVersion, 'academicYear' | 'semesterType'>): string {
+  buildPdfTitle(
+    settings: Pick<AcademicVersion, 'academicYear' | 'semesterType'>,
+  ): string {
     const academicYearForPdf = settings.academicYear.replace('/', '-');
     return `Jadwal Perkuliahan TA ${academicYearForPdf} ${this.toSemesterTitleCase(settings.semesterType)}`;
   }
@@ -455,6 +514,7 @@ export class SettingsService {
         defaultOptimizationPreset: OptimizationPreset.FAST,
         askOptimizationPresetBeforeStart: true,
         optimizationAdvancedOverrides: Prisma.DbNull,
+        publicRegistrationEnabled: false,
         integrationApiKeyHash: null,
         integrationApiKeyPrefix: null,
         integrationApiKeyLastFour: null,
@@ -479,9 +539,7 @@ export class SettingsService {
 
   private validateAcademicYear(academicYear: string): void {
     if (!ACADEMIC_YEAR_REGEX.test(academicYear)) {
-      throw new BadRequestException(
-        'academicYear must be in YYYY/YYYY format',
-      );
+      throw new BadRequestException('academicYear must be in YYYY/YYYY format');
     }
 
     const [startYearRaw, endYearRaw] = academicYear.split('/');

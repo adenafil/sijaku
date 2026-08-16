@@ -1,4 +1,4 @@
-import { OptimizationStatus } from '@sijaku/database';
+import { OptimizationStatus, Prisma } from '@sijaku/database';
 import { getPrismaClient } from './client.js';
 import {
   summarizeOptimizationMasterData,
@@ -17,7 +17,7 @@ export async function saveOptimizationIteration(
   hardViolations: number,
   softViolations: number,
   tabuHits: number,
-  bestCost?: number  // v2.4.0: Best cost achieved so far
+  bestCost?: number, // v2.4.0: Best cost achieved so far
 ) {
   const prisma = await getPrismaClient();
   return prisma.optimizationIteration.upsert({
@@ -63,7 +63,10 @@ export async function updateOptimizationResult(
     executionTime?: number;
     iterations?: number;
     errorMessage?: string | null;
-  }
+    failureCode?: string | null;
+    failureDetails?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;
+    unplacedCount?: number;
+  },
 ) {
   const prisma = await getPrismaClient();
   return prisma.optimizationResult.update({
@@ -76,7 +79,7 @@ export async function updateOptimizationResult(
  */
 export async function getOptimizationData(versionId?: string) {
   const prisma = await getPrismaClient();
-  
+
   const [courses, lecturers, rooms, programStudis] = await Promise.all([
     prisma.course.findMany({
       where: versionId ? { versionId } : undefined,
@@ -138,7 +141,9 @@ export async function getOptimizationData(versionId?: string) {
   };
 }
 
-export async function getOptimizationMasterDataCounts(versionId?: string): Promise<OptimizationMasterDataSummary> {
+export async function getOptimizationMasterDataCounts(
+  versionId?: string,
+): Promise<OptimizationMasterDataSummary> {
   const prisma = await getPrismaClient();
 
   const [courses, lecturers, rooms, courseLecturers, courseRooms] =
@@ -146,8 +151,12 @@ export async function getOptimizationMasterDataCounts(versionId?: string): Promi
       prisma.course.count({ where: versionId ? { versionId } : undefined }),
       prisma.lecturer.count({ where: versionId ? { versionId } : undefined }),
       prisma.room.count({ where: versionId ? { versionId } : undefined }),
-      prisma.courseLecturer.count({ where: versionId ? { course: { versionId } } : undefined }),
-      prisma.courseRoom.count({ where: versionId ? { course: { versionId } } : undefined }),
+      prisma.courseLecturer.count({
+        where: versionId ? { course: { versionId } } : undefined,
+      }),
+      prisma.courseRoom.count({
+        where: versionId ? { course: { versionId } } : undefined,
+      }),
     ]);
 
   return {
@@ -183,24 +192,26 @@ export async function saveOperatorStats(
       accepted: number;
       successRate: number;
     }
-  >
+  >,
 ) {
   const prisma = await getPrismaClient();
-  
+
   // Delete existing stats for this optimization
   await prisma.optimizationOperatorStat.deleteMany({
     where: { optimizationId },
   });
 
   // Insert new stats
-  const statsData = Object.entries(operatorStats).map(([operatorName, stats]) => ({
-    optimizationId,
-    operatorName,
-    attempts: stats.attempts,
-    improvements: stats.improvements,
-    accepted: stats.accepted,
-    successRate: stats.successRate,
-  }));
+  const statsData = Object.entries(operatorStats).map(
+    ([operatorName, stats]) => ({
+      optimizationId,
+      operatorName,
+      attempts: stats.attempts,
+      improvements: stats.improvements,
+      accepted: stats.accepted,
+      successRate: stats.successRate,
+    }),
+  );
 
   await prisma.optimizationOperatorStat.createMany({
     data: statsData,
@@ -219,10 +230,10 @@ export async function saveViolations(
     constraintName: string;
     description?: string;
     penalty: number;
-  }>
+  }>,
 ) {
   const prisma = await getPrismaClient();
-  
+
   // Delete existing violations for this optimization
   await prisma.optimizationViolation.deleteMany({
     where: { optimizationId },

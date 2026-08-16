@@ -17,7 +17,10 @@ import {
 } from 'class-validator';
 import { OptimizationPreset } from '../helpers/optimization-preset.helper';
 
-const CANONICAL_OPERATOR_SELECTION_MODES = ['hybrid', 'roulette-wheel'] as const;
+const CANONICAL_OPERATOR_SELECTION_MODES = [
+  'hybrid',
+  'roulette-wheel',
+] as const;
 const LEGACY_OPERATOR_SELECTION_MODES = ['adaptive', 'random'] as const;
 
 export class OptimizationParamsDto {
@@ -241,7 +244,8 @@ export class OptimizationParamsDto {
   intensificationTargetedSelectionRate?: number;
 
   @ApiPropertyOptional({
-    description: 'Early stop threshold for no best-improve iterations in intensification',
+    description:
+      'Early stop threshold for no best-improve iterations in intensification',
     example: 800,
     minimum: 1,
   })
@@ -321,7 +325,6 @@ export class RunOptimizationDto {
   @ValidateNested()
   @Type(() => OptimizationParamsDto)
   parameters?: OptimizationParamsDto;
-
 }
 
 export class OptimizationFiltersDto {
@@ -459,7 +462,9 @@ export class OptimizationIterationDto {
   @ApiProperty({ description: 'Number of soft constraint violations' })
   softViolations: number;
 
-  @ApiProperty({ description: 'Tabu hits/rejections at this iteration (v2.4.0)' })
+  @ApiProperty({
+    description: 'Tabu hits/rejections at this iteration (v2.4.0)',
+  })
   tabuHits?: number;
 
   @ApiProperty({ description: 'Tabu list size at this iteration (v2.4.0)' })
@@ -543,9 +548,20 @@ export class OptimizationResultSummaryDto {
 
   @ApiProperty({ description: 'Creation date' })
   createdAt: Date;
+
+  @ApiProperty({ required: false, nullable: true })
+  failureCode?: string | null;
+
+  @ApiProperty({ example: 0 })
+  unplacedCount: number;
 }
 
 export class OptimizationResultDetailDto extends OptimizationResultSummaryDto {
+  @ApiProperty({ required: false, nullable: true, type: Object })
+  failureDetails?: Record<string, unknown> | null;
+
+  @ApiProperty({ required: false, nullable: true })
+  errorMessage?: string | null;
   @ApiProperty({ description: 'Optimization configuration', required: false })
   config?: OptimizationParamsDto;
 

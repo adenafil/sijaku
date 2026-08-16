@@ -9,7 +9,9 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as UsersRouteImport } from './routes/users'
 import { Route as TimetableRouteImport } from './routes/timetable'
+import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as RoomsRouteImport } from './routes/rooms'
 import { Route as MonitorRouteImport } from './routes/monitor'
@@ -24,9 +26,19 @@ import { Route as OptimizationDetailIdRouteImport } from './routes/optimization.
 import { Route as OptimizationIdViewSimpleRouteImport } from './routes/optimization.$id.view-simple'
 import { Route as OptimizationIdViewComplexRouteImport } from './routes/optimization.$id.view-complex'
 
+const UsersRoute = UsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TimetableRoute = TimetableRouteImport.update({
   id: '/timetable',
   path: '/timetable',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -106,7 +118,9 @@ export interface FileRoutesByFullPath {
   '/monitor': typeof MonitorRoute
   '/rooms': typeof RoomsRoute
   '/settings': typeof SettingsRoute
+  '/signup': typeof SignupRoute
   '/timetable': typeof TimetableRoute
+  '/users': typeof UsersRoute
   '/optimization/': typeof OptimizationIndexRoute
   '/optimization/$id/view-complex': typeof OptimizationIdViewComplexRoute
   '/optimization/$id/view-simple': typeof OptimizationIdViewSimpleRoute
@@ -122,7 +136,9 @@ export interface FileRoutesByTo {
   '/monitor': typeof MonitorRoute
   '/rooms': typeof RoomsRoute
   '/settings': typeof SettingsRoute
+  '/signup': typeof SignupRoute
   '/timetable': typeof TimetableRoute
+  '/users': typeof UsersRoute
   '/optimization': typeof OptimizationIndexRoute
   '/optimization/$id/view-complex': typeof OptimizationIdViewComplexRoute
   '/optimization/$id/view-simple': typeof OptimizationIdViewSimpleRoute
@@ -139,7 +155,9 @@ export interface FileRoutesById {
   '/monitor': typeof MonitorRoute
   '/rooms': typeof RoomsRoute
   '/settings': typeof SettingsRoute
+  '/signup': typeof SignupRoute
   '/timetable': typeof TimetableRoute
+  '/users': typeof UsersRoute
   '/optimization/': typeof OptimizationIndexRoute
   '/optimization/$id/view-complex': typeof OptimizationIdViewComplexRoute
   '/optimization/$id/view-simple': typeof OptimizationIdViewSimpleRoute
@@ -157,7 +175,9 @@ export interface FileRouteTypes {
     | '/monitor'
     | '/rooms'
     | '/settings'
+    | '/signup'
     | '/timetable'
+    | '/users'
     | '/optimization/'
     | '/optimization/$id/view-complex'
     | '/optimization/$id/view-simple'
@@ -173,7 +193,9 @@ export interface FileRouteTypes {
     | '/monitor'
     | '/rooms'
     | '/settings'
+    | '/signup'
     | '/timetable'
+    | '/users'
     | '/optimization'
     | '/optimization/$id/view-complex'
     | '/optimization/$id/view-simple'
@@ -189,7 +211,9 @@ export interface FileRouteTypes {
     | '/monitor'
     | '/rooms'
     | '/settings'
+    | '/signup'
     | '/timetable'
+    | '/users'
     | '/optimization/'
     | '/optimization/$id/view-complex'
     | '/optimization/$id/view-simple'
@@ -206,7 +230,9 @@ export interface RootRouteChildren {
   MonitorRoute: typeof MonitorRoute
   RoomsRoute: typeof RoomsRoute
   SettingsRoute: typeof SettingsRoute
+  SignupRoute: typeof SignupRoute
   TimetableRoute: typeof TimetableRoute
+  UsersRoute: typeof UsersRoute
   OptimizationIndexRoute: typeof OptimizationIndexRoute
   OptimizationIdViewComplexRoute: typeof OptimizationIdViewComplexRoute
   OptimizationIdViewSimpleRoute: typeof OptimizationIdViewSimpleRoute
@@ -216,11 +242,25 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/users': {
+      id: '/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof UsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/timetable': {
       id: '/timetable'
       path: '/timetable'
       fullPath: '/timetable'
       preLoaderRoute: typeof TimetableRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -326,7 +366,9 @@ const rootRouteChildren: RootRouteChildren = {
   MonitorRoute: MonitorRoute,
   RoomsRoute: RoomsRoute,
   SettingsRoute: SettingsRoute,
+  SignupRoute: SignupRoute,
   TimetableRoute: TimetableRoute,
+  UsersRoute: UsersRoute,
   OptimizationIndexRoute: OptimizationIndexRoute,
   OptimizationIdViewComplexRoute: OptimizationIdViewComplexRoute,
   OptimizationIdViewSimpleRoute: OptimizationIdViewSimpleRoute,

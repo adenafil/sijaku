@@ -4,9 +4,13 @@ import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/app-sidebar';
 import { useAuth } from '@/hooks/use-auth';
 import { AlertTriangle, Loader2 } from 'lucide-react';
-import { hasLogoutRedirectIntent, isAuthCheckFailedError } from '@/lib/auth-state';
+import {
+  hasLogoutRedirectIntent,
+  isAuthCheckFailedError,
+} from '@/lib/auth-state';
 import { buildLoginSearch, getAuthRedirectTarget } from '@/lib/route-auth';
 import { logger } from '@/lib/logger';
+import { useOptimizationNotifications } from '@/integrations/api/optimization/optimization-websocket.hooks';
 
 interface AuthenticatedLayoutProps {
   children: React.ReactNode;
@@ -22,8 +26,15 @@ export function AuthenticatedLayout({
   const location = useLocation();
   const [isRedirecting, setIsRedirecting] = useState(false);
 
+  useOptimizationNotifications();
+
   useEffect(() => {
-    if (isLoading || isAuthenticated || isRedirecting || isAuthCheckFailedError(error)) {
+    if (
+      isLoading ||
+      isAuthenticated ||
+      isRedirecting ||
+      isAuthCheckFailedError(error)
+    ) {
       return;
     }
 
@@ -55,10 +66,12 @@ export function AuthenticatedLayout({
       <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-6">
         <div className="max-w-md rounded-xl border border-border bg-card p-6 text-center shadow-sm">
           <AlertTriangle className="mx-auto mb-4 h-8 w-8 text-amber-500" />
-          <h2 className="text-lg font-semibold">Pemeriksaan sesi gagal sementara</h2>
+          <h2 className="text-lg font-semibold">
+            Pemeriksaan sesi gagal sementara
+          </h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Server auth tidak merespons dengan stabil. Session Anda belum dianggap logout.
-            Coba muat ulang halaman beberapa saat lagi.
+            Server auth tidak merespons dengan stabil. Session Anda belum
+            dianggap logout. Coba muat ulang halaman beberapa saat lagi.
           </p>
         </div>
       </div>

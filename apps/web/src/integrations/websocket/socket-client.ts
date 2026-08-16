@@ -6,6 +6,7 @@ import type {
   PaginatedOptimizationResponse,
   OptimizationStartedResponse,
   RunOptimizationDto,
+  OptimizationErrorEvent,
 } from '@/integrations/api/optimization/optimization.types';
 import type { SystemMetrics } from '@/integrations/api/monitor/monitor.types';
 import { logger } from '@/lib/logger';
@@ -14,7 +15,6 @@ import { getClientWebSocketBaseUrl } from '@/lib/runtime-config';
 const WS_URL = getClientWebSocketBaseUrl();
 const WS_TIMEOUT = 10_000; // 10s timeout for request-response
 
-type OptimizationErrorEvent = { optimizationId: string; error: string; message?: string };
 type OptimizationCallback = (
   data:
     | OptimizationProgressView
@@ -24,21 +24,32 @@ type OptimizationCallback = (
 type WebSocketPayload = unknown;
 type SystemMetricsCallback = (data: SystemMetrics) => void;
 type ListUpdateCallback = () => void;
-type StatusChangeCallback = (data: { optimizationId: string; status: string; timestamp: number }) => void;
+type StatusChangeCallback = (data: {
+  optimizationId: string;
+  status: string;
+  timestamp: number;
+}) => void;
+type OptimizationNotificationCallback = (data: OptimizationErrorEvent) => void;
 
 class WSTimeoutError extends Error {
   constructor(event: string) {
-    super(`WebSocket request timed out waiting for '${event}' (${WS_TIMEOUT}ms)`);
+    super(
+      `WebSocket request timed out waiting for '${event}' (${WS_TIMEOUT}ms)`,
+    );
     this.name = 'WSTimeoutError';
   }
 }
 
 class SocketClient {
   private socket: Socket | null = null;
-  private optimizationCallbacks: Map<string, OptimizationCallback[]> = new Map();
+  private optimizationCallbacks: Map<string, OptimizationCallback[]> =
+    new Map();
   private systemMetricsCallbacks: SystemMetricsCallback[] = [];
   private listUpdateCallbacks: ListUpdateCallback[] = [];
-  private statusChangeCallbacks: Map<string, StatusChangeCallback[]> = new Map();
+  private statusChangeCallbacks: Map<string, StatusChangeCallback[]> =
+    new Map();
+  private optimizationNotificationCallbacks: OptimizationNotificationCallback[] =
+    [];
   private isConnecting = false;
   private monitorNamespace: Socket | null = null;
 
@@ -67,29 +78,45 @@ class SocketClient {
       this.isConnecting = false;
     });
 
-    this.socket.on('optimization-progress', (data: OptimizationProgressView) => {
-      const callbacks = this.optimizationCallbacks.get(data.optimizationId);
-      callbacks?.forEach((cb) => cb(data));
-    });
+    this.socket.on(
+      'optimization-progress',
+      (data: OptimizationProgressView) => {
+        const callbacks = this.optimizationCallbacks.get(data.optimizationId);
+        callbacks?.forEach((cb) => cb(data));
+      },
+    );
 
-    this.socket.on('optimization-completed', (data: OptimizationCompletionEvent) => {
-      const callbacks = this.optimizationCallbacks.get(data.optimizationId);
-      callbacks?.forEach((cb) => cb({ type: 'completed', data }));
-    });
+    this.socket.on(
+      'optimization-completed',
+      (data: OptimizationCompletionEvent) => {
+        const callbacks = this.optimizationCallbacks.get(data.optimizationId);
+        callbacks?.forEach((cb) => cb({ type: 'completed', data }));
+      },
+    );
 
     this.socket.on('optimization-error', (data: OptimizationErrorEvent) => {
       const callbacks = this.optimizationCallbacks.get(data.optimizationId);
       callbacks?.forEach((cb) => cb({ type: 'error', data }));
     });
 
+    this.socket.on(
+      'optimization-notification',
+      (data: OptimizationErrorEvent) => {
+        this.optimizationNotificationCallbacks.forEach((cb) => cb(data));
+      },
+    );
+
     this.socket.on('optimizations-list-updated', () => {
       this.listUpdateCallbacks.forEach((cb) => cb());
     });
 
-    this.socket.on('optimization-status-changed', (data: { optimizationId: string; status: string; timestamp: number }) => {
-      const callbacks = this.statusChangeCallbacks.get(data.optimizationId);
-      callbacks?.forEach((cb) => cb(data));
-    });
+    this.socket.on(
+      'optimization-status-changed',
+      (data: { optimizationId: string; status: string; timestamp: number }) => {
+        const callbacks = this.statusChangeCallbacks.get(data.optimizationId);
+        callbacks?.forEach((cb) => cb(data));
+      },
+    );
 
     this.socket.on('disconnect', () => {
       this.isConnecting = false;
@@ -148,24 +175,49 @@ class SocketClient {
     });
   }
 
-  getOptimizations(filters?: { page?: number; pageSize?: number }): Promise<PaginatedOptimizationResponse> {
-    return this.emitWithResponse<PaginatedOptimizationResponse>('get-optimizations', 'optimizations-list', filters);
+  getOptimizations(filters?: {
+    page?: number;
+    pageSize?: number;
+  }): Promise<PaginatedOptimizationResponse> {
+    return this.emitWithResponse<PaginatedOptimizationResponse>(
+      'get-optimizations',
+      'optimizations-list',
+      filters,
+    );
   }
 
   getOptimization(id: string): Promise<OptimizationResult> {
-    return this.emitWithResponse<OptimizationResult>('get-optimization', 'optimization-detail', { id });
+    return this.emitWithResponse<OptimizationResult>(
+      'get-optimization',
+      'optimization-detail',
+      { id },
+    );
   }
 
-  runOptimization(data: RunOptimizationDto): Promise<OptimizationStartedResponse> {
-    return this.emitWithResponse<OptimizationStartedResponse>('run-optimization', 'optimization-started', data);
+  runOptimization(
+    data: RunOptimizationDto,
+  ): Promise<OptimizationStartedResponse> {
+    return this.emitWithResponse<OptimizationStartedResponse>(
+      'run-optimization',
+      'optimization-started',
+      data,
+    );
   }
 
   cancelOptimization(id: string): Promise<{ id: string }> {
-    return this.emitWithResponse<{ id: string }>('cancel-optimization', 'optimization-cancelled', { id });
+    return this.emitWithResponse<{ id: string }>(
+      'cancel-optimization',
+      'optimization-cancelled',
+      { id },
+    );
   }
 
   deleteOptimization(id: string): Promise<{ id: string }> {
-    return this.emitWithResponse<{ id: string }>('delete-optimization', 'optimization-deleted', { id });
+    return this.emitWithResponse<{ id: string }>(
+      'delete-optimization',
+      'optimization-deleted',
+      { id },
+    );
   }
 
   onListUpdated(callback: ListUpdateCallback): () => void {
@@ -176,7 +228,10 @@ class SocketClient {
     };
   }
 
-  onOptimizationStatusChanged(id: string, callback: StatusChangeCallback): () => void {
+  onOptimizationStatusChanged(
+    id: string,
+    callback: StatusChangeCallback,
+  ): () => void {
     const callbacks = this.statusChangeCallbacks.get(id) || [];
     callbacks.push(callback);
     this.statusChangeCallbacks.set(id, callbacks);
@@ -189,6 +244,16 @@ class SocketClient {
     };
   }
 
+  onOptimizationNotification(
+    callback: OptimizationNotificationCallback,
+  ): () => void {
+    this.optimizationNotificationCallbacks.push(callback);
+    return () => {
+      const index = this.optimizationNotificationCallbacks.indexOf(callback);
+      if (index > -1) this.optimizationNotificationCallbacks.splice(index, 1);
+    };
+  }
+
   /**
    * Subscribes to progress/completion/error events for one optimization room.
    * The returned cleanup unsubscribes from the room when the last local
@@ -196,7 +261,7 @@ class SocketClient {
    */
   subscribeToOptimization(
     optimizationId: string,
-    callback: OptimizationCallback
+    callback: OptimizationCallback,
   ): () => void {
     if (!this.socket) this.connect();
 

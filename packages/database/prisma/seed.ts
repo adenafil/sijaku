@@ -15,20 +15,24 @@ let prisma: Awaited<ReturnType<typeof getPrisma>>;
 
 const DATASETS = [
   {
-    filePath: join(process.cwd(), '../../apps/worker/src/data_uisi20252026Ganjil.xlsx'),
+    filePath: join(
+      process.cwd(),
+      '../../apps/worker/src/data_uisi20252026Ganjil.xlsx',
+    ),
     academicYear: '2025/2026',
     semesterType: SemesterType.GANJIL,
   },
   {
-    filePath: join(process.cwd(), '../../apps/worker/src/data_uisi20252026Genap.xlsx'),
+    filePath: join(
+      process.cwd(),
+      '../../apps/worker/src/data_uisi20252026Genap.xlsx',
+    ),
     academicYear: '2025/2026',
     semesterType: SemesterType.GENAP,
   },
 ] as const;
 
 const ACTIVE_SEMESTER_TYPE = SemesterType.GENAP;
-const ADMIN_EMAIL = 'admin@uisi.ac.id';
-const ADMIN_PASSWORD = 'admin123';
 
 type WorkbookRows = {
   rooms: any[];
@@ -52,8 +56,10 @@ function loadDataFromExcel(filePath: string): WorkbookRows {
   const coursesSheet = workbook.Sheets['kebutuhan_kelas'];
 
   if (!roomsSheet) throw new Error('Excel file must contain a "ruangan" sheet');
-  if (!lecturersSheet) throw new Error('Excel file must contain a "dosen" sheet');
-  if (!coursesSheet) throw new Error('Excel file must contain a "kebutuhan_kelas" sheet');
+  if (!lecturersSheet)
+    throw new Error('Excel file must contain a "dosen" sheet');
+  if (!coursesSheet)
+    throw new Error('Excel file must contain a "kebutuhan_kelas" sheet');
 
   const rooms = XLSX.utils.sheet_to_json(roomsSheet);
   const lecturers = XLSX.utils.sheet_to_json(lecturersSheet);
@@ -128,8 +134,9 @@ function normalizeProdiName(name: string): string {
     }
   }
 
-  return name.replace(/\w\S*/g, (txt) =>
-    txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase(),
+  return name.replace(
+    /\w\S*/g,
+    (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase(),
   );
 }
 
@@ -176,7 +183,9 @@ function getProdiCode(normalizedName: string): string {
     'Luar Biasa': 'LB',
   };
 
-  return codeMap[normalizedName] || normalizedName.substring(0, 3).toUpperCase();
+  return (
+    codeMap[normalizedName] || normalizedName.substring(0, 3).toUpperCase()
+  );
 }
 
 const SLOT_TIME_RANGES = [
@@ -231,7 +240,9 @@ function parseUnavailability(timeStr: string) {
 
   const entries = timeStr.split(',');
   for (const entry of entries) {
-    const match = entry.trim().match(/(\d{2})\.(\d{2})\s*-\s*(\d{2})\.(\d{2})\s+(\w+)/);
+    const match = entry
+      .trim()
+      .match(/(\d{2})\.(\d{2})\s*-\s*(\d{2})\.(\d{2})\s+(\w+)/);
     if (!match) continue;
 
     const [, startHour, startMin, endHour, endMin, day] = match;
@@ -266,7 +277,11 @@ function parseRoomType(type: string): string {
 }
 
 function parseRoomLocation(location: string): 'A' | 'B' {
-  return String(location ?? '').trim().toUpperCase() === 'A' ? 'A' : 'B';
+  return String(location ?? '')
+    .trim()
+    .toUpperCase() === 'A'
+    ? 'A'
+    : 'B';
 }
 
 function parseCourseType(type: string): string {
@@ -324,7 +339,9 @@ function buildAudienceMembers(
     const prodi = prodiByCode.get(prodiCode);
 
     if (!prodi) {
-      throw new Error(`Program Studi code ${prodiCode} not found for class ${className}`);
+      throw new Error(
+        `Program Studi code ${prodiCode} not found for class ${className}`,
+      );
     }
 
     if (declaredProdiCodes.size > 0 && !declaredProdiCodes.has(prodiCode)) {
@@ -338,25 +355,19 @@ function buildAudienceMembers(
 }
 
 async function seedAdminUser() {
-  console.log('👤 Creating admin user...');
-
-  const existingUser = await prisma.user.findUnique({
-    where: { email: ADMIN_EMAIL },
-  });
-
-  if (existingUser) {
-    console.log(`   Admin user already exists: ${ADMIN_EMAIL}`);
-    return;
-  }
-
-  console.log('   ⚠️  Skipping admin user creation in seed.');
-  console.log("       Run 'bun scripts/create-admin.ts' after API server is running.");
+  console.log('👤 Admin accounts are not created by the academic data seed.');
+  console.log(
+    '   Run the API create-admin command with SIJAKU_ADMIN_* environment variables.',
+  );
 }
 
 async function ensureAcademicVersions() {
   console.log('⚙️  Ensuring academic versions...');
 
-  const versions = new Map<string, { id: string; academicYear: string; semesterType: SemesterType }>();
+  const versions = new Map<
+    string,
+    { id: string; academicYear: string; semesterType: SemesterType }
+  >();
 
   for (const dataset of DATASETS) {
     const isActive = dataset.semesterType === ACTIVE_SEMESTER_TYPE;
@@ -458,7 +469,11 @@ async function seedRooms(rooms: any[], versionId: string) {
   console.log(`   ✓ Seeded ${rooms.length} rooms`);
 }
 
-async function seedProdiAndLecturers(lecturers: any[], courses: any[], versionId: string) {
+async function seedProdiAndLecturers(
+  lecturers: any[],
+  courses: any[],
+  versionId: string,
+) {
   console.log('👨‍🏫 Seeding program studi and lecturers...');
 
   const prodiMap = new Map<string, { code: string; name: string }>();
@@ -570,7 +585,9 @@ async function createPlaceholderLecturers(
 
   const courseLecturerCodes = new Set<string>();
   for (const course of courses) {
-    parseCourseLecturerCodes(course.Lecturers).forEach((code) => courseLecturerCodes.add(code));
+    parseCourseLecturerCodes(course.Lecturers).forEach((code) =>
+      courseLecturerCodes.add(code),
+    );
   }
 
   const missingLecturerCodes = Array.from(courseLecturerCodes).filter(
@@ -595,7 +612,9 @@ async function createPlaceholderLecturers(
     prodiRecords.GEN = defaultProdi;
   }
 
-  console.log(`   Creating ${missingLecturerCodes.length} placeholder lecturer(s): ${missingLecturerCodes.join(', ')}`);
+  console.log(
+    `   Creating ${missingLecturerCodes.length} placeholder lecturer(s): ${missingLecturerCodes.join(', ')}`,
+  );
 
   for (const code of missingLecturerCodes) {
     await prisma.lecturer.upsert({
@@ -621,7 +640,9 @@ async function createPlaceholderLecturers(
     });
   }
 
-  console.log(`   ✓ Created ${missingLecturerCodes.length} placeholder lecturer(s)`);
+  console.log(
+    `   ✓ Created ${missingLecturerCodes.length} placeholder lecturer(s)`,
+  );
 }
 
 async function seedCourses(courses: any[], versionId: string) {
@@ -635,12 +656,15 @@ async function seedCourses(courses: any[], versionId: string) {
   ]);
 
   const prodiByCode = new Map(allProdi.map((prodi) => [prodi.code, prodi]));
-  const lecturerByCode = new Map(allLecturers.map((lecturer) => [lecturer.code, lecturer]));
+  const lecturerByCode = new Map(
+    allLecturers.map((lecturer) => [lecturer.code, lecturer]),
+  );
   const roomByCode = new Map(allRooms.map((room) => [room.code, room]));
 
   let successCount = 0;
   let skipCount = 0;
-  const skippedClasses: Array<{ code: string; name: string; reason: string }> = [];
+  const skippedClasses: Array<{ code: string; name: string; reason: string }> =
+    [];
 
   for (const course of courses) {
     const lecturerCodes = parseCourseLecturerCodes(course.Lecturers);
@@ -649,7 +673,9 @@ async function seedCourses(courses: any[], versionId: string) {
       .filter(Boolean);
 
     if (validLecturers.length === 0) {
-      console.log(`   ⚠️  Skipping ${course.Kode_Matakuliah}: No lecturers on class ${course.Mata_Kuliah}`);
+      console.log(
+        `   ⚠️  Skipping ${course.Kode_Matakuliah}: No lecturers on class ${course.Mata_Kuliah}`,
+      );
       skipCount++;
       skippedClasses.push({
         code: course.Kode_Matakuliah,
@@ -661,7 +687,9 @@ async function seedCourses(courses: any[], versionId: string) {
 
     try {
       const audienceMembers = buildAudienceMembers(course, prodiByCode);
-      const kelasValue = audienceMembers.map((audience) => audience.className).join(', ');
+      const kelasValue = audienceMembers
+        .map((audience) => audience.className)
+        .join(', ');
       const audienceSignature = buildAudienceSignature(
         audienceMembers.map((audience) => audience.className),
       );
@@ -681,7 +709,8 @@ async function seedCourses(courses: any[], versionId: string) {
           jenis: parseCourseType(course.Jenis),
           peserta: parseInt(course.Peserta) || 30,
           classType: parseClassType(course.Class_Type),
-          shouldOnTheLab: String(course.should_on_the_lab || '').toLowerCase() === 'yes',
+          shouldOnTheLab:
+            String(course.should_on_the_lab || '').toLowerCase() === 'yes',
         },
         create: {
           versionId,
@@ -693,13 +722,16 @@ async function seedCourses(courses: any[], versionId: string) {
           jenis: parseCourseType(course.Jenis),
           peserta: parseInt(course.Peserta) || 30,
           classType: parseClassType(course.Class_Type),
-          shouldOnTheLab: String(course.should_on_the_lab || '').toLowerCase() === 'yes',
+          shouldOnTheLab:
+            String(course.should_on_the_lab || '').toLowerCase() === 'yes',
         },
       });
 
       await prisma.$transaction([
         prisma.courseClass.deleteMany({ where: { courseId: courseRecord.id } }),
-        prisma.courseLecturer.deleteMany({ where: { courseId: courseRecord.id } }),
+        prisma.courseLecturer.deleteMany({
+          where: { courseId: courseRecord.id },
+        }),
         prisma.courseRoom.deleteMany({ where: { courseId: courseRecord.id } }),
       ]);
 
@@ -708,7 +740,9 @@ async function seedCourses(courses: any[], versionId: string) {
           data: audienceMembers.map((audience, index) => {
             const prodi = prodiByCode.get(audience.prodiCode);
             if (!prodi) {
-              throw new Error(`Program Studi code ${audience.prodiCode} not found while creating course classes`);
+              throw new Error(
+                `Program Studi code ${audience.prodiCode} not found while creating course classes`,
+              );
             }
 
             return {
@@ -726,11 +760,13 @@ async function seedCourses(courses: any[], versionId: string) {
           data: lecturerCodes.flatMap((code, index) => {
             const lecturer = lecturerByCode.get(code);
             if (!lecturer) return [];
-            return [{
-              courseId: courseRecord.id,
-              lecturerId: lecturer.id,
-              position: index + 1,
-            }];
+            return [
+              {
+                courseId: courseRecord.id,
+                lecturerId: lecturer.id,
+                position: index + 1,
+              },
+            ];
           }),
         });
       }
@@ -741,17 +777,21 @@ async function seedCourses(courses: any[], versionId: string) {
           data: roomCodes.flatMap((roomCode) => {
             const room = roomByCode.get(roomCode);
             if (!room) return [];
-            return [{
-              courseId: courseRecord.id,
-              roomId: room.id,
-            }];
+            return [
+              {
+                courseId: courseRecord.id,
+                roomId: room.id,
+              },
+            ];
           }),
         });
       }
 
       successCount++;
     } catch (error) {
-      console.log(`   ⚠️  Skipping ${course.Kode_Matakuliah}: ${error instanceof Error ? error.message : String(error)}`);
+      console.log(
+        `   ⚠️  Skipping ${course.Kode_Matakuliah}: ${error instanceof Error ? error.message : String(error)}`,
+      );
       skipCount++;
       skippedClasses.push({
         code: course.Kode_Matakuliah,
@@ -777,11 +817,22 @@ async function seedDataset(dataset: DatasetConfig, versionId: string) {
   const { rooms, lecturers, courses } = loadDataFromExcel(dataset.filePath);
 
   await seedRooms(rooms, versionId);
-  const { prodiRecords, lecturerMap } = await seedProdiAndLecturers(lecturers, courses, versionId);
-  await createPlaceholderLecturers(courses, prodiRecords, lecturerMap, versionId);
+  const { prodiRecords, lecturerMap } = await seedProdiAndLecturers(
+    lecturers,
+    courses,
+    versionId,
+  );
+  await createPlaceholderLecturers(
+    courses,
+    prodiRecords,
+    lecturerMap,
+    versionId,
+  );
   const result = await seedCourses(courses, versionId);
 
-  console.log(`   Summary ${dataset.semesterType}: rooms=${rooms.length}, lecturers=${lecturers.length}, courses=${result.successCount}/${courses.length}`);
+  console.log(
+    `   Summary ${dataset.semesterType}: rooms=${rooms.length}, lecturers=${lecturers.length}, courses=${result.successCount}/${courses.length}`,
+  );
   console.log('');
 
   return {
@@ -813,9 +864,13 @@ async function main() {
     }>;
 
     for (const dataset of DATASETS) {
-      const version = versions.get(`${dataset.academicYear}:${dataset.semesterType}`);
+      const version = versions.get(
+        `${dataset.academicYear}:${dataset.semesterType}`,
+      );
       if (!version) {
-        throw new Error(`Missing version for ${dataset.academicYear} ${dataset.semesterType}`);
+        throw new Error(
+          `Missing version for ${dataset.academicYear} ${dataset.semesterType}`,
+        );
       }
 
       const summary = await seedDataset(dataset, version.id);
@@ -837,8 +892,7 @@ async function main() {
     console.log(`   Active version: 2025/2026 ${ACTIVE_SEMESTER_TYPE}`);
     console.log('');
     console.log('⚠️  NEXT STEPS:');
-    console.log('   Create admin user: bun scripts/create-admin.ts');
-    console.log(`   Email: ${ADMIN_EMAIL} | Password: ${ADMIN_PASSWORD}`);
+    console.log('   Create admin user: bun run --cwd apps/api create-admin');
     console.log('');
   } catch (error) {
     console.error('❌ Error seeding database:', error);

@@ -24,7 +24,9 @@ describe('optimization gateway broadcast helper', () => {
   });
 
   it('defaults numeric progress metrics to zero', () => {
-    expect(buildOptimizationProgressPayload('job-1', {}, 123).progressPayload).toMatchObject({
+    expect(
+      buildOptimizationProgressPayload('job-1', {}, 123).progressPayload,
+    ).toMatchObject({
       optimizationId: 'job-1',
       tabuHits: 0,
       tabuSize: 0,
@@ -78,7 +80,9 @@ describe('optimization gateway broadcast helper', () => {
   });
 
   it('builds status and error payloads', () => {
-    expect(buildOptimizationStatusChangedPayload('job-1', 'FAILED', 123)).toEqual({
+    expect(
+      buildOptimizationStatusChangedPayload('job-1', 'FAILED', 123),
+    ).toEqual({
       optimizationId: 'job-1',
       status: 'FAILED',
       timestamp: 123,
@@ -87,6 +91,21 @@ describe('optimization gateway broadcast helper', () => {
       optimizationId: 'job-1',
       error: 'boom',
       timestamp: 123,
+    });
+
+    expect(
+      buildOptimizationErrorPayload('job-1', 'infeasible', 123, {
+        name: 'Semester Genap',
+        failureCode: 'INITIAL_SOLUTION_INFEASIBLE',
+        unplacedCount: 4,
+      }),
+    ).toEqual({
+      optimizationId: 'job-1',
+      error: 'infeasible',
+      timestamp: 123,
+      name: 'Semester Genap',
+      failureCode: 'INITIAL_SOLUTION_INFEASIBLE',
+      unplacedCount: 4,
     });
   });
 });

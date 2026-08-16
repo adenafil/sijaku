@@ -19,6 +19,12 @@ vi.mock('@/hooks/use-auth', () => ({
   }),
 }))
 
+vi.mock('@/integrations/api/settings/settings.hooks', () => ({
+  usePublicRegistrationStatus: () => ({
+    data: { publicRegistrationEnabled: false },
+  }),
+}))
+
 vi.mock('@tanstack/react-router', () => ({
   useSearch: () => ({}),
 }))

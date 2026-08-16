@@ -50,6 +50,42 @@ describe('SettingsService', () => {
     jest.clearAllMocks();
   });
 
+  it('defaults registration checks to closed when settings cannot be loaded', async () => {
+    (prisma.appSetting.findUnique as jest.Mock).mockRejectedValue(
+      new Error('database unavailable'),
+    );
+
+    await expect(service.isPublicRegistrationEnabled()).resolves.toBe(false);
+  });
+
+  it('updates the public registration flag and writes an audit activity', async () => {
+    (prisma.appSetting.findUnique as jest.Mock).mockResolvedValue({
+      id: 'general',
+      activeVersionId: 'version-1',
+      publicRegistrationEnabled: false,
+    });
+    (prisma.appSetting.update as jest.Mock).mockResolvedValue({
+      publicRegistrationEnabled: true,
+    });
+
+    await expect(
+      service.updateSecuritySettings(true, {
+        userId: 'admin-1',
+        actorName: 'Admin',
+      }),
+    ).resolves.toEqual({ publicRegistrationEnabled: true });
+
+    expect(mockActivityLogService.logActivity).toHaveBeenCalledWith(
+      'admin-1',
+      expect.anything(),
+      'Public account registration enabled',
+      expect.objectContaining({
+        entityType: 'settings',
+        action: 'update-security',
+      }),
+    );
+  });
+
   it('should return general settings from the active version', async () => {
     (prisma.appSetting.findUnique as jest.Mock).mockResolvedValue({
       id: 'general',
@@ -189,7 +225,9 @@ describe('SettingsService', () => {
     (prisma.academicVersion.findUnique as jest.Mock)
       .mockResolvedValueOnce(existingVersion)
       .mockResolvedValueOnce(existingVersion);
-    (prisma.academicVersion.update as jest.Mock).mockResolvedValue(updatedVersion);
+    (prisma.academicVersion.update as jest.Mock).mockResolvedValue(
+      updatedVersion,
+    );
 
     await expect(
       service.updateAcademicVersion(
@@ -255,7 +293,9 @@ describe('SettingsService', () => {
     (prisma.academicVersion.findUnique as jest.Mock)
       .mockResolvedValueOnce(existingVersion)
       .mockResolvedValueOnce(existingVersion);
-    (prisma.academicVersion.update as jest.Mock).mockResolvedValue(updatedVersion);
+    (prisma.academicVersion.update as jest.Mock).mockResolvedValue(
+      updatedVersion,
+    );
 
     await expect(
       service.updateAcademicVersion('version-1', {
@@ -416,9 +456,9 @@ describe('SettingsService', () => {
       updatedAt: new Date(),
     });
 
-    await expect(service.deleteAcademicVersion('version-1')).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      service.deleteAcademicVersion('version-1'),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('should reject deleting a non-existent academic version', async () => {
@@ -428,8 +468,8 @@ describe('SettingsService', () => {
     });
     (prisma.academicVersion.findUnique as jest.Mock).mockResolvedValue(null);
 
-    await expect(service.deleteAcademicVersion('missing')).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      service.deleteAcademicVersion('missing'),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 });

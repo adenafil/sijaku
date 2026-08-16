@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
   DASHBOARD_STATS_QUERY_KEY,
-} from '../dashboard/dashboard.hooks'
-import { invalidateMany } from '../query-invalidation'
+} from '../dashboard/dashboard.hooks';
+import { invalidateMany } from '../query-invalidation';
 import {
   courseKeys,
   dashboardKeys,
@@ -12,7 +12,7 @@ import {
   programStudiKeys,
   roomKeys,
   scheduleKeys,
-} from '../query-keys'
+} from '../query-keys';
 import {
   activateAcademicVersion,
   createAcademicVersion,
@@ -20,17 +20,30 @@ import {
   getAcademicVersions,
   getGeneralSettings,
   getIntegrationSettings,
+  getPublicRegistrationStatus,
+  getSecuritySettings,
   regenerateIntegrationApiKey,
   updateAcademicVersion,
   updateOptimizationPreferences,
-} from './settings.api'
+  updateSecuritySettings,
+} from './settings.api';
 import type {
   CreateAcademicVersionDto,
   UpdateAcademicVersionDto,
   UpdateOptimizationPreferencesDto,
-} from './settings.types'
+  UpdateSecuritySettingsDto,
+} from './settings.types';
 
-export const SETTINGS_KEY = 'settings'
+export const SETTINGS_KEY = 'settings';
+
+export function usePublicRegistrationStatus() {
+  return useQuery({
+    queryKey: [SETTINGS_KEY, 'public-registration'],
+    queryFn: () => getPublicRegistrationStatus(),
+    staleTime: 1000 * 30,
+    retry: 1,
+  });
+}
 
 export async function invalidateAcademicVersionScopedQueries(
   queryClient: ReturnType<typeof useQueryClient>,
@@ -49,7 +62,7 @@ export async function invalidateAcademicVersionScopedQueries(
     programStudiKeys.all,
     scheduleKeys.all,
     optimizationKeys.all,
-  ])
+  ]);
 }
 
 export function useGeneralSettings() {
@@ -57,7 +70,7 @@ export function useGeneralSettings() {
     queryKey: [SETTINGS_KEY, 'general'],
     queryFn: () => getGeneralSettings(),
     staleTime: 1000 * 60 * 5,
-  })
+  });
 }
 
 export function useAcademicVersions() {
@@ -65,7 +78,7 @@ export function useAcademicVersions() {
     queryKey: [SETTINGS_KEY, 'versions'],
     queryFn: () => getAcademicVersions(),
     staleTime: 1000 * 60 * 5,
-  })
+  });
 }
 
 export function useIntegrationSettings() {
@@ -73,70 +86,98 @@ export function useIntegrationSettings() {
     queryKey: [SETTINGS_KEY, 'integration'],
     queryFn: () => getIntegrationSettings(),
     staleTime: 1000 * 60,
-  })
+  });
+}
+
+export function useSecuritySettings() {
+  return useQuery({
+    queryKey: [SETTINGS_KEY, 'security'],
+    queryFn: () => getSecuritySettings(),
+    staleTime: 1000 * 60,
+  });
+}
+
+export function useUpdateSecuritySettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: UpdateSecuritySettingsDto) =>
+      updateSecuritySettings({ data }),
+    onSuccess: async () => {
+      await invalidateMany(queryClient, [
+        [SETTINGS_KEY, 'security'],
+        [SETTINGS_KEY, 'public-registration'],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+      ]);
+    },
+  });
 }
 
 export function useCreateAcademicVersion() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (data: CreateAcademicVersionDto) =>
       createAcademicVersion({ data }),
     onSuccess: async () => {
-      await invalidateMany(queryClient, [[SETTINGS_KEY]])
+      await invalidateMany(queryClient, [[SETTINGS_KEY]]);
     },
-  })
+  });
 }
 
 export function useActivateAcademicVersion() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (id: string) => activateAcademicVersion({ data: { id } }),
     onSuccess: async () => {
-      await invalidateAcademicVersionScopedQueries(queryClient)
+      await invalidateAcademicVersionScopedQueries(queryClient);
     },
-  })
+  });
 }
 
 export function useUpdateAcademicVersion() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateAcademicVersionDto }) =>
-      updateAcademicVersion({ data: { id, payload: data } }),
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: UpdateAcademicVersionDto;
+    }) => updateAcademicVersion({ data: { id, payload: data } }),
     onSuccess: async () => {
-      await invalidateAcademicVersionScopedQueries(queryClient)
+      await invalidateAcademicVersionScopedQueries(queryClient);
     },
-  })
+  });
 }
 
 export function useDeleteAcademicVersion() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (id: string) => deleteAcademicVersion({ data: { id } }),
     retry: false,
     onSuccess: async () => {
-      await invalidateAcademicVersionScopedQueries(queryClient)
+      await invalidateAcademicVersionScopedQueries(queryClient);
     },
-  })
+  });
 }
 
 export function useUpdateOptimizationPreferences() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (data: UpdateOptimizationPreferencesDto) =>
       updateOptimizationPreferences({ data }),
     onSuccess: async () => {
-      await invalidateMany(queryClient, [[SETTINGS_KEY]])
+      await invalidateMany(queryClient, [[SETTINGS_KEY]]);
     },
-  })
+  });
 }
 
 export function useRegenerateIntegrationApiKey() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: () => regenerateIntegrationApiKey(),
@@ -144,7 +185,7 @@ export function useRegenerateIntegrationApiKey() {
       await invalidateMany(queryClient, [
         [SETTINGS_KEY, 'integration'],
         [SETTINGS_KEY, 'general'],
-      ])
+      ]);
     },
-  })
+  });
 }

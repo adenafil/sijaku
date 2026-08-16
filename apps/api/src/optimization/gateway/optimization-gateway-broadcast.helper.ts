@@ -110,6 +110,11 @@ export function buildOptimizationErrorPayload(
   optimizationId: string,
   error: string,
   timestamp: number,
+  details?: {
+    name?: string;
+    failureCode?: string | null;
+    unplacedCount?: number;
+  },
 ) {
-  return { optimizationId, error, timestamp };
+  return { optimizationId, error, timestamp, ...details };
 }

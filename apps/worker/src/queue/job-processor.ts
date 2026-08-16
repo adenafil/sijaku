@@ -7,9 +7,12 @@ import {
   SolveCancelledError,
 } from 'timetable-sa';
 import type { SAConfig, ProgressStats, SolverDiagnostics } from 'timetable-sa';
-import { ActivityType, OptimizationStatus } from '@sijaku/database';
+import { ActivityType, OptimizationStatus, Prisma } from '@sijaku/database';
 import type { TimetableState, ScheduleEntry } from '../types/index.js';
-import { generateInitialSolution } from '../utils/initial-solution.js';
+import {
+  generateInitialSolution,
+  type InitialPlacementReport,
+} from '../utils/initial-solution.js';
 import { calculateEndTime } from '../utils/time.js';
 import {
   clearPreferredTimeCache,
@@ -37,7 +40,11 @@ import {
   PerformanceCollector,
 } from '../utils/performance/index.js';
 import { clearAllCaches, getCacheStats } from '../utils/cache.js';
-import { transformCoursesData, transformLecturersData, transformRoomsData } from './data-transformers.js';
+import {
+  transformCoursesData,
+  transformLecturersData,
+  transformRoomsData,
+} from './data-transformers.js';
 import { buildConstraints, buildMoveGenerators } from './solver-factory.js';
 import { resolveSolverParameters } from './solver-parameters.js';
 import { resolveSALoggingConfig } from './solver-logging.js';
@@ -47,7 +54,23 @@ import {
   saveProgressToRedis,
 } from './progress-reporter.js';
 
+export const INITIAL_SOLUTION_INFEASIBLE = 'INITIAL_SOLUTION_INFEASIBLE';
+
+export class InitialSolutionInfeasibleError extends Error {
+  readonly code = INITIAL_SOLUTION_INFEASIBLE;
+
+  constructor(readonly report: InitialPlacementReport) {
+    super(
+      `${report.unplacedClasses.length} class(es) could not be placed during initial solution generation.`,
+    );
+    this.name = 'InitialSolutionInfeasibleError';
+  }
+}
+
 export function mapOptimizationErrorMessage(error: unknown): string {
+  if (error instanceof InitialSolutionInfeasibleError) {
+    return error.message;
+  }
   if (error instanceof SolveCancelledError) {
     return `Optimization cancelled: ${error.message}`;
   }
@@ -131,14 +154,11 @@ function mapDayToEnum(day: string): string {
  * result writes.
  */
 export async function processOptimizationJob(job: Job) {
-  const {
-    optimizationId,
-    versionId,
-    algorithmType,
-    parameters,
-  } = job.data;
+  const { optimizationId, versionId, algorithmType, parameters } = job.data;
 
-  console.log(`🚀 Starting optimization job ${job.id} (Algorithm: ${algorithmType})`);
+  console.log(
+    `🚀 Starting optimization job ${job.id} (Algorithm: ${algorithmType})`,
+  );
   const startTime = Date.now();
   const resolvedParameters = resolveSolverParameters(parameters);
   const resolvedSALogging = resolveSALoggingConfig();
@@ -178,7 +198,8 @@ export async function processOptimizationJob(job: Job) {
   );
 
   let cleanupComplete = false;
-  let optimization: Awaited<ReturnType<typeof getOptimizationResult>> | null = null;
+  let optimization: Awaited<ReturnType<typeof getOptimizationResult>> | null =
+    null;
   const abortController = new AbortController();
   const cancellationKey = `optimization:cancel:${optimizationId}`;
   const progressKey = `optimization:progress:${optimizationId}`;
@@ -209,7 +230,9 @@ export async function processOptimizationJob(job: Job) {
     return true;
   }
 
-  async function cleanupWorkerResources(reason: 'completed' | 'failed' | 'cancelled' | 'finally') {
+  async function cleanupWorkerResources(
+    reason: 'completed' | 'failed' | 'cancelled' | 'finally',
+  ) {
     if (cleanupComplete) return;
     cleanupComplete = true;
 
@@ -258,7 +281,9 @@ export async function processOptimizationJob(job: Job) {
       rooms: transformRoomsData(data.rooms),
     };
 
-    console.log(`✅ Data loaded: ${optimizationData.classes.length} courses, ${optimizationData.lecturers.length} lecturers, ${optimizationData.rooms.length} rooms`);
+    console.log(
+      `✅ Data loaded: ${optimizationData.classes.length} courses, ${optimizationData.lecturers.length} lecturers, ${optimizationData.rooms.length} rooms`,
+    );
 
     console.log('\n🏗️  Generating initial timetable...');
     const initialSolutionSeed = Math.floor(Math.random() * 2_147_483_647);
@@ -268,9 +293,9 @@ export async function processOptimizationJob(job: Job) {
       seed: initialSolutionSeed,
     });
 
-    if (initialState.schedule.length === 0) {
-      throw new Error(
-        `Initial schedule generation produced 0 entries. ${buildOptimizationMasterDataUnavailableMessage(masterDataSummary)}`,
+    if (initialState.initialPlacementReport.unplacedClasses.length > 0) {
+      throw new InitialSolutionInfeasibleError(
+        initialState.initialPlacementReport,
       );
     }
 
@@ -301,15 +326,20 @@ export async function processOptimizationJob(job: Job) {
       enableIntensification: resolvedParameters.enableIntensification,
       intensificationIterations: resolvedParameters.intensificationIterations,
       maxIntensificationAttempts: resolvedParameters.maxIntensificationAttempts,
-      intensificationStagnationLimit: resolvedParameters.intensificationStagnationLimit,
-      intensificationStartTemperatureMode: resolvedParameters.intensificationStartTemperatureMode,
-      intensificationStartTempMultiplier: resolvedParameters.intensificationStartTempMultiplier,
-      intensificationStartTempCapRatio: resolvedParameters.intensificationStartTempCapRatio,
+      intensificationStagnationLimit:
+        resolvedParameters.intensificationStagnationLimit,
+      intensificationStartTemperatureMode:
+        resolvedParameters.intensificationStartTemperatureMode,
+      intensificationStartTempMultiplier:
+        resolvedParameters.intensificationStartTempMultiplier,
+      intensificationStartTempCapRatio:
+        resolvedParameters.intensificationStartTempCapRatio,
       intensificationUseTabu: resolvedParameters.intensificationUseTabu,
       intensificationTargetedOperatorNames: [
         ...resolvedParameters.intensificationTargetedOperatorNames,
       ],
-      intensificationTargetedSelectionRate: resolvedParameters.intensificationTargetedSelectionRate,
+      intensificationTargetedSelectionRate:
+        resolvedParameters.intensificationTargetedSelectionRate,
       intensificationEarlyStopNoBestImproveIterations:
         resolvedParameters.intensificationEarlyStopNoBestImproveIterations,
       intensificationBudgetFractionOfMaxIterations:
@@ -341,7 +371,7 @@ export async function processOptimizationJob(job: Job) {
           return;
         }
 
-        if (iteration % 100 === 0 && await checkCancellation(iteration)) {
+        if (iteration % 100 === 0 && (await checkCancellation(iteration))) {
           return;
         }
 
@@ -452,7 +482,12 @@ export async function processOptimizationJob(job: Job) {
 
     console.log('\n⚙️  Running optimization...');
     const constraints = buildConstraints();
-    const solver = new SimulatedAnnealing(initialState, constraints, moveGenerators, config);
+    const solver = new SimulatedAnnealing(
+      initialState,
+      constraints,
+      moveGenerators,
+      config,
+    );
 
     const solution = await solver.solve();
     const totalIterations = solution.iterations;
@@ -467,7 +502,10 @@ export async function processOptimizationJob(job: Job) {
     try {
       await batchWriter.flush();
     } catch (error) {
-      console.error('Final iteration batch flush failed; continuing with optimization finalization:', error);
+      console.error(
+        'Final iteration batch flush failed; continuing with optimization finalization:',
+        error,
+      );
     }
 
     console.log('\n📈 Performance Metrics:');
@@ -504,7 +542,10 @@ export async function processOptimizationJob(job: Job) {
     console.log(
       `   Room allowlist usage: compliant=${roomAllowlistStats.compliant}, outsideAllowlist=${roomAllowlistStats.outsideAllowlist}`,
     );
-    summarizeDiagnostics(solution.diagnostics, resolvedParameters.enableIntensification);
+    summarizeDiagnostics(
+      solution.diagnostics,
+      resolvedParameters.enableIntensification,
+    );
 
     const finalStats = latestStats as {
       initialCost: number;
@@ -514,21 +555,26 @@ export async function processOptimizationJob(job: Job) {
       reheatingCount: number;
       bestCostIteration: number;
     } | null;
-    const initialCost = finalStats ? finalStats.initialCost : (
-      solution.violations.length > 0
-        ? solution.fitness + solution.violations.reduce((sum, v) => sum + (v as any).penalty, 0)
-        : solution.fitness
-    );
+    const initialCost = finalStats
+      ? finalStats.initialCost
+      : solution.violations.length > 0
+        ? solution.fitness +
+          solution.violations.reduce((sum, v) => sum + (v as any).penalty, 0)
+        : solution.fitness;
 
-    const improvement = finalStats ? finalStats.improvement : (
-      initialCost > 0
+    const improvement = finalStats
+      ? finalStats.improvement
+      : initialCost > 0
         ? ((initialCost - solution.fitness) / initialCost) * 100
-        : 0
-    );
+        : 0;
 
     const acceptedMoves = finalStats ? finalStats.acceptedMoves : 0;
-    const rejectedMoves = finalStats ? finalStats.rejectedMoves : Math.max(0, totalIterations - acceptedMoves);
-    const totalReheats = finalStats ? finalStats.reheatingCount : (solution.reheats ?? 0);
+    const rejectedMoves = finalStats
+      ? finalStats.rejectedMoves
+      : Math.max(0, totalIterations - acceptedMoves);
+    const totalReheats = finalStats
+      ? finalStats.reheatingCount
+      : (solution.reheats ?? 0);
     const convergenceIteration = finalStats ? finalStats.bestCostIteration : 0;
 
     await updateOptimizationResult(optimizationId, {
@@ -545,6 +591,9 @@ export async function processOptimizationJob(job: Job) {
       totalReheats,
       convergenceIteration,
       errorMessage: null,
+      failureCode: null,
+      failureDetails: Prisma.DbNull,
+      unplacedCount: 0,
     } as any);
 
     await logActivity(
@@ -590,7 +639,7 @@ export async function processOptimizationJob(job: Job) {
           constraintName: v.constraintName,
           description: v.description,
           penalty: v.score,
-        }))
+        })),
       );
     }
 
@@ -608,12 +657,18 @@ export async function processOptimizationJob(job: Job) {
       });
     }
 
-    const emptyLecturerEntries = solution.state.schedule.filter(e => !e.lecturers || e.lecturers.length === 0 || !e.lecturers[0]);
+    const emptyLecturerEntries = solution.state.schedule.filter(
+      (e) => !e.lecturers || e.lecturers.length === 0 || !e.lecturers[0],
+    );
     if (emptyLecturerEntries.length > 0) {
-      console.warn(`⚠️  WARNING: ${emptyLecturerEntries.length} entries have empty lecturers!`);
+      console.warn(
+        `⚠️  WARNING: ${emptyLecturerEntries.length} entries have empty lecturers!`,
+      );
       console.warn(`   Sample entries with empty lecturers:`);
-      emptyLecturerEntries.slice(0, 3).forEach(e => {
-        console.warn(`     - ${e.classId} (${e.className}): lecturers=[${e.lecturers?.join(', ') || 'EMPTY'}]`);
+      emptyLecturerEntries.slice(0, 3).forEach((e) => {
+        console.warn(
+          `     - ${e.classId} (${e.className}): lecturers=[${e.lecturers?.join(', ') || 'EMPTY'}]`,
+        );
       });
     }
 
@@ -621,11 +676,16 @@ export async function processOptimizationJob(job: Job) {
       const day = entry.timeSlot?.day || 'Monday';
       const startTime = entry.timeSlot?.startTime || '07:30';
       const sks = entry.sks || 3;
-      const endTime = entry.timeSlot?.endTime || calculateEndTime(startTime, sks, day).endTime;
+      const endTime =
+        entry.timeSlot?.endTime ||
+        calculateEndTime(startTime, sks, day).endTime;
 
       return {
         courseId: entry.classId,
-        className: typeof entry.class === 'string' ? entry.class : entry.class?.[0] || '',
+        className:
+          typeof entry.class === 'string'
+            ? entry.class
+            : entry.class?.[0] || '',
         lecturerId: entry.lecturers?.[0] || '',
         roomId: entry.room,
         day: mapDayToEnum(day),
@@ -636,9 +696,11 @@ export async function processOptimizationJob(job: Job) {
       };
     });
 
-    const entriesWithEmptyLecturer = entries.filter(e => !e.lecturerId);
+    const entriesWithEmptyLecturer = entries.filter((e) => !e.lecturerId);
     if (entriesWithEmptyLecturer.length > 0) {
-      console.warn(`⚠️  ${entriesWithEmptyLecturer.length} prepared entries have empty lecturerId`);
+      console.warn(
+        `⚠️  ${entriesWithEmptyLecturer.length} prepared entries have empty lecturerId`,
+      );
     }
 
     console.log(`   📝 Prepared ${entries.length} entries for saving`);
@@ -646,36 +708,59 @@ export async function processOptimizationJob(job: Job) {
       console.log(`   📋 Sample prepared entry:`, entries[0]);
     }
 
-    const saveResult = await saveScheduleEntries(optimizationId, versionId, entries);
+    const saveResult = await saveScheduleEntries(
+      optimizationId,
+      versionId,
+      entries,
+    );
 
     console.log(`\n📊 =========================================`);
     console.log(`📊 SCHEDULE SAVING VALIDATION REPORT`);
     console.log(`📊 =========================================`);
-    console.log(`📊 Total entries from optimizer: ${saveResult.validationReport.totalReceived}`);
-    console.log(`📊 Valid entries (found in DB):   ${saveResult.validationReport.validCount}`);
-    console.log(`📊 Invalid entries:               ${saveResult.validationReport.invalidCount}`);
-    console.log(`📊 Successfully saved:            ${saveResult.validationReport.savedCount}`);
+    console.log(
+      `📊 Total entries from optimizer: ${saveResult.validationReport.totalReceived}`,
+    );
+    console.log(
+      `📊 Valid entries (found in DB):   ${saveResult.validationReport.validCount}`,
+    );
+    console.log(
+      `📊 Invalid entries:               ${saveResult.validationReport.invalidCount}`,
+    );
+    console.log(
+      `📊 Successfully saved:            ${saveResult.validationReport.savedCount}`,
+    );
     console.log(`📊 -----------------------------------------`);
-    console.log(`📊 Missing courses:    ${saveResult.validationReport.missingCourses}`);
-    console.log(`📊 Missing lecturers:  ${saveResult.validationReport.missingLecturers}`);
-    console.log(`📊 Missing rooms:      ${saveResult.validationReport.missingRooms}`);
+    console.log(
+      `📊 Missing courses:    ${saveResult.validationReport.missingCourses}`,
+    );
+    console.log(
+      `📊 Missing lecturers:  ${saveResult.validationReport.missingLecturers}`,
+    );
+    console.log(
+      `📊 Missing rooms:      ${saveResult.validationReport.missingRooms}`,
+    );
     console.log(`📊 =========================================`);
 
     if (saveResult.validationReport.sampleInvalidEntries.length > 0) {
       console.log(`\n❌ SAMPLE INVALID ENTRIES:`);
       saveResult.validationReport.sampleInvalidEntries.forEach((entry, idx) => {
-        console.log(`   [${idx + 1}] Course: ${entry.courseId}, Lecturer: "${entry.lecturerId}", Room: ${entry.roomId}`);
+        console.log(
+          `   [${idx + 1}] Course: ${entry.courseId}, Lecturer: "${entry.lecturerId}", Room: ${entry.roomId}`,
+        );
         console.log(`       → ${entry.reasons.join(', ')}`);
       });
     }
 
     await updateOptimizationResult(optimizationId, {
-      errorMessage: saveResult.validationReport.invalidCount > 0
-        ? `Saved ${saveResult.validationReport.savedCount}/${saveResult.validationReport.totalReceived} entries. ${saveResult.validationReport.missingLecturers} missing lecturers, ${saveResult.validationReport.missingCourses} missing courses.`
-        : null,
+      errorMessage:
+        saveResult.validationReport.invalidCount > 0
+          ? `Saved ${saveResult.validationReport.savedCount}/${saveResult.validationReport.totalReceived} entries. ${saveResult.validationReport.missingLecturers} missing lecturers, ${saveResult.validationReport.missingCourses} missing courses.`
+          : null,
     });
 
-    console.log(`✅ Saved ${saveResult.result.count} schedule entries to database`);
+    console.log(
+      `✅ Saved ${saveResult.result.count} schedule entries to database`,
+    );
 
     await cleanupWorkerResources('completed');
 
@@ -703,13 +788,18 @@ export async function processOptimizationJob(job: Job) {
         await progressRedisClient.del(cancellationKey);
         await progressRedisClient.del(progressKey);
       } catch (error) {
-        console.error('Failed to clear cancellation/progress keys from Redis:', error);
+        console.error(
+          'Failed to clear cancellation/progress keys from Redis:',
+          error,
+        );
       }
       await cleanupWorkerResources('cancelled');
       return { success: false, cancelled: true, optimizationId };
     }
 
     const mappedErrorMessage = mapOptimizationErrorMessage(error);
+    const initialFailure =
+      error instanceof InitialSolutionInfeasibleError ? error : null;
     console.error('\n❌ OPTIMIZATION FAILED:', {
       mappedErrorMessage,
       errorName: error instanceof Error ? error.name : typeof error,
@@ -721,6 +811,21 @@ export async function processOptimizationJob(job: Job) {
     await updateOptimizationResult(optimizationId, {
       status: OptimizationStatus.FAILED,
       errorMessage: mappedErrorMessage,
+      failureCode: initialFailure?.code ?? null,
+      failureDetails: initialFailure
+        ? ({
+            stage: 'INITIAL_SOLUTION',
+            totalClasses: initialFailure.report.totalClasses,
+            placedCount: initialFailure.report.placedCount,
+            strictPlacementCount: initialFailure.report.strictPlacementCount,
+            fallbackPlacementCount:
+              initialFailure.report.fallbackPlacementCount,
+            forcePlacementCount: initialFailure.report.forcePlacementCount,
+            unplacedClasses: initialFailure.report.unplacedClasses,
+          } as unknown as Prisma.InputJsonValue)
+        : Prisma.DbNull,
+      unplacedCount: initialFailure?.report.unplacedClasses.length ?? 0,
+      executionTime: Date.now() - startTime,
     });
 
     await logActivity(
@@ -737,6 +842,8 @@ export async function processOptimizationJob(job: Job) {
           name: optimization?.name ?? optimizationId,
           algorithmType: optimization?.algorithmType ?? algorithmType,
           errorMessage: mappedErrorMessage,
+          failureCode: initialFailure?.code ?? null,
+          unplacedCount: initialFailure?.report.unplacedClasses.length ?? 0,
         },
       },
     );

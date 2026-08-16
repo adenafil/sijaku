@@ -6,8 +6,12 @@ import {
   DASHBOARD_STATS_QUERY_KEY,
 } from '../dashboard/dashboard.hooks';
 import { invalidateMany } from '../query-invalidation';
-import type { OptimizationProgressView, RunOptimizationDto } from './optimization.types';
+import type {
+  OptimizationProgressView,
+  RunOptimizationDto,
+} from './optimization.types';
 import { buildCompletedOptimizationProgressView } from './optimization-websocket.progress';
+import { toast } from 'sonner';
 
 const OPTIMIZATION_KEY = 'optimization';
 
@@ -15,7 +19,10 @@ const OPTIMIZATION_KEY = 'optimization';
  * Hook for the paginated optimizations list — WebSocket-first, no polling.
  * Falls back to REST on WS failure.
  */
-export function useOptimizationsWS(filters?: { page?: number; pageSize?: number }) {
+export function useOptimizationsWS(filters?: {
+  page?: number;
+  pageSize?: number;
+}) {
   const queryClient = useQueryClient();
 
   const query = useQuery({
@@ -91,7 +98,10 @@ export function useOptimizationWS(id: string) {
  * Hook for real-time optimization progress using WebSocket.
  * Unchanged from existing implementation — already fully WS.
  */
-export function useOptimizationProgressWS(optimizationId: string, enabled: boolean = true) {
+export function useOptimizationProgressWS(
+  optimizationId: string,
+  enabled: boolean = true,
+) {
   const queryClient = useQueryClient();
   const unsubscribeRef = useRef<(() => void) | null>(null);
   const lastProgressRef = useRef<OptimizationProgressView | null>(null);
@@ -128,13 +138,13 @@ export function useOptimizationProgressWS(optimizationId: string, enabled: boole
                 );
                 lastProgressRef.current = nextData;
                 return nextData;
-              }
+              },
             );
             queryClient.invalidateQueries({
-              queryKey: [OPTIMIZATION_KEY, optimizationId]
+              queryKey: [OPTIMIZATION_KEY, optimizationId],
             });
             queryClient.invalidateQueries({
-              queryKey: [OPTIMIZATION_KEY, 'list']
+              queryKey: [OPTIMIZATION_KEY, 'list'],
             });
             void invalidateMany(queryClient, [
               DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
@@ -142,10 +152,10 @@ export function useOptimizationProgressWS(optimizationId: string, enabled: boole
             ]);
           } else if (data.type === 'error') {
             queryClient.invalidateQueries({
-              queryKey: [OPTIMIZATION_KEY, optimizationId]
+              queryKey: [OPTIMIZATION_KEY, optimizationId],
             });
             queryClient.invalidateQueries({
-              queryKey: [OPTIMIZATION_KEY, 'list']
+              queryKey: [OPTIMIZATION_KEY, 'list'],
             });
             void invalidateMany(queryClient, [
               DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
@@ -156,10 +166,10 @@ export function useOptimizationProgressWS(optimizationId: string, enabled: boole
           lastProgressRef.current = data;
           queryClient.setQueryData(
             [OPTIMIZATION_KEY, 'progress', optimizationId],
-            data
+            data,
           );
         }
-      }
+      },
     );
 
     unsubscribeRef.current = unsubscribe;
@@ -201,6 +211,44 @@ export function useOptimizationWebSocket() {
   };
 }
 
+export function useOptimizationNotifications() {
+  const queryClient = useQueryClient();
+  const shownNotificationsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    socketClient.connect();
+
+    return socketClient.onOptimizationNotification((event) => {
+      const notificationKey = `${event.optimizationId}:${event.timestamp}`;
+      if (shownNotificationsRef.current.has(notificationKey)) return;
+      shownNotificationsRef.current.add(notificationKey);
+
+      const isInitialPlacementFailure =
+        event.failureCode === 'INITIAL_SOLUTION_INFEASIBLE';
+      const unplacedCount = event.unplacedCount ?? 0;
+
+      toast.error(
+        isInitialPlacementFailure
+          ? `${event.name ?? 'Optimasi'} gagal: ${unplacedCount} kelas tidak dapat ditempatkan.`
+          : `${event.name ?? 'Optimasi'} gagal.`,
+        {
+          description: isInitialPlacementFailure
+            ? 'Buka detail optimasi untuk melihat kelas dan penyebabnya.'
+            : event.error,
+          duration: 10_000,
+        },
+      );
+
+      void invalidateMany(queryClient, [
+        [OPTIMIZATION_KEY, event.optimizationId],
+        [OPTIMIZATION_KEY, 'list'],
+        DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+        DASHBOARD_STATS_QUERY_KEY,
+      ]);
+    });
+  }, [queryClient]);
+}
+
 /**
  * Hook for run/cancel optimization — WebSocket-first.
  * Falls back to REST on WS failure.
@@ -209,52 +257,58 @@ export function useRunOptimizationWS() {
   const queryClient = useQueryClient();
 
   return {
-    runOptimization: useCallback(async (config: RunOptimizationDto) => {
-      if (!socketClient.isConnected) {
-        socketClient.connect();
-      }
+    runOptimization: useCallback(
+      async (config: RunOptimizationDto) => {
+        if (!socketClient.isConnected) {
+          socketClient.connect();
+        }
 
-      try {
-        const result = await socketClient.runOptimization(config);
+        try {
+          const result = await socketClient.runOptimization(config);
 
-        await invalidateMany(queryClient, [
-          [OPTIMIZATION_KEY, 'list'],
-          DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
-          DASHBOARD_STATS_QUERY_KEY,
-        ]);
+          await invalidateMany(queryClient, [
+            [OPTIMIZATION_KEY, 'list'],
+            DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+            DASHBOARD_STATS_QUERY_KEY,
+          ]);
 
-        return result;
-      } catch {
-        // Fallback to REST
-        const { runOptimization } = await import('./optimization.api');
-        const result = await runOptimization({ data: { data: config } });
-        await invalidateMany(queryClient, [
-          [OPTIMIZATION_KEY, 'list'],
-          DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
-          DASHBOARD_STATS_QUERY_KEY,
-        ]);
-        return result;
-      }
-    }, [queryClient]),
+          return result;
+        } catch {
+          // Fallback to REST
+          const { runOptimization } = await import('./optimization.api');
+          const result = await runOptimization({ data: { data: config } });
+          await invalidateMany(queryClient, [
+            [OPTIMIZATION_KEY, 'list'],
+            DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+            DASHBOARD_STATS_QUERY_KEY,
+          ]);
+          return result;
+        }
+      },
+      [queryClient],
+    ),
 
-    cancelOptimization: useCallback(async (optimizationId: string) => {
-      try {
-        await socketClient.cancelOptimization(optimizationId);
-      } catch {
-        // Fallback to REST
-        const { cancelOptimization } = await import('./optimization.api');
-        await cancelOptimization({ data: { id: optimizationId } });
-      } finally {
-        // Always invalidate queries, even if cancel threw —
-        // the DB status may have been updated before the error
-        await invalidateMany(queryClient, [
-          [OPTIMIZATION_KEY, optimizationId],
-          [OPTIMIZATION_KEY, 'list'],
-          DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
-          DASHBOARD_STATS_QUERY_KEY,
-        ]);
-      }
-    }, [queryClient]),
+    cancelOptimization: useCallback(
+      async (optimizationId: string) => {
+        try {
+          await socketClient.cancelOptimization(optimizationId);
+        } catch {
+          // Fallback to REST
+          const { cancelOptimization } = await import('./optimization.api');
+          await cancelOptimization({ data: { id: optimizationId } });
+        } finally {
+          // Always invalidate queries, even if cancel threw —
+          // the DB status may have been updated before the error
+          await invalidateMany(queryClient, [
+            [OPTIMIZATION_KEY, optimizationId],
+            [OPTIMIZATION_KEY, 'list'],
+            DASHBOARD_RECENT_ACTIVITY_QUERY_KEY,
+            DASHBOARD_STATS_QUERY_KEY,
+          ]);
+        }
+      },
+      [queryClient],
+    ),
   };
 }
 
