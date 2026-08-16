@@ -263,6 +263,9 @@ application lifecycle.
 
 - Never delete the `mysql_data` or `redis_data` volumes during a redeploy.
 - Never use a Docker Compose operation that includes `down -v`.
+- Use the
+  [database backup runbook](./coolify-database-backup-restore.md)
+  to create or restore MySQL dumps without relying on dynamic container IDs.
 - Create scheduled MySQL dumps to durable storage outside the Docker volume.
 - Retain multiple backup generations and test a restore regularly.
 - Review the migrate service logs whenever a deployment does not start the API.
