@@ -2,11 +2,15 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getProgramStudi,
   getProgramStudiById,
+  getProgramStudiManagement,
   createProgramStudi,
   updateProgramStudi,
   deleteProgramStudi,
 } from './program-studi.api';
-import type { CreateProgramStudiDto, UpdateProgramStudiDto } from './program-studi.types';
+import type {
+  CreateProgramStudiDto,
+  UpdateProgramStudiDto,
+} from './program-studi.types';
 import { programStudiKeys } from '../query-keys';
 
 export function useProgramStudi() {
@@ -25,11 +29,20 @@ export function useProgramStudiById(id: string) {
   });
 }
 
+export function useProgramStudiManagement() {
+  return useQuery({
+    queryKey: programStudiKeys.management(),
+    queryFn: () => getProgramStudiManagement(),
+    staleTime: 1000 * 60 * 5,
+  });
+}
+
 export function useCreateProgramStudi() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: CreateProgramStudiDto) => createProgramStudi({ data: { data } }),
+    mutationFn: (data: CreateProgramStudiDto) =>
+      createProgramStudi({ data: { data } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: programStudiKeys.all });
     },
@@ -44,7 +57,9 @@ export function useUpdateProgramStudi() {
       updateProgramStudi({ data: { id, data } }),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: programStudiKeys.all });
-      queryClient.invalidateQueries({ queryKey: programStudiKeys.detail(variables.id) });
+      queryClient.invalidateQueries({
+        queryKey: programStudiKeys.detail(variables.id),
+      });
     },
   });
 }

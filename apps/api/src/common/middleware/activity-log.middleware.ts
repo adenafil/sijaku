@@ -3,12 +3,11 @@ import { prisma } from '@sijaku/database';
 import type { NextFunction, Request, Response } from 'express';
 import { ActivityLogService } from '../activity-log.service';
 import { detectActivityRoute } from '../activity-log/activity-log-route.helper';
-import {
-  getActivityBeforeSnapshot,
-} from '../activity-log/activity-log-snapshot.helper';
+import { getActivityBeforeSnapshot } from '../activity-log/activity-log-snapshot.helper';
 import {
   buildCourseActivityPayload,
   buildLecturerActivityPayload,
+  buildProgramStudiActivityPayload,
   buildRoomActivityPayload,
 } from '../activity-log/activity-log-payload.helper';
 import {
@@ -138,7 +137,7 @@ export class ActivityLogMiddleware implements NestMiddleware {
         route.action === 'create'
           ? null
           : await getActivityBeforeSnapshot(route.resource, route.id, prisma),
-      };
+    };
   }
 
   /**
@@ -174,6 +173,16 @@ export class ActivityLogMiddleware implements NestMiddleware {
 
     if (candidate.resource === 'lecturers') {
       return this.buildLecturerActivity(
+        candidate.action,
+        candidate.before,
+        req,
+        actorName,
+        candidate.id,
+      );
+    }
+
+    if (candidate.resource === 'program-studi') {
+      return this.buildProgramStudiActivity(
         candidate.action,
         candidate.before,
         req,
@@ -309,6 +318,26 @@ export class ActivityLogMiddleware implements NestMiddleware {
           });
 
     return buildRoomActivityPayload(action, before, after, actorName);
+  }
+
+  private async buildProgramStudiActivity(
+    action: ActivityActionKind,
+    before: ActivityBeforeSnapshot,
+    req: Request,
+    actorName: string | null,
+    id?: string,
+  ) {
+    const requestCode = this.getBodyValue(req.body?.code)?.trim().toUpperCase();
+    const after =
+      action === 'delete'
+        ? null
+        : await prisma.programStudi.findFirst({
+            where: action === 'create' ? { code: requestCode } : { id },
+            select: { id: true, code: true, name: true },
+            orderBy: { createdAt: 'desc' },
+          });
+
+    return buildProgramStudiActivityPayload(action, before, after, actorName);
   }
 
   /**

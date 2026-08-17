@@ -76,16 +76,25 @@ const masterDataItems = [
     title: 'Courses',
     icon: BookOpen,
     href: '/courses',
+    adminOnly: false,
   },
   {
     title: 'Lecturers',
     icon: Users,
     href: '/lecturers',
+    adminOnly: false,
   },
   {
     title: 'Rooms',
     icon: Building2,
     href: '/rooms',
+    adminOnly: false,
+  },
+  {
+    title: 'Program Studi',
+    icon: GraduationCap,
+    href: '/program-studi',
+    adminOnly: true,
   },
 ];
 
@@ -212,20 +221,22 @@ export function AppSidebar({ user }: AppSidebarProps) {
           <SidebarGroupLabel>Master Data</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {masterDataItems.map((item) => (
-                <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={pathname === item.href}
-                    tooltip={item.title}
-                  >
-                    <Link to={item.href}>
-                      <item.icon className="size-4" />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {masterDataItems
+                .filter((item) => !item.adminOnly || isAdmin)
+                .map((item) => (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname === item.href}
+                      tooltip={item.title}
+                    >
+                      <Link to={item.href}>
+                        <item.icon className="size-4" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

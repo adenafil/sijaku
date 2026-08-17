@@ -2,6 +2,7 @@ import { ActivityType } from '@sijaku/database';
 import {
   buildCourseActivityPayload,
   buildLecturerActivityPayload,
+  buildProgramStudiActivityPayload,
   buildRoomActivityPayload,
 } from './activity-log-payload.helper';
 
@@ -80,6 +81,26 @@ describe('activity log payload helper', () => {
       type: ActivityType.ROOM_CREATED,
       metadata: {
         details: { location: 'B', type: 'Lab Multimedia', capacity: 30 },
+      },
+    });
+  });
+
+  it('builds program studi update payload with changed fields', () => {
+    expect(
+      buildProgramStudiActivityPayload(
+        'update',
+        { id: 'prodi-1', code: 'IF', name: 'Informatika' },
+        { id: 'prodi-1', code: 'IF', name: 'Teknik Informatika' },
+        'Admin',
+      ),
+    ).toMatchObject({
+      type: ActivityType.PROGRAM_STUDI_UPDATED,
+      metadata: {
+        entityType: 'programStudi',
+        entityId: 'prodi-1',
+        actorName: 'Admin',
+        before: { name: 'Informatika' },
+        after: { name: 'Teknik Informatika' },
       },
     });
   });

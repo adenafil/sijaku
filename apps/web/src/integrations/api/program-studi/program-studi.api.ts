@@ -6,16 +6,20 @@ import {
   updateProgramStudiInputSchema,
   validateWith,
 } from '../server-function-schemas';
-import type { ProgramStudi } from './program-studi.types';
+import type {
+  ProgramStudi,
+  ProgramStudiManagementItem,
+} from './program-studi.types';
 
 const BASE_URL = '/program-studi';
 
-export const getProgramStudi = createServerFn({ method: 'GET' })
-  .handler(async (): Promise<ProgramStudi[]> => {
+export const getProgramStudi = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<ProgramStudi[]> => {
     return apiFetchJson<ProgramStudi[]>(BASE_URL, {
       errorMessage: 'Failed to fetch program studi',
     });
-  });
+  },
+);
 
 export const getProgramStudiById = createServerFn({ method: 'GET' })
   .validator(validateWith(idInputSchema))
@@ -24,6 +28,14 @@ export const getProgramStudiById = createServerFn({ method: 'GET' })
       errorMessage: 'Failed to fetch program studi',
     });
   });
+
+export const getProgramStudiManagement = createServerFn({
+  method: 'GET',
+}).handler(async (): Promise<ProgramStudiManagementItem[]> => {
+  return apiFetchJson<ProgramStudiManagementItem[]>(`${BASE_URL}/management`, {
+    errorMessage: 'Failed to fetch program studi management data',
+  });
+});
 
 export const createProgramStudi = createServerFn({ method: 'POST' })
   .validator(validateWith(createProgramStudiInputSchema))

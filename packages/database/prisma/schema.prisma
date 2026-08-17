@@ -205,7 +205,7 @@ model Lecturer {
   updatedBy String?  @db.VarChar(36)
 
   version          AcademicVersion          @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  prodi            ProgramStudi             @relation(fields: [prodiId], references: [id], onDelete: Cascade)
+  prodi            ProgramStudi             @relation(fields: [prodiId], references: [id], onDelete: Restrict)
   creator          User?                    @relation("LecturerCreatedBy", fields: [createdBy], references: [id])
   updater          User?                    @relation("LecturerUpdatedBy", fields: [updatedBy], references: [id])
   unavailabilities LecturerUnavailability[]
@@ -312,7 +312,7 @@ model CourseClass {
   createdAt DateTime @default(now()) @db.DateTime(0)
 
   course Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  prodi  ProgramStudi @relation(fields: [prodiId], references: [id], onDelete: Cascade)
+  prodi  ProgramStudi @relation(fields: [prodiId], references: [id], onDelete: Restrict)
 
   @@unique([courseId, className])
   @@index([courseId])
@@ -653,6 +653,9 @@ enum ActivityType {
   ROOM_CREATED
   ROOM_UPDATED
   ROOM_DELETED
+  PROGRAM_STUDI_CREATED
+  PROGRAM_STUDI_UPDATED
+  PROGRAM_STUDI_DELETED
   SETTINGS_UPDATED
   SCHEDULE_CREATED
   SCHEDULE_UPDATED

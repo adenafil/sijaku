@@ -573,5 +573,8 @@ describe('activityTypeToEntityType', () => {
   it('maps auth activity types to auth', () => {
     expect(activityTypeToEntityType(ActivityType.AUTH_LOGIN)).toBe('auth');
     expect(activityTypeToEntityType(ActivityType.AUTH_LOGOUT)).toBe('auth');
+    expect(activityTypeToEntityType(ActivityType.PROGRAM_STUDI_UPDATED)).toBe(
+      'programStudi',
+    );
   });
 });

@@ -112,6 +112,7 @@ function mapType(
   if (entityType === 'course') return 'course';
   if (entityType === 'lecturer') return 'lecturer';
   if (entityType === 'room') return 'room';
+  if (entityType === 'programStudi') return 'programStudi';
   if (entityType === 'settings') return 'settings';
   if (entityType === 'auth') return 'auth';
   if (entityType === 'user') return 'auth';

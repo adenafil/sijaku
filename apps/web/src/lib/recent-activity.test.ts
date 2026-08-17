@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest';
 
-import { mapRecentActivities } from './recent-activity'
+import { mapRecentActivities } from './recent-activity';
 
 describe('recent activity mapping', () => {
   it('maps auth login and logout activity to auth items', () => {
@@ -29,10 +29,28 @@ describe('recent activity mapping', () => {
           email: 'admin@uisi.ac.id',
         },
       },
-    ])
+    ]);
 
-    expect(mapped.map((activity) => activity.type)).toEqual(['auth', 'auth'])
-    expect(mapped[0].detail).toBe('Login: admin@uisi.ac.id')
-    expect(mapped[1].detail).toBe('Logout: admin@uisi.ac.id')
-  })
-})
+    expect(mapped.map((activity) => activity.type)).toEqual(['auth', 'auth']);
+    expect(mapped[0].detail).toBe('Login: admin@uisi.ac.id');
+    expect(mapped[1].detail).toBe('Logout: admin@uisi.ac.id');
+  });
+
+  it('maps program studi activity to its own category', () => {
+    const mapped = mapRecentActivities([
+      {
+        id: 'prodi-1',
+        type: 'PROGRAM_STUDI_CREATED',
+        description: 'Program Studi created: IF - Informatika',
+        timestamp: new Date('2026-08-17T09:00:00Z'),
+        metadata: {
+          entityType: 'programStudi',
+          action: 'create',
+          actorName: 'Admin',
+        },
+      },
+    ]);
+
+    expect(mapped[0].type).toBe('programStudi');
+  });
+});

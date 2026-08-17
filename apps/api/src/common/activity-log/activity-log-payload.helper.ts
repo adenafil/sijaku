@@ -11,6 +11,7 @@ import {
   ActivityActionKind,
   CourseActivitySnapshot,
   LecturerActivitySnapshot,
+  ProgramStudiActivitySnapshot,
   RoomActivitySnapshot,
 } from './activity-log.types';
 import { getCourseProgramStudiLabel } from '../helpers/course-program-studi.helper';
@@ -300,6 +301,52 @@ export function buildRoomActivityPayload(
       action,
       actorName,
       details,
+      before: isEmptyObject(changed.before) ? undefined : changed.before,
+      after: isEmptyObject(changed.after) ? undefined : changed.after,
+    },
+  };
+}
+
+export function buildProgramStudiActivityPayload(
+  action: ActivityActionKind,
+  before: ProgramStudiActivitySnapshot | null,
+  after: ProgramStudiActivitySnapshot | null,
+  actorName: string | null,
+) {
+  const source = after ?? before;
+  if (!source) return null;
+
+  const entityLabel = [source.code, source.name].filter(Boolean).join(' - ');
+  const changed =
+    action === 'update' && before && after
+      ? pickChangedFields(
+          { code: before.code, name: before.name },
+          { code: after.code, name: after.name },
+          ['code', 'name'],
+        )
+      : { before: undefined, after: undefined };
+
+  const actionLabel =
+    action === 'create'
+      ? 'created'
+      : action === 'update'
+        ? 'updated'
+        : 'deleted';
+
+  return {
+    type:
+      action === 'create'
+        ? ActivityType.PROGRAM_STUDI_CREATED
+        : action === 'update'
+          ? ActivityType.PROGRAM_STUDI_UPDATED
+          : ActivityType.PROGRAM_STUDI_DELETED,
+    description: `Program Studi ${actionLabel}: ${entityLabel}`,
+    metadata: {
+      entityType: 'programStudi',
+      entityId: source.id,
+      entityLabel,
+      action,
+      actorName,
       before: isEmptyObject(changed.before) ? undefined : changed.before,
       after: isEmptyObject(changed.after) ? undefined : changed.after,
     },

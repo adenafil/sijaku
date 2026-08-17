@@ -11,6 +11,7 @@ import {
   Activity,
   Sparkles,
   FileSearch,
+  GraduationCap,
 } from 'lucide-react';
 
 import {
@@ -28,6 +29,7 @@ interface NavItem {
   title: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
+  adminOnly?: boolean;
 }
 
 interface NavGroup {
@@ -49,6 +51,12 @@ const navigationGroups: NavGroup[] = [
       { title: 'Courses', href: '/courses', icon: BookOpen },
       { title: 'Lecturers', href: '/lecturers', icon: Users },
       { title: 'Rooms', href: '/rooms', icon: Building2 },
+      {
+        title: 'Program Studi',
+        href: '/program-studi',
+        icon: GraduationCap,
+        adminOnly: true,
+      },
     ],
   },
   {
@@ -86,7 +94,9 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             const items = group.items.filter(
               (item) =>
                 isAdmin ||
-                (item.href !== '/settings' && item.href !== '/users'),
+                (!item.adminOnly &&
+                  item.href !== '/settings' &&
+                  item.href !== '/users'),
             );
 
             if (items.length === 0) return null;

@@ -13,6 +13,10 @@ jest.mock('@sijaku/database', () => ({
       findUnique: jest.fn(),
       findFirst: jest.fn(),
     },
+    programStudi: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+    },
   },
 }));
 
@@ -135,5 +139,31 @@ describe('ActivityLogMiddleware', () => {
     expect(res.on).not.toHaveBeenCalled();
     expect(prisma.course.findUnique).not.toHaveBeenCalled();
     expect(logActivity).not.toHaveBeenCalled();
+  });
+
+  it('logs a normalized program studi create request', async () => {
+    (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue({
+      id: 'prodi-1',
+      code: 'IF',
+      name: 'Informatika',
+    });
+
+    await runRequest('/program-studi', 'POST', {
+      code: ' if ',
+      name: 'Informatika',
+    });
+
+    expect(prisma.programStudi.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { code: 'IF' } }),
+    );
+    expect(logActivity).toHaveBeenCalledWith(
+      'user-1',
+      ActivityType.PROGRAM_STUDI_CREATED,
+      expect.stringContaining('Program Studi created'),
+      expect.objectContaining({
+        entityType: 'programStudi',
+        entityId: 'prodi-1',
+      }),
+    );
   });
 });

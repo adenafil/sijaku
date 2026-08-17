@@ -31,6 +31,7 @@ import type {
   CreateProgramStudiDto,
   UpdateProgramStudiDto,
 } from './program-studi/program-studi.types';
+import { programStudiDtoSchema } from './program-studi/program-studi.schemas';
 import type {
   CreateRoomDto,
   RoomAvailabilityQuery,
@@ -460,15 +461,6 @@ export const recentActivityInputSchema = z
   .optional() satisfies z.ZodType<
   { page?: number; limit?: number } | undefined
 >;
-
-const programStudiDtoSchema = z.strictObject({
-  code: z.string().min(1),
-  name: z.string().min(1),
-  totalStudents: z.number().int().min(0).optional(),
-  faculty: z.string().optional(),
-  degree: z.string().optional(),
-  isActive: z.boolean().optional(),
-}) satisfies z.ZodType<CreateProgramStudiDto>;
 
 export const createProgramStudiInputSchema = z.strictObject({
   data: programStudiDtoSchema,

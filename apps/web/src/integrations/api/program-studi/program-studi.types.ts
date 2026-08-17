@@ -2,28 +2,23 @@ export interface ProgramStudi {
   id: string;
   code: string;
   name: string;
-  totalStudents: number;
-  faculty: string | null;
-  degree: string | null;
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProgramStudiManagementItem extends ProgramStudi {
+  usage: {
+    lecturerCount: number;
+    courseClassCount: number;
+  };
 }
 
 export interface CreateProgramStudiDto {
   code: string;
   name: string;
-  totalStudents?: number;
-  faculty?: string;
-  degree?: string;
-  isActive?: boolean;
 }
 
 export interface UpdateProgramStudiDto {
   code?: string;
   name?: string;
-  totalStudents?: number;
-  faculty?: string;
-  degree?: string;
-  isActive?: boolean;
 }

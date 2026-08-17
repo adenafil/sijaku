@@ -1,8 +1,8 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { prisma } from '@sijaku/database';
 import { ProgramStudiService } from './program-studi.service';
-import { NotFoundException } from '@nestjs/common';
 
-// Mock the database module
 jest.mock('@sijaku/database', () => ({
   ...jest.requireActual('@sijaku/database'),
   prisma: {
@@ -13,10 +13,10 @@ jest.mock('@sijaku/database', () => ({
       update: jest.fn(),
       delete: jest.fn(),
     },
+    lecturer: { count: jest.fn() },
+    courseClass: { count: jest.fn() },
   },
 }));
-
-import { prisma } from '@sijaku/database';
 
 describe('ProgramStudiService', () => {
   let service: ProgramStudiService;
@@ -26,139 +26,128 @@ describe('ProgramStudiService', () => {
       providers: [ProgramStudiService],
     }).compile();
 
-    service = module.get<ProgramStudiService>(ProgramStudiService);
+    service = module.get(ProgramStudiService);
     jest.clearAllMocks();
+    (prisma.lecturer.count as jest.Mock).mockResolvedValue(0);
+    (prisma.courseClass.count as jest.Mock).mockResolvedValue(0);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
+  it('returns the lightweight selector list', async () => {
+    const rows = [{ id: '1', code: 'IF', name: 'Informatika' }];
+    (prisma.programStudi.findMany as jest.Mock).mockResolvedValue(rows);
 
-  describe('findAll', () => {
-    it('should return an array of program studi', async () => {
-      const mockProdi = [
-        { id: '1', code: 'SI', name: 'Sistem Informasi' },
-        { id: '2', code: 'TI', name: 'Teknik Informatika' },
-      ];
-      (prisma.programStudi.findMany as jest.Mock).mockResolvedValue(mockProdi);
-
-      const result = await service.findAll();
-
-      expect(result).toEqual(mockProdi);
-      expect(prisma.programStudi.findMany).toHaveBeenCalledWith({
-        orderBy: { name: 'asc' },
-      });
+    await expect(service.findAll()).resolves.toEqual(rows);
+    expect(prisma.programStudi.findMany).toHaveBeenCalledWith({
+      orderBy: { name: 'asc' },
     });
   });
 
-  describe('findOne', () => {
-    it('should return a program studi by id', async () => {
-      const mockProdi = { id: '1', code: 'SI', name: 'Sistem Informasi' };
-      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(
-        mockProdi,
-      );
+  it('maps dependency counts for the management list', async () => {
+    (prisma.programStudi.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: '1',
+        code: 'IF',
+        name: 'Informatika',
+        createdAt: new Date('2026-01-01'),
+        updatedAt: new Date('2026-01-02'),
+        _count: { lecturers: 3, courseClasses: 5 },
+      },
+    ]);
 
-      const result = await service.findOne('1');
+    await expect(service.findManagementList()).resolves.toEqual([
+      expect.objectContaining({
+        id: '1',
+        usage: { lecturerCount: 3, courseClassCount: 5 },
+      }),
+    ]);
+  });
 
-      expect(result).toEqual(mockProdi);
-      expect(prisma.programStudi.findFirst).toHaveBeenCalledWith({
-        where: { id: '1' },
-      });
-    });
+  it('throws when a program studi cannot be found', async () => {
+    (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(null);
 
-    it('should throw NotFoundException when program studi not found', async () => {
-      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(null);
+    await expect(service.findOne('missing')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
 
-      await expect(service.findOne('999')).rejects.toThrow(NotFoundException);
+  it('creates a program studi and records the actor', async () => {
+    const dto = { code: 'IF', name: 'Informatika' };
+    const created = { id: '1', ...dto, createdBy: 'admin-1' };
+    (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.programStudi.create as jest.Mock).mockResolvedValue(created);
+
+    await expect(service.create(dto, 'admin-1')).resolves.toEqual(created);
+    expect(prisma.programStudi.create).toHaveBeenCalledWith({
+      data: { ...dto, createdBy: 'admin-1' },
     });
   });
 
-  describe('findByCode', () => {
-    it('should return a program studi by code', async () => {
-      const mockProdi = { id: '1', code: 'SI', name: 'Sistem Informasi' };
-      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(
-        mockProdi,
-      );
+  it('rejects duplicate codes', async () => {
+    (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue({ id: '1' });
 
-      const result = await service.findByCode('SI');
+    await expect(
+      service.create({ code: 'IF', name: 'Informatika' }, 'admin-1'),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
 
-      expect(result).toEqual(mockProdi);
-      expect(prisma.programStudi.findFirst).toHaveBeenCalledWith({
-        where: { code: 'SI' },
-      });
+  it('allows a name update and records the actor', async () => {
+    const existing = { id: '1', code: 'IF', name: 'Informatika' };
+    (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(existing);
+    (prisma.programStudi.update as jest.Mock).mockResolvedValue({
+      ...existing,
+      name: 'Teknik Informatika',
     });
 
-    it('should throw NotFoundException when code not found', async () => {
-      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(null);
+    await service.update('1', { name: 'Teknik Informatika' }, 'admin-1');
 
-      await expect(service.findByCode('XX')).rejects.toThrow(NotFoundException);
+    expect(prisma.programStudi.update).toHaveBeenCalledWith({
+      where: { id: '1' },
+      data: {
+        code: undefined,
+        name: 'Teknik Informatika',
+        updatedBy: 'admin-1',
+      },
     });
   });
 
-  describe('create', () => {
-    it('should create a new program studi', async () => {
-      const createDto = { code: 'SI', name: 'Sistem Informasi' };
-      const mockProdi = { id: '1', ...createDto };
-      (prisma.programStudi.create as jest.Mock).mockResolvedValue(mockProdi);
-
-      const result = await service.create(createDto);
-
-      expect(result).toEqual(mockProdi);
-      expect(prisma.programStudi.create).toHaveBeenCalledWith({
-        data: createDto,
-      });
+  it('locks the code when the program studi is in use', async () => {
+    (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue({
+      id: '1',
+      code: 'IF',
+      name: 'Informatika',
     });
+    (prisma.lecturer.count as jest.Mock).mockResolvedValue(2);
+
+    await expect(
+      service.update('1', { code: 'TI' }, 'admin-1'),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'PROGRAM_STUDI_CODE_LOCKED' }),
+    });
+    expect(prisma.programStudi.update).not.toHaveBeenCalled();
   });
 
-  describe('update', () => {
-    it('should update a program studi', async () => {
-      const updateDto = { name: 'Sistem Informasi Updated' };
-      const existingProdi = { id: '1', code: 'SI', name: 'Sistem Informasi' };
-      const updatedProdi = { ...existingProdi, ...updateDto };
-
-      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(
-        existingProdi,
-      );
-      (prisma.programStudi.update as jest.Mock).mockResolvedValue(updatedProdi);
-
-      const result = await service.update('1', updateDto);
-
-      expect(result).toEqual(updatedProdi);
-      expect(prisma.programStudi.update).toHaveBeenCalledWith({
-        where: { id: '1' },
-        data: updateDto,
-      });
+  it('rejects deletion while dependencies exist', async () => {
+    (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue({
+      id: '1',
+      code: 'IF',
+      name: 'Informatika',
     });
+    (prisma.courseClass.count as jest.Mock).mockResolvedValue(4);
 
-    it('should throw NotFoundException when updating non-existent program studi', async () => {
-      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(null);
-
-      await expect(service.update('999', { name: 'Test' })).rejects.toThrow(
-        NotFoundException,
-      );
+    await expect(service.remove('1')).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'PROGRAM_STUDI_IN_USE' }),
     });
+    expect(prisma.programStudi.delete).not.toHaveBeenCalled();
   });
 
-  describe('remove', () => {
-    it('should delete a program studi', async () => {
-      const mockProdi = { id: '1', code: 'SI', name: 'Sistem Informasi' };
-      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(
-        mockProdi,
-      );
-      (prisma.programStudi.delete as jest.Mock).mockResolvedValue(mockProdi);
+  it('deletes an unused program studi', async () => {
+    const existing = { id: '1', code: 'IF', name: 'Informatika' };
+    (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(existing);
+    (prisma.programStudi.delete as jest.Mock).mockResolvedValue(existing);
 
-      const result = await service.remove('1');
-
-      expect(result).toEqual(mockProdi);
-      expect(prisma.programStudi.delete).toHaveBeenCalledWith({
-        where: { id: '1' },
-      });
-    });
-
-    it('should throw NotFoundException when deleting non-existent program studi', async () => {
-      (prisma.programStudi.findFirst as jest.Mock).mockResolvedValue(null);
-
-      await expect(service.remove('999')).rejects.toThrow(NotFoundException);
+    await expect(service.remove('1')).resolves.toEqual(existing);
+    expect(prisma.programStudi.delete).toHaveBeenCalledWith({
+      where: { id: '1' },
     });
   });
 });

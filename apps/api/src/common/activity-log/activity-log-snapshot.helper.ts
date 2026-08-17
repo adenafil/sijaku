@@ -36,6 +36,13 @@ export async function getActivityBeforeSnapshot(
     });
   }
 
+  if (resource === 'program-studi') {
+    return prismaClient.programStudi.findUnique({
+      where: { id },
+      select: { id: true, code: true, name: true },
+    });
+  }
+
   return prismaClient.room.findUnique({
     where: { id },
   });

@@ -1,4 +1,8 @@
-export type SupportedActivityResource = 'courses' | 'lecturers' | 'rooms';
+export type SupportedActivityResource =
+  | 'courses'
+  | 'lecturers'
+  | 'rooms'
+  | 'program-studi';
 export type ActivityActionKind = 'create' | 'update' | 'delete';
 
 export type CourseActivitySnapshot = {
@@ -31,8 +35,15 @@ export type RoomActivitySnapshot = {
   capacity?: number | null;
 };
 
+export type ProgramStudiActivitySnapshot = {
+  id: string;
+  code?: string | null;
+  name?: string | null;
+};
+
 export type ActivityBeforeSnapshot =
   | CourseActivitySnapshot
   | LecturerActivitySnapshot
   | RoomActivitySnapshot
+  | ProgramStudiActivitySnapshot
   | null;

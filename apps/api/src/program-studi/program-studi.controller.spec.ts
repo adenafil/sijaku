@@ -5,6 +5,7 @@ import {
   CreateProgramStudiDto,
   UpdateProgramStudiDto,
 } from './dto/program-studi.dto';
+import { ROLES_KEY } from '../auth/decorators/roles.decorator';
 
 describe('ProgramStudiController', () => {
   let controller: ProgramStudiController;
@@ -13,6 +14,7 @@ describe('ProgramStudiController', () => {
   const mockProgramStudiService = {
     findAll: jest.fn(),
     findOne: jest.fn(),
+    findManagementList: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
     remove: jest.fn(),
@@ -74,10 +76,13 @@ describe('ProgramStudiController', () => {
       const mockProdi = { id: '1', ...createDto };
       mockProgramStudiService.create.mockResolvedValue(mockProdi);
 
-      const result = await controller.create(createDto);
+      const result = await controller.create(
+        { id: 'admin-1' } as any,
+        createDto,
+      );
 
       expect(result).toEqual(mockProdi);
-      expect(service.create).toHaveBeenCalledWith(createDto);
+      expect(service.create).toHaveBeenCalledWith(createDto, 'admin-1');
     });
   });
 
@@ -93,10 +98,14 @@ describe('ProgramStudiController', () => {
       };
       mockProgramStudiService.update.mockResolvedValue(mockProdi);
 
-      const result = await controller.update('1', updateDto);
+      const result = await controller.update(
+        { id: 'admin-1' } as any,
+        '1',
+        updateDto,
+      );
 
       expect(result).toEqual(mockProdi);
-      expect(service.update).toHaveBeenCalledWith('1', updateDto);
+      expect(service.update).toHaveBeenCalledWith('1', updateDto, 'admin-1');
     });
   });
 
@@ -108,5 +117,20 @@ describe('ProgramStudiController', () => {
 
       expect(service.remove).toHaveBeenCalledWith('1');
     });
+  });
+
+  it('protects management mutations with the admin role', () => {
+    expect(
+      Reflect.getMetadata(ROLES_KEY, controller.findManagementList),
+    ).toEqual(['admin']);
+    expect(Reflect.getMetadata(ROLES_KEY, controller.create)).toEqual([
+      'admin',
+    ]);
+    expect(Reflect.getMetadata(ROLES_KEY, controller.update)).toEqual([
+      'admin',
+    ]);
+    expect(Reflect.getMetadata(ROLES_KEY, controller.remove)).toEqual([
+      'admin',
+    ]);
   });
 });

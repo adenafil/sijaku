@@ -1,84 +1,61 @@
-import { IsString, IsOptional, IsBoolean, IsInt, Min } from 'class-validator';
+import { Transform } from 'class-transformer';
+import {
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+const normalizeCode = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toUpperCase() : value;
+
+const normalizeName = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
 export class CreateProgramStudiDto {
-  @ApiProperty({ description: 'Program studi code', example: 'SI' })
+  @ApiProperty({ description: 'Program studi code', example: 'IF' })
+  @Transform(normalizeCode)
   @IsString()
+  @MinLength(1)
+  @MaxLength(10)
+  @Matches(/^[A-Z0-9-]+$/, {
+    message: 'code may only contain uppercase letters, numbers, and hyphens',
+  })
   code: string;
 
   @ApiProperty({
     description: 'Program studi name',
-    example: 'Sistem Informasi',
+    example: 'Informatika',
   })
+  @Transform(normalizeName)
   @IsString()
+  @MinLength(2)
+  @MaxLength(255)
   name: string;
-
-  @ApiPropertyOptional({ description: 'Total students', example: 120 })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  totalStudents?: number;
-
-  @ApiPropertyOptional({
-    description: 'Faculty name',
-    example: 'Fakultas Teknologi Informasi',
-  })
-  @IsOptional()
-  @IsString()
-  faculty?: string;
-
-  @ApiPropertyOptional({ description: 'Degree type', example: 'S1' })
-  @IsOptional()
-  @IsString()
-  degree?: string;
-
-  @ApiPropertyOptional({
-    description: 'Whether the program is active',
-    example: true,
-  })
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
 }
 
 export class UpdateProgramStudiDto {
-  @ApiPropertyOptional({ description: 'Program studi code', example: 'SI' })
+  @ApiPropertyOptional({ description: 'Program studi code', example: 'IF' })
   @IsOptional()
+  @Transform(normalizeCode)
   @IsString()
+  @MinLength(1)
+  @MaxLength(10)
+  @Matches(/^[A-Z0-9-]+$/, {
+    message: 'code may only contain uppercase letters, numbers, and hyphens',
+  })
   code?: string;
 
   @ApiPropertyOptional({
     description: 'Program studi name',
-    example: 'Sistem Informasi',
+    example: 'Informatika',
   })
   @IsOptional()
+  @Transform(normalizeName)
   @IsString()
+  @MinLength(2)
+  @MaxLength(255)
   name?: string;
-
-  @ApiPropertyOptional({ description: 'Total students', example: 120 })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  totalStudents?: number;
-
-  @ApiPropertyOptional({
-    description: 'Faculty name',
-    example: 'Fakultas Teknologi Informasi',
-  })
-  @IsOptional()
-  @IsString()
-  faculty?: string;
-
-  @ApiPropertyOptional({ description: 'Degree type', example: 'S1' })
-  @IsOptional()
-  @IsString()
-  degree?: string;
-
-  @ApiPropertyOptional({
-    description: 'Whether the program is active',
-    example: true,
-  })
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
 }

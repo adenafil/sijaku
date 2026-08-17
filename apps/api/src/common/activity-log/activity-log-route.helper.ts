@@ -16,7 +16,9 @@ export interface DetectedActivityRoute {
  * Detects audited resource routes while intentionally ignoring nested resource
  * mutations and non-CRUD utility routes such as room activation toggles.
  */
-export function detectActivityRoute(req: Request): DetectedActivityRoute | null {
+export function detectActivityRoute(
+  req: Request,
+): DetectedActivityRoute | null {
   // Normalize the HTTP method so comparisons are case-insensitive.
   const method = req.method.toUpperCase();
   // Ignore requests that do not mutate data.
@@ -35,7 +37,8 @@ export function detectActivityRoute(req: Request): DetectedActivityRoute | null 
   if (
     resource !== 'courses' &&
     resource !== 'lecturers' &&
-    resource !== 'rooms'
+    resource !== 'rooms' &&
+    resource !== 'program-studi'
   ) {
     return null;
   }
@@ -70,6 +73,6 @@ export function detectActivityRoute(req: Request): DetectedActivityRoute | null 
   return null;
 }
 
-export function getParam(value: string | string[] | undefined) {  
+export function getParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }

@@ -10,6 +10,7 @@ export type ActivityEntityType =
   | 'course'
   | 'lecturer'
   | 'room'
+  | 'programStudi'
   | 'schedule'
   | 'optimization'
   | 'settings'
@@ -61,7 +62,9 @@ export function dayToReadable(day?: DayOfWeek | string | null) {
  * semesterToReadable('GENAP'); // 'Genap'
  * semesterToReadable(undefined); // '-'
  */
-export function semesterToReadable(semesterType?: SemesterType | string | null) {
+export function semesterToReadable(
+  semesterType?: SemesterType | string | null,
+) {
   if (semesterType === SemesterType.GANJIL || semesterType === 'GANJIL') {
     return 'Ganjil';
   }
@@ -115,7 +118,10 @@ export function roomTypeToReadable(type?: RoomType | string | null) {
  * scheduleTimeRange(10, 1); // '15:00-15:30'
  * scheduleTimeRange(undefined, 2); // '-'
  */
-export function scheduleTimeRange(startSlot?: number | null, duration?: number | null) {
+export function scheduleTimeRange(
+  startSlot?: number | null,
+  duration?: number | null,
+) {
   if (!startSlot || !duration) {
     return '-';
   }
@@ -141,7 +147,9 @@ export function scheduleTimeRange(startSlot?: number | null, duration?: number |
   ] as const;
 
   const start = slotRanges[startSlot - 1]?.start ?? `Slot ${startSlot}`;
-  const end = slotRanges[startSlot + duration - 2]?.end ?? `Slot ${startSlot + duration - 1}`;
+  const end =
+    slotRanges[startSlot + duration - 2]?.end ??
+    `Slot ${startSlot + duration - 1}`;
   return `${start}-${end}`;
 }
 
@@ -282,10 +290,13 @@ export function buildScheduleLabel(schedule: {
  * activityTypeToEntityType(ActivityType.COURSE_CREATED); // 'course'
  * activityTypeToEntityType(ActivityType.AUTH_LOGIN); // 'auth'
  */
-export function activityTypeToEntityType(type: ActivityType): ActivityEntityType {
+export function activityTypeToEntityType(
+  type: ActivityType,
+): ActivityEntityType {
   if (type.startsWith('COURSE_')) return 'course';
   if (type.startsWith('LECTURER_')) return 'lecturer';
   if (type.startsWith('ROOM_')) return 'room';
+  if (type.startsWith('PROGRAM_STUDI_')) return 'programStudi';
   if (type.startsWith('SCHEDULE')) return 'schedule';
   if (type.startsWith('OPTIMIZATION_')) return 'optimization';
   if (type === ActivityType.SETTINGS_UPDATED) return 'settings';
