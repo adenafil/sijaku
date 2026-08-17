@@ -1,6 +1,11 @@
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ActivityType, OptimizationStatus, SemesterType } from '@sijaku/database';
+import {
+  ActivityType,
+  DayOfWeek,
+  OptimizationStatus,
+  SemesterType,
+} from '@sijaku/database';
 import { ActivityLogService } from '../common/activity-log.service';
 import { SettingsService } from '../settings/settings.service';
 import { IntegrationService } from './integration.service';
@@ -179,6 +184,38 @@ describe('IntegrationService', () => {
       include: expect.any(Object),
       orderBy: [{ day: 'asc' }, { startSlot: 'asc' }],
     });
+  });
+
+  it('filters schedule rows by day', async () => {
+    (prisma.optimizationResult.findUnique as jest.Mock).mockResolvedValue(
+      createOptimization({ id: 'opt-1', status: OptimizationStatus.RUNNING }),
+    );
+    (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue([
+      createScheduleEntry(),
+    ]);
+
+    await service.getSchedules('opt-1', DayOfWeek.MONDAY);
+
+    expect(prisma.scheduleEntry.findMany).toHaveBeenCalledWith({
+      where: {
+        versionId: 'version-1',
+        optimizationId: 'opt-1',
+        day: DayOfWeek.MONDAY,
+      },
+      include: expect.any(Object),
+      orderBy: [{ day: 'asc' }, { startSlot: 'asc' }],
+    });
+  });
+
+  it('returns an empty list when the selected day has no schedule rows', async () => {
+    (prisma.optimizationResult.findUnique as jest.Mock).mockResolvedValue(
+      createOptimization({ id: 'opt-1', status: OptimizationStatus.COMPLETED }),
+    );
+    (prisma.scheduleEntry.findMany as jest.Mock).mockResolvedValue([]);
+
+    await expect(
+      service.getSchedules('opt-1', DayOfWeek.SUNDAY),
+    ).resolves.toEqual([]);
   });
 
   it('falls back to the latest completed optimization when optimizationId is omitted', async () => {

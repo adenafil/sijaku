@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DayOfWeek, RoomLocation, RoomType, SemesterType } from '@sijaku/database';
-import { IsOptional, IsString } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsEnum, IsOptional, IsString } from 'class-validator';
 
 export class IntegrationSettingsDto {
   @ApiProperty({ example: true })
@@ -36,6 +37,19 @@ export class IntegrationSchedulesQueryDto {
   @IsOptional()
   @IsString()
   optimizationId?: string;
+
+  @ApiPropertyOptional({
+    enum: DayOfWeek,
+    example: 'sunday',
+    description:
+      'Optional day filter. English day names are accepted case-insensitively.',
+  })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsOptional()
+  @IsEnum(DayOfWeek)
+  day?: DayOfWeek;
 }
 
 export class IntegrationScheduleItemDto {

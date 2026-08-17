@@ -169,6 +169,7 @@ export class IntegrationService {
 
   async getSchedules(
     optimizationId?: string,
+    day?: DayOfWeek,
   ): Promise<IntegrationScheduleItemDto[]> {
     const optimization = optimizationId
       ? await this.getOptimizationRecord(optimizationId)
@@ -178,12 +179,13 @@ export class IntegrationService {
       where: {
         versionId: optimization.version.id,
         optimizationId: optimization.id,
+        ...(day ? { day } : {}),
       },
       include: INTEGRATION_SCHEDULE_INCLUDE,
       orderBy: [{ day: 'asc' }, { startSlot: 'asc' }],
     });
 
-    if (entries.length === 0) {
+    if (entries.length === 0 && !day) {
       throw new NotFoundException(
         optimizationId
           ? `No schedule entries found for optimization result with ID ${optimization.id}`

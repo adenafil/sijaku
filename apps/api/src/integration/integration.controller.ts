@@ -81,6 +81,9 @@ export class IntegrationPublicController {
   getSchedules(
     @Query() query: IntegrationSchedulesQueryDto,
   ): Promise<IntegrationScheduleItemDto[]> {
-    return this.integrationService.getSchedules(query.optimizationId);
+    return this.integrationService.getSchedules(
+      query.optimizationId,
+      query.day,
+    );
   }
 }
