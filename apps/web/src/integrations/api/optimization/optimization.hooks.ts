@@ -29,6 +29,7 @@ import type {
   OptimizationProgress,
   OptimizationFilters,
 } from './optimization.types';
+import { INITIAL_ONLY_GLOBAL_PROGRESS_META } from '@/lib/global-progress';
 
 const terminalStatuses: OptimizationStatus[] = [
   OptimizationStatus.COMPLETED,
@@ -52,6 +53,7 @@ export function useOptimizations(filters?: OptimizationFilters) {
 
       return hasActiveOptimizations ? 5000 : false;
     },
+    meta: INITIAL_ONLY_GLOBAL_PROGRESS_META,
   });
 }
 
@@ -67,6 +69,7 @@ export function useOptimization(id: string) {
       if (!status || terminalStatuses.includes(status)) return false;
       return 2000;
     },
+    meta: INITIAL_ONLY_GLOBAL_PROGRESS_META,
   });
 }
 
@@ -129,6 +132,7 @@ export function useOptimizationProgress(id: string) {
       if (data.progress >= 1) return false;
       return 1000;
     },
+    meta: INITIAL_ONLY_GLOBAL_PROGRESS_META,
   });
 }
 
@@ -137,6 +141,7 @@ export function useQueueStatus() {
     queryKey: optimizationKeys.queue(),
     queryFn: () => getQueueStatus(),
     refetchInterval: 5000,
+    meta: INITIAL_ONLY_GLOBAL_PROGRESS_META,
   });
 }
 
@@ -145,6 +150,7 @@ export function useActiveJobs() {
     queryKey: optimizationKeys.activeJobs(),
     queryFn: () => getActiveJobs(),
     refetchInterval: 2000,
+    meta: INITIAL_ONLY_GLOBAL_PROGRESS_META,
   });
 }
 

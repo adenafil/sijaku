@@ -8,6 +8,7 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 import { ThemeProvider, getThemeInitScript } from '@/components/theme-provider'
+import { GlobalLoadingBar } from '@/components/global-loading-bar'
 import { Toaster } from '@/components/ui/toaster'
 
 import appCss from '../styles.css?url'
@@ -83,6 +84,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <ThemeProvider defaultTheme={THEME_DEFAULT} storageKey={THEME_STORAGE_KEY}>
+          <GlobalLoadingBar />
           {children}
         </ThemeProvider>
         <Toaster position="top-right" richColors />
