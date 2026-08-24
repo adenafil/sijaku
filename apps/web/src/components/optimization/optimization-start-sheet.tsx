@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -8,12 +8,18 @@ import {
   Settings2,
   TimerReset,
   Zap,
-} from 'lucide-react'
+} from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -21,25 +27,31 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
 import type {
   GeneralSettings,
   OptimizationPreset,
   UpdateOptimizationPreferencesDto,
-} from '@/integrations/api/settings'
+} from '@/integrations/api/settings';
 import {
   applyOptimizationAdvancedOverrides,
   buildSparseOptimizationOverrides,
   getPresetConfig,
   type SAConfig,
-} from '@/lib/optimization-types'
-import { cn } from '@/lib/utils'
-import { toast } from 'sonner'
+} from '@/lib/optimization-types';
+import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 import {
   buildOptimizationSettingsDraft,
   OPTIMIZATION_SETTINGS_CLIENT_ERROR_MESSAGE,
@@ -50,60 +62,70 @@ import {
   type OptimizationSettingsNumericField,
   type OptimizationSettingsTouchedFields,
   validateOptimizationSettingsDraft,
-} from './optimization-settings-validation'
+} from './optimization-settings-validation';
 
 const PRESET_OPTIONS: Array<{
-  value: OptimizationPreset
-  label: string
-  estimate: string
-  description: string
+  value: OptimizationPreset;
+  label: string;
+  estimate: string;
+  description: string;
 }> = [
   {
     value: 'FAST',
     label: 'Fast',
     estimate: 'Proses paling singkat',
-    description: 'Cocok untuk pengecekan cepat, validasi awal, dan percobaan singkat sebelum menjalankan optimasi yang lebih dalam.',
+    description:
+      'Cocok untuk pengecekan cepat, validasi awal, dan percobaan singkat sebelum menjalankan optimasi yang lebih dalam.',
   },
   {
     value: 'MEDIUM',
     label: 'Medium',
     estimate: 'Durasi menengah',
-    description: 'Pilihan seimbang untuk eksplorasi yang lebih stabil saat Anda ingin hasil yang lebih baik tanpa proses terlalu panjang.',
+    description:
+      'Pilihan seimbang untuk eksplorasi yang lebih stabil saat Anda ingin hasil yang lebih baik tanpa proses terlalu panjang.',
   },
   {
     value: 'SLOW',
     label: 'Slow',
     estimate: 'Eksplorasi paling panjang',
-    description: 'Cocok untuk eksplorasi paling dalam ketika Anda ingin mencoba lebih banyak kemungkinan solusi.',
+    description:
+      'Cocok untuk eksplorasi paling dalam ketika Anda ingin mencoba lebih banyak kemungkinan solusi.',
   },
-]
+];
 
 function getPresetMeta(preset: OptimizationPreset) {
-  return PRESET_OPTIONS.find((option) => option.value === preset) ?? PRESET_OPTIONS[0]
+  return (
+    PRESET_OPTIONS.find((option) => option.value === preset) ??
+    PRESET_OPTIONS[0]
+  );
 }
 
 function getTabuLabel(config: SAConfig) {
-  return config.tabuSearchEnabled ? 'Tabu aktif' : 'Tanpa Tabu'
+  return config.tabuSearchEnabled ? 'Tabu aktif' : 'Tanpa Tabu';
 }
 
 function parseOperatorNames(value: string) {
   return value
     .split(/[\n,]/)
     .map((item) => item.trim())
-    .filter((item) => item.length > 0)
+    .filter((item) => item.length > 0);
 }
 
-function isOverridden<Key extends keyof ReturnType<typeof buildSparseOptimizationOverrides>>(
-  overrides: ReturnType<typeof buildSparseOptimizationOverrides>,
-  key: Key,
-) {
-  return Object.prototype.hasOwnProperty.call(overrides, key)
+function isOverridden<
+  Key extends keyof ReturnType<typeof buildSparseOptimizationOverrides>,
+>(overrides: ReturnType<typeof buildSparseOptimizationOverrides>, key: Key) {
+  return Object.prototype.hasOwnProperty.call(overrides, key);
 }
 
 function OverrideBadge({ active }: { active: boolean }) {
-  if (!active) return null
+  if (!active) return null;
 
-  return <Badge variant="secondary">Overridden</Badge>
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-primary">
+      <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+      Modified
+    </span>
+  );
 }
 
 function FieldShell({
@@ -114,15 +136,15 @@ function FieldShell({
   htmlFor,
   children,
 }: {
-  label: string
-  helper?: string
-  overridden: boolean
-  error?: string
-  htmlFor?: string
-  children: ReactNode
+  label: string;
+  helper?: string;
+  overridden: boolean;
+  error?: string;
+  htmlFor?: string;
+  children: ReactNode;
 }) {
   return (
-    <div className="space-y-2 rounded-lg border border-border/60 bg-background/70 p-3">
+    <div className="space-y-2">
       <div className="flex items-center justify-between gap-3">
         <Label htmlFor={htmlFor} className="text-sm font-medium">
           {label}
@@ -130,14 +152,17 @@ function FieldShell({
         <OverrideBadge active={overridden} />
       </div>
       {children}
-      {helper ? <p className="text-xs text-muted-foreground">{helper}</p> : null}
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      <p
+        id={htmlFor ? `${htmlFor}-feedback` : undefined}
+        role={error ? 'alert' : undefined}
+        className={
+          error ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'
+        }
+      >
+        {error ?? helper ?? '\u00a0'}
+      </p>
     </div>
-  )
+  );
 }
 
 function NumberField({
@@ -151,15 +176,15 @@ function NumberField({
   onChange,
   onBlur,
 }: {
-  id: string
-  label: string
-  value: string
-  overridden: boolean
-  helper?: string
-  error?: string
-  step?: number | string
-  onChange: (next: string) => void
-  onBlur: () => void
+  id: string;
+  label: string;
+  value: string;
+  overridden: boolean;
+  helper?: string;
+  error?: string;
+  step?: number | string;
+  onChange: (next: string) => void;
+  onBlur: () => void;
 }) {
   return (
     <FieldShell
@@ -174,21 +199,22 @@ function NumberField({
         type="number"
         value={value}
         step={step}
+        aria-describedby={`${id}-feedback`}
         aria-invalid={error ? 'true' : 'false'}
         onBlur={onBlur}
         onChange={(event) => onChange(event.target.value)}
       />
     </FieldShell>
-  )
+  );
 }
 
 interface OptimizationStartSheetProps {
-  generalSettings?: GeneralSettings
-  isSavingPreferences: boolean
-  isStartingOptimization: boolean
-  startRequestNonce?: number
-  onSavePreferences: (data: UpdateOptimizationPreferencesDto) => Promise<void>
-  onStartOptimization: (preset: OptimizationPreset) => Promise<void>
+  generalSettings?: GeneralSettings;
+  isSavingPreferences: boolean;
+  isStartingOptimization: boolean;
+  startRequestNonce?: number;
+  onSavePreferences: (data: UpdateOptimizationPreferencesDto) => Promise<void>;
+  onStartOptimization: (preset: OptimizationPreset) => Promise<void>;
 }
 
 export function OptimizationStartSheet({
@@ -199,72 +225,90 @@ export function OptimizationStartSheet({
   onSavePreferences,
   onStartOptimization,
 }: OptimizationStartSheetProps) {
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
-  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false)
-  const [isStartDialogOpen, setIsStartDialogOpen] = useState(false)
-  const [settingsPreset, setSettingsPreset] = useState<OptimizationPreset>('FAST')
-  const [askBeforeStart, setAskBeforeStart] = useState(true)
-  const [advancedConfig, setAdvancedConfig] = useState<SAConfig>(getPresetConfig('FAST'))
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+  const [isStartDialogOpen, setIsStartDialogOpen] = useState(false);
+  const [settingsPreset, setSettingsPreset] =
+    useState<OptimizationPreset>('FAST');
+  const [askBeforeStart, setAskBeforeStart] = useState(true);
+  const [advancedConfig, setAdvancedConfig] = useState<SAConfig>(
+    getPresetConfig('FAST'),
+  );
   const [advancedDraft, setAdvancedDraft] = useState<OptimizationSettingsDraft>(
     buildOptimizationSettingsDraft(getPresetConfig('FAST')),
-  )
-  const [fieldErrors, setFieldErrors] = useState<OptimizationSettingsFieldErrors>({})
-  const [touchedFields, setTouchedFields] = useState<OptimizationSettingsTouchedFields>({})
-  const [selectedPreset, setSelectedPreset] = useState<OptimizationPreset>('FAST')
-  const [dontAskAgain, setDontAskAgain] = useState(false)
-  const lastHandledStartRequestRef = useRef(0)
+  );
+  const [fieldErrors, setFieldErrors] =
+    useState<OptimizationSettingsFieldErrors>({});
+  const [touchedFields, setTouchedFields] =
+    useState<OptimizationSettingsTouchedFields>({});
+  const [selectedPreset, setSelectedPreset] =
+    useState<OptimizationPreset>('FAST');
+  const [dontAskAgain, setDontAskAgain] = useState(false);
+  const lastHandledStartRequestRef = useRef(0);
 
   useEffect(() => {
-    if (!generalSettings) return
+    if (!generalSettings) return;
 
     const nextConfig = applyOptimizationAdvancedOverrides(
       generalSettings.defaultOptimizationPreset,
       generalSettings.optimizationAdvancedOverrides,
-    )
+    );
 
-    setSettingsPreset(generalSettings.defaultOptimizationPreset)
-    setAskBeforeStart(generalSettings.askOptimizationPresetBeforeStart)
-    setSelectedPreset(generalSettings.defaultOptimizationPreset)
-    setAdvancedConfig(nextConfig)
-    setAdvancedDraft(buildOptimizationSettingsDraft(nextConfig))
-    setFieldErrors({})
-    setTouchedFields({})
-  }, [generalSettings])
+    setSettingsPreset(generalSettings.defaultOptimizationPreset);
+    setAskBeforeStart(generalSettings.askOptimizationPresetBeforeStart);
+    setSelectedPreset(generalSettings.defaultOptimizationPreset);
+    setAdvancedConfig(nextConfig);
+    setAdvancedDraft(buildOptimizationSettingsDraft(nextConfig));
+    setFieldErrors({});
+    setTouchedFields({});
+  }, [generalSettings]);
 
   useEffect(() => {
-    if (startRequestNonce <= 0 || startRequestNonce === lastHandledStartRequestRef.current) {
-      return
+    if (
+      startRequestNonce <= 0 ||
+      startRequestNonce === lastHandledStartRequestRef.current
+    ) {
+      return;
     }
 
-    lastHandledStartRequestRef.current = startRequestNonce
+    lastHandledStartRequestRef.current = startRequestNonce;
 
     if (!generalSettings || isStartingOptimization || isSavingPreferences) {
-      return
+      return;
     }
 
     if (generalSettings.askOptimizationPresetBeforeStart) {
-      setSelectedPreset(generalSettings.defaultOptimizationPreset)
-      setDontAskAgain(false)
-      setIsStartDialogOpen(true)
-      return
+      setSelectedPreset(generalSettings.defaultOptimizationPreset);
+      setDontAskAgain(false);
+      setIsStartDialogOpen(true);
+      return;
     }
 
-    void onStartOptimization(generalSettings.defaultOptimizationPreset)
-  }, [generalSettings, isSavingPreferences, isStartingOptimization, onStartOptimization, startRequestNonce])
+    void onStartOptimization(generalSettings.defaultOptimizationPreset);
+  }, [
+    generalSettings,
+    isSavingPreferences,
+    isStartingOptimization,
+    onStartOptimization,
+    startRequestNonce,
+  ]);
 
   const activeOverrides = useMemo(
     () => buildSparseOptimizationOverrides(advancedConfig, settingsPreset),
     [advancedConfig, settingsPreset],
-  )
+  );
 
   const activeOverrideCount = useMemo(
     () => Object.keys(activeOverrides).length,
     [activeOverrides],
-  )
+  );
 
-  const updateAdvancedConfig = <K extends keyof SAConfig>(key: K, value: SAConfig[K]) => {
-    setAdvancedConfig((current) => ({ ...current, [key]: value }))
-  }
+  const updateAdvancedConfig = <K extends keyof SAConfig>(
+    key: K,
+    value: SAConfig[K],
+  ) => {
+    setAdvancedConfig((current) => ({ ...current, [key]: value }));
+  };
 
   const updateNumericConfigField = (
     field: OptimizationSettingsNumericField,
@@ -274,116 +318,123 @@ export function OptimizationStartSheet({
       field === 'logInterval'
         ? { ...current, logging: { ...current.logging, logInterval: value } }
         : { ...current, [field]: value },
-    )
-  }
+    );
+  };
 
   const markFieldTouched = (field: OptimizationSettingsField) => {
-    setTouchedFields((current) => ({ ...current, [field]: true }))
-  }
+    setTouchedFields((current) => ({ ...current, [field]: true }));
+  };
 
   const validateAndCommitNumericField = (
     field: OptimizationSettingsNumericField,
     rawValue: string,
   ) => {
-    const result = parseOptimizationSettingsNumberField(field, rawValue)
+    const result = parseOptimizationSettingsNumberField(field, rawValue);
 
     if (!result.success) {
       setFieldErrors((current) => ({
         ...current,
         [field]: result.error.issues[0]?.message ?? 'Field tidak valid',
-      }))
-      return
+      }));
+      return;
     }
 
     setFieldErrors((current) => {
-      const next = { ...current }
-      delete next[field]
-      return next
-    })
-    updateNumericConfigField(field, result.data)
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+    updateNumericConfigField(field, result.data);
     setAdvancedDraft((current) => ({
       ...current,
       [field]: String(result.data),
-    }))
-  }
+    }));
+  };
 
   const updateNumericDraftField = (
     field: OptimizationSettingsNumericField,
     rawValue: string,
   ) => {
-    setAdvancedDraft((current) => ({ ...current, [field]: rawValue }))
+    setAdvancedDraft((current) => ({ ...current, [field]: rawValue }));
 
-    const result = parseOptimizationSettingsNumberField(field, rawValue)
+    const result = parseOptimizationSettingsNumberField(field, rawValue);
 
     if (result.success) {
-      updateNumericConfigField(field, result.data)
+      updateNumericConfigField(field, result.data);
       setFieldErrors((current) => {
-        if (!current[field]) return current
+        if (!current[field]) return current;
 
-        const next = { ...current }
-        delete next[field]
-        return next
-      })
+        const next = { ...current };
+        delete next[field];
+        return next;
+      });
     }
-  }
+  };
 
   const getFieldError = (field: OptimizationSettingsField) =>
-    touchedFields[field] ? fieldErrors[field] : undefined
+    touchedFields[field] ? fieldErrors[field] : undefined;
 
   const syncDraftToPreset = (config: SAConfig) => {
-    setAdvancedConfig(config)
-    setAdvancedDraft(buildOptimizationSettingsDraft(config))
-    setFieldErrors({})
-    setTouchedFields({})
-  }
+    setAdvancedConfig(config);
+    setAdvancedDraft(buildOptimizationSettingsDraft(config));
+    setFieldErrors({});
+    setTouchedFields({});
+  };
 
   const handlePresetChange = (nextPreset: OptimizationPreset) => {
-    const currentOverrides = buildSparseOptimizationOverrides(advancedConfig, settingsPreset)
-    setSettingsPreset(nextPreset)
-    syncDraftToPreset(applyOptimizationAdvancedOverrides(nextPreset, currentOverrides))
-  }
+    const currentOverrides = buildSparseOptimizationOverrides(
+      advancedConfig,
+      settingsPreset,
+    );
+    setSettingsPreset(nextPreset);
+    syncDraftToPreset(
+      applyOptimizationAdvancedOverrides(nextPreset, currentOverrides),
+    );
+  };
 
   const handleResetAdvanced = () => {
-    syncDraftToPreset(getPresetConfig(settingsPreset))
-  }
+    syncDraftToPreset(getPresetConfig(settingsPreset));
+  };
 
   const handleOpenStart = async () => {
     if (!generalSettings || isStartingOptimization || isSavingPreferences) {
-      return
+      return;
     }
 
     if (generalSettings.askOptimizationPresetBeforeStart) {
-      setSelectedPreset(generalSettings.defaultOptimizationPreset)
-      setDontAskAgain(false)
-      setIsStartDialogOpen(true)
-      return
+      setSelectedPreset(generalSettings.defaultOptimizationPreset);
+      setDontAskAgain(false);
+      setIsStartDialogOpen(true);
+      return;
     }
 
-    await onStartOptimization(generalSettings.defaultOptimizationPreset)
-  }
+    await onStartOptimization(generalSettings.defaultOptimizationPreset);
+  };
 
   const handleSaveSettings = async () => {
-    const validation = validateOptimizationSettingsDraft(advancedDraft)
+    const validation = validateOptimizationSettingsDraft(advancedDraft);
 
     if (!validation.success) {
-      setFieldErrors(validation.fieldErrors)
+      setFieldErrors(validation.fieldErrors);
       setTouchedFields((current) => {
-        const next = { ...current }
+        const next = { ...current };
 
-        for (const field of Object.keys(validation.fieldErrors) as Array<OptimizationSettingsField>) {
-          next[field] = true
+        for (const field of Object.keys(
+          validation.fieldErrors,
+        ) as Array<OptimizationSettingsField>) {
+          next[field] = true;
         }
 
-        return next
-      })
-      toast.error(OPTIMIZATION_SETTINGS_CLIENT_ERROR_MESSAGE)
-      return
+        return next;
+      });
+      toast.error(OPTIMIZATION_SETTINGS_CLIENT_ERROR_MESSAGE);
+      return;
     }
 
-    setFieldErrors({})
-    setTouchedFields({})
-    setAdvancedConfig(validation.data)
-    setAdvancedDraft(buildOptimizationSettingsDraft(validation.data))
+    setFieldErrors({});
+    setTouchedFields({});
+    setAdvancedConfig(validation.data);
+    setAdvancedDraft(buildOptimizationSettingsDraft(validation.data));
 
     await onSavePreferences({
       defaultOptimizationPreset: settingsPreset,
@@ -392,26 +443,30 @@ export function OptimizationStartSheet({
         validation.data,
         settingsPreset,
       ),
-    })
-    setIsSettingsOpen(false)
-  }
+    });
+    setIsSettingsOpen(false);
+  };
 
   const handleConfirmStart = async () => {
     if (dontAskAgain) {
       await onSavePreferences({
         defaultOptimizationPreset: selectedPreset,
         askOptimizationPresetBeforeStart: false,
-        optimizationAdvancedOverrides: generalSettings?.optimizationAdvancedOverrides,
-      })
+        optimizationAdvancedOverrides:
+          generalSettings?.optimizationAdvancedOverrides,
+      });
     }
 
-    await onStartOptimization(selectedPreset)
-    setIsStartDialogOpen(false)
-    setDontAskAgain(false)
-  }
+    await onStartOptimization(selectedPreset);
+    setIsStartDialogOpen(false);
+    setDontAskAgain(false);
+  };
 
-  const isBusy = isStartingOptimization || isSavingPreferences || !generalSettings
-  const defaultPresetMeta = getPresetMeta(generalSettings?.defaultOptimizationPreset ?? 'FAST')
+  const isBusy =
+    isStartingOptimization || isSavingPreferences || !generalSettings;
+  const defaultPresetMeta = getPresetMeta(
+    generalSettings?.defaultOptimizationPreset ?? 'FAST',
+  );
 
   return (
     <>
@@ -442,8 +497,8 @@ export function OptimizationStartSheet({
       </div>
 
       <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+          <DialogHeader className="shrink-0 border-b px-4 py-5 sm:px-6">
             <DialogTitle className="flex items-center gap-2">
               <Settings2 className="size-5" />
               Optimization Settings
@@ -454,20 +509,26 @@ export function OptimizationStartSheet({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-5">
-            <Card className="border-transparent bg-muted/10 py-0 shadow-sm shadow-black/5">
-              <CardContent className="space-y-5 p-5">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
+            <div className="space-y-8">
+              <section
+                className="space-y-4"
+                aria-labelledby="general-preferences-heading"
+              >
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold tracking-tight">
+                  <h2
+                    id="general-preferences-heading"
+                    className="text-sm font-semibold tracking-tight"
+                  >
                     General preferences
-                  </p>
-                  <p className="text-xs text-muted-foreground">
+                  </h2>
+                  <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
                     Atur preset default dan perilaku saat memulai optimasi dari
                     halaman ini.
                   </p>
                 </div>
 
-                <div className="space-y-4 rounded-xl bg-muted/25 p-4">
+                <div className="grid gap-5 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="default-preset">Default preset</Label>
                     <Select
@@ -487,14 +548,14 @@ export function OptimizationStartSheet({
                         ))}
                       </SelectContent>
                     </Select>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs leading-relaxed text-muted-foreground">
                       Default saat ini: {getPresetMeta(settingsPreset).label}.
                       Runtime tetap mengikuti baseline preset backend, lalu
                       advanced override diterapkan di atasnya.
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between rounded-xl bg-background/70 px-4 py-3">
+                  <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 bg-muted/20 px-3 py-3">
                     <div className="space-y-1">
                       <Label
                         htmlFor="ask-before-start"
@@ -514,24 +575,32 @@ export function OptimizationStartSheet({
                     />
                   </div>
                 </div>
+              </section>
 
-                <div className="space-y-4 rounded-xl bg-background/60 p-4 shadow-inner shadow-black/5">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold">Advanced settings</p>
-                      <p className="text-xs text-muted-foreground">
-                        {activeOverrideCount} override aktif di atas preset{' '}
-                        {getPresetMeta(settingsPreset).label}.
-                      </p>
-                    </div>
+              <section
+                className="space-y-4 border-t pt-6"
+                aria-labelledby="advanced-settings-heading"
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <h2
+                      id="advanced-settings-heading"
+                      className="text-sm font-semibold"
+                    >
+                      Advanced settings
+                    </h2>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      {activeOverrideCount} override aktif di atas preset{' '}
+                      {getPresetMeta(settingsPreset).label}.
+                    </p>
                     {activeOverrideCount > 0 ? (
-                      <Badge variant="secondary">
+                      <Badge variant="outline" className="mt-2">
                         {activeOverrideCount} overrides
                       </Badge>
                     ) : null}
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <Button
                       type="button"
                       variant="outline"
@@ -553,636 +622,683 @@ export function OptimizationStartSheet({
                       onClick={handleResetAdvanced}
                     >
                       <RotateCcw className="mr-2 size-4" />
-                      Reset to preset defaults
+                      Reset overrides
                     </Button>
                   </div>
-
-                  <div className="rounded-lg bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-                    Override hanya diterapkan pada flow start berbasis preset.
-                    Legacy raw-parameters payload tetap berjalan tanpa
-                    dipengaruhi settings global ini.
-                  </div>
                 </div>
-              </CardContent>
-            </Card>
 
-            {isAdvancedOpen ? (
-              <div className="space-y-4">
-                <Card className="mt-5 border-transparent bg-muted/10 shadow-sm shadow-black/5">
-                  <CardHeader>
-                    <CardTitle className="text-base">Core SA</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-3 p-5 pt-0">
-                    <NumberField
-                      id="initial-temperature"
-                      label="Initial temperature"
-                      value={advancedDraft.initialTemperature}
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'initialTemperature',
-                      )}
-                      error={getFieldError('initialTemperature')}
-                      onBlur={() => {
-                        markFieldTouched('initialTemperature')
-                        validateAndCommitNumericField(
-                          'initialTemperature',
-                          advancedDraft.initialTemperature,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField('initialTemperature', value)
-                      }
-                    />
-                    <NumberField
-                      id="min-temperature"
-                      label="Min temperature"
-                      value={advancedDraft.minTemperature}
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'minTemperature',
-                      )}
-                      error={getFieldError('minTemperature')}
-                      step="0.0000001"
-                      onBlur={() => {
-                        markFieldTouched('minTemperature')
-                        validateAndCommitNumericField(
-                          'minTemperature',
-                          advancedDraft.minTemperature,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField('minTemperature', value)
-                      }
-                    />
-                    <NumberField
-                      id="cooling-rate"
-                      label="Cooling rate"
-                      value={advancedDraft.coolingRate}
-                      overridden={isOverridden(activeOverrides, 'coolingRate')}
-                      error={getFieldError('coolingRate')}
-                      step="0.0001"
-                      onBlur={() => {
-                        markFieldTouched('coolingRate')
-                        validateAndCommitNumericField(
-                          'coolingRate',
-                          advancedDraft.coolingRate,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField('coolingRate', value)
-                      }
-                    />
-                    <NumberField
-                      id="max-iterations"
-                      label="Max iterations"
-                      value={advancedDraft.maxIterations}
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'maxIterations',
-                      )}
-                      error={getFieldError('maxIterations')}
-                      onBlur={() => {
-                        markFieldTouched('maxIterations')
-                        validateAndCommitNumericField(
-                          'maxIterations',
-                          advancedDraft.maxIterations,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField('maxIterations', value)
-                      }
-                    />
-                    <NumberField
-                      id="hard-constraint-weight"
-                      label="Hard constraint weight"
-                      value={advancedDraft.hardConstraintWeight}
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'hardConstraintWeight',
-                      )}
-                      error={getFieldError('hardConstraintWeight')}
-                      onBlur={() => {
-                        markFieldTouched('hardConstraintWeight')
-                        validateAndCommitNumericField(
-                          'hardConstraintWeight',
-                          advancedDraft.hardConstraintWeight,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField('hardConstraintWeight', value)
-                      }
-                    />
-                    <FieldShell
-                      label="Operator selection mode"
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'operatorSelectionMode',
-                      )}
-                    >
-                      <Select
-                        value={advancedDraft.operatorSelectionMode}
-                        onValueChange={(value) => {
-                          setAdvancedDraft((current) => ({
-                            ...current,
-                            operatorSelectionMode:
-                              value as SAConfig['operatorSelectionMode'],
-                          }))
-                          updateAdvancedConfig(
-                            'operatorSelectionMode',
-                            value as SAConfig['operatorSelectionMode'],
-                          )
-                        }}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="hybrid">Hybrid</SelectItem>
-                          <SelectItem value="roulette-wheel">
-                            Roulette wheel
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </FieldShell>
-                  </CardContent>
-                </Card>
+                <div className="rounded-lg border border-dashed border-border/70 bg-muted/25 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                  Override hanya diterapkan pada flow start berbasis preset.
+                  Legacy raw-parameters payload tetap berjalan tanpa dipengaruhi
+                  settings global ini.
+                </div>
+              </section>
 
-                <Card className="mt-5 border-transparent bg-muted/10 shadow-sm shadow-black/5">
-                  <CardHeader>
-                    <CardTitle className="text-base">
-                      Reheating & Logging
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-3 p-5 pt-0">
-                    <NumberField
-                      id="reheating-threshold"
-                      label="Reheating threshold"
-                      value={advancedDraft.reheatingThreshold}
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'reheatingThreshold',
-                      )}
-                      error={getFieldError('reheatingThreshold')}
-                      onBlur={() => {
-                        markFieldTouched('reheatingThreshold')
-                        validateAndCommitNumericField(
-                          'reheatingThreshold',
-                          advancedDraft.reheatingThreshold,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField('reheatingThreshold', value)
-                      }
-                    />
-                    <NumberField
-                      id="reheating-factor"
-                      label="Reheating factor"
-                      value={advancedDraft.reheatingFactor}
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'reheatingFactor',
-                      )}
-                      error={getFieldError('reheatingFactor')}
-                      onBlur={() => {
-                        markFieldTouched('reheatingFactor')
-                        validateAndCommitNumericField(
-                          'reheatingFactor',
-                          advancedDraft.reheatingFactor,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField('reheatingFactor', value)
-                      }
-                    />
-                    <NumberField
-                      id="max-reheats"
-                      label="Max reheats"
-                      value={advancedDraft.maxReheats}
-                      overridden={isOverridden(activeOverrides, 'maxReheats')}
-                      error={getFieldError('maxReheats')}
-                      onBlur={() => {
-                        markFieldTouched('maxReheats')
-                        validateAndCommitNumericField(
-                          'maxReheats',
-                          advancedDraft.maxReheats,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField('maxReheats', value)
-                      }
-                    />
-                    <NumberField
-                      id="log-interval"
-                      label="Log interval"
-                      value={advancedDraft.logInterval}
-                      overridden={isOverridden(activeOverrides, 'logInterval')}
-                      helper="Jumlah iterasi antar log/progress persistence ke worker history."
-                      error={getFieldError('logInterval')}
-                      onBlur={() => {
-                        markFieldTouched('logInterval')
-                        validateAndCommitNumericField(
-                          'logInterval',
-                          advancedDraft.logInterval,
-                        )
-                      }}
-                      onChange={(value) => updateNumericDraftField('logInterval', value)}
-                    />
-                  </CardContent>
-                </Card>
-
-                <Card className="mt-5 border-transparent bg-muted/10 shadow-sm shadow-black/5">
-                  <CardHeader>
-                    <CardTitle className="text-base">Tabu Search</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-3 p-5 pt-0">
-                    <FieldShell
-                      label="Enable Tabu Search"
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'tabuSearchEnabled',
-                      )}
-                    >
-                      <Switch
-                        checked={advancedDraft.tabuSearchEnabled}
-                        onCheckedChange={(value) => {
-                          setAdvancedDraft((current) => ({
-                            ...current,
-                            tabuSearchEnabled: value,
-                          }))
-                          updateAdvancedConfig('tabuSearchEnabled', value)
-                        }}
-                      />
-                    </FieldShell>
-                    <NumberField
-                      id="tabu-tenure"
-                      label="Tabu tenure"
-                      value={advancedDraft.tabuTenure}
-                      overridden={isOverridden(activeOverrides, 'tabuTenure')}
-                      error={getFieldError('tabuTenure')}
-                      onBlur={() => {
-                        markFieldTouched('tabuTenure')
-                        validateAndCommitNumericField(
-                          'tabuTenure',
-                          advancedDraft.tabuTenure,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField('tabuTenure', value)
-                      }
-                    />
-                    <NumberField
-                      id="max-tabu-list-size"
-                      label="Max tabu list size"
-                      value={advancedDraft.maxTabuListSize}
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'maxTabuListSize',
-                      )}
-                      error={getFieldError('maxTabuListSize')}
-                      onBlur={() => {
-                        markFieldTouched('maxTabuListSize')
-                        validateAndCommitNumericField(
-                          'maxTabuListSize',
-                          advancedDraft.maxTabuListSize,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField('maxTabuListSize', value)
-                      }
-                    />
-                    <FieldShell
-                      label="Aspiration enabled"
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'aspirationEnabled',
-                      )}
-                    >
-                      <Switch
-                        checked={advancedDraft.aspirationEnabled}
-                        onCheckedChange={(value) => {
-                          setAdvancedDraft((current) => ({
-                            ...current,
-                            aspirationEnabled: value,
-                          }))
-                          updateAdvancedConfig('aspirationEnabled', value)
-                        }}
-                      />
-                    </FieldShell>
-                  </CardContent>
-                </Card>
-
-                <Card className="hidden mt-5 border-transparent bg-muted/10 shadow-sm shadow-black/5">
-                  <CardHeader>
-                    <CardTitle className="text-base">Intensification</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-3 p-5 pt-0">
-                    <FieldShell
-                      label="Enable intensification"
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'enableIntensification',
-                      )}
-                    >
-                      <Switch
-                        checked={advancedDraft.enableIntensification}
-                        onCheckedChange={(value) => {
-                          setAdvancedDraft((current) => ({
-                            ...current,
-                            enableIntensification: value,
-                          }))
-                          updateAdvancedConfig('enableIntensification', value)
-                        }}
-                      />
-                    </FieldShell>
-                    <NumberField
-                      id="intensification-iterations"
-                      label="Intensification iterations"
-                      value={advancedDraft.intensificationIterations}
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'intensificationIterations',
-                      )}
-                      error={getFieldError('intensificationIterations')}
-                      onBlur={() => {
-                        markFieldTouched('intensificationIterations')
-                        validateAndCommitNumericField(
-                          'intensificationIterations',
-                          advancedDraft.intensificationIterations,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField(
-                          'intensificationIterations',
-                          value,
-                        )
-                      }
-                    />
-                    <NumberField
-                      id="max-intensification-attempts"
-                      label="Max intensification attempts"
-                      value={advancedDraft.maxIntensificationAttempts}
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'maxIntensificationAttempts',
-                      )}
-                      error={getFieldError('maxIntensificationAttempts')}
-                      onBlur={() => {
-                        markFieldTouched('maxIntensificationAttempts')
-                        validateAndCommitNumericField(
-                          'maxIntensificationAttempts',
-                          advancedDraft.maxIntensificationAttempts,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField(
-                          'maxIntensificationAttempts',
-                          value,
-                        )
-                      }
-                    />
-                    <NumberField
-                      id="intensification-stagnation-limit"
-                      label="Stagnation limit"
-                      value={advancedDraft.intensificationStagnationLimit}
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'intensificationStagnationLimit',
-                      )}
-                      error={getFieldError('intensificationStagnationLimit')}
-                      onBlur={() => {
-                        markFieldTouched('intensificationStagnationLimit')
-                        validateAndCommitNumericField(
-                          'intensificationStagnationLimit',
-                          advancedDraft.intensificationStagnationLimit,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField(
-                          'intensificationStagnationLimit',
-                          value,
-                        )
-                      }
-                    />
-                    <FieldShell
-                      label="Start temperature mode"
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'intensificationStartTemperatureMode',
-                      )}
-                    >
-                      <Select
-                        value={advancedDraft.intensificationStartTemperatureMode}
-                        onValueChange={(value) => {
-                          setAdvancedDraft((current) => ({
-                            ...current,
-                            intensificationStartTemperatureMode:
-                              value as SAConfig['intensificationStartTemperatureMode'],
-                          }))
-                          updateAdvancedConfig(
-                            'intensificationStartTemperatureMode',
-                            value as SAConfig['intensificationStartTemperatureMode'],
-                          )
-                        }}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="phase1-end">
-                            Phase 1 end
-                          </SelectItem>
-                          <SelectItem value="initial-reset">
-                            Initial reset
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </FieldShell>
-                    <NumberField
-                      id="intensification-start-temp-multiplier"
-                      label="Start temp multiplier"
-                      value={advancedDraft.intensificationStartTempMultiplier}
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'intensificationStartTempMultiplier',
-                      )}
-                      error={getFieldError('intensificationStartTempMultiplier')}
-                      step="0.000001"
-                      onBlur={() => {
-                        markFieldTouched('intensificationStartTempMultiplier')
-                        validateAndCommitNumericField(
-                          'intensificationStartTempMultiplier',
-                          advancedDraft.intensificationStartTempMultiplier,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField(
-                          'intensificationStartTempMultiplier',
-                          value,
-                        )
-                      }
-                    />
-                    <NumberField
-                      id="intensification-start-temp-cap-ratio"
-                      label="Start temp cap ratio"
-                      value={advancedDraft.intensificationStartTempCapRatio}
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'intensificationStartTempCapRatio',
-                      )}
-                      error={getFieldError('intensificationStartTempCapRatio')}
-                      step="0.000001"
-                      onBlur={() => {
-                        markFieldTouched('intensificationStartTempCapRatio')
-                        validateAndCommitNumericField(
-                          'intensificationStartTempCapRatio',
-                          advancedDraft.intensificationStartTempCapRatio,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField(
-                          'intensificationStartTempCapRatio',
-                          value,
-                        )
-                      }
-                    />
-                    <FieldShell
-                      label="Use tabu during intensification"
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'intensificationUseTabu',
-                      )}
-                    >
-                      <Switch
-                        checked={advancedDraft.intensificationUseTabu}
-                        onCheckedChange={(value) => {
-                          setAdvancedDraft((current) => ({
-                            ...current,
-                            intensificationUseTabu: value,
-                          }))
-                          updateAdvancedConfig('intensificationUseTabu', value)
-                        }}
-                      />
-                    </FieldShell>
-                    <NumberField
-                      id="intensification-targeted-selection-rate"
-                      label="Targeted selection rate"
-                      value={advancedDraft.intensificationTargetedSelectionRate}
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'intensificationTargetedSelectionRate',
-                      )}
-                      error={getFieldError('intensificationTargetedSelectionRate')}
-                      step="0.01"
-                      onBlur={() => {
-                        markFieldTouched('intensificationTargetedSelectionRate')
-                        validateAndCommitNumericField(
-                          'intensificationTargetedSelectionRate',
-                          advancedDraft.intensificationTargetedSelectionRate,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField(
-                          'intensificationTargetedSelectionRate',
-                          value,
-                        )
-                      }
-                    />
-                    <NumberField
-                      id="intensification-early-stop-no-best-improve"
-                      label="Early stop no-best-improve"
-                      value={
-                        advancedDraft.intensificationEarlyStopNoBestImproveIterations
-                      }
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'intensificationEarlyStopNoBestImproveIterations',
-                      )}
-                      error={getFieldError(
-                        'intensificationEarlyStopNoBestImproveIterations',
-                      )}
-                      onBlur={() => {
-                        markFieldTouched(
-                          'intensificationEarlyStopNoBestImproveIterations',
-                        )
-                        validateAndCommitNumericField(
-                          'intensificationEarlyStopNoBestImproveIterations',
-                          advancedDraft.intensificationEarlyStopNoBestImproveIterations,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField(
-                          'intensificationEarlyStopNoBestImproveIterations',
-                          value,
-                        )
-                      }
-                    />
-                    <NumberField
-                      id="intensification-budget-fraction-of-max-iterations"
-                      label="Budget fraction of max iterations"
-                      value={
-                        advancedDraft.intensificationBudgetFractionOfMaxIterations
-                      }
-                      overridden={isOverridden(
-                        activeOverrides,
-                        'intensificationBudgetFractionOfMaxIterations',
-                      )}
-                      error={getFieldError(
-                        'intensificationBudgetFractionOfMaxIterations',
-                      )}
-                      step="0.01"
-                      onBlur={() => {
-                        markFieldTouched(
-                          'intensificationBudgetFractionOfMaxIterations',
-                        )
-                        validateAndCommitNumericField(
-                          'intensificationBudgetFractionOfMaxIterations',
-                          advancedDraft.intensificationBudgetFractionOfMaxIterations,
-                        )
-                      }}
-                      onChange={(value) =>
-                        updateNumericDraftField(
-                          'intensificationBudgetFractionOfMaxIterations',
-                          value,
-                        )
-                      }
-                    />
-                    <div>
-                      <FieldShell
-                        label="Targeted operator names"
+              {isAdvancedOpen ? (
+                <div className="space-y-6">
+                  <Card className="border-border/60 bg-muted/10 shadow-none">
+                    <CardHeader className="px-4 pb-3 pt-4 sm:px-5">
+                      <CardTitle className="text-base">Core SA</CardTitle>
+                      <CardDescription>
+                        Parameter utama simulated annealing.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid gap-x-5 gap-y-4 px-4 pb-5 sm:grid-cols-2 sm:px-5">
+                      <NumberField
+                        id="initial-temperature"
+                        label="Initial temperature"
+                        value={advancedDraft.initialTemperature}
                         overridden={isOverridden(
                           activeOverrides,
-                          'intensificationTargetedOperatorNames',
+                          'initialTemperature',
                         )}
-                        helper="Pisahkan nama operator dengan koma atau baris baru."
+                        error={getFieldError('initialTemperature')}
+                        onBlur={() => {
+                          markFieldTouched('initialTemperature');
+                          validateAndCommitNumericField(
+                            'initialTemperature',
+                            advancedDraft.initialTemperature,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField('initialTemperature', value)
+                        }
+                      />
+                      <NumberField
+                        id="min-temperature"
+                        label="Min temperature"
+                        value={advancedDraft.minTemperature}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'minTemperature',
+                        )}
+                        error={getFieldError('minTemperature')}
+                        step="0.0000001"
+                        onBlur={() => {
+                          markFieldTouched('minTemperature');
+                          validateAndCommitNumericField(
+                            'minTemperature',
+                            advancedDraft.minTemperature,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField('minTemperature', value)
+                        }
+                      />
+                      <NumberField
+                        id="cooling-rate"
+                        label="Cooling rate"
+                        value={advancedDraft.coolingRate}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'coolingRate',
+                        )}
+                        error={getFieldError('coolingRate')}
+                        step="0.0001"
+                        onBlur={() => {
+                          markFieldTouched('coolingRate');
+                          validateAndCommitNumericField(
+                            'coolingRate',
+                            advancedDraft.coolingRate,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField('coolingRate', value)
+                        }
+                      />
+                      <NumberField
+                        id="max-iterations"
+                        label="Max iterations"
+                        value={advancedDraft.maxIterations}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'maxIterations',
+                        )}
+                        error={getFieldError('maxIterations')}
+                        onBlur={() => {
+                          markFieldTouched('maxIterations');
+                          validateAndCommitNumericField(
+                            'maxIterations',
+                            advancedDraft.maxIterations,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField('maxIterations', value)
+                        }
+                      />
+                      <NumberField
+                        id="hard-constraint-weight"
+                        label="Hard constraint weight"
+                        value={advancedDraft.hardConstraintWeight}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'hardConstraintWeight',
+                        )}
+                        error={getFieldError('hardConstraintWeight')}
+                        onBlur={() => {
+                          markFieldTouched('hardConstraintWeight');
+                          validateAndCommitNumericField(
+                            'hardConstraintWeight',
+                            advancedDraft.hardConstraintWeight,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField('hardConstraintWeight', value)
+                        }
+                      />
+                      <FieldShell
+                        label="Operator selection mode"
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'operatorSelectionMode',
+                        )}
                       >
-                        <Textarea
-                          rows={4}
-                          value={advancedDraft.intensificationTargetedOperatorNames}
-                          onChange={(event) => {
+                        <Select
+                          value={advancedDraft.operatorSelectionMode}
+                          onValueChange={(value) => {
                             setAdvancedDraft((current) => ({
                               ...current,
-                              intensificationTargetedOperatorNames:
-                                event.target.value,
-                            }))
+                              operatorSelectionMode:
+                                value as SAConfig['operatorSelectionMode'],
+                            }));
                             updateAdvancedConfig(
-                              'intensificationTargetedOperatorNames',
-                              parseOperatorNames(event.target.value),
-                            )
+                              'operatorSelectionMode',
+                              value as SAConfig['operatorSelectionMode'],
+                            );
+                          }}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="hybrid">Hybrid</SelectItem>
+                            <SelectItem value="roulette-wheel">
+                              Roulette wheel
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </FieldShell>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="border-border/60 bg-muted/10 shadow-none">
+                    <CardHeader className="px-4 pb-3 pt-4 sm:px-5">
+                      <CardTitle className="text-base">
+                        Reheating & Logging
+                      </CardTitle>
+                      <CardDescription>
+                        Atur pengulangan suhu dan pencatatan progress.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid gap-x-5 gap-y-4 px-4 pb-5 sm:grid-cols-2 sm:px-5">
+                      <NumberField
+                        id="reheating-threshold"
+                        label="Reheating threshold"
+                        value={advancedDraft.reheatingThreshold}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'reheatingThreshold',
+                        )}
+                        error={getFieldError('reheatingThreshold')}
+                        onBlur={() => {
+                          markFieldTouched('reheatingThreshold');
+                          validateAndCommitNumericField(
+                            'reheatingThreshold',
+                            advancedDraft.reheatingThreshold,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField('reheatingThreshold', value)
+                        }
+                      />
+                      <NumberField
+                        id="reheating-factor"
+                        label="Reheating factor"
+                        value={advancedDraft.reheatingFactor}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'reheatingFactor',
+                        )}
+                        error={getFieldError('reheatingFactor')}
+                        onBlur={() => {
+                          markFieldTouched('reheatingFactor');
+                          validateAndCommitNumericField(
+                            'reheatingFactor',
+                            advancedDraft.reheatingFactor,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField('reheatingFactor', value)
+                        }
+                      />
+                      <NumberField
+                        id="max-reheats"
+                        label="Max reheats"
+                        value={advancedDraft.maxReheats}
+                        overridden={isOverridden(activeOverrides, 'maxReheats')}
+                        error={getFieldError('maxReheats')}
+                        onBlur={() => {
+                          markFieldTouched('maxReheats');
+                          validateAndCommitNumericField(
+                            'maxReheats',
+                            advancedDraft.maxReheats,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField('maxReheats', value)
+                        }
+                      />
+                      <NumberField
+                        id="log-interval"
+                        label="Log interval"
+                        value={advancedDraft.logInterval}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'logInterval',
+                        )}
+                        helper="Jumlah iterasi antar log/progress persistence ke worker history."
+                        error={getFieldError('logInterval')}
+                        onBlur={() => {
+                          markFieldTouched('logInterval');
+                          validateAndCommitNumericField(
+                            'logInterval',
+                            advancedDraft.logInterval,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField('logInterval', value)
+                        }
+                      />
+                    </CardContent>
+                  </Card>
+
+                  <Card className="border-border/60 bg-muted/10 shadow-none">
+                    <CardHeader className="px-4 pb-3 pt-4 sm:px-5">
+                      <CardTitle className="text-base">Tabu Search</CardTitle>
+                      <CardDescription>
+                        Parameter pencarian tabu untuk menghindari solusi
+                        berulang.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid gap-x-5 gap-y-4 px-4 pb-5 sm:grid-cols-2 sm:px-5">
+                      <FieldShell
+                        label="Enable Tabu Search"
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'tabuSearchEnabled',
+                        )}
+                      >
+                        <Switch
+                          checked={advancedDraft.tabuSearchEnabled}
+                          onCheckedChange={(value) => {
+                            setAdvancedDraft((current) => ({
+                              ...current,
+                              tabuSearchEnabled: value,
+                            }));
+                            updateAdvancedConfig('tabuSearchEnabled', value);
                           }}
                         />
                       </FieldShell>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            ) : null}
+                      <NumberField
+                        id="tabu-tenure"
+                        label="Tabu tenure"
+                        value={advancedDraft.tabuTenure}
+                        overridden={isOverridden(activeOverrides, 'tabuTenure')}
+                        error={getFieldError('tabuTenure')}
+                        onBlur={() => {
+                          markFieldTouched('tabuTenure');
+                          validateAndCommitNumericField(
+                            'tabuTenure',
+                            advancedDraft.tabuTenure,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField('tabuTenure', value)
+                        }
+                      />
+                      <NumberField
+                        id="max-tabu-list-size"
+                        label="Max tabu list size"
+                        value={advancedDraft.maxTabuListSize}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'maxTabuListSize',
+                        )}
+                        error={getFieldError('maxTabuListSize')}
+                        onBlur={() => {
+                          markFieldTouched('maxTabuListSize');
+                          validateAndCommitNumericField(
+                            'maxTabuListSize',
+                            advancedDraft.maxTabuListSize,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField('maxTabuListSize', value)
+                        }
+                      />
+                      <FieldShell
+                        label="Aspiration enabled"
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'aspirationEnabled',
+                        )}
+                      >
+                        <Switch
+                          checked={advancedDraft.aspirationEnabled}
+                          onCheckedChange={(value) => {
+                            setAdvancedDraft((current) => ({
+                              ...current,
+                              aspirationEnabled: value,
+                            }));
+                            updateAdvancedConfig('aspirationEnabled', value);
+                          }}
+                        />
+                      </FieldShell>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="hidden mt-5 border-transparent bg-muted/10 shadow-sm shadow-black/5">
+                    <CardHeader>
+                      <CardTitle className="text-base">
+                        Intensification
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid gap-3 p-5 pt-0">
+                      <FieldShell
+                        label="Enable intensification"
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'enableIntensification',
+                        )}
+                      >
+                        <Switch
+                          checked={advancedDraft.enableIntensification}
+                          onCheckedChange={(value) => {
+                            setAdvancedDraft((current) => ({
+                              ...current,
+                              enableIntensification: value,
+                            }));
+                            updateAdvancedConfig(
+                              'enableIntensification',
+                              value,
+                            );
+                          }}
+                        />
+                      </FieldShell>
+                      <NumberField
+                        id="intensification-iterations"
+                        label="Intensification iterations"
+                        value={advancedDraft.intensificationIterations}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'intensificationIterations',
+                        )}
+                        error={getFieldError('intensificationIterations')}
+                        onBlur={() => {
+                          markFieldTouched('intensificationIterations');
+                          validateAndCommitNumericField(
+                            'intensificationIterations',
+                            advancedDraft.intensificationIterations,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField(
+                            'intensificationIterations',
+                            value,
+                          )
+                        }
+                      />
+                      <NumberField
+                        id="max-intensification-attempts"
+                        label="Max intensification attempts"
+                        value={advancedDraft.maxIntensificationAttempts}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'maxIntensificationAttempts',
+                        )}
+                        error={getFieldError('maxIntensificationAttempts')}
+                        onBlur={() => {
+                          markFieldTouched('maxIntensificationAttempts');
+                          validateAndCommitNumericField(
+                            'maxIntensificationAttempts',
+                            advancedDraft.maxIntensificationAttempts,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField(
+                            'maxIntensificationAttempts',
+                            value,
+                          )
+                        }
+                      />
+                      <NumberField
+                        id="intensification-stagnation-limit"
+                        label="Stagnation limit"
+                        value={advancedDraft.intensificationStagnationLimit}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'intensificationStagnationLimit',
+                        )}
+                        error={getFieldError('intensificationStagnationLimit')}
+                        onBlur={() => {
+                          markFieldTouched('intensificationStagnationLimit');
+                          validateAndCommitNumericField(
+                            'intensificationStagnationLimit',
+                            advancedDraft.intensificationStagnationLimit,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField(
+                            'intensificationStagnationLimit',
+                            value,
+                          )
+                        }
+                      />
+                      <FieldShell
+                        label="Start temperature mode"
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'intensificationStartTemperatureMode',
+                        )}
+                      >
+                        <Select
+                          value={
+                            advancedDraft.intensificationStartTemperatureMode
+                          }
+                          onValueChange={(value) => {
+                            setAdvancedDraft((current) => ({
+                              ...current,
+                              intensificationStartTemperatureMode:
+                                value as SAConfig['intensificationStartTemperatureMode'],
+                            }));
+                            updateAdvancedConfig(
+                              'intensificationStartTemperatureMode',
+                              value as SAConfig['intensificationStartTemperatureMode'],
+                            );
+                          }}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="phase1-end">
+                              Phase 1 end
+                            </SelectItem>
+                            <SelectItem value="initial-reset">
+                              Initial reset
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </FieldShell>
+                      <NumberField
+                        id="intensification-start-temp-multiplier"
+                        label="Start temp multiplier"
+                        value={advancedDraft.intensificationStartTempMultiplier}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'intensificationStartTempMultiplier',
+                        )}
+                        error={getFieldError(
+                          'intensificationStartTempMultiplier',
+                        )}
+                        step="0.000001"
+                        onBlur={() => {
+                          markFieldTouched(
+                            'intensificationStartTempMultiplier',
+                          );
+                          validateAndCommitNumericField(
+                            'intensificationStartTempMultiplier',
+                            advancedDraft.intensificationStartTempMultiplier,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField(
+                            'intensificationStartTempMultiplier',
+                            value,
+                          )
+                        }
+                      />
+                      <NumberField
+                        id="intensification-start-temp-cap-ratio"
+                        label="Start temp cap ratio"
+                        value={advancedDraft.intensificationStartTempCapRatio}
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'intensificationStartTempCapRatio',
+                        )}
+                        error={getFieldError(
+                          'intensificationStartTempCapRatio',
+                        )}
+                        step="0.000001"
+                        onBlur={() => {
+                          markFieldTouched('intensificationStartTempCapRatio');
+                          validateAndCommitNumericField(
+                            'intensificationStartTempCapRatio',
+                            advancedDraft.intensificationStartTempCapRatio,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField(
+                            'intensificationStartTempCapRatio',
+                            value,
+                          )
+                        }
+                      />
+                      <FieldShell
+                        label="Use tabu during intensification"
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'intensificationUseTabu',
+                        )}
+                      >
+                        <Switch
+                          checked={advancedDraft.intensificationUseTabu}
+                          onCheckedChange={(value) => {
+                            setAdvancedDraft((current) => ({
+                              ...current,
+                              intensificationUseTabu: value,
+                            }));
+                            updateAdvancedConfig(
+                              'intensificationUseTabu',
+                              value,
+                            );
+                          }}
+                        />
+                      </FieldShell>
+                      <NumberField
+                        id="intensification-targeted-selection-rate"
+                        label="Targeted selection rate"
+                        value={
+                          advancedDraft.intensificationTargetedSelectionRate
+                        }
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'intensificationTargetedSelectionRate',
+                        )}
+                        error={getFieldError(
+                          'intensificationTargetedSelectionRate',
+                        )}
+                        step="0.01"
+                        onBlur={() => {
+                          markFieldTouched(
+                            'intensificationTargetedSelectionRate',
+                          );
+                          validateAndCommitNumericField(
+                            'intensificationTargetedSelectionRate',
+                            advancedDraft.intensificationTargetedSelectionRate,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField(
+                            'intensificationTargetedSelectionRate',
+                            value,
+                          )
+                        }
+                      />
+                      <NumberField
+                        id="intensification-early-stop-no-best-improve"
+                        label="Early stop no-best-improve"
+                        value={
+                          advancedDraft.intensificationEarlyStopNoBestImproveIterations
+                        }
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'intensificationEarlyStopNoBestImproveIterations',
+                        )}
+                        error={getFieldError(
+                          'intensificationEarlyStopNoBestImproveIterations',
+                        )}
+                        onBlur={() => {
+                          markFieldTouched(
+                            'intensificationEarlyStopNoBestImproveIterations',
+                          );
+                          validateAndCommitNumericField(
+                            'intensificationEarlyStopNoBestImproveIterations',
+                            advancedDraft.intensificationEarlyStopNoBestImproveIterations,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField(
+                            'intensificationEarlyStopNoBestImproveIterations',
+                            value,
+                          )
+                        }
+                      />
+                      <NumberField
+                        id="intensification-budget-fraction-of-max-iterations"
+                        label="Budget fraction of max iterations"
+                        value={
+                          advancedDraft.intensificationBudgetFractionOfMaxIterations
+                        }
+                        overridden={isOverridden(
+                          activeOverrides,
+                          'intensificationBudgetFractionOfMaxIterations',
+                        )}
+                        error={getFieldError(
+                          'intensificationBudgetFractionOfMaxIterations',
+                        )}
+                        step="0.01"
+                        onBlur={() => {
+                          markFieldTouched(
+                            'intensificationBudgetFractionOfMaxIterations',
+                          );
+                          validateAndCommitNumericField(
+                            'intensificationBudgetFractionOfMaxIterations',
+                            advancedDraft.intensificationBudgetFractionOfMaxIterations,
+                          );
+                        }}
+                        onChange={(value) =>
+                          updateNumericDraftField(
+                            'intensificationBudgetFractionOfMaxIterations',
+                            value,
+                          )
+                        }
+                      />
+                      <div>
+                        <FieldShell
+                          label="Targeted operator names"
+                          overridden={isOverridden(
+                            activeOverrides,
+                            'intensificationTargetedOperatorNames',
+                          )}
+                          helper="Pisahkan nama operator dengan koma atau baris baru."
+                        >
+                          <Textarea
+                            rows={4}
+                            value={
+                              advancedDraft.intensificationTargetedOperatorNames
+                            }
+                            onChange={(event) => {
+                              setAdvancedDraft((current) => ({
+                                ...current,
+                                intensificationTargetedOperatorNames:
+                                  event.target.value,
+                              }));
+                              updateAdvancedConfig(
+                                'intensificationTargetedOperatorNames',
+                                parseOperatorNames(event.target.value),
+                              );
+                            }}
+                          />
+                        </FieldShell>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              ) : null}
+            </div>
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsSettingsOpen(false)}>
+          <DialogFooter className="shrink-0 border-t bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6">
+            <Button
+              className="w-full sm:w-auto"
+              variant="outline"
+              onClick={() => setIsSettingsOpen(false)}
+            >
               Cancel
             </Button>
             <Button
+              className="w-full sm:w-auto"
               disabled={isSavingPreferences}
               onClick={() => void handleSaveSettings()}
             >
@@ -1255,7 +1371,9 @@ export function OptimizationStartSheet({
                             ) : null}
                             <Badge
                               variant={
-                                tabuLabel === 'Tabu aktif' ? 'default' : 'outline'
+                                tabuLabel === 'Tabu aktif'
+                                  ? 'default'
+                                  : 'outline'
                               }
                             >
                               {tabuLabel}
