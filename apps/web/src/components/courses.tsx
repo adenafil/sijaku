@@ -157,6 +157,7 @@ export default function CoursesPage() {
     {
       key: 'programStudis',
       header: 'Program Studi',
+      className: 'hidden sm:table-cell',
       cell: (course) => (
         <div className="flex flex-wrap gap-1">
           {course.programStudis.length > 0 ? (
@@ -174,6 +175,7 @@ export default function CoursesPage() {
     {
       key: 'classes',
       header: 'Class',
+      className: 'hidden md:table-cell',
       cell: (course) => (
         <div>
           <div className="flex flex-wrap gap-1">
@@ -192,6 +194,7 @@ export default function CoursesPage() {
     {
       key: 'sks',
       header: 'SKS',
+      className: 'hidden md:table-cell',
       cell: (course) => (
         <div className="flex items-center gap-1">
           <GraduationCap className="size-3.5 text-muted-foreground" />
@@ -204,6 +207,7 @@ export default function CoursesPage() {
     {
       key: 'peserta',
       header: 'Students',
+      className: 'hidden lg:table-cell',
       cell: (course) => (
         <div className="flex items-center gap-1">
           <Users className="size-3.5 text-muted-foreground" />
@@ -214,6 +218,7 @@ export default function CoursesPage() {
     {
       key: 'lecturers',
       header: 'Lecturers',
+      className: 'hidden lg:table-cell',
       cell: (course) => {
         const lecturers = course.lecturers || []
 
@@ -318,8 +323,8 @@ export default function CoursesPage() {
         title="Courses"
         description="Manage course catalog"
       />
-      <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
-        <div className="mx-auto max-w-7xl space-y-6">
+      <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-6 lg:p-8">
+        <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6">
           {/* Page Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -336,7 +341,7 @@ export default function CoursesPage() {
               </div>
             </div>
             
-            <div className="flex gap-2">
+            <div className="flex max-w-full flex-wrap gap-2">
               <Button 
                 variant="outline"
                 onClick={() => setIsImportDialogOpen(true)}
@@ -375,7 +380,7 @@ export default function CoursesPage() {
             <CardHeader className="pb-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <CardTitle className="text-lg">All Courses</CardTitle>
-                <div className="relative max-w-sm">
+                <div className="relative w-full max-w-sm">
                   {isSearchBusy ? (
                     <Loader2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
                   ) : (

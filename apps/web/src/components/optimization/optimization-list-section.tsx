@@ -178,10 +178,10 @@ export function OptimizationListSection({
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Name</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-center">Hard V.</TableHead>
-                  <TableHead className="text-center">Soft V.</TableHead>
-                  <TableHead className="text-right">Best Cost</TableHead>
-                  <TableHead className="text-right">Created</TableHead>
+                  <TableHead className="hidden text-center sm:table-cell">Hard V.</TableHead>
+                  <TableHead className="hidden text-center sm:table-cell">Soft V.</TableHead>
+                  <TableHead className="hidden text-right md:table-cell">Best Cost</TableHead>
+                  <TableHead className="hidden text-right lg:table-cell">Created</TableHead>
                   <TableHead className="w-[50px]" />
                 </TableRow>
               </TableHeader>
@@ -227,7 +227,7 @@ export function OptimizationListSection({
                         ) : null}
                       </TableCell>
                       <TableCell>{getStatusBadge(item.status)}</TableCell>
-                      <TableCell className="text-center">
+                       <TableCell className="hidden text-center sm:table-cell">
                         {item.hardViolations !== undefined ? (
                           <span
                             className={`font-mono text-sm ${item.hardViolations === 0 ? 'text-green-600' : 'text-red-600'}`}
@@ -238,7 +238,7 @@ export function OptimizationListSection({
                           <span className="text-muted-foreground">-</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-center">
+                       <TableCell className="hidden text-center sm:table-cell">
                         {item.softViolations !== undefined ? (
                           <span className="font-mono text-sm text-yellow-600">
                             {item.softViolations}
@@ -247,10 +247,10 @@ export function OptimizationListSection({
                           <span className="text-muted-foreground">-</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-sm">
+                       <TableCell className="hidden text-right font-mono text-sm md:table-cell">
                         {item.bestCost !== undefined ? item.bestCost : '-'}
                       </TableCell>
-                      <TableCell className="text-right text-sm text-muted-foreground">
+                       <TableCell className="hidden text-right text-sm text-muted-foreground lg:table-cell">
                         {formatDate(item.createdAt)}
                       </TableCell>
                       <TableCell>
@@ -371,13 +371,13 @@ export function OptimizationListSection({
           </div>
           {/* Pagination Controls */}
           {meta && meta.totalPages > 1 && (
-            <div className="flex items-center justify-between px-2 pt-4 border-t">
-              <div className="text-sm text-muted-foreground">
+             <div className="flex flex-col gap-3 border-t px-2 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+               <div className="text-sm text-muted-foreground">
                 Showing {(meta.page - 1) * meta.pageSize + 1} -{' '}
                 {Math.min(meta.page * meta.pageSize, meta.totalItems)} of{' '}
                 {meta.totalItems} results
               </div>
-              <div className="flex items-center gap-2">
+               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -387,7 +387,7 @@ export function OptimizationListSection({
                   <ChevronLeft className="h-4 w-4 mr-1" />
                   Previous
                 </Button>
-                <div className="flex items-center gap-1">
+                 <div className="hidden items-center gap-1 sm:flex">
                   {Array.from({ length: meta.totalPages }, (_, i) => i + 1)
                     .filter((p) => {
                       // Show first page, last page, current page, and pages around current
@@ -429,7 +429,7 @@ export function OptimizationListSection({
                   <ChevronRight className="h-4 w-4 ml-1" />
                 </Button>
               </div>
-              <div className="flex items-center gap-2">
+               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">
                   Page size:
                 </span>

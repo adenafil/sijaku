@@ -44,13 +44,13 @@ export function ServerPaginationControls({
   const lastVisibleItem = Math.min(currentPage * pageSize, meta.total)
 
   return (
-    <div className="mt-4 flex items-center justify-between px-2">
-      <div className="text-sm text-muted-foreground">
+    <div className="mt-4 flex min-w-0 flex-col gap-3 px-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0 text-sm text-muted-foreground">
         Showing {firstVisibleItem}-{lastVisibleItem} of {meta.total}{' '}
         {resourceLabel}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Select
           value={String(pageSize)}
           onValueChange={(value) => onPageSizeChange(Number(value))}
@@ -86,7 +86,7 @@ export function ServerPaginationControls({
             <ChevronLeft className="h-4 w-4" />
           </Button>
 
-          <span className="px-3 py-2 text-sm">
+          <span className="px-2 py-2 text-sm sm:px-3">
             Page {currentPage} of {meta.totalPages}
           </span>
 

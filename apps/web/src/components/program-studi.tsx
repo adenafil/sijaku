@@ -123,8 +123,8 @@ export default function ProgramStudiPage() {
         title="Program Studi"
         description="Kelola master Program Studi yang digunakan di seluruh versi akademik."
       />
-      <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
-        <div className="mx-auto max-w-7xl space-y-6">
+      <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-6 lg:p-8">
+        <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <div className="flex items-center gap-3">

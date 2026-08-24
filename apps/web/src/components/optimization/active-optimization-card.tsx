@@ -110,8 +110,8 @@ export function ActiveOptimizationCard({
     <Card className="relative overflow-hidden border-primary/20 bg-gradient-to-br from-card via-card to-muted/30 shadow-lg">
       {/* Header with status */}
       <CardHeader className="pb-2">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
             <div className="relative flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
               <Activity className="h-5 w-5 text-primary" />
               <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5">
@@ -119,7 +119,7 @@ export function ActiveOptimizationCard({
                 <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" />
               </span>
             </div>
-            <div>
+            <div className="min-w-0">
               <CardTitle className="text-base font-semibold">Active Optimization</CardTitle>
               <CardDescription className="flex items-center gap-2 text-xs">
                 <span className="font-mono">{data.optimizationId.slice(0, 12)}...</span>
@@ -129,7 +129,7 @@ export function ActiveOptimizationCard({
               </CardDescription>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+           <div className="flex flex-wrap items-center gap-2">
             <Link to="/optimization/monitor/$id" params={{ id: data.optimizationId }}>
               <Button variant="outline" size="sm" className="h-8 gap-1.5">
                 <LineChart className="h-3.5 w-3.5" />

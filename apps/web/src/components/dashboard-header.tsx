@@ -106,9 +106,9 @@ export function DashboardHeader({ title, description }: DashboardHeaderProps) {
     <header className="sticky top-0 z-50 flex min-h-14 shrink-0 items-center gap-2 border-b border-border bg-background/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <SidebarTrigger className="-ml-1" />
       <Separator orientation="vertical" className="mr-2 h-4" />
-      <div className="flex flex-1 items-center gap-4">
-        <div>
-          <h1 className="text-lg font-semibold leading-none">{title}</h1>
+      <div className="flex min-w-0 flex-1 items-center gap-4">
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-semibold leading-none">{title}</h1>
           {description && (
             <p className="text-sm text-muted-foreground line-clamp-1">
               {description}
@@ -116,7 +116,7 @@ export function DashboardHeader({ title, description }: DashboardHeaderProps) {
           )}
         </div>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <div className="md:hidden">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

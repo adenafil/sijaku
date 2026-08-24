@@ -126,11 +126,11 @@ export function DataTable<T extends { id: string }>({
   const showBulkActions = totalSelected > 0
 
   return (
-    <div className={cn("space-y-4", className)}>
+    <div className={cn("min-w-0 max-w-full space-y-4", className)}>
       {/* Bulk Actions Bar */}
       {showBulkActions && (
-        <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg border">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-col gap-3 rounded-lg border bg-muted/50 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             <span className="text-sm font-medium">
               {totalSelected} selected
             </span>
@@ -184,7 +184,7 @@ export function DataTable<T extends { id: string }>({
       )}
 
       {/* Table */}
-      <div className="rounded-xl border border-border/60 overflow-hidden">
+      <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-border/60">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50 hover:bg-muted/50">

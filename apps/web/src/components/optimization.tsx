@@ -311,8 +311,8 @@ export default function OptimizationPage() {
         title="Optimization"
         description="Manage and monitor SA + Tabu Search optimization jobs"
       />
-      <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
-        <div className="mx-auto max-w-7xl space-y-6">
+      <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-6 lg:p-8">
+        <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-center gap-3">
