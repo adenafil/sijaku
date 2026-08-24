@@ -27,4 +27,16 @@ describe('optimization start sheet validation contract', () => {
     expect(source).toContain('setIsSettingsOpen(false)')
     expect(source).not.toContain("toast.error('Failed to save optimization settings')")
   })
+
+  it('keeps the preset dialog footer visible on short viewports', () => {
+    expect(source).toContain(
+      'flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-2xl',
+    )
+    expect(source).toContain(
+      'min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain',
+    )
+    expect(source).toContain('<DialogFooter className="shrink-0 border-t pt-4">')
+    expect(source).toContain('className="w-full sm:w-auto"')
+    expect(source).toContain('grid gap-3 md:grid-cols-3')
+  })
 })

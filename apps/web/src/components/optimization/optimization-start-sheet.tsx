@@ -1196,8 +1196,8 @@ export function OptimizationStartSheet({
       </Dialog>
 
       <Dialog open={isStartDialogOpen} onOpenChange={setIsStartDialogOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-2xl">
+          <DialogHeader className="shrink-0">
             <DialogTitle className="flex items-center gap-2">
               <TimerReset className="size-5" />
               Pilih preset optimasi
@@ -1209,93 +1209,101 @@ export function OptimizationStartSheet({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-3 md:grid-cols-3">
-            {PRESET_OPTIONS.map((option) => {
-              const isSelected = selectedPreset === option.value;
-              const effectiveConfig = applyOptimizationAdvancedOverrides(
-                option.value,
-                activeOverrides,
-              );
-              const tabuLabel = getTabuLabel(effectiveConfig);
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain">
+            <div className="grid gap-3 md:grid-cols-3">
+              {PRESET_OPTIONS.map((option) => {
+                const isSelected = selectedPreset === option.value;
+                const effectiveConfig = applyOptimizationAdvancedOverrides(
+                  option.value,
+                  activeOverrides,
+                );
+                const tabuLabel = getTabuLabel(effectiveConfig);
 
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={cn(
-                    'text-left transition-transform hover:-translate-y-0.5',
-                    isSelected
-                      ? 'rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-background'
-                      : '',
-                  )}
-                  onClick={() => setSelectedPreset(option.value)}
-                >
-                  <Card
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
                     className={cn(
-                      'h-full border-border/70 py-0',
+                      'text-left transition-transform hover:-translate-y-0.5',
                       isSelected
-                        ? 'border-primary/60 bg-primary/5'
-                        : 'bg-card/80',
+                        ? 'rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-background'
+                        : '',
                     )}
+                    onClick={() => setSelectedPreset(option.value)}
                   >
-                    <CardContent className="space-y-4 p-5">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-base font-semibold">
-                            {option.label}
-                          </p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {option.description}
-                          </p>
+                    <Card
+                      className={cn(
+                        'h-full border-border/70 py-0',
+                        isSelected
+                          ? 'border-primary/60 bg-primary/5'
+                          : 'bg-card/80',
+                      )}
+                    >
+                      <CardContent className="space-y-4 p-5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-base font-semibold">
+                              {option.label}
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {option.description}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 flex-col items-end gap-2">
+                            {option.value === defaultPresetMeta.value ? (
+                              <Badge variant="secondary">Default</Badge>
+                            ) : null}
+                            <Badge
+                              variant={
+                                tabuLabel === 'Tabu aktif' ? 'default' : 'outline'
+                              }
+                            >
+                              {tabuLabel}
+                            </Badge>
+                          </div>
                         </div>
-                        <div className="flex shrink-0 flex-col items-end gap-2">
-                          {option.value === defaultPresetMeta.value ? (
-                            <Badge variant="secondary">Default</Badge>
-                          ) : null}
-                          <Badge variant={tabuLabel === 'Tabu aktif' ? 'default' : 'outline'}>
-                            {tabuLabel}
-                          </Badge>
-                        </div>
-                      </div>
 
-                      <div className="rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-sm">
-                        <div className="flex items-center gap-2 font-medium">
-                          <Zap className="size-4 text-primary" />
-                          {option.estimate}
+                        <div className="rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-sm">
+                          <div className="flex items-center gap-2 font-medium">
+                            <Zap className="size-4 text-primary" />
+                            {option.estimate}
+                          </div>
                         </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </button>
-              );
-            })}
-          </div>
+                      </CardContent>
+                    </Card>
+                  </button>
+                );
+              })}
+            </div>
 
-          <div className="flex items-start gap-3 rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 py-3">
-            <Checkbox
-              id="dont-ask-again"
-              checked={dontAskAgain}
-              onCheckedChange={(checked) => setDontAskAgain(checked === true)}
-            />
-            <div className="space-y-1">
-              <Label htmlFor="dont-ask-again" className="text-sm font-medium">
-                Don&apos;t ask again
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                Start berikutnya akan langsung memakai preset{' '}
-                {getPresetMeta(selectedPreset).label} sebagai default global.
-              </p>
+            <div className="flex items-start gap-3 rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 py-3">
+              <Checkbox
+                id="dont-ask-again"
+                checked={dontAskAgain}
+                onCheckedChange={(checked) => setDontAskAgain(checked === true)}
+              />
+              <div className="space-y-1">
+                <Label htmlFor="dont-ask-again" className="text-sm font-medium">
+                  Don&apos;t ask again
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Start berikutnya akan langsung memakai preset{' '}
+                  {getPresetMeta(selectedPreset).label} sebagai default global.
+                </p>
+              </div>
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0 border-t pt-4">
             <Button
               variant="outline"
+              className="w-full sm:w-auto"
               onClick={() => setIsStartDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              className="w-full sm:w-auto"
               disabled={isStartingOptimization || isSavingPreferences}
               onClick={() => void handleConfirmStart()}
             >
