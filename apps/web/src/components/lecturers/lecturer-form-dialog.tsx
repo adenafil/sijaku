@@ -421,7 +421,7 @@ export function LecturerFormDialog({ lecturerId, isOpen, onClose }: LecturerForm
         resetForm()
       }
     }}>
-      <SheetContent className="sm:max-w-2xl overflow-y-auto">
+      <SheetContent className="w-full max-w-none overflow-y-auto lg:max-w-2xl">
         <SheetHeader>
           <SheetTitle>{isEditing ? 'Edit Lecturer' : 'Add New Lecturer'}</SheetTitle>
           <SheetDescription>

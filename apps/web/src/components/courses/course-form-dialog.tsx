@@ -361,7 +361,7 @@ export function CourseFormDialog({ courseId, isOpen, onClose }: CourseFormDialog
         resetForm()
       }
     }}>
-      <SheetContent className="sm:max-w-2xl overflow-y-auto">
+      <SheetContent className="w-full max-w-none overflow-y-auto lg:max-w-2xl">
         <SheetHeader>
           <SheetTitle>{isEditing ? 'Edit Course' : 'Add New Course'}</SheetTitle>
           <SheetDescription>
