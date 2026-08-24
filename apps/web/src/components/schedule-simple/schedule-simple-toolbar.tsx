@@ -77,9 +77,9 @@ export function ScheduleSimpleToolbar({
       <Card className="border-border/60">
         <CardContent className="py-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
               <Select value={viewBasis} onValueChange={onBasisChange}>
-                <SelectTrigger className="w-[220px]">
+                <SelectTrigger className="w-full sm:w-[220px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -90,7 +90,7 @@ export function ScheduleSimpleToolbar({
               </Select>
 
               <Select value={selectedValue} onValueChange={onSelectedValueChange}>
-                <SelectTrigger className="w-[200px]">
+                <SelectTrigger className="w-full sm:w-[200px]">
                   <SelectValue placeholder={`Select ${BASIS_LABELS[viewBasis]}`} />
                 </SelectTrigger>
                 <SelectContent>
@@ -102,7 +102,11 @@ export function ScheduleSimpleToolbar({
                 </SelectContent>
               </Select>
 
-              <Tabs value={viewMode} onValueChange={(value) => onViewModeChange(value as ViewMode)}>
+              <Tabs
+                value={viewMode}
+                onValueChange={(value) => onViewModeChange(value as ViewMode)}
+                className="shrink-0"
+              >
                 <TabsList className="h-9">
                   <TabsTrigger value="grid" className="gap-2">
                     <Grid3X3 className="h-4 w-4" />
@@ -116,7 +120,7 @@ export function ScheduleSimpleToolbar({
               </Tabs>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" className={draftStatusClass}>
                 {draftStatusLabel}
               </Badge>

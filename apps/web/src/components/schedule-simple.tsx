@@ -181,9 +181,9 @@ export function ScheduleSimple({
               >
                 <Card className={`border-border/60 shadow-sm ${isFullscreen ? 'min-h-full' : ''}`}>
                   <CardHeader className="pb-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <CardTitle className="text-lg">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-4">
+                        <CardTitle className="min-w-0 flex-1 text-lg truncate">
                           {selectedValue
                             ? viewMode === 'grid'
                               ? `Highlight: ${selectedValue}`
@@ -222,7 +222,7 @@ export function ScheduleSimple({
                           </div>
                         )}
                       </div>
-                      <Badge variant="secondary">
+                      <Badge variant="secondary" className="shrink-0">
                         {viewMode === 'grid' ? scheduleState.schedule.length : filteredSchedule.length} Entries
                       </Badge>
                     </div>
@@ -280,17 +280,17 @@ export function ScheduleSimple({
                                       </Badge>
                                     </div>
                                     
-                                    <div className="flex-1 min-w-0">
+                                    <div className="min-w-0 flex-1">
                                       <div className="flex items-start justify-between gap-2">
-                                        <div>
+                                        <div className="min-w-0 flex-1">
                                           <h5 className="font-medium text-sm truncate">{entry.className}</h5>
-                                          <p className={`text-xs ${colors.text}`}>{prodiLabel}</p>
+                                          <p className={`truncate text-xs ${colors.text}`}>{prodiLabel}</p>
                                         </div>
                                         <Button
                                           variant="outline"
                                           size="sm"
                                           onClick={() => handleCardEditRequest(entry)}
-                                          className="h-7 px-2 text-xs"
+                                           className="h-7 shrink-0 px-2 text-xs"
                                         >
                                           Edit
                                         </Button>
@@ -298,11 +298,11 @@ export function ScheduleSimple({
                                       
                                       <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                                         <span className="flex items-center gap-1">
-                                          <MapPin className="h-3 w-3" />
-                                          {entry.room}
+                                           <MapPin className="h-3 w-3 shrink-0" />
+                                           <span className="min-w-0 truncate">{entry.room}</span>
                                         </span>
                                         <span className="flex items-center gap-1">
-                                          <Users className="h-3 w-3" />
+                                           <Users className="h-3 w-3 shrink-0" />
                                           {entry.participants} mhs
                                         </span>
                                         {entry.needsLab && (
@@ -313,7 +313,7 @@ export function ScheduleSimple({
                                       </div>
                                       
                                       {entry.lecturers.length > 0 && (
-                                        <p className="mt-1 text-xs text-muted-foreground">
+                                         <p className="mt-1 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
                                           Dosen: {entry.lecturers.join(', ')}
                                         </p>
                                       )}
