@@ -14,6 +14,7 @@ import {
   useInitialSetupStatus,
   type SetupProgramStudi,
 } from '@/integrations/api/initial-setup'
+import { academicYearSchema } from '@/lib/academic-year'
 
 const adminSchema = z
   .strictObject({
@@ -26,14 +27,6 @@ const adminSchema = z
     path: ['confirmPassword'],
     message: 'Konfirmasi password tidak sama',
   })
-
-const academicYearSchema = z
-  .string()
-  .regex(/^\d{4}\/\d{4}$/, 'Gunakan format YYYY/YYYY')
-  .refine(
-    (value) => Number(value.slice(5)) === Number(value.slice(0, 4)) + 1,
-    'Tahun ajaran harus berurutan',
-  )
 
 type AdminFields = z.infer<typeof adminSchema>
 type FormErrors = Partial<Record<keyof AdminFields | 'academicYear' | 'programStudis', string>>
@@ -130,6 +123,7 @@ export default function InitialSetupPage() {
       setErrors({ academicYear: result.error.issues[0]?.message })
       return false
     }
+    setAcademicYear(result.data)
     setErrors({})
     return true
   }
@@ -147,10 +141,15 @@ export default function InitialSetupPage() {
   }
 
   const finish = async () => {
-    if (!validateAcademic() || !validateProgramStudis()) return
+    const parsedAcademicYear = academicYearSchema.safeParse(academicYear)
+    if (!parsedAcademicYear.success) {
+      setErrors({ academicYear: parsedAcademicYear.error.issues[0]?.message })
+      return
+    }
+    if (!validateProgramStudis()) return
     try {
       await completeSetup.mutateAsync({
-        academicYear,
+        academicYear: parsedAcademicYear.data,
         semesterType,
         programStudis: draftProgramStudis.map((item) => ({
           code: item.code.trim().toUpperCase(),

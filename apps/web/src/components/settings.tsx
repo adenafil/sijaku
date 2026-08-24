@@ -58,6 +58,7 @@ import {
   formatSemesterLabel,
   formatSemesterTypeLabel,
 } from '@/lib/academic-version';
+import { academicYearSchema } from '@/lib/academic-year';
 import { toast } from 'sonner';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -98,11 +99,13 @@ export default function SettingsPage() {
   const regenerateIntegrationApiKey = useRegenerateIntegrationApiKey();
   const updateSecuritySettings = useUpdateSecuritySettings();
   const [newAcademicYear, setNewAcademicYear] = useState('');
+  const [newAcademicYearError, setNewAcademicYearError] = useState('');
   const [newSemesterType, setNewSemesterType] = useState<SemesterType>('GENAP');
   const [editDialogVersionId, setEditDialogVersionId] = useState<string | null>(
     null,
   );
   const [editAcademicYear, setEditAcademicYear] = useState('');
+  const [editAcademicYearError, setEditAcademicYearError] = useState('');
   const [editSemesterType, setEditSemesterType] =
     useState<SemesterType>('GENAP');
   const [deleteDialogVersionId, setDeleteDialogVersionId] = useState<
@@ -138,54 +141,38 @@ export default function SettingsPage() {
     setNewSemesterType(generalSettings.semesterType);
   }, [generalSettings]);
 
-  const academicYearOptions = useMemo(() => {
-    const currentYear = new Date().getFullYear();
-    const generated = Array.from({ length: 8 }, (_, index) => {
-      const year = currentYear - 2 + index;
-      return `${year}/${year + 1}`;
-    });
-
-    for (const version of versions ?? []) {
-      if (!generated.includes(version.academicYear)) {
-        generated.push(version.academicYear);
-      }
-    }
-
-    if (
-      generalSettings?.academicYear &&
-      !generated.includes(generalSettings.academicYear)
-    ) {
-      generated.push(generalSettings.academicYear);
-    }
-
-    return generated.sort((left, right) => left.localeCompare(right));
-  }, [generalSettings?.academicYear, versions]);
-
-  const previewSemesterLabel = newAcademicYear
-    ? formatSemesterLabel(newAcademicYear, newSemesterType)
-    : (generalSettings?.semesterLabel ?? 'Semester Aktif');
-  const previewPdfTitle = newAcademicYear
-    ? formatAcademicPdfTitle(newAcademicYear, newSemesterType)
-    : (generalSettings?.pdfTitle ?? 'Jadwal Perkuliahan');
-  const editPreviewSemesterLabel = versionToEdit
-    ? formatSemesterLabel(editAcademicYear, editSemesterType)
-    : 'Semester Aktif';
-  const editPreviewPdfTitle = versionToEdit
-    ? formatAcademicPdfTitle(editAcademicYear, editSemesterType)
-    : 'Jadwal Perkuliahan';
+  const parsedNewAcademicYear = academicYearSchema.safeParse(newAcademicYear);
+  const parsedEditAcademicYear = academicYearSchema.safeParse(editAcademicYear);
+  const previewSemesterLabel = parsedNewAcademicYear.success
+    ? formatSemesterLabel(parsedNewAcademicYear.data, newSemesterType)
+    : 'Masukkan tahun ajaran yang valid';
+  const previewPdfTitle = parsedNewAcademicYear.success
+    ? formatAcademicPdfTitle(parsedNewAcademicYear.data, newSemesterType)
+    : 'PDF title akan dihitung otomatis';
+  const editPreviewSemesterLabel = parsedEditAcademicYear.success
+    ? formatSemesterLabel(parsedEditAcademicYear.data, editSemesterType)
+    : 'Masukkan tahun ajaran yang valid';
+  const editPreviewPdfTitle = parsedEditAcademicYear.success
+    ? formatAcademicPdfTitle(parsedEditAcademicYear.data, editSemesterType)
+    : 'PDF title akan dihitung otomatis';
 
   async function handleCreateVersion() {
-    if (!newAcademicYear) {
-      toast.error('Pilih tahun ajaran terlebih dahulu');
+    const result = academicYearSchema.safeParse(newAcademicYear);
+    if (!result.success) {
+      setNewAcademicYearError(
+        result.error.issues[0]?.message ?? 'Tahun ajaran tidak valid',
+      );
       return;
     }
 
     try {
-      const result = await createAcademicVersion.mutateAsync({
-        academicYear: newAcademicYear,
+      const createdVersion = await createAcademicVersion.mutateAsync({
+        academicYear: result.data,
         semesterType: newSemesterType,
       });
-      toast.success(`Versi dibuat: ${result.semesterLabel}`);
+      setNewAcademicYear(result.data);
+      setNewAcademicYearError('');
+      toast.success(`Versi dibuat: ${createdVersion.semesterLabel}`);
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -211,6 +198,7 @@ export default function SettingsPage() {
   function openEditDialog(version: AcademicVersion) {
     setEditDialogVersionId(version.id);
     setEditAcademicYear(version.academicYear);
+    setEditAcademicYearError('');
     setEditSemesterType(version.semesterType);
   }
 
@@ -218,14 +206,19 @@ export default function SettingsPage() {
     if (updateAcademicVersion.isPending) return;
     setEditDialogVersionId(null);
     setEditAcademicYear('');
+    setEditAcademicYearError('');
     setEditSemesterType('GENAP');
   }
 
   async function handleUpdateVersion() {
     if (!versionToEdit) return;
 
-    if (!editAcademicYear) {
-      toast.error('Pilih tahun ajaran terlebih dahulu');
+    const parsedAcademicYear = academicYearSchema.safeParse(editAcademicYear);
+    if (!parsedAcademicYear.success) {
+      setEditAcademicYearError(
+        parsedAcademicYear.error.issues[0]?.message ??
+          'Tahun ajaran tidak valid',
+      );
       return;
     }
 
@@ -233,10 +226,12 @@ export default function SettingsPage() {
       const result = await updateAcademicVersion.mutateAsync({
         id: versionToEdit.id,
         data: {
-          academicYear: editAcademicYear,
+          academicYear: parsedAcademicYear.data,
           semesterType: editSemesterType,
         },
       });
+      setEditAcademicYear(parsedAcademicYear.data);
+      setEditAcademicYearError('');
       toast.success(`Versi diperbarui: ${result.semesterLabel}`);
       closeEditDialog();
     } catch (error) {
@@ -545,25 +540,30 @@ export default function SettingsPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="academic-year">Tahun Ajaran</Label>
-                <Select
+                <Input
+                  id="academic-year"
                   value={newAcademicYear}
-                  onValueChange={setNewAcademicYear}
+                  onChange={(event) => {
+                    setNewAcademicYear(event.target.value);
+                    setNewAcademicYearError('');
+                  }}
+                  placeholder="2026/2027"
+                  autoComplete="off"
+                  aria-invalid={Boolean(newAcademicYearError)}
+                  aria-describedby="academic-year-help"
                   disabled={isLoading}
+                  className="w-full max-w-sm bg-secondary/50 border-border/60"
+                />
+                <p
+                  id="academic-year-help"
+                  className={
+                    newAcademicYearError
+                      ? 'text-xs text-destructive'
+                      : 'text-xs text-muted-foreground'
+                  }
                 >
-                  <SelectTrigger
-                    id="academic-year"
-                    className="w-full max-w-sm bg-secondary/50 border-border/60"
-                  >
-                    <SelectValue placeholder="Pilih tahun ajaran" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {academicYearOptions.map((option) => (
-                      <SelectItem key={option} value={option}>
-                        {option}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  {newAcademicYearError || 'Format: YYYY/YYYY'}
+                </p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="semester-type">Tipe Semester</Label>
@@ -600,7 +600,9 @@ export default function SettingsPage() {
               <div className="flex justify-end">
                 <Button
                   onClick={handleCreateVersion}
-                  disabled={createAcademicVersion.isPending || !newAcademicYear}
+                  disabled={
+                    createAcademicVersion.isPending || !newAcademicYear.trim()
+                  }
                   className="bg-gradient-to-r from-primary to-primary/90 hover:opacity-90 shadow-lg shadow-primary/20"
                 >
                   <Plus className="h-4 w-4" />
@@ -895,25 +897,30 @@ export default function SettingsPage() {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="edit-academic-year">Tahun Ajaran</Label>
-              <Select
+              <Input
+                id="edit-academic-year"
                 value={editAcademicYear}
-                onValueChange={setEditAcademicYear}
+                onChange={(event) => {
+                  setEditAcademicYear(event.target.value);
+                  setEditAcademicYearError('');
+                }}
+                placeholder="2026/2027"
+                autoComplete="off"
+                aria-invalid={Boolean(editAcademicYearError)}
+                aria-describedby="edit-academic-year-help"
                 disabled={updateAcademicVersion.isPending}
+                className="w-full bg-secondary/50 border-border/60"
+              />
+              <p
+                id="edit-academic-year-help"
+                className={
+                  editAcademicYearError
+                    ? 'text-xs text-destructive'
+                    : 'text-xs text-muted-foreground'
+                }
               >
-                <SelectTrigger
-                  id="edit-academic-year"
-                  className="w-full bg-secondary/50 border-border/60"
-                >
-                  <SelectValue placeholder="Pilih tahun ajaran" />
-                </SelectTrigger>
-                <SelectContent>
-                  {academicYearOptions.map((option) => (
-                    <SelectItem key={option} value={option}>
-                      {option}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                {editAcademicYearError || 'Format: YYYY/YYYY'}
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-semester-type">Tipe Semester</Label>
@@ -960,7 +967,9 @@ export default function SettingsPage() {
             <Button
               type="button"
               onClick={handleUpdateVersion}
-              disabled={updateAcademicVersion.isPending || !editAcademicYear}
+              disabled={
+                updateAcademicVersion.isPending || !editAcademicYear.trim()
+              }
             >
               {updateAcademicVersion.isPending ? 'Saving...' : 'Save Changes'}
             </Button>

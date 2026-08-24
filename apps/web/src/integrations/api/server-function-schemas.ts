@@ -32,6 +32,7 @@ import type {
   UpdateProgramStudiDto,
 } from './program-studi/program-studi.types';
 import { programStudiDtoSchema } from './program-studi/program-studi.schemas';
+import { academicYearSchema } from '@/lib/academic-year';
 import type {
   CreateRoomDto,
   RoomAvailabilityQuery,
@@ -122,10 +123,7 @@ export const claimInitialAdminSchema = z.strictObject({
 }) satisfies z.ZodType<ClaimInitialAdminDto>;
 
 export const completeInitialSetupSchema = z.strictObject({
-  academicYear: z
-    .string()
-    .regex(/^\d{4}\/\d{4}$/)
-    .refine((value) => Number(value.slice(5)) === Number(value.slice(0, 4)) + 1),
+  academicYear: academicYearSchema,
   semesterType: z.enum(['GANJIL', 'GENAP']),
   programStudis: z
     .array(
@@ -515,7 +513,7 @@ export const updateOptimizationPreferencesSchema =
   optimizationPreferencesSchema;
 
 const academicVersionDtoSchema = z.strictObject({
-  academicYear: z.string().min(1),
+  academicYear: academicYearSchema,
   semesterType: z.enum(['GANJIL', 'GENAP']),
 });
 

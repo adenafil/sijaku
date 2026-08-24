@@ -20,9 +20,32 @@ describe('initial setup schemas', () => {
     })
   })
 
-  it('rejects non-consecutive academic years and duplicate prodi codes', () => {
+  it('normalizes surrounding academic-year whitespace', () => {
+    const result = completeInitialSetupSchema.parse({
+      academicYear: ' 2026/2027 ',
+      semesterType: 'GANJIL',
+      programStudis: [{ code: 'if', name: 'Informatika' }],
+    })
+
+    expect(result.academicYear).toBe('2026/2027')
+  })
+
+  it('rejects non-consecutive academic years', () => {
     const result = completeInitialSetupSchema.safeParse({
       academicYear: '2026/2028',
+      semesterType: 'GANJIL',
+      programStudis: [{ code: 'IF', name: 'Informatika' }],
+    })
+
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.error.issues[0]?.path).toEqual(['academicYear'])
+    }
+  })
+
+  it('rejects duplicate normalized prodi codes', () => {
+    const result = completeInitialSetupSchema.safeParse({
+      academicYear: '2026/2027',
       semesterType: 'GANJIL',
       programStudis: [
         { code: 'if', name: 'Informatika' },
@@ -31,5 +54,8 @@ describe('initial setup schemas', () => {
     })
 
     expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.error.issues[0]?.path).toEqual(['programStudis'])
+    }
   })
 })

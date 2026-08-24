@@ -72,14 +72,34 @@ describe('settings academic version edit contract', () => {
   it('updates the selected version with derived preview copy', () => {
     expect(source).toContain('await updateAcademicVersion.mutateAsync({');
     expect(source).toContain(
-      'formatSemesterLabel(editAcademicYear, editSemesterType)',
+      'formatSemesterLabel(parsedEditAcademicYear.data, editSemesterType)',
     );
     expect(source).toContain(
-      'formatAcademicPdfTitle(editAcademicYear, editSemesterType)',
+      'formatAcademicPdfTitle(parsedEditAcademicYear.data, editSemesterType)',
     );
     expect(source).toContain(
       'toast.success(`Versi diperbarui: ${result.semesterLabel}`)',
     );
+  });
+
+  it('uses free-form validated inputs for create and edit', () => {
+    expect(source).toContain("import { academicYearSchema } from '@/lib/academic-year'");
+    expect(source).toContain('id="academic-year"');
+    expect(source).toContain('id="edit-academic-year"');
+    expect(source).toMatch(/id="academic-year"[\s\S]*?placeholder="2026\/2027"/);
+    expect(source).toMatch(
+      /id="edit-academic-year"[\s\S]*?placeholder="2026\/2027"/,
+    );
+    expect(source).not.toContain('academicYearOptions');
+    expect(source).toContain('academicYear: result.data');
+    expect(source).toContain('academicYear: parsedAcademicYear.data');
+  });
+
+  it('renders accessible field errors and safe preview fallbacks', () => {
+    expect(source).toContain('aria-invalid={Boolean(newAcademicYearError)}');
+    expect(source).toContain('aria-invalid={Boolean(editAcademicYearError)}');
+    expect(source).toContain('Masukkan tahun ajaran yang valid');
+    expect(source).toContain('PDF title akan dihitung otomatis');
   });
 });
 
