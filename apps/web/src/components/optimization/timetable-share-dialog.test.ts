@@ -29,6 +29,18 @@ describe('TimetableShareDialog interaction contract', () => {
     expect(source).toContain('animate-spin');
   });
 
+  it('constrains the share modal content on narrow viewports', () => {
+    expect(source).toContain(
+      'min-w-0 max-h-[calc(100dvh-2rem)] w-full overflow-x-hidden',
+    );
+    expect(source).toContain('className="min-w-0 max-w-full space-y-3');
+    expect(source).toContain(
+      'block min-w-0 max-w-full overflow-x-auto rounded-md',
+    );
+    expect(source).toContain('className="w-full justify-start sm:w-auto"');
+    expect(source).toContain('DialogHeader className="min-w-0 pr-8"');
+  });
+
   it('keeps legacy active shares maintainable when their URL is unavailable', () => {
     expect(source).toContain('URL dan QR tidak tersedia');
     expect(source).toContain('Link lama ini tetap valid');

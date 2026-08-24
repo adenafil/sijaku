@@ -241,10 +241,10 @@ export function TimetableShareDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[90vh] overflow-x-hidden overflow-y-auto overscroll-contain p-4 sm:max-w-3xl sm:p-6">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Link2 className="size-5" />
+        <DialogContent className="min-w-0 max-h-[calc(100dvh-2rem)] w-full overflow-x-hidden overflow-y-auto overscroll-contain p-4 sm:max-w-3xl sm:p-6">
+          <DialogHeader className="min-w-0 pr-8">
+            <DialogTitle className="flex min-w-0 items-center gap-2">
+              <Link2 className="size-5 shrink-0" />
               Bagikan timetable PDF
             </DialogTitle>
             <DialogDescription>
@@ -254,7 +254,7 @@ export function TimetableShareDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label>Kelompok halaman</Label>
               <Select
@@ -295,7 +295,7 @@ export function TimetableShareDialog({
           </div>
 
           {basis === 'class' ? (
-            <Alert className="border-sky-500/40 bg-sky-500/5">
+            <Alert className="min-w-0 border-sky-500/40 bg-sky-500/5">
               <AlertTitle>Kode dosen ditampilkan</AlertTitle>
               <AlertDescription>
                 Setiap kartu jadwal kelas menampilkan kode dosen agar pengajar
@@ -303,7 +303,7 @@ export function TimetableShareDialog({
               </AlertDescription>
             </Alert>
           ) : basis === 'lecturer' ? (
-            <Alert className="border-amber-500/40 bg-amber-500/5">
+            <Alert className="min-w-0 border-amber-500/40 bg-amber-500/5">
               <AlertTriangle className="text-amber-600" />
               <AlertTitle>Memuat seluruh dosen</AlertTitle>
               <AlertDescription>
@@ -312,7 +312,7 @@ export function TimetableShareDialog({
               </AlertDescription>
             </Alert>
           ) : (
-            <Alert className="border-emerald-500/40 bg-emerald-500/5">
+            <Alert className="min-w-0 border-emerald-500/40 bg-emerald-500/5">
               <AlertTitle>Ringkasan seluruh kelas</AlertTitle>
               <AlertDescription>
                 PDF A3 landscape menampilkan semua kelas dalam baris dan jadwal
@@ -322,6 +322,7 @@ export function TimetableShareDialog({
           )}
 
           <Button
+            className="w-full sm:w-auto"
             onClick={() => void handleCreate()}
             disabled={
               createShare.isPending || !optimizationId || !!duplicateActiveShare
@@ -343,7 +344,10 @@ export function TimetableShareDialog({
             </p>
           ) : null}
 
-          <section className="space-y-3" aria-labelledby="active-share-heading">
+          <section
+            className="min-w-0 space-y-3"
+            aria-labelledby="active-share-heading"
+          >
             <div>
               <h3 id="active-share-heading" className="text-sm font-semibold">
                 Link aktif
@@ -357,7 +361,7 @@ export function TimetableShareDialog({
                 <Loader2 className="size-5 animate-spin" />
               </div>
             ) : activeShares.length ? (
-              <div className="space-y-3">
+              <div className="min-w-0 space-y-3">
                 {activeShares.map((share) => {
                   const isUpdating =
                     updateShare.isPending &&
@@ -365,7 +369,7 @@ export function TimetableShareDialog({
                   return (
                     <article
                       key={share.id}
-                      className="space-y-3 rounded-xl border bg-card p-4 shadow-sm"
+                      className="min-w-0 max-w-full space-y-3 rounded-xl border bg-card p-4 shadow-sm"
                     >
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 space-y-2">
@@ -391,11 +395,11 @@ export function TimetableShareDialog({
                       </div>
 
                       {share.linkAvailable && share.path ? (
-                        <code className="block overflow-x-auto rounded-md border bg-muted/40 px-3 py-2 text-xs">
+                        <code className="block min-w-0 max-w-full overflow-x-auto rounded-md border bg-muted/40 px-3 py-2 text-xs">
                           {absoluteUrl(share.path)}
                         </code>
                       ) : (
-                        <Alert className="border-amber-500/40 bg-amber-500/5">
+                        <Alert className="min-w-0 border-amber-500/40 bg-amber-500/5">
                           <AlertTriangle className="text-amber-600" />
                           <AlertTitle>URL dan QR tidak tersedia</AlertTitle>
                           <AlertDescription>
@@ -406,10 +410,11 @@ export function TimetableShareDialog({
                         </Alert>
                       )}
 
-                      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
                         {share.linkAvailable && share.path ? (
                           <>
                             <Button
+                              className="w-full justify-start sm:w-auto"
                               size="sm"
                               variant="outline"
                               onClick={() => void handleCopy(share)}
@@ -424,6 +429,7 @@ export function TimetableShareDialog({
                                 : 'Salin link'}
                             </Button>
                             <Button
+                              className="w-full justify-start sm:w-auto"
                               size="sm"
                               variant="outline"
                               onClick={() => handleOpenQr(share)}
@@ -433,6 +439,7 @@ export function TimetableShareDialog({
                           </>
                         ) : null}
                         <Button
+                          className="w-full justify-start sm:w-auto"
                           size="sm"
                           variant="outline"
                           onClick={() => void handleUpdate(share.id)}
@@ -446,6 +453,7 @@ export function TimetableShareDialog({
                           {isUpdating ? 'Memperbarui PDF…' : 'Perbarui PDF'}
                         </Button>
                         <Button
+                          className="w-full justify-start sm:w-auto"
                           size="sm"
                           variant="outline"
                           onClick={() =>
@@ -455,6 +463,7 @@ export function TimetableShareDialog({
                           <ShieldOff className="size-4" /> Cabut
                         </Button>
                         <Button
+                          className="w-full justify-start sm:w-auto"
                           size="sm"
                           variant="destructive"
                           onClick={() =>
@@ -476,7 +485,7 @@ export function TimetableShareDialog({
           </section>
 
           <section
-            className="space-y-3"
+            className="min-w-0 space-y-3"
             aria-labelledby="revoked-share-heading"
           >
             <div>
@@ -489,11 +498,11 @@ export function TimetableShareDialog({
               </p>
             </div>
             {revokedShares.length ? (
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 {revokedShares.map((share) => (
                   <article
                     key={share.id}
-                    className="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex min-w-0 max-w-full flex-col gap-3 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -507,6 +516,7 @@ export function TimetableShareDialog({
                       </p>
                     </div>
                     <Button
+                      className="w-full justify-start sm:w-auto"
                       size="sm"
                       variant="destructive"
                       onClick={() =>

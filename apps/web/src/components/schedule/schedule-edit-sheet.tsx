@@ -150,7 +150,7 @@ export function ScheduleEditSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="overflow-y-auto sm:max-w-lg">
+      <SheetContent className="w-full max-w-none overflow-y-auto sm:max-w-none lg:max-w-lg">
         <SheetHeader>
           <SheetTitle>Edit Jadwal</SheetTitle>
           <SheetDescription>
