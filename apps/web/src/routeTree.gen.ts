@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as TimetableRouteImport } from './routes/timetable'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as RoomsRouteImport } from './routes/rooms'
 import { Route as ProgramStudiRouteImport } from './routes/program-studi'
@@ -40,6 +41,11 @@ const TimetableRoute = TimetableRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SetupRoute = SetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -125,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/program-studi': typeof ProgramStudiRoute
   '/rooms': typeof RoomsRoute
   '/settings': typeof SettingsRoute
+  '/setup': typeof SetupRoute
   '/signup': typeof SignupRoute
   '/timetable': typeof TimetableRoute
   '/users': typeof UsersRoute
@@ -144,6 +151,7 @@ export interface FileRoutesByTo {
   '/program-studi': typeof ProgramStudiRoute
   '/rooms': typeof RoomsRoute
   '/settings': typeof SettingsRoute
+  '/setup': typeof SetupRoute
   '/signup': typeof SignupRoute
   '/timetable': typeof TimetableRoute
   '/users': typeof UsersRoute
@@ -164,6 +172,7 @@ export interface FileRoutesById {
   '/program-studi': typeof ProgramStudiRoute
   '/rooms': typeof RoomsRoute
   '/settings': typeof SettingsRoute
+  '/setup': typeof SetupRoute
   '/signup': typeof SignupRoute
   '/timetable': typeof TimetableRoute
   '/users': typeof UsersRoute
@@ -185,6 +194,7 @@ export interface FileRouteTypes {
     | '/program-studi'
     | '/rooms'
     | '/settings'
+    | '/setup'
     | '/signup'
     | '/timetable'
     | '/users'
@@ -204,6 +214,7 @@ export interface FileRouteTypes {
     | '/program-studi'
     | '/rooms'
     | '/settings'
+    | '/setup'
     | '/signup'
     | '/timetable'
     | '/users'
@@ -223,6 +234,7 @@ export interface FileRouteTypes {
     | '/program-studi'
     | '/rooms'
     | '/settings'
+    | '/setup'
     | '/signup'
     | '/timetable'
     | '/users'
@@ -243,6 +255,7 @@ export interface RootRouteChildren {
   ProgramStudiRoute: typeof ProgramStudiRoute
   RoomsRoute: typeof RoomsRoute
   SettingsRoute: typeof SettingsRoute
+  SetupRoute: typeof SetupRoute
   SignupRoute: typeof SignupRoute
   TimetableRoute: typeof TimetableRoute
   UsersRoute: typeof UsersRoute
@@ -274,6 +287,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/setup': {
+      id: '/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof SetupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -387,6 +407,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProgramStudiRoute: ProgramStudiRoute,
   RoomsRoute: RoomsRoute,
   SettingsRoute: SettingsRoute,
+  SetupRoute: SetupRoute,
   SignupRoute: SignupRoute,
   TimetableRoute: TimetableRoute,
   UsersRoute: UsersRoute,

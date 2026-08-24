@@ -7,6 +7,7 @@ import {
   type AuthRedirectReason,
 } from '@/lib/auth-state';
 import { logger } from '@/lib/logger';
+import { getInitialSetupStatus } from '@/integrations/api/initial-setup';
 
 interface RouteLocationLike {
   href?: string;
@@ -98,6 +99,11 @@ export async function requireAuthBeforeLoad(
       to: '/login',
       search: buildLoginSearch(getAuthRedirectTarget(location), 'expired'),
     });
+  }
+
+  const setup = await getInitialSetupStatus();
+  if (setup.phase !== 'COMPLETED' && location.pathname !== '/setup') {
+    throw redirect({ href: '/setup' });
   }
 
   return { session };

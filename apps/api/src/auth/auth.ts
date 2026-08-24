@@ -24,7 +24,22 @@ interface AuthInstance {
     }): Promise<{ status: boolean }>;
     signUpEmail(input: {
       body: { name: string; email: string; password: string };
+      returnHeaders?: false;
     }): Promise<{ user: { id: string } }>;
+    signUpEmail(input: {
+      body: { name: string; email: string; password: string };
+      returnHeaders: true;
+    }): Promise<{
+      headers: Headers;
+      response: { user: { id: string; name: string; email: string } };
+    }>;
+    signInEmail(input: {
+      body: { email: string; password: string };
+      returnHeaders: true;
+    }): Promise<{
+      headers: Headers;
+      response: { user: { id: string; name: string; email: string } };
+    }>;
   };
 }
 

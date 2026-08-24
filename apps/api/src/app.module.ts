@@ -20,6 +20,7 @@ import { SettingsModule } from './settings/settings.module';
 import { HealthModule } from './health/health.module';
 import { IntegrationModule } from './integration/integration.module';
 import { UsersModule } from './users/users.module';
+import { InitialSetupModule } from './initial-setup/initial-setup.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { UsersModule } from './users/users.module';
     HealthModule,
     IntegrationModule,
     UsersModule,
+    InitialSetupModule,
   ],
   controllers: [AppController],
   providers: [AppService],

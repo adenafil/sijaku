@@ -65,6 +65,10 @@ import type {
   UpdateManagedUserRoleDto,
   UpdateManagedUserStatusDto,
 } from './users/users.types';
+import type {
+  ClaimInitialAdminDto,
+  CompleteInitialSetupDto,
+} from './initial-setup/initial-setup.types';
 
 export function validateWith<T>(schema: z.ZodType<T>) {
   return (data: T) => schema.parse(data);
@@ -110,6 +114,32 @@ const optimizationStatusSchema = z.enum([
   OptimizationStatus.CANCELLED,
 ]);
 const optimizationPresetSchema = z.enum(['FAST', 'MEDIUM', 'SLOW']);
+
+export const claimInitialAdminSchema = z.strictObject({
+  name: z.string().trim().min(2).max(255),
+  email: z.string().trim().toLowerCase().pipe(z.email().max(255)),
+  password: z.string().min(12).max(128),
+}) satisfies z.ZodType<ClaimInitialAdminDto>;
+
+export const completeInitialSetupSchema = z.strictObject({
+  academicYear: z
+    .string()
+    .regex(/^\d{4}\/\d{4}$/)
+    .refine((value) => Number(value.slice(5)) === Number(value.slice(0, 4)) + 1),
+  semesterType: z.enum(['GANJIL', 'GENAP']),
+  programStudis: z
+    .array(
+      z.strictObject({
+        code: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]+$/).max(10),
+        name: z.string().trim().min(2).max(255),
+      }),
+    )
+    .min(1)
+    .refine(
+      (items) => new Set(items.map((item) => item.code)).size === items.length,
+      { message: 'Kode Program Studi harus unik' },
+    ),
+}) satisfies z.ZodType<CompleteInitialSetupDto>;
 
 const courseClassAudienceSchema = z.strictObject({
   prodiId: stringIdSchema,
