@@ -466,6 +466,11 @@ export default function LecturersPage() {
         sheetName="Lecturers"
         onImport={handleImport}
         onDownloadTemplate={handleDownloadTemplate}
+        exampleDownload={{
+          href: '/example/lecturers_2026-08-22.xlsx',
+          filename: 'lecturers-import-example.xlsx',
+          description: 'Review lecturer code, study program, and unavailability examples.',
+        }}
         isLoading={importLecturers.isPending}
       />
     </>

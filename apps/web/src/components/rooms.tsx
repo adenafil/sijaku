@@ -435,6 +435,11 @@ export default function RoomsPage() {
         sheetName="Rooms"
         onImport={handleImport}
         onDownloadTemplate={handleDownloadTemplate}
+        exampleDownload={{
+          href: '/example/rooms_2026-08-22.xlsx',
+          filename: 'rooms-import-example.xlsx',
+          description: 'Review room type, capacity, and location value examples.',
+        }}
         isLoading={importRooms.isPending}
       />
     </>

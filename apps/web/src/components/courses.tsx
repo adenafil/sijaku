@@ -491,6 +491,11 @@ export default function CoursesPage() {
         sheetName="Courses"
         onImport={handleImport}
         onDownloadTemplate={handleDownloadTemplate}
+        exampleDownload={{
+          href: '/example/courses-export-2026-08-22.xlsx',
+          filename: 'courses-import-example.xlsx',
+          description: 'Review class, lecturer, room code, and course value examples. Import lecturers and rooms before courses.',
+        }}
         isLoading={importCourses.isPending}
       />
     </>
