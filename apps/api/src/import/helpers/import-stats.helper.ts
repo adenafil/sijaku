@@ -78,7 +78,7 @@ export function chunkArray<T>(items: T[], size: number): T[][] {
  *
  * console.log(stats.failed); // 1
  * console.log(stats.errors);
- * // [{ row: 2, message: 'bad row', data: { code: 'MK001' } }]
+ * // [{ row: 2, type: 'failed', message: 'bad row', data: { code: 'MK001' } }]
  * ```
  */
 export function pushImportError(
@@ -88,7 +88,7 @@ export function pushImportError(
   row?: ExcelRow,
 ) {
   stats.failed += 1;
-  stats.errors.push({ row: rowNum, message, data: row });
+  stats.errors.push({ row: rowNum, type: 'failed', message, data: row });
 }
 
 /**
@@ -114,7 +114,7 @@ export function pushImportError(
  * console.log(stats.skipped); // 1
  * console.log(stats.failed); // 0
  * console.log(stats.errors);
- * // [{ row: 2, message: 'already exists' }]
+ * // [{ row: 2, type: 'skipped', message: 'already exists' }]
  * ```
  */
 export function pushSkippedImport(
@@ -123,5 +123,5 @@ export function pushSkippedImport(
   message: string,
 ) {
   stats.skipped += 1;
-  stats.errors.push({ row: rowNum, message });
+  stats.errors.push({ row: rowNum, type: 'skipped', message });
 }

@@ -260,7 +260,7 @@ export default function CoursesPage() {
 
   const handleConfirmDelete = async () => {
     if (!deletingCourse) return
-    
+
     try {
       await deleteCourse.mutateAsync(deletingCourse.id)
       toast.success('Course deleted successfully')
@@ -296,14 +296,23 @@ export default function CoursesPage() {
 
   const handleImport = async (file: File, overwrite: boolean) => {
     try {
-      await importCourses.mutateAsync({ 
-        file, 
-        options: { overwrite: overwrite } 
+      const result = await importCourses.mutateAsync({
+        file,
+        options: { overwrite },
       })
-      toast.success('Courses imported successfully')
-      setIsImportDialogOpen(false)
+
+      if (result.stats.failed > 0) {
+        toast.error(`Course import completed with ${result.stats.failed} failed rows`)
+      } else if (result.stats.skipped > 0) {
+        toast.warning(`Course import completed with ${result.stats.skipped} skipped rows`)
+      } else {
+        toast.success('Courses imported successfully')
+      }
+
+      return result
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to import courses')
+      throw error
     }
   }
 
@@ -340,9 +349,9 @@ export default function CoursesPage() {
                 </p>
               </div>
             </div>
-            
+
             <div className="flex max-w-full flex-wrap gap-2">
-              <Button 
+              <Button
                 variant="outline"
                 onClick={() => setIsImportDialogOpen(true)}
                 className="border-primary/30 text-primary"
@@ -351,7 +360,7 @@ export default function CoursesPage() {
                 <Upload className="mr-2 h-4 w-4" />
                 Import
               </Button>
-              <Button 
+              <Button
                 variant="outline"
                 onClick={handleExport}
                 className="border-chart-4/30 text-chart-4"
@@ -364,7 +373,7 @@ export default function CoursesPage() {
                 )}
                 Export
               </Button>
-              <Button 
+              <Button
                 onClick={handleAdd}
                 className="bg-gradient-to-r from-primary to-primary/90 hover:opacity-90 shadow-lg shadow-primary/20"
                 disabled={isInitialLoading}
@@ -396,7 +405,7 @@ export default function CoursesPage() {
                 </div>
               </div>
             </CardHeader>
-            
+
             <CardContent className="pt-0">
               {isInitialLoading ? (
                 <TableSkeleton columns={7} rows={8} />
@@ -428,7 +437,7 @@ export default function CoursesPage() {
                           >
                             <Pencil className="h-4 w-4" />
                           </Button>
-                          
+
                           <Button
                             variant="ghost"
                             size="icon"
@@ -442,7 +451,7 @@ export default function CoursesPage() {
                       )}
                     />
                   </div>
-                  
+
                   {paginationMeta && (
                     <ServerPaginationControls
                       meta={paginationMeta}
@@ -481,7 +490,7 @@ export default function CoursesPage() {
       />
 
       {/* Import Excel Dialog */}
-      
+
       <ExcelImportDialog
         isOpen={isImportDialogOpen}
         onOpenChange={setIsImportDialogOpen}

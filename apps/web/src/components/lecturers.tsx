@@ -82,7 +82,7 @@ function mapApiLecturerToDisplay(apiLecturer: ApiLecturer): LecturerDisplay {
   const prodiName = apiLecturer.prodi?.name
     || STATIC_PROGRAM_STUDI.find(p => p.id === apiLecturer.prodiId)?.name
     || 'Unknown'
-  
+
   return {
     id: apiLecturer.id,
     code: apiLecturer.code,
@@ -236,7 +236,7 @@ export default function LecturersPage() {
 
   const handleConfirmDelete = async () => {
     if (!deletingLecturer) return
-    
+
     try {
       await deleteLecturer.mutateAsync(deletingLecturer.id)
       toast.success('Lecturer deleted successfully')
@@ -272,14 +272,23 @@ export default function LecturersPage() {
 
   const handleImport = async (file: File, overwrite: boolean) => {
     try {
-      await importLecturers.mutateAsync({ 
-        file, 
-        options: { overwrite: overwrite } 
+      const result = await importLecturers.mutateAsync({
+        file,
+        options: { overwrite },
       })
-      toast.success('Lecturers imported successfully')
-      setIsImportDialogOpen(false)
+
+      if (result.stats.failed > 0) {
+        toast.error(`Lecturer import completed with ${result.stats.failed} failed rows`)
+      } else if (result.stats.skipped > 0) {
+        toast.warning(`Lecturer import completed with ${result.stats.skipped} skipped rows`)
+      } else {
+        toast.success('Lecturers imported successfully')
+      }
+
+      return result
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to import lecturers')
+      throw error
     }
   }
 
@@ -316,9 +325,9 @@ export default function LecturersPage() {
                 </p>
               </div>
             </div>
-            
+
             <div className="flex max-w-full flex-wrap gap-2">
-              <Button 
+              <Button
                 variant="outline"
                 onClick={() => setIsImportDialogOpen(true)}
                 className="border-chart-2/30 text-chart-2"
@@ -327,7 +336,7 @@ export default function LecturersPage() {
                 <Upload className="mr-2 h-4 w-4" />
                 Import
               </Button>
-              <Button 
+              <Button
                 variant="outline"
                 onClick={handleExport}
                 className="border-chart-4/30 text-chart-4"
@@ -340,7 +349,7 @@ export default function LecturersPage() {
                 )}
                 Export
               </Button>
-              <Button 
+              <Button
                 onClick={handleAdd}
                 className="bg-gradient-to-r from-chart-2 to-chart-2/90 hover:opacity-90 shadow-lg shadow-chart-2/20"
                 disabled={isInitialLoading}
@@ -372,7 +381,7 @@ export default function LecturersPage() {
                 </div>
               </div>
             </CardHeader>
-            
+
             <CardContent className="pt-0">
               {isInitialLoading ? (
                 <TableSkeleton columns={7} rows={8} />
@@ -404,7 +413,7 @@ export default function LecturersPage() {
                           >
                             <Pencil className="h-4 w-4" />
                           </Button>
-                          
+
                           <Button
                             variant="ghost"
                             size="icon"
@@ -418,7 +427,7 @@ export default function LecturersPage() {
                       )}
                     />
                   </div>
-                  
+
                   {paginationMeta && (
                     <ServerPaginationControls
                       meta={paginationMeta}

@@ -17,10 +17,18 @@ function getImportErrorMessage(error: unknown, fallbackMessage: string) {
       typeof error.response?.data === 'object' &&
       error.response?.data &&
       'message' in error.response.data
-        ? String(error.response.data.message)
+        ? error.response.data.message
         : undefined
 
-    return message || fallbackMessage
+    if (Array.isArray(message)) {
+      return message.map(String).join('; ') || fallbackMessage
+    }
+
+    if (typeof message === 'string' && message.trim()) {
+      return message
+    }
+
+    return error.response ? fallbackMessage : error.message || fallbackMessage
   }
 
   if (error instanceof Error) {

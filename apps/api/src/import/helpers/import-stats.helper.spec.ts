@@ -24,7 +24,12 @@ describe('import stats helper', () => {
 
     expect(stats.failed).toBe(1);
     expect(stats.errors).toEqual([
-      { row: 2, message: 'bad row', data: { code: 'MK001' } },
+      {
+        row: 2,
+        type: 'failed',
+        message: 'bad row',
+        data: { code: 'MK001' },
+      },
     ]);
   });
 
@@ -35,7 +40,9 @@ describe('import stats helper', () => {
 
     expect(stats.failed).toBe(0);
     expect(stats.skipped).toBe(1);
-    expect(stats.errors).toEqual([{ row: 2, message: 'already exists' }]);
+    expect(stats.errors).toEqual([
+      { row: 2, type: 'skipped', message: 'already exists' },
+    ]);
   });
 
   it('chunks arrays by requested size', () => {

@@ -1,17 +1,16 @@
 export type ImportRowData = Record<string, unknown>;
 
+export interface ImportIssue {
+  row: number;
+  type: 'failed' | 'skipped';
+  message: string;
+  data?: ImportRowData;
+}
+
 export interface ImportResult {
   success: boolean;
-  imported: number;
-  failed: number;
-  skipped: number;
-  errors: string[];
-  details: Array<{
-    row: number;
-    status: 'success' | 'error' | 'skipped';
-    message?: string;
-    data?: ImportRowData;
-  }>;
+  stats: Omit<ImportStats, 'errors'>;
+  errors?: ImportIssue[];
 }
 
 export interface ImportStats {
@@ -20,11 +19,7 @@ export interface ImportStats {
   updated: number;
   failed: number;
   skipped: number;
-  errors: Array<{
-    row: number;
-    message: string;
-    data?: ImportRowData;
-  }>;
+  errors: ImportIssue[];
 }
 
 export interface ImportCoursesOptions {

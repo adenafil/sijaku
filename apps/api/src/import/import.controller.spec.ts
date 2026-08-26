@@ -99,8 +99,8 @@ describe('ImportController', () => {
         failed: 2,
         skipped: 0,
         errors: [
-          { row: 3, message: 'Invalid data' },
-          { row: 5, message: 'Missing field' },
+          { row: 3, type: 'failed' as const, message: 'Invalid data' },
+          { row: 5, type: 'failed' as const, message: 'Missing field' },
         ],
       };
 
