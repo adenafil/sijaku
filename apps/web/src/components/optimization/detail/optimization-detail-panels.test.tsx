@@ -4,9 +4,15 @@ import { cleanup, render, screen } from '@testing-library/react'
 import type React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { OptimizationStatus } from '@/integrations/api/optimization/optimization.types'
+import {
+  AlgorithmType,
+  OptimizationStatus,
+} from '@/integrations/api/optimization/optimization.types'
 import { ConfigurationPanel } from './optimization-configuration-panel'
-import { getStatusConfig } from './optimization-detail.helpers'
+import {
+  getEffectiveAlgorithmPresentation,
+  getStatusConfig,
+} from './optimization-detail.helpers'
 import { OptimizationDetailHeader } from './optimization-detail-header'
 import { HistoryPanel } from './optimization-history-panel'
 import { ViolationsPanel } from './optimization-violations-panel'
@@ -30,6 +36,52 @@ describe('optimization detail helpers and panels', () => {
     expect(getStatusConfig(OptimizationStatus.COMPLETED)).toMatchObject({
       bgColor: 'bg-emerald-500/10',
       textColor: 'text-emerald-600 dark:text-emerald-400',
+    })
+  })
+
+  it.each([
+    {
+      algorithmType: AlgorithmType.HYBRID,
+      tabuSearchEnabled: true,
+      typeLabel: 'Hybrid (SA + TS)',
+      description: 'Simulated Annealing + Tabu Search',
+    },
+    {
+      algorithmType: AlgorithmType.HYBRID,
+      tabuSearchEnabled: false,
+      typeLabel: 'SA Only',
+      description: 'Simulated Annealing',
+    },
+    {
+      algorithmType: AlgorithmType.SA,
+      tabuSearchEnabled: true,
+      typeLabel: 'Hybrid (SA + TS)',
+      description: 'Simulated Annealing + Tabu Search',
+    },
+    {
+      algorithmType: AlgorithmType.SA,
+      tabuSearchEnabled: false,
+      typeLabel: 'SA Only',
+      description: 'Simulated Annealing',
+    },
+  ])(
+    'derives $typeLabel from the effective Tabu configuration',
+    ({ algorithmType, tabuSearchEnabled, typeLabel, description }) => {
+      expect(
+        getEffectiveAlgorithmPresentation(
+          algorithmType,
+          tabuSearchEnabled,
+        ),
+      ).toEqual({ typeLabel, description })
+    },
+  )
+
+  it('falls back to persisted algorithm metadata for legacy records', () => {
+    expect(
+      getEffectiveAlgorithmPresentation(AlgorithmType.TS),
+    ).toMatchObject({ typeLabel: 'Tabu Search' })
+    expect(getEffectiveAlgorithmPresentation()).toMatchObject({
+      typeLabel: 'Simulated Annealing',
     })
   })
 

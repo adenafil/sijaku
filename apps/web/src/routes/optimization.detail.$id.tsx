@@ -52,6 +52,7 @@ import { ConfigurationPanel } from '@/components/optimization/detail/optimizatio
 import { HistoryPanel } from '@/components/optimization/detail/optimization-history-panel';
 import { OptimizationDetailSkeleton } from '@/components/optimization/detail/optimization-detail-skeleton';
 import { OptimizationDetailHeader } from '@/components/optimization/detail/optimization-detail-header';
+import { getEffectiveAlgorithmPresentation } from '@/components/optimization/detail/optimization-detail.helpers';
 
 export const Route = createFileRoute('/optimization/detail/$id')({
   beforeLoad: ({ location }) => requireAuthBeforeLoad(location),
@@ -101,6 +102,10 @@ function OptimizationDetailPage() {
 
   const config = optimization.config || optimization.parameters;
   const history = optimization.history || [];
+  const algorithmPresentation = getEffectiveAlgorithmPresentation(
+    optimization.algorithmType,
+    config?.tabuSearchEnabled,
+  );
 
   const metrics = calculateMetricsFromHistory(
     history,
@@ -160,7 +165,7 @@ function OptimizationDetailPage() {
     <AuthenticatedLayout>
       <DashboardHeader
         title={optimization.name || 'Optimization Detail'}
-        description={`${optimization.algorithmType || 'HYBRID'} Algorithm • Started ${new Date(optimization.createdAt).toLocaleString()}`}
+        description={`${algorithmPresentation.typeLabel} • Started ${new Date(optimization.createdAt).toLocaleString('id-ID')}`}
       />
       <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
         <div className="mx-auto max-w-7xl space-y-6">
@@ -168,7 +173,6 @@ function OptimizationDetailPage() {
             id={id}
             name={optimization.name || 'Optimization Detail'}
             status={optimization.status}
-            algorithmType={optimization.algorithmType}
             createdAt={optimization.createdAt}
             duration={metrics?.duration}
             isCancelling={isCancelling}
@@ -288,11 +292,9 @@ function OptimizationDetailPage() {
                   color="amber"
                 />
                 <MetricCard
-                  title="Algorithm"
-                  value={optimization.algorithmType || 'HYBRID'}
-                  subtitle={
-                    config?.tabuSearchEnabled ? 'SA + Tabu Search' : 'SA Only'
-                  }
+                  title="Algorithm Type"
+                  value={algorithmPresentation.typeLabel}
+                  subtitle={algorithmPresentation.description}
                   icon={Settings2}
                   color="purple"
                 />

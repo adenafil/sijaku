@@ -80,11 +80,22 @@ export function semesterToReadable(
  * Formats the algorithm identifier for display.
  *
  * @example
- * algorithmToReadable('simulated_annealing'); // 'SIMULATED_ANNEALING'
+ * algorithmToReadable('HYBRID'); // 'Hybrid (SA + TS)'
  * algorithmToReadable(null); // '-'
  */
 export function algorithmToReadable(algorithm?: AlgorithmType | string | null) {
-  return algorithm ? String(algorithm).toUpperCase() : '-';
+  switch (algorithm) {
+    case AlgorithmType.SA:
+    case 'SIMULATED_ANNEALING':
+      return 'SA Only';
+    case AlgorithmType.TS:
+    case 'TABU_SEARCH':
+      return 'Tabu Search';
+    case AlgorithmType.HYBRID:
+      return 'Hybrid (SA + TS)';
+    default:
+      return algorithm ? String(algorithm).toUpperCase() : '-';
+  }
 }
 
 /**

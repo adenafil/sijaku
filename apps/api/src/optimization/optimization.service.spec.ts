@@ -1,4 +1,8 @@
-import { OptimizationStatus, SemesterType } from '@sijaku/database';
+import {
+  AlgorithmType,
+  OptimizationStatus,
+  SemesterType,
+} from '@sijaku/database';
 import { prisma } from '@sijaku/database';
 import Redis from 'ioredis';
 import { OptimizationService } from './optimization.service';
@@ -229,6 +233,61 @@ describe('OptimizationService', () => {
       expect.objectContaining({
         parameters: expect.objectContaining({ logInterval: 500 }),
       }),
+      expect.any(Object),
+    );
+  });
+
+  it('canonicalizes the algorithm type from the effective Tabu configuration', async () => {
+    mockOptimizationResultCreate
+      .mockResolvedValueOnce({ id: 'opt-sa', name: 'Optimization SA' })
+      .mockResolvedValueOnce({ id: 'opt-hybrid', name: 'Optimization Hybrid' });
+
+    await service.runOptimization('user-1', {
+      name: 'Optimization SA',
+      parameters: { tabuSearchEnabled: false },
+    });
+    await service.runOptimization('user-1', {
+      name: 'Optimization Hybrid',
+      algorithmType: AlgorithmType.SA,
+      parameters: { tabuSearchEnabled: true },
+    });
+
+    expect(mockOptimizationResultCreate).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        data: expect.objectContaining({ algorithmType: AlgorithmType.SA }),
+      }),
+    );
+    expect(mockQueue.add).toHaveBeenNthCalledWith(
+      1,
+      'run-optimization',
+      expect.objectContaining({ algorithmType: AlgorithmType.SA }),
+      expect.any(Object),
+    );
+    expect(mockOptimizationResultCreate).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        data: expect.objectContaining({ algorithmType: AlgorithmType.HYBRID }),
+      }),
+    );
+    expect(mockQueue.add).toHaveBeenNthCalledWith(
+      2,
+      'run-optimization',
+      expect.objectContaining({ algorithmType: AlgorithmType.HYBRID }),
+      expect.any(Object),
+    );
+    expect(mockActivityLogService.logActivity).toHaveBeenNthCalledWith(
+      1,
+      'user-1',
+      'OPTIMIZATION_STARTED',
+      'Optimization started: Optimization SA (SA Only)',
+      expect.any(Object),
+    );
+    expect(mockActivityLogService.logActivity).toHaveBeenNthCalledWith(
+      2,
+      'user-1',
+      'OPTIMIZATION_STARTED',
+      'Optimization started: Optimization Hybrid (Hybrid (SA + TS))',
       expect.any(Object),
     );
   });

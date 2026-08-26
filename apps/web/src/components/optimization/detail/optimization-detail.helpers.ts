@@ -1,5 +1,53 @@
 import { Activity, CheckCircle2, Pause, XCircle } from 'lucide-react'
-import { OptimizationStatus } from '@/integrations/api/optimization/optimization.types'
+import {
+  AlgorithmType,
+  OptimizationStatus,
+} from '@/integrations/api/optimization/optimization.types'
+
+export interface EffectiveAlgorithmPresentation {
+  typeLabel: string
+  description: string
+}
+
+export function getEffectiveAlgorithmPresentation(
+  algorithmType?: AlgorithmType | string | null,
+  tabuSearchEnabled?: boolean,
+): EffectiveAlgorithmPresentation {
+  if (typeof tabuSearchEnabled === 'boolean') {
+    return tabuSearchEnabled
+      ? {
+          typeLabel: 'Hybrid (SA + TS)',
+          description: 'Simulated Annealing + Tabu Search',
+        }
+      : {
+          typeLabel: 'SA Only',
+          description: 'Simulated Annealing',
+        }
+  }
+
+  switch (algorithmType) {
+    case AlgorithmType.HYBRID:
+      return {
+        typeLabel: 'Hybrid (SA + TS)',
+        description: 'Simulated Annealing + Tabu Search',
+      }
+    case AlgorithmType.TS:
+      return {
+        typeLabel: 'Tabu Search',
+        description: 'Standalone Tabu Search',
+      }
+    case AlgorithmType.SA:
+      return {
+        typeLabel: 'SA Only',
+        description: 'Simulated Annealing',
+      }
+    default:
+      return {
+        typeLabel: 'Simulated Annealing',
+        description: 'Algorithm configuration unavailable',
+      }
+  }
+}
 
 export function getStatusConfig(status: OptimizationStatus | string) {
   switch (status) {

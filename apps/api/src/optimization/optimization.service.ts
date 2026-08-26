@@ -9,7 +9,7 @@ import {
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { prisma } from '@sijaku/database';
-import { OptimizationStatus, Prisma } from '@sijaku/database';
+import { AlgorithmType, OptimizationStatus, Prisma } from '@sijaku/database';
 import Redis from 'ioredis';
 import { chromium } from 'playwright';
 import {
@@ -314,13 +314,16 @@ export class OptimizationService {
           ),
         )
       : normalizeOptimizationParameters(data.parameters);
+    const effectiveAlgorithmType = normalizedParameters.tabuSearchEnabled
+      ? AlgorithmType.HYBRID
+      : AlgorithmType.SA;
 
     // Create optimization result record
     const optimizationResult = await prisma.optimizationResult.create({
       data: {
         name: data.name,
         versionId,
-        algorithmType: data.algorithmType,
+        algorithmType: effectiveAlgorithmType,
         parameters: normalizedParameters as unknown as Prisma.InputJsonValue,
         userId,
         status: OptimizationStatus.RUNNING,
@@ -334,7 +337,7 @@ export class OptimizationService {
         optimizationId: optimizationResult.id,
         versionId,
         userId,
-        algorithmType: data.algorithmType,
+        algorithmType: effectiveAlgorithmType,
         parameters: normalizedParameters,
       },
       {
@@ -345,7 +348,10 @@ export class OptimizationService {
       },
     );
 
-    const activity = buildOptimizationStartedActivity(optimizationResult);
+    const activity = buildOptimizationStartedActivity({
+      ...optimizationResult,
+      algorithmType: effectiveAlgorithmType,
+    });
     await this.activityLogService.logActivity(
       userId,
       activity.type,

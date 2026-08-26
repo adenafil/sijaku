@@ -7,7 +7,6 @@ import { DashboardHeader } from '@/components/dashboard-header';
 import { VersionEmptyState } from '@/components/version-empty-state';
 import { toast } from 'sonner';
 import {
-  AlgorithmType,
   type OptimizationPreset,
   OptimizationStatus,
 } from '@/integrations/api/optimization/optimization.types';
@@ -181,7 +180,6 @@ export default function OptimizationPage() {
 
       const result = await runOptimization({
         name: `Optimization ${new Date().toLocaleDateString('id-ID')} - ${paginatedOptimizations?.meta?.totalItems ? paginatedOptimizations.meta.totalItems + 1 : 1}`,
-        algorithmType: AlgorithmType.HYBRID,
         preset,
       });
 
@@ -309,7 +307,7 @@ export default function OptimizationPage() {
     <>
       <DashboardHeader
         title="Optimization"
-        description="Manage and monitor SA + Tabu Search optimization jobs"
+        description="Manage and monitor schedule optimization jobs"
       />
       <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-6 lg:p-8">
         <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6">

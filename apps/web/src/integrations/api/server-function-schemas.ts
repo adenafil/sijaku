@@ -422,7 +422,7 @@ const optimizationParamsSchema = z.strictObject({
 
 const runOptimizationDtoSchema = z.strictObject({
   name: z.string().min(1),
-  algorithmType: algorithmTypeSchema,
+  algorithmType: algorithmTypeSchema.optional(),
   preset: optimizationPresetSchema.optional(),
   parameters: optimizationParamsSchema.optional(),
 }) satisfies z.ZodType<RunOptimizationDto>;

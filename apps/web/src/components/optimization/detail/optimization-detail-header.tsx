@@ -10,7 +10,6 @@ export interface OptimizationDetailHeaderProps {
   id: string
   name: string
   status: OptimizationStatus | string
-  algorithmType?: string | null
   createdAt: string | Date
   duration?: string
   isCancelling: boolean

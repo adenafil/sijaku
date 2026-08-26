@@ -232,7 +232,7 @@ export interface QueueStatus {
 
 export interface RunOptimizationDto {
   name: string;
-  algorithmType: AlgorithmType;
+  algorithmType?: AlgorithmType;
   preset?: OptimizationPreset;
   parameters?: OptimizationParams;
 }

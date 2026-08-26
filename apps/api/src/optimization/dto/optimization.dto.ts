@@ -300,13 +300,15 @@ export class RunOptimizationDto {
   @IsString()
   name: string;
 
-  @ApiProperty({
-    description: 'Algorithm type',
+  @ApiPropertyOptional({
+    description:
+      'Legacy algorithm hint. The effective type is derived from the resolved optimization parameters.',
     enum: AlgorithmType,
     example: AlgorithmType.HYBRID,
   })
+  @IsOptional()
   @IsEnum(AlgorithmType)
-  algorithmType: AlgorithmType;
+  algorithmType?: AlgorithmType;
 
   @ApiPropertyOptional({
     description: 'Optimization preset resolved by the backend',
