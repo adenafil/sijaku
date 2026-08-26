@@ -218,7 +218,7 @@ export default function RoomsPage() {
   const handleBulkDelete = async (ids: string[]): Promise<BulkDeleteResult> => {
     try {
       const result = await bulkDeleteRoom.mutateAsync(ids)
-      toast.success(getBulkDeleteSummary(result, 'rooms'))
+      toast.success(getBulkDeleteSummary(result, 'rooms', ids.length))
       return result
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to delete rooms')

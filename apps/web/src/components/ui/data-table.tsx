@@ -75,24 +75,37 @@ export function DataTable<T extends { id: string }>({
     }
   }, [data.length, rowsPerPage, currentPage, totalPages])
 
+  useEffect(() => {
+    const availableIds = new Set(data.map((item) => item.id))
+
+    setSelectedItems((current) => {
+      const next = new Set(Array.from(current).filter((id) => availableIds.has(id)))
+      return next.size === current.size ? current : next
+    })
+  }, [data])
+
   const handleSelectAllOnPage = () => {
-    const newSelected = new Set(selectedItems)
-    if (allSelectedOnPage) {
-      currentData.forEach((item) => newSelected.delete(item.id))
-    } else {
-      currentData.forEach((item) => newSelected.add(item.id))
-    }
-    setSelectedItems(newSelected)
+    setSelectedItems((current) => {
+      const next = new Set(current)
+      if (allSelectedOnPage) {
+        currentData.forEach((item) => next.delete(item.id))
+      } else {
+        currentData.forEach((item) => next.add(item.id))
+      }
+      return next
+    })
   }
 
   const handleSelectItem = (id: string) => {
-    const newSelected = new Set(selectedItems)
-    if (newSelected.has(id)) {
-      newSelected.delete(id)
-    } else {
-      newSelected.add(id)
-    }
-    setSelectedItems(newSelected)
+    setSelectedItems((current) => {
+      const next = new Set(current)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
   }
 
   const handleSelectAllData = () => {

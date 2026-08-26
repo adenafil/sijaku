@@ -2,58 +2,35 @@ import { describe, expect, it } from 'vitest'
 
 import {
   getBulkDeleteSummary,
-  getRemainingSelectedIds,
   resolveBulkDeleteSelection,
 } from './data-table.helpers'
 
 describe('data-table.helpers', () => {
-  it('keeps failed ids selected after partial bulk delete', () => {
-    const remaining = getRemainingSelectedIds(['1', '2', '3'], {
-      requested: 3,
-      processed: 3,
-      deleted: 2,
-      failed: 1,
-      results: [
-        { id: '1', success: true },
-        { id: '2', success: false, message: 'Record not found' },
-        { id: '3', success: true },
-      ],
-    })
-
-    expect(remaining).toEqual(['2'])
-  })
-
   it('formats a full success summary', () => {
     expect(
       getBulkDeleteSummary(
         {
-          requested: 100,
-          processed: 100,
-          deleted: 100,
-          failed: 0,
-          results: [],
+          count: 100,
         },
         'courses',
+        100,
       ),
     ).toBe('100 courses deleted successfully')
   })
 
-  it('formats a partial success summary', () => {
+  it('formats a summary when some records are no longer available', () => {
     expect(
       getBulkDeleteSummary(
         {
-          requested: 100,
-          processed: 100,
-          deleted: 83,
-          failed: 17,
-          results: [],
+          count: 83,
         },
         'lecturers',
+        100,
       ),
-    ).toBe('83 deleted, 17 failed')
+    ).toBe('83 lecturers deleted; 17 no longer available')
   })
 
-  it('waits for the async delete result before clearing successful ids', async () => {
+  it('waits for the async delete result before clearing the selection', async () => {
     let resolveDelete: ((value: any) => void) | undefined
     const deleteItems = () =>
       new Promise<any>((resolve) => {
@@ -70,28 +47,24 @@ describe('data-table.helpers', () => {
     expect(settled).toBe(false)
 
     resolveDelete?.({
-      requested: 2,
-      processed: 2,
-      deleted: 1,
-      failed: 1,
-      results: [
-        { id: '1', success: true },
-        { id: '2', success: false, message: 'Record not found' },
-      ],
+      count: 2,
     })
 
     await expect(pending).resolves.toEqual({
       result: {
-        requested: 2,
-        processed: 2,
-        deleted: 1,
-        failed: 1,
-        results: [
-          { id: '1', success: true },
-          { id: '2', success: false, message: 'Record not found' },
-        ],
+        count: 2,
       },
-      remainingIds: ['2'],
+      remainingIds: [],
     })
+  })
+
+  it('does not clear the selection when deletion fails', async () => {
+    const selectedIds = new Set(['1', '2'])
+    const deleteItems = () => Promise.reject(new Error('Delete failed'))
+
+    await expect(resolveBulkDeleteSelection(selectedIds, deleteItems)).rejects.toThrow(
+      'Delete failed',
+    )
+    expect(Array.from(selectedIds)).toEqual(['1', '2'])
   })
 })

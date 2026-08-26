@@ -273,7 +273,7 @@ export default function CoursesPage() {
   const handleBulkDelete = async (ids: string[]): Promise<BulkDeleteResult> => {
     try {
       const result = await bulkDeleteCourse.mutateAsync(ids)
-      toast.success(getBulkDeleteSummary(result, 'courses'))
+      toast.success(getBulkDeleteSummary(result, 'courses', ids.length))
       return result
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to delete courses')

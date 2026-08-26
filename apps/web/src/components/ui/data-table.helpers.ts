@@ -1,27 +1,17 @@
 import type { BulkDeleteResult } from '@/integrations/api/bulk-delete.types'
 
-export function getRemainingSelectedIds(
-  selectedIds: Iterable<string>,
-  result: BulkDeleteResult,
-): string[] {
-  const deletedIds = new Set(
-    result.results
-      .filter((item) => item.success)
-      .map((item) => item.id),
-  )
-
-  return Array.from(selectedIds).filter((id) => !deletedIds.has(id))
-}
-
 export function getBulkDeleteSummary(
   result: BulkDeleteResult,
   label: string,
+  requested: number = result.count,
 ): string {
-  if (result.failed === 0) {
-    return `${result.deleted} ${label} deleted successfully`
+  const unavailable = Math.max(0, requested - result.count)
+
+  if (unavailable === 0) {
+    return `${result.count} ${label} deleted successfully`
   }
 
-  return `${result.deleted} deleted, ${result.failed} failed`
+  return `${result.count} ${label} deleted; ${unavailable} no longer available`
 }
 
 export async function resolveBulkDeleteSelection(
@@ -32,6 +22,6 @@ export async function resolveBulkDeleteSelection(
 
   return {
     result,
-    remainingIds: getRemainingSelectedIds(selectedIds, result),
+    remainingIds: [],
   }
 }
