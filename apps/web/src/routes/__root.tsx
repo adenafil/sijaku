@@ -9,6 +9,7 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 import { ThemeProvider, getThemeInitScript } from '@/components/theme-provider'
 import { GlobalLoadingBar } from '@/components/global-loading-bar'
+import { NotFoundPage } from '@/components/not-found-page'
 import { Toaster } from '@/components/ui/toaster'
 
 import appCss from '../styles.css?url'
@@ -28,6 +29,7 @@ const THEME_DEFAULT = 'light' as const
 const THEME_INIT_SCRIPT = getThemeInitScript(THEME_STORAGE_KEY, THEME_DEFAULT)
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
+  notFoundComponent: NotFoundPage,
   head: () => ({
     meta: [
       {
