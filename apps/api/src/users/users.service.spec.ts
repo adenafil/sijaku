@@ -11,7 +11,6 @@ jest.mock('@sijaku/database', () => ({
       create: jest.fn(),
       update: jest.fn(),
     },
-    session: { deleteMany: jest.fn() },
     $transaction: jest.fn(async (callback) =>
       callback((jest.requireMock('@sijaku/database') as any).prisma),
     ),
@@ -23,11 +22,13 @@ jest.mock('../auth/auth', () => ({
     api: {
       createUser: jest.fn(),
       setUserPassword: jest.fn(),
+      revokeUserSessions: jest.fn(),
     },
   },
 }));
 
 import { prisma } from '@sijaku/database';
+import { auth } from '../auth/auth';
 
 describe('UsersService', () => {
   const logActivity = jest.fn();
@@ -41,6 +42,9 @@ describe('UsersService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     logActivity.mockResolvedValue(undefined);
+    (auth.api.revokeUserSessions as jest.Mock).mockResolvedValue({
+      success: true,
+    });
   });
 
   it('prevents an admin from deactivating their own account', async () => {
@@ -88,8 +92,88 @@ describe('UsersService', () => {
 
     await service.updateRole('operator-1', 'admin', actor);
 
-    expect(prisma.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: 'operator-1' },
+    expect(auth.api.revokeUserSessions).toHaveBeenCalledWith({
+      headers: actor.headers,
+      body: { userId: 'operator-1' },
+    });
+  });
+
+  it('does not update the role when session revocation fails', async () => {
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: 'operator-1',
+      email: 'operator@example.edu',
+      role: 'user',
+      banned: false,
+    });
+    (auth.api.revokeUserSessions as jest.Mock).mockRejectedValue(
+      new Error('Redis unavailable'),
+    );
+
+    await expect(
+      service.updateRole('operator-1', 'admin', actor),
+    ).rejects.toThrow('Redis unavailable');
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('revokes sessions when deactivating an account', async () => {
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: 'operator-1',
+      email: 'operator@example.edu',
+      role: 'user',
+      banned: false,
+    });
+    (prisma.user.update as jest.Mock).mockResolvedValue({
+      id: 'operator-1',
+      email: 'operator@example.edu',
+      role: 'user',
+      banned: true,
+      banReason: 'Deactivated by admin',
+      updatedAt: new Date(),
+    });
+
+    await service.updateStatus('operator-1', false, undefined, actor);
+
+    expect(auth.api.revokeUserSessions).toHaveBeenCalledWith({
+      headers: actor.headers,
+      body: { userId: 'operator-1' },
+    });
+  });
+
+  it('does not revoke sessions when reactivating an account', async () => {
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: 'operator-1',
+      email: 'operator@example.edu',
+      role: 'user',
+      banned: true,
+    });
+    (prisma.user.update as jest.Mock).mockResolvedValue({
+      id: 'operator-1',
+      email: 'operator@example.edu',
+      role: 'user',
+      banned: false,
+      banReason: null,
+      updatedAt: new Date(),
+    });
+
+    await service.updateStatus('operator-1', true, undefined, actor);
+
+    expect(auth.api.revokeUserSessions).not.toHaveBeenCalled();
+  });
+
+  it('revokes sessions after resetting a password', async () => {
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: 'operator-1',
+      email: 'operator@example.edu',
+      role: 'user',
+      banned: false,
+    });
+    (auth.api.setUserPassword as jest.Mock).mockResolvedValue({ status: true });
+
+    await service.resetPassword('operator-1', 'new-secure-password', actor);
+
+    expect(auth.api.revokeUserSessions).toHaveBeenCalledWith({
+      headers: actor.headers,
+      body: { userId: 'operator-1' },
     });
   });
 });

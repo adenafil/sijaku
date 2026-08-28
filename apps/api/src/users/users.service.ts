@@ -114,21 +114,18 @@ export class UsersService {
       await this.assertAnotherActiveAdmin(userId);
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
-      const next = await tx.user.update({
-        where: { id: userId },
-        data: { role },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          banned: true,
-          updatedAt: true,
-        },
-      });
-      await tx.session.deleteMany({ where: { userId } });
-      return next;
+    await this.revokeUserSessions(userId, actor.headers);
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: { role },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        banned: true,
+        updatedAt: true,
+      },
     });
 
     await this.log(
@@ -155,26 +152,25 @@ export class UsersService {
       await this.assertAnotherActiveAdmin(userId);
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
-      const next = await tx.user.update({
-        where: { id: userId },
-        data: {
-          banned: !active,
-          banReason: active ? null : reason?.trim() || 'Deactivated by admin',
-          banExpires: null,
-        },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          banned: true,
-          banReason: true,
-          updatedAt: true,
-        },
-      });
-      if (!active) await tx.session.deleteMany({ where: { userId } });
-      return next;
+    if (!active) {
+      await this.revokeUserSessions(userId, actor.headers);
+    }
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        banned: !active,
+        banReason: active ? null : reason?.trim() || 'Deactivated by admin',
+        banExpires: null,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        banned: true,
+        banReason: true,
+        updatedAt: true,
+      },
     });
 
     await this.log(
@@ -193,7 +189,7 @@ export class UsersService {
       headers: actor.headers,
       body: { userId, newPassword },
     });
-    await prisma.session.deleteMany({ where: { userId } });
+    await this.revokeUserSessions(userId, actor.headers);
 
     await this.log(
       actor,
@@ -202,6 +198,13 @@ export class UsersService {
       userId,
     );
     return { success: true };
+  }
+
+  private async revokeUserSessions(userId: string, headers: Headers) {
+    await auth.api.revokeUserSessions({
+      headers,
+      body: { userId },
+    });
   }
 
   private async getUser(userId: string) {

@@ -22,6 +22,10 @@ interface AuthInstance {
       headers: Headers;
       body: { userId: string; newPassword: string };
     }): Promise<{ status: boolean }>;
+    revokeUserSessions(input: {
+      headers: Headers;
+      body: { userId: string };
+    }): Promise<{ success: boolean }>;
     signUpEmail(input: {
       body: { name: string; email: string; password: string };
       returnHeaders?: false;
