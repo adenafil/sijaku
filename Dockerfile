@@ -48,6 +48,9 @@ COPY --from=build --chown=pwuser:pwuser /app/package.json ./package.json
 COPY --from=build --chown=pwuser:pwuser /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build --chown=pwuser:pwuser /app/apps/api/dist ./apps/api/dist
 COPY --from=build --chown=pwuser:pwuser /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=build --chown=pwuser:pwuser /app/apps/worker/package.json ./apps/worker/package.json
+COPY --from=build --chown=pwuser:pwuser /app/apps/worker/dist ./apps/worker/dist
+COPY --from=build --chown=pwuser:pwuser /app/apps/worker/node_modules ./apps/worker/node_modules
 COPY --from=build --chown=pwuser:pwuser /app/packages/database/package.json ./packages/database/package.json
 COPY --from=build --chown=pwuser:pwuser /app/packages/database/dist ./packages/database/dist
 COPY --from=build --chown=pwuser:pwuser /app/packages/database/node_modules ./packages/database/node_modules
