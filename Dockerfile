@@ -36,7 +36,7 @@ COPY . .
 
 RUN bun run build
 
-FROM mcr.microsoft.com/playwright:v1.59.1-noble AS api
+FROM mcr.microsoft.com/playwright:v1.61.0-noble AS api
 WORKDIR /app
 
 ENV NODE_ENV=production \
@@ -57,6 +57,10 @@ COPY --from=build --chown=pwuser:pwuser /app/packages/database/node_modules ./pa
 COPY --from=build --chown=pwuser:pwuser /app/apps/web/public/logo_uisi.png ./apps/web/public/logo_uisi.png
 
 USER pwuser
+
+# Fail image builds when the Playwright package and bundled browser diverge.
+RUN node -e "const { chromium } = require('./apps/api/node_modules/playwright'); (async () => { const browser = await chromium.launch({ headless: true }); const page = await browser.newPage(); await page.setContent('<h1>SIJAKU PDF smoke test</h1>'); const pdf = await page.pdf({ format: 'A4' }); await browser.close(); if (pdf.length === 0) process.exit(1) })().catch((error) => { console.error(error); process.exit(1) })"
+
 EXPOSE 3000
 
 CMD ["node", "apps/api/dist/src/main.js"]
