@@ -4,10 +4,12 @@ import { downloadOptimizationTimetablePdf } from './optimization-download'
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 describe('downloadOptimizationTimetablePdf', () => {
   it('downloads the PDF directly from the public API with the session cookie', async () => {
+    vi.stubEnv('VITE_API_URL', 'https://api.example.test')
     const pdf = new Blob(['pdf'], { type: 'application/pdf' })
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(pdf, {
@@ -26,7 +28,7 @@ describe('downloadOptimizationTimetablePdf', () => {
     })
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:3000/optimization/optimization-1/timetable/pdf?variant=plain&basis=lecturer',
+      'https://api.example.test/optimization/optimization-1/timetable/pdf?variant=plain&basis=lecturer',
       { credentials: 'include' },
     )
     expect(result.filename).toBe('schedule.pdf')
