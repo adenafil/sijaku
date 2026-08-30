@@ -184,7 +184,7 @@ describe('optimization page helpers', () => {
       'onStartOptimization(generalSettings.defaultOptimizationPreset)',
     );
     expect(optimizationDialogSource).toContain('Advanced settings');
-    expect(optimizationDialogSource).toContain('Reset to preset defaults');
+    expect(optimizationDialogSource).toContain('Reset overrides');
   });
 
   it('removes the raw SA tuning copy from the end-user start flow', () => {

@@ -453,16 +453,6 @@ export const exportOptimizationInputSchema = z.strictObject({
   format: z.enum(['csv', 'json']),
 }) satisfies z.ZodType<{ id: string; format: 'csv' | 'json' }>;
 
-export const exportOptimizationTimetablePdfInputSchema = z.strictObject({
-  id: stringIdSchema,
-  variant: z.enum(['color', 'plain']).optional(),
-  basis: z.enum(['class', 'lecturer', 'summary']).optional(),
-}) satisfies z.ZodType<{
-  id: string;
-  variant?: 'color' | 'plain';
-  basis?: 'class' | 'lecturer' | 'summary';
-}>;
-
 const timetableShareBasisSchema = z.enum(['class', 'lecturer', 'summary']);
 const timetableShareVariantSchema = z.enum(['color', 'plain']);
 

@@ -1,289 +1,204 @@
 # Deploy SIJAKU with Docker Compose
 
-This runbook migrates the existing SIJAKU systemd deployment to Docker Compose
-on the Hetzner server. Nginx and TLS remain on the host, while MySQL, Redis, the
-API, the worker, and the web application run in the `sijaku-prod` Compose
-project.
+This runbook deploys immutable SIJAKU images from GHCR with Docker Compose.
+Nginx and TLS run on the host. MySQL, Redis, the API, the worker, and the web
+application run in the `sijaku-prod` Compose project.
 
 <!-- prettier-ignore -->
 > [!IMPORTANT]
-> This runbook applies only when Nginx and TLS remain on the host. For a
-> deployment managed by Coolify, use
-> [Deploy SIJAKU with Coolify](./coolify-deployment.md).
+> Never run `docker compose down -v` for production. The Compose project uses
+> external MySQL and Redis volumes so application updates don't own or delete
+> production data.
 
-## Prepare the local release
+## Deployment layout
 
-Prepare and validate the release in the local repository before changing the
-server.
+The VPS stores deployment files in `/opt/sijaku`:
 
-1. Create the production environment file:
+```text
+/opt/sijaku/
+├── compose.production.yml
+├── production.env
+├── deploy.sh
+├── backup.sh
+└── current-release
+```
 
-   ```bash
-   cp deploy/docker/production.env.example deploy/docker/production.env
-   chmod 600 deploy/docker/production.env
-   ```
+The `production.env` file contains runtime secrets and the physical names of
+the external Docker volumes. Restrict it to root with mode `600`.
 
-2. Replace every placeholder password and secret. Preserve the existing
-   `BETTER_AUTH_SECRET`, `TIMETABLE_SHARE_SECRET`, and
-   `TIMETABLE_SHARE_ENCRYPTION_KEY` values so existing sessions and shared
-   timetable links remain valid. Use URL-safe characters for
-   `SIJAKU_MYSQL_PASSWORD`, or percent-encode reserved URL characters because
-   Compose includes this value in `DATABASE_URL`.
+## Continuous delivery flow
 
-3. Validate the resolved Compose configuration:
+Pull requests run linting, type checking, tests, package-boundary checks, and a
+production build. A push to `main` repeats those checks before it builds and
+publishes four images tagged with the full Git commit SHA. The final job
+connects to the VPS over SSH and runs `/opt/sijaku/deploy.sh <sha>`.
 
-   ```bash
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml config --quiet
-   ```
+The deploy script performs these operations:
 
-4. Build the production images locally:
+1. Acquires an exclusive deployment lock.
+2. Validates the Compose configuration.
+3. Pulls the immutable API, web, worker, and migration images.
+4. Starts MySQL and Redis and runs `prisma migrate deploy` as a one-shot task.
+5. Recreates the application services.
+6. Verifies loopback health endpoints and optionally verifies public endpoints.
+7. Records the successful SHA in `/opt/sijaku/current-release`.
+8. Rolls application images back to the previous SHA if a deployment fails.
 
-   ```bash
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml build --pull
-   ```
+Database migrations are not rolled back automatically. Use additive,
+backward-compatible migrations so the previous application image can continue
+to use the updated schema.
 
-5. Start the local dependencies and restore `scripts/backup.sql` into the
-   configured database:
+## Prepare the VPS
 
-   ```bash
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml up -d mysql redis
+Prepare the host once before enabling continuous delivery.
 
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml exec -T mysql \
-     sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' \
-     < scripts/backup.sql
-   ```
-
-6. Run the migration service, start the application, and complete the smoke
-   tests in the verification section before transferring the release:
+1. Create the deployment directory:
 
    ```bash
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml up -d migrate
-
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml wait migrate
-
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml up -d api worker web
+   install -d -m 700 /opt/sijaku /var/backups/sijaku
    ```
 
-## Prepare the server
+2. Copy `compose.production.yml`, `deploy/docker/deploy.sh`, and
+   `deploy/docker/backup.sh` to `/opt/sijaku`.
 
-Transfer the committed release to `/skripsi/sijaku`, but keep the existing
-systemd services running while the images build.
+3. Create `/opt/sijaku/production.env` from
+   `deploy/docker/production.env.example`. Preserve the active production
+   passwords and secrets, including `SIJAKU_BETTER_AUTH_SECRET`,
+   `SIJAKU_TIMETABLE_SHARE_SECRET`, and
+   `SIJAKU_TIMETABLE_SHARE_ENCRYPTION_KEY`.
 
-1. Create the production environment file on the server and restrict access:
+4. Configure the external volume names. During migration from Coolify, use the
+   existing physical names:
+
+   ```dotenv
+   SIJAKU_MYSQL_VOLUME=k2l5shaqfmtjyzpjb6r6fpbm_mysql-data
+   SIJAKU_REDIS_VOLUME=k2l5shaqfmtjyzpjb6r6fpbm_redis-data
+   ```
+
+5. Restrict deployment files:
 
    ```bash
-   cd /skripsi/sijaku
-   cp deploy/docker/production.env.example deploy/docker/production.env
-   chmod 600 deploy/docker/production.env
+   chmod 600 /opt/sijaku/production.env
+   chmod 755 /opt/sijaku/deploy.sh /opt/sijaku/backup.sh
    ```
 
-2. Copy the current production secrets into `production.env`. Do not commit or
-   transfer this populated file through Git.
-
-3. Move the verified backup out of `/tmp`, which is not durable storage:
+6. Log in to GHCR with a token that can read the private packages:
 
    ```bash
-   install -d -m 700 /root/backups/sijaku
-   cp /tmp/sijaku.sql.gz /root/backups/sijaku/pre-docker.sql.gz
-   gzip -t /root/backups/sijaku/pre-docker.sql.gz
-   chmod 600 /root/backups/sijaku/pre-docker.sql.gz
+   printf '%s' "$GHCR_TOKEN" \
+     | docker login ghcr.io --username adenafil --password-stdin
    ```
 
-4. Validate and build the release before starting downtime:
+7. Install `deploy/nginx/sijaku.conf` as
+   `/etc/nginx/sites-available/sijaku.conf`, enable it, and validate Nginx.
+   Nginx cannot start while the Coolify proxy owns ports `80` and `443`.
+
+8. Verify certificate renewal before cutover:
 
    ```bash
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml config --quiet
-
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml build --pull
+   certbot renew --dry-run
    ```
 
-## Perform the cutover
+## Back up production
 
-Stop writers before the final dump so the restored database represents one
-consistent point in time. The system remains unavailable until verification
-finishes.
+Create and verify a database backup before every infrastructure cutover. Stop
+the worker and API first when you need a strict no-write snapshot.
 
-1. Stop the worker first, then stop the API and web services:
+Run the supplied backup script after the `sijaku-prod` MySQL service is active:
+
+```bash
+sudo /opt/sijaku/backup.sh
+```
+
+The script writes compressed SQL dumps to `/var/backups/sijaku`, verifies the
+gzip stream, sets mode `600`, and retains 14 days. Copy backups to independent
+storage because a backup on the same VPS doesn't protect against disk or VPS
+loss.
+
+## Migrate from Coolify
+
+Use this procedure once. Pull the release images before stopping the current
+application to keep downtime short.
+
+1. Record the active commit SHA and pull all four images.
+2. Stop the Coolify-managed SIJAKU worker first, followed by the API and web.
+3. Create a final MySQL backup from the Coolify-managed MySQL container.
+4. Stop the Coolify-managed MySQL and Redis containers without deleting their
+   volumes.
+5. Run the first deployment while Traefik still owns the public routes:
 
    ```bash
-   systemctl stop sijaku-worker sijaku-api sijaku-web
+   /opt/sijaku/deploy.sh <40-character-commit-sha>
    ```
 
-2. Create and verify a final database dump. Add the existing MariaDB connection
-   options if socket authentication is not configured for the root user:
-
-   ```bash
-   mariadb-dump \
-     --single-transaction \
-     --routines \
-     --events \
-     --triggers \
-     --hex-blob \
-     --default-character-set=utf8mb4 \
-     --databases sijaku \
-     | gzip > /root/backups/sijaku/final-cutover.sql.gz
-
-   gzip -t /root/backups/sijaku/final-cutover.sql.gz
-   chmod 600 /root/backups/sijaku/final-cutover.sql.gz
-   ```
-
-3. Start only MySQL and Redis:
-
-   ```bash
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml up -d mysql redis
-
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml ps
-   ```
-
-4. After MySQL reports `healthy`, restore the final dump:
-
-   ```bash
-   gzip -dc /root/backups/sijaku/final-cutover.sql.gz \
-     | docker compose \
-       --env-file deploy/docker/production.env \
-       -f compose.production.yml exec -T mysql \
-       sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"'
-   ```
-
-5. Run the Prisma production migrations and wait for a successful exit:
-
-   ```bash
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml up -d migrate
-
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml wait migrate
-   ```
-
-6. Start the application services:
-
-   ```bash
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml up -d api worker web
-   ```
-
-Do not run the local `seed` profile in production. The production Compose file
-does not define the seed service.
-
-## Verify the deployment
-
-Keep the systemd services stopped while you verify the Docker deployment. Do
-not expose the application to users until every required check passes.
-
-1. Confirm the expected container state:
-
-   ```bash
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml ps -a
-   ```
-
-2. Check the API and web application through their loopback bindings:
+6. Verify the loopback endpoints:
 
    ```bash
    curl -fsS http://127.0.0.1:3000/health
-   curl -fsSI http://127.0.0.1:3001
+   curl -fsSI http://127.0.0.1:3001/
    ```
 
-3. Check the public Nginx routes:
+7. Stop the Coolify proxy so it releases ports `80` and `443`.
+8. Enable and start host Nginx:
 
    ```bash
-   curl -fsSI https://api.sijaku.web.id/health
-   curl -fsSI https://app.sijaku.web.id
+   nginx -t
+   systemctl enable --now nginx
    ```
 
-4. Review the application and dependency logs:
+9. Verify the public endpoints:
 
    ```bash
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml logs --tail=200 api worker web mysql redis
+   curl -fsS https://api.sijaku.web.id/health
+   curl -fsSI https://app.sijaku.web.id/
    ```
 
-5. Complete these functional checks:
+10. Verify an existing login, a WebSocket connection, an optimization job, and
+    an export before you close the maintenance window.
 
-   - Sign in with an existing production account.
-   - Confirm users, lecturers, rooms, courses, schedules, and optimization
-     results are present.
-   - Confirm WebSocket monitoring connects through the API domain.
-   - Submit one optimization job and confirm the worker completes it.
-   - Export one data set and open the generated file.
+## Roll back an application release
 
-## Finalize the migration
+Run the deploy script with the previous commit SHA when an application release
+fails after a successful cutover:
 
-Disable the old services only after all verification checks pass. Keep their
-unit files and the old MariaDB data directory during the rollback window.
+```bash
+sudo /opt/sijaku/deploy.sh <previous-40-character-commit-sha>
+```
 
-1. Prevent the systemd application services from returning after a reboot:
+If a schema migration removed or changed data, stop writes and assess the
+database before rolling back. Don't restore an older SQL dump after users have
+created new production data unless you have separately preserved those writes.
 
-   ```bash
-   systemctl disable sijaku-api sijaku-web sijaku-worker
-   ```
+## Remove Coolify
 
-2. Disable the host database and Redis after confirming that Docker holds the
-   production data and queue state:
+Keep Coolify stopped for a 24- to 72-hour acceptance window. After SIJAKU has
+survived a reboot and a normal workload, remove Coolify while preserving the
+external SIJAKU volumes.
 
-   ```bash
-   systemctl disable --now mysql redis-server
-   ```
+Before removal, verify the mounted volume names with `docker inspect` and make
+an off-host database backup. Then remove the Coolify application, proxy,
+management containers, networks, images, and `/data/coolify`. Do not remove
+`k2l5shaqfmtjyzpjb6r6fpbm_mysql-data` or
+`k2l5shaqfmtjyzpjb6r6fpbm_redis-data`.
 
-3. Confirm the firewall exposes only the required Nginx ports. Ports `3000`,
-   `3001`, `3306`, and `6379` must not be publicly reachable.
+Remove the obsolete `COOLIFY_TOKEN` and `COOLIFY_WEBHOOK` GitHub secrets after
+the acceptance window.
 
-4. Retain both SQL backups and the old MariaDB data for at least one rollback
-   window. Never run `docker compose down -v` against the production project.
+## Operate production
 
-## Roll back
+Use these commands for routine operations:
 
-Use this procedure when verification fails before users resume writes. If the
-Docker database has accepted new production writes, dump it before rolling
-back or those changes will be lost.
+```bash
+docker compose --project-name sijaku-prod \
+  --env-file /opt/sijaku/production.env \
+  --file /opt/sijaku/compose.production.yml ps --all
 
-1. Stop the Docker project without deleting its volumes:
+docker compose --project-name sijaku-prod \
+  --env-file /opt/sijaku/production.env \
+  --file /opt/sijaku/compose.production.yml logs --tail=200 api worker web
+```
 
-   ```bash
-   docker compose \
-     --env-file deploy/docker/production.env \
-     -f compose.production.yml down
-   ```
-
-2. Start the original dependencies and application services:
-
-   ```bash
-   systemctl start mysql redis-server
-   systemctl start sijaku-worker sijaku-api sijaku-web
-   ```
-
-3. Verify the existing Nginx routes and systemd logs before reopening access.
-
-## Next steps
-
-After the deployment remains stable, schedule daily MySQL dumps outside the
-Docker volume and test a restore regularly. Retain several generations of
-backups so a corrupted or incomplete dump does not replace the last usable
-copy.
+Only ports `22`, `80`, and `443` need public firewall access. API and web bind
+to host loopback, while MySQL and Redis stay on the internal Docker network.
+Set `SIJAKU_ENABLE_PUBLIC_HEALTHCHECK=true` only after the VPS edge routing is
+stable and the public domains reliably reach host Nginx.

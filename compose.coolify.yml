@@ -1,5 +1,5 @@
 # Coolify owns proxy routing and the default application network.
-x-database-url: &database-url mysql://${SIJAKU_MYSQL_USER:-sijaku}:${SIJAKU_MYSQL_PASSWORD}@mysql:3306/${SIJAKU_MYSQL_DATABASE:-sijaku}
+x-database-url: &database-url mysql://${SIJAKU_MYSQL_USER:-sijaku}:${SIJAKU_MYSQL_PASSWORD}@mysql:3306/${SIJAKU_MYSQL_DATABASE:-sijaku}?allowPublicKeyRetrieval=true
 
 services:
   mysql:

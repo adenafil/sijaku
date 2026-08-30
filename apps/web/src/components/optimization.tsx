@@ -36,7 +36,7 @@ import {
   selectReplacementActiveOptimization,
   transformToOptimizationListItems,
 } from '@/components/optimization/use-optimization-page-state';
-import { downloadBase64File } from '@/lib/download-file';
+import { downloadBlob } from '@/lib/download-file';
 import { logger } from '@/lib/logger';
 import { getActiveSemesterLabel } from '@/lib/academic-version';
 import { humanizeOptimizationSettingsErrorMessage } from '@/components/optimization/optimization-settings-error';
@@ -267,14 +267,7 @@ export default function OptimizationPage() {
         variant,
         basis,
       });
-      downloadBase64File({
-        ...result,
-        filename:
-          result.filename ||
-          (basis === 'lecturer'
-            ? `timetable-${item.id}-${new Date().toISOString().split('T')[0]}-lecturer.pdf`
-            : `timetable-${item.id}-${new Date().toISOString().split('T')[0]}.pdf`),
-      });
+      downloadBlob(result.blob, result.filename);
 
       toast.success(
         basis === 'lecturer'

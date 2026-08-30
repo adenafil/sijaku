@@ -16,13 +16,13 @@ import {
   getActiveJobs,
   deleteOptimization,
   exportOptimization,
-  exportOptimizationTimetablePdf,
   getTimetableShares,
   createTimetableShare,
   deleteTimetableShare,
   revokeTimetableShare,
   updateTimetableSharePdf,
 } from './optimization.api';
+import { downloadOptimizationTimetablePdf } from './optimization-download';
 import { OptimizationStatus } from './optimization.types';
 import type {
   RunOptimizationDto,
@@ -186,7 +186,7 @@ export function useExportOptimizationTimetablePdf() {
       id: string;
       variant?: 'color' | 'plain';
       basis?: 'class' | 'lecturer' | 'summary';
-    }) => exportOptimizationTimetablePdf({ data: { id, variant, basis } }),
+    }) => downloadOptimizationTimetablePdf({ id, variant, basis }),
   });
 }
 

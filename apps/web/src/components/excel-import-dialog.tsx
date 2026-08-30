@@ -211,7 +211,7 @@ function ImportResultView({ result }: { result: ImportResult }) {
         <h4 id="import-summary-heading" className="mb-3 text-sm font-semibold">
           Import summary
         </h4>
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <dl className="grid gap-2 sm:grid-cols-5">
           {statItems.map(([label, value]) => (
             <div key={label} className="rounded-lg border bg-muted/30 p-3">
               <dt className="text-xs text-muted-foreground">{label}</dt>

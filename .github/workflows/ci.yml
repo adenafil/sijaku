@@ -1,101 +1,53 @@
-# Due to laziness to migrate CD in docker so i just stop this , probably also the vps is gonna expire soon so i just stop this for now. 
+name: CI
 
-# name: CI
+on:
+  pull_request:
 
-# on:
-#   pull_request:
-#   push:
-#     branches: [main]
+permissions:
+  contents: read
 
-# concurrency:
-#   group: ${{ github.workflow }}-${{ github.ref }}
-#   cancel-in-progress: true # 1. Ubah jadi true agar commit baru langsung membatalkan build lama
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
-# jobs:
-#   checks:
-#     runs-on: ubuntu-latest
-#     env:
-#       DATABASE_URL: mysql://placeholder:placeholder@127.0.0.1:3306/placeholder
+jobs:
+  checks:
+    name: Lint, test, and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: true
+      DATABASE_URL: mysql://placeholder:placeholder@127.0.0.1:3306/placeholder
+      BETTER_AUTH_SECRET: ci-only-secret-at-least-32-characters
+      TIMETABLE_SHARE_SECRET: ci-only-share-secret-at-least-32-characters
+      TIMETABLE_SHARE_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      VITE_API_URL: http://127.0.0.1:3000
+      VITE_WS_URL: http://127.0.0.1:3000
+      WEB_PUBLIC_URL: http://127.0.0.1:3001
 
-#     steps:
-#       - uses: actions/checkout@v6
-#         with:
-#           fetch-depth: 0
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
 
-#       - uses: oven-sh/setup-bun@v2
-#         with:
-#           bun-version-file: .bun-version
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
 
-#       - name: Cache Bun dependencies
-#         uses: actions/cache@v6
-#         with:
-#           path: ~/.bun/install/cache
-#           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lockb', '**/package.json') }}
-#           restore-keys: |
-#             ${{ runner.os }}-bun-
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
-#       - run: bun install 
-#       - name: Run Lint & Typecheck
-#         run: bunx turbo run lint typecheck
+      - name: Lint
+        run: bun run lint
 
-#       - name: Run Frontend Tests (Vitest)
-#         run: bunx turbo run test --filter=@sijaku/web --filter=@sijaku/worker -- --poolOptions.threads.maxThreads=2
+      - name: Typecheck
+        run: bun run typecheck
 
-#       - name: Run Backend Tests (Jest)
-#         run: bunx turbo run test --filter=@sijaku/api -- --forceExit --maxWorkers=2
+      - name: Test
+        run: bun run test
 
-#       - name: Build Applications
-#         run: bunx turbo run build
+      - name: Check package boundaries
+        run: bun run boundaries
 
-#       - name: Check Boundaries
-#         run: bunx turbo boundaries
-
-#   deploy:
-#     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-#     needs: checks
-#     runs-on: ubuntu-latest
-#     concurrency:
-#       group: production-deploy
-#       cancel-in-progress: false
-
-#     steps:
-#       - uses: actions/checkout@v6
-
-#       - name: Deploy to VPS
-#         uses: appleboy/ssh-action@v1.2.2
-#         with:
-#           host: ${{ secrets.VPS_HOST }}
-#           port: ${{ secrets.VPS_PORT }}
-#           username: ${{ secrets.VPS_USER }}
-#           key: ${{ secrets.VPS_SSH_KEY }}
-#           script_stop: true
-#           script: |
-#             set -euo pipefail
-#             export BUN_INSTALL="$HOME/.bun"
-#             export PATH="$BUN_INSTALL/bin:$PATH"
-#             cd /skripsi/sijaku
-#             git fetch origin main
-#             git checkout main
-#             git pull --ff-only origin main
-#             if [ "$(bun --version)" != "1.4.0" ]; then
-#               echo "Expected Bun 1.4.0 on deploy host" >&2
-#               bun --version >&2
-#               exit 1
-#             fi
-#             bun --version
-#             bun --revision
-#             bun install 
-#             bun run --cwd packages/database db:deploy
-#             bun run build
-            
-#             sudo systemctl restart sijaku-api
-#             sudo systemctl restart sijaku-web
-#             sudo systemctl restart sijaku-worker
-
-#             echo "Waiting for services to boot up in 5 seconds..."
-#             sleep 5
-
-#             sudo systemctl is-active sijaku-api
-#             sudo systemctl is-active sijaku-web
-#             sudo systemctl is-active sijaku-worker
-#             curl -f http://127.0.0.1:3000/health
+      - name: Build applications
+        run: bun run build

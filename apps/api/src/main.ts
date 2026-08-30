@@ -30,6 +30,7 @@ async function bootstrap() {
   app.enableCors({
     origin: getCorsOrigins(),
     credentials: true,
+    exposedHeaders: ['Content-Disposition'],
   });
 
   // Enable validation pipe

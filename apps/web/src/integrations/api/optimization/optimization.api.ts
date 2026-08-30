@@ -1,17 +1,11 @@
 import { createServerFn } from '@tanstack/react-start'
 import {
-  arrayBufferToBase64,
   apiFetchBlobAsBase64,
   apiFetchJson,
   buildQueryString,
-  getApiBaseUrl,
-  getAuthHeaders,
-  parseAttachmentFilename,
-  throwApiError,
 } from '../server-api-client'
 import {
   exportOptimizationInputSchema,
-  exportOptimizationTimetablePdfInputSchema,
   createTimetableShareInputSchema,
   deleteTimetableShareInputSchema,
   revokeTimetableShareInputSchema,
@@ -144,40 +138,6 @@ export const exportOptimization = createServerFn({ method: 'GET' })
       { errorMessage: 'Failed to export optimization' },
     )
   })
-
-export const exportOptimizationTimetablePdf = createServerFn({ method: 'GET' })
-  .validator(validateWith(exportOptimizationTimetablePdfInputSchema))
-  .handler(
-    async ({
-      data,
-    }): Promise<{ data: string; contentType: string; filename: string }> => {
-      const response = await fetch(
-        `${getApiBaseUrl()}${BASE_URL}/${data.id}/timetable/pdf${buildQueryString(
-          {
-            variant: data.variant,
-            basis: data.basis,
-          },
-        )}`,
-        {
-          headers: getAuthHeaders(),
-        },
-      )
-
-      if (!response.ok) {
-        await throwApiError(response, 'Failed to export timetable PDF')
-      }
-
-      const arrayBuffer = await response.arrayBuffer()
-      const base64 = arrayBufferToBase64(arrayBuffer)
-      const contentType =
-        response.headers.get('content-type') || 'application/pdf'
-      const filename =
-        parseAttachmentFilename(response.headers.get('content-disposition')) ||
-        `timetable-${data.id}.pdf`
-
-      return { data: base64, contentType, filename }
-    },
-  )
 
 export const getTimetableShares = createServerFn({ method: 'GET' })
   .validator(validateWith(idInputSchema))

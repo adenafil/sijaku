@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-ARG BUN_IMAGE_TAG=canary
+ARG BUN_IMAGE_TAG=1.4.0
 
 FROM oven/bun:${BUN_IMAGE_TAG} AS dependencies
 WORKDIR /app
@@ -17,7 +17,7 @@ COPY packages/eslint-config/package.json packages/eslint-config/package.json
 COPY packages/typescript-config/package.json packages/typescript-config/package.json
 
 RUN --mount=type=cache,target=/root/.bun/install/cache \
-    bun install 
+    bun install --frozen-lockfile
 
 FROM dependencies AS build
 
@@ -36,7 +36,7 @@ COPY . .
 
 RUN bun run build
 
-FROM mcr.microsoft.com/playwright:v1.61.0-noble AS api
+FROM mcr.microsoft.com/playwright:v1.59.1-noble AS api
 WORKDIR /app
 
 ENV NODE_ENV=production \
@@ -48,9 +48,6 @@ COPY --from=build --chown=pwuser:pwuser /app/package.json ./package.json
 COPY --from=build --chown=pwuser:pwuser /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build --chown=pwuser:pwuser /app/apps/api/dist ./apps/api/dist
 COPY --from=build --chown=pwuser:pwuser /app/apps/api/node_modules ./apps/api/node_modules
-COPY --from=build --chown=pwuser:pwuser /app/apps/worker/package.json ./apps/worker/package.json
-COPY --from=build --chown=pwuser:pwuser /app/apps/worker/dist ./apps/worker/dist
-COPY --from=build --chown=pwuser:pwuser /app/apps/worker/node_modules ./apps/worker/node_modules
 COPY --from=build --chown=pwuser:pwuser /app/packages/database/package.json ./packages/database/package.json
 COPY --from=build --chown=pwuser:pwuser /app/packages/database/dist ./packages/database/dist
 COPY --from=build --chown=pwuser:pwuser /app/packages/database/node_modules ./packages/database/node_modules

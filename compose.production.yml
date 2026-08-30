@@ -1,12 +1,6 @@
 name: sijaku-prod
 
-x-database-url: &database-url mysql://${SIJAKU_MYSQL_USER:-sijaku}:${SIJAKU_MYSQL_PASSWORD:?Set SIJAKU_MYSQL_PASSWORD}@mysql:3306/${SIJAKU_MYSQL_DATABASE:-sijaku}
-
-x-build-args: &build-args
-  BUN_IMAGE_TAG: canary
-  VITE_API_URL: ${SIJAKU_API_PUBLIC_URL:?Set SIJAKU_API_PUBLIC_URL}
-  VITE_WS_URL: ${SIJAKU_API_PUBLIC_URL:?Set SIJAKU_API_PUBLIC_URL}
-  WEB_PUBLIC_URL: ${SIJAKU_WEB_PUBLIC_URL:?Set SIJAKU_WEB_PUBLIC_URL}
+x-database-url: &database-url mysql://${SIJAKU_MYSQL_USER:-sijaku}:${SIJAKU_MYSQL_PASSWORD:?Set SIJAKU_MYSQL_PASSWORD}@mysql:3306/${SIJAKU_MYSQL_DATABASE:-sijaku}?allowPublicKeyRetrieval=true
 
 services:
   mysql:
@@ -59,10 +53,8 @@ services:
     restart: unless-stopped
 
   migrate:
-    build:
-      context: .
-      target: migrate
-      args: *build-args
+    image: ghcr.io/adenafil/sijaku-migrate:${IMAGE_TAG:?Set IMAGE_TAG}
+    pull_policy: missing
     environment:
       DATABASE_URL: *database-url
       NODE_ENV: production
@@ -74,10 +66,8 @@ services:
     restart: 'no'
 
   api:
-    build:
-      context: .
-      target: api
-      args: *build-args
+    image: ghcr.io/adenafil/sijaku-api:${IMAGE_TAG:?Set IMAGE_TAG}
+    pull_policy: missing
     init: true
     environment:
       NODE_ENV: production
@@ -101,8 +91,6 @@ services:
       ACTIVITY_LOG_MAX_ROWS: ${SIJAKU_ACTIVITY_LOG_MAX_ROWS:-1000}
       TZ: Asia/Jakarta
     depends_on:
-      migrate:
-        condition: service_completed_successfully
       redis:
         condition: service_healthy
     healthcheck:
@@ -126,10 +114,8 @@ services:
     stop_grace_period: 30s
 
   worker:
-    build:
-      context: .
-      target: worker
-      args: *build-args
+    image: ghcr.io/adenafil/sijaku-worker:${IMAGE_TAG:?Set IMAGE_TAG}
+    pull_policy: missing
     init: true
     environment:
       NODE_ENV: production
@@ -144,8 +130,6 @@ services:
       SA_LOG_RETENTION_DAYS: ${SIJAKU_SA_LOG_RETENTION_DAYS:-14}
       TZ: Asia/Jakarta
     depends_on:
-      migrate:
-        condition: service_completed_successfully
       redis:
         condition: service_healthy
     networks:
@@ -156,10 +140,8 @@ services:
     mem_limit: 2g
 
   web:
-    build:
-      context: .
-      target: web
-      args: *build-args
+    image: ghcr.io/adenafil/sijaku-web:${IMAGE_TAG:?Set IMAGE_TAG}
+    pull_policy: missing
     init: true
     environment:
       NODE_ENV: production
@@ -203,4 +185,8 @@ networks:
 
 volumes:
   mysql_data:
+    external: true
+    name: ${SIJAKU_MYSQL_VOLUME:?Set SIJAKU_MYSQL_VOLUME}
   redis_data:
+    external: true
+    name: ${SIJAKU_REDIS_VOLUME:?Set SIJAKU_REDIS_VOLUME}

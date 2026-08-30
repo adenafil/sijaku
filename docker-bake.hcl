@@ -16,7 +16,7 @@ target "_common" {
   platforms = ["linux/amd64"]
 
   args = {
-    BUN_IMAGE_TAG = "canary@sha256:c5a71eb0366bcc940e0542afe613e63badab21d000c31dda58f5ce52aeddf0ad"
+    BUN_IMAGE_TAG = "1.4.0"
     VITE_API_URL  = "https://api.sijaku.web.id"
     VITE_WS_URL   = "https://api.sijaku.web.id"
     WEB_PUBLIC_URL = "https://app.sijaku.web.id"
